@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
-import { requirePrincipal } from "@/server/auth/guard";
+import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { LessonRespondRequestSchema } from "@gaps/contracts";
 import { submitLessonActivityResponse } from "@/server/lesson/service";
 
 export async function POST(req: Request, { params }: { params: Promise<{ lessonId: string }> }) {
   try {
     const principal = await requirePrincipal(req, ["student"]);
+    requireCoreConsent(principal);
     const { lessonId } = await params;
     const body = await req.json();
     const parsed = LessonRespondRequestSchema.safeParse(body);

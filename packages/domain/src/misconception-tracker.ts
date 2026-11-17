@@ -2,6 +2,7 @@ import type { ConceptId, MisconceptionId } from "./types";
 import {
   MISCONCEPTION_CATALOG,
   matchMisconception,
+  valuesEqual,
   type MisconceptionMap,
   type MisconceptionValue,
 } from "./misconceptions";
@@ -73,6 +74,17 @@ export function detectMisconception(
   history: readonly AttemptMisconceptionEvidence[] = [],
   rawAnswer = "",
 ): MisconceptionDetectionResult {
+  // Never attribute a misconception to a correct answer (R1).
+  if (valuesEqual(candidateValue, correctValue)) {
+    return {
+      primaryMisconceptionId: null,
+      candidates: [],
+      confidence: "unclassified",
+      evidenceCount: 0,
+      isRecurring: false,
+    };
+  }
+
   const candidates: MisconceptionId[] = [];
 
   // 1. Template-mapped matching

@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { DisabledProvider } from "./providers/disabled";
 import { MockProvider } from "./providers/mock";
+import { OpenAiProvider } from "./providers/openai";
 import { getLlmProvider } from "./factory";
 
 const TestSchema = z.object({
@@ -131,11 +132,158 @@ describe("getLlmProvider factory", () => {
     expect(provider.name).toBe("mock");
   });
 
-  it("returns OpenAiProvider when configured", () => {
+  it("returns OpenAiProvider when configured and defaults empty model/baseUrl (R10)", () => {
     const provider = getLlmProvider({
       LLM_PROVIDER: "openai",
       OPENAI_API_KEY: "sk-test",
+      LLM_MODEL_TUTOR: "",
+      OPENAI_BASE_URL: "   ",
     });
     expect(provider.name).toBe("openai");
+    expect(provider).toBeInstanceOf(OpenAiProvider);
+    const openAi = provider as OpenAiProvider;
+    expect(openAi.model).toBe("gpt-4o-mini");
+    expect(openAi.baseUrl).toBe("https://api.openai.com/v1");
+  });
+});
+
+describe("OpenAiProvider error classification and model defaults (R10, R11)", () => {
+  it("R10: defaults empty/whitespace model and baseUrl and sends non-empty model in payload", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({ message: "ok" }) } }],
+          usage: { prompt_tokens: 10, completion_tokens: 5 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    try {
+      const provider = new OpenAiProvider({ apiKey: "sk-secret-key", model: "  ", baseUrl: "" });
+      expect(provider.model).toBe("gpt-4o-mini");
+      expect(provider.baseUrl).toBe("https://api.openai.com/v1");
+
+      const res = await provider.generate({
+        purpose: "lesson_open",
+        system: "sys",
+        input: "in",
+        schema: TestSchema,
+        maxOutputTokens: 100,
+        timeoutMs: 2000,
+      });
+      expect(res.ok).toBe(true);
+      const [url, init] = fetchSpy.mock.calls[0]!;
+      expect(url).toBe("https://api.openai.com/v1/chat/completions");
+      const sentBody = JSON.parse(String(init?.body)) as { model: string };
+      expect(sentBody.model).toBe("gpt-4o-mini");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("R11: classifies HTTP 400 configuration/parameter errors as 'error' (not 'refused') and logs metadata safely", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: {
+            type: "invalid_request_error",
+            code: "unsupported_parameter",
+            param: "max_tokens",
+            message: "Unsupported parameter: 'max_tokens' is not supported with this model.",
+          },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const provider = new OpenAiProvider({ apiKey: "sk-super-secret-value", model: "o3-mini" });
+      const res = await provider.generate({
+        purpose: "lesson_open",
+        system: "secret-system-prompt",
+        input: "secret-user-input",
+        schema: TestSchema,
+        maxOutputTokens: 100,
+        timeoutMs: 2000,
+      });
+      expect(res).toEqual({
+        ok: false,
+        reason: "error",
+        httpStatus: 400,
+        providerErrorCode: "unsupported_parameter",
+        providerErrorType: "invalid_request_error",
+        providerErrorParam: "max_tokens",
+      });
+
+      const logged = stderrSpy.mock.calls.map((c) => String(c[0])).join("\n");
+      expect(logged).toContain("ai.openai.request_failed");
+      expect(logged).toContain("unsupported_parameter");
+      expect(logged).not.toContain("sk-super-secret-value");
+      expect(logged).not.toContain("secret-system-prompt");
+      expect(logged).not.toContain("secret-user-input");
+    } finally {
+      fetchSpy.mockRestore();
+      stderrSpy.mockRestore();
+    }
+  });
+
+  it("R11: classifies explicit policy violation HTTP 400 and choice refusal as 'refused'", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              type: "invalid_request_error",
+              code: "content_policy_violation",
+              message: "Your request was rejected as a result of our safety system.",
+            },
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                finish_reason: "content_filter",
+                message: { content: null, refusal: "I cannot assist with that." },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const provider = new OpenAiProvider({ apiKey: "sk-test", model: "gpt-4o-mini" });
+      const res1 = await provider.generate({
+        purpose: "lesson_open",
+        system: "sys",
+        input: "in",
+        schema: TestSchema,
+        maxOutputTokens: 100,
+        timeoutMs: 2000,
+      });
+      expect(res1.ok).toBe(false);
+      if (!res1.ok) {
+        expect(res1.reason).toBe("refused");
+        expect(res1.providerErrorCode).toBe("content_policy_violation");
+      }
+
+      const res2 = await provider.generate({
+        purpose: "lesson_open",
+        system: "sys",
+        input: "in",
+        schema: TestSchema,
+        maxOutputTokens: 100,
+        timeoutMs: 2000,
+      });
+      expect(res2).toEqual({ ok: false, reason: "refused" });
+    } finally {
+      fetchSpy.mockRestore();
+      stderrSpy.mockRestore();
+    }
   });
 });

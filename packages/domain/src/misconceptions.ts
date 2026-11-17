@@ -108,7 +108,7 @@ export function getMisconceptionMeta(id: MisconceptionId): MisconceptionMeta {
 export type MisconceptionValue = Rational | ComparisonSymbol | bigint | string;
 export type MisconceptionMap = Partial<Record<MisconceptionId, MisconceptionValue>>;
 
-function valuesEqual(a: MisconceptionValue, b: MisconceptionValue): boolean {
+export function valuesEqual(a: MisconceptionValue, b: MisconceptionValue): boolean {
   if (typeof a === "object" && typeof b === "object") {
     return eq(a, b);
   }

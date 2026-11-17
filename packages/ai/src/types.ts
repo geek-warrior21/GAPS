@@ -27,7 +27,15 @@ export interface GenerateUsage {
 export type GenerateFailureReason = "timeout" | "error" | "refused" | "invalid_output" | "disabled";
 
 export type GenerateResult<T> =
-  { ok: true; value: T; usage: GenerateUsage } | { ok: false; reason: GenerateFailureReason };
+  | { ok: true; value: T; usage: GenerateUsage }
+  | {
+      ok: false;
+      reason: GenerateFailureReason;
+      httpStatus?: number;
+      providerErrorCode?: string;
+      providerErrorType?: string;
+      providerErrorParam?: string;
+    };
 
 export interface ModerationResult {
   ok: boolean;

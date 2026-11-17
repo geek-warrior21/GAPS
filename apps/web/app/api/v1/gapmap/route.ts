@@ -1,16 +1,32 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
-import { requirePrincipal } from "@/server/auth/guard";
+import { assertCanAccessStudent, requirePrincipal } from "@/server/auth/guard";
 import { getGapMapData } from "@/server/session/engine";
+import { getDb } from "@gaps/db";
 
 export async function GET(req: Request) {
   try {
     const principal = await requirePrincipal(req, ["student", "teacher", "staff_admin"]);
-    // If student, use their own userId. If query param studentId is provided and caller is teacher/admin, allow it.
-    let targetStudentId = principal.userId;
     const url = new URL(req.url);
     const queryStudentId = url.searchParams.get("studentId");
-    if (queryStudentId && (principal.role === "teacher" || principal.role === "staff_admin")) {
+
+    let targetStudentId: string;
+    if (principal.role === "student") {
+      if (queryStudentId && queryStudentId !== principal.userId) {
+        return NextResponse.json(
+          { error: { code: "FORBIDDEN", message: "Access denied" } },
+          { status: 403 },
+        );
+      }
+      targetStudentId = principal.userId;
+    } else {
+      if (!queryStudentId) {
+        return NextResponse.json(
+          { error: { code: "VALIDATION_ERROR", message: "studentId query parameter is required" } },
+          { status: 400 },
+        );
+      }
+      await assertCanAccessStudent(principal, queryStudentId, getDb());
       targetStudentId = queryStudentId;
     }
 

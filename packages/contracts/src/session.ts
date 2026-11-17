@@ -151,6 +151,7 @@ export const HomeDashboardResponseSchema = z.object({
       id: z.string(),
       mode: z.string(),
       focusConceptId: ConceptIdSchema.nullable().optional(),
+      lessonId: z.string().nullable().optional(),
       stepSeq: z.number(),
     })
     .nullable()

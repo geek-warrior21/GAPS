@@ -1,17 +1,8 @@
 import { NextResponse } from "next/server";
 import { AddStudentRequestSchema } from "@gaps/contracts";
 import { errorResponse } from "@/server/api";
-import { requirePrincipal } from "@/server/auth/guard";
-import {
-  and,
-  cohorts,
-  createStudentRepo,
-  createTeacherRepo,
-  eq,
-  getDb,
-  hashPin,
-  users,
-} from "@gaps/db";
+import { assertCanAccessCohort, requirePrincipal } from "@/server/auth/guard";
+import { and, createStudentRepo, eq, getDb, hashPin, users } from "@gaps/db";
 
 export async function POST(req: Request, { params }: { params: Promise<{ cohortId: string }> }) {
   try {
@@ -19,26 +10,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ cohortI
     const principal = await requirePrincipal(req, ["teacher", "staff_admin"]);
     const db = getDb();
 
-    if (principal.role === "teacher") {
-      const teacherRepo = createTeacherRepo(principal.userId, db);
-      const isAssigned = await teacherRepo.isAssignedToCohort(cohortId);
-      if (!isAssigned) {
-        return NextResponse.json(
-          { error: { code: "FORBIDDEN", message: "Not assigned to this cohort" } },
-          { status: 403 },
-        );
-      }
-    }
-
-    // Verify cohort exists
-    const [cohort] = await db.select().from(cohorts).where(eq(cohorts.id, cohortId)).limit(1);
-
-    if (!cohort) {
-      return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Cohort not found" } },
-        { status: 404 },
-      );
-    }
+    const cohort = await assertCanAccessCohort(principal, cohortId, db);
 
     const body: unknown = await req.json();
     const parsed = AddStudentRequestSchema.parse(body);

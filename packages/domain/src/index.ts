@@ -69,9 +69,11 @@ export {
 } from "./misconceptions";
 export { verify, type VerifyResult } from "./verify";
 export {
+  ELIGIBLE_BELIEF_MODES,
   beliefReducer,
   computeEffectiveReliability,
   createInitialBeliefState,
+  isBeliefEligibleAttemptMode,
   replayBeliefs,
   replayTransitions,
   toPublicBelief,

@@ -27,7 +27,6 @@ import {
   createRng,
   detectMisconception,
   makeId,
-  projectDiagnosticBeliefs,
   rational,
   reconcileActiveMisconceptions,
   replayTransitions,
@@ -46,10 +45,12 @@ import {
   type DbClient,
   attempts,
   cohorts,
+  featureFlags,
+  itemInstances,
   learningSessions,
   users,
 } from "@gaps/db";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type {
   BossBattleInfoDto,
   ComebackCardDto,
@@ -84,6 +85,7 @@ export class EngineError extends Error {
 
   constructor(message: string, statusCode = 400, code = "ENGINE_ERROR") {
     super(message);
+    this.name = "EngineError";
     this.statusCode = statusCode;
     this.code = code;
   }
@@ -528,9 +530,56 @@ export async function startQuickCheckSession(
 }
 
 export async function initSolveWithMe(
-  _studentId: string,
+  studentId: string,
   req: SolveInitRequest,
+  db: DbClient = getDb(),
+  env: Record<string, string | undefined> = process.env,
 ): Promise<SolveInitResponse> {
+  // 1. Environment-level feature flag (FEATURE_SOLVE_WITH_ME defaults to true when unset)
+  const envFlag = env.FEATURE_SOLVE_WITH_ME?.trim().toLowerCase();
+  if (envFlag === "false" || envFlag === "0") {
+    throw new EngineError("Solve With Me is currently disabled.", 403, "FEATURE_DISABLED");
+  }
+
+  // 2. Global database feature flag (solve_enabled_global)
+  const [globalFlag] = await db
+    .select()
+    .from(featureFlags)
+    .where(eq(featureFlags.key, "solve_enabled_global"))
+    .limit(1);
+  if (globalFlag) {
+    const val = globalFlag.value as { enabled?: unknown } | boolean | null;
+    if (val === false || (typeof val === "object" && val !== null && val.enabled === false)) {
+      throw new EngineError("Solve With Me is currently disabled.", 403, "FEATURE_DISABLED");
+    }
+  }
+
+  // 3. Class-level flag (cohorts.solve_enabled)
+  const [studentRow] = await db
+    .select({ role: users.role, cohortId: users.cohortId })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .limit(1);
+  if (!studentRow || studentRow.role !== "student" || !studentRow.cohortId) {
+    throw new EngineError(
+      "Solve With Me is not enabled for your class.",
+      403,
+      "CLASS_SOLVE_DISABLED",
+    );
+  }
+  const [cohortRow] = await db
+    .select({ solveEnabled: cohorts.solveEnabled })
+    .from(cohorts)
+    .where(eq(cohorts.id, studentRow.cohortId))
+    .limit(1);
+  if (!cohortRow || !cohortRow.solveEnabled) {
+    throw new EngineError(
+      "Solve With Me is not enabled for your class.",
+      403,
+      "CLASS_SOLVE_DISABLED",
+    );
+  }
+
   const threadId = `slv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   let conceptId: ConceptId = req.conceptId ?? "MATH-FRAC-ADDUNLIKE";
 
@@ -827,19 +876,31 @@ export async function processSessionAttempt(
     correctVal = answerSpec.value;
   }
 
-  const detection = detectMisconception(
-    conceptId,
-    candidateVal,
-    correctVal,
-    misconceptions,
-    conceptAttempts.map((a) => ({
-      outcome: a.outcome as "correct" | "incorrect" | "unparseable" | "not_simplified",
-      misconceptionId: a.misconceptionId ? (a.misconceptionId as MisconceptionId) : undefined,
-    })),
-    payload.rawAnswer,
-  );
+  const detection =
+    outcome === "incorrect"
+      ? detectMisconception(
+          conceptId,
+          candidateVal,
+          correctVal,
+          misconceptions,
+          conceptAttempts.map((a) => ({
+            outcome: a.outcome as "correct" | "incorrect" | "unparseable" | "not_simplified",
+            misconceptionId: a.misconceptionId ? (a.misconceptionId as MisconceptionId) : undefined,
+          })),
+          payload.rawAnswer,
+        )
+      : {
+          primaryMisconceptionId: null,
+          candidates: [],
+          confidence: "unclassified" as const,
+          evidenceCount: 0,
+          isRecurring: false,
+        };
 
-  const misconceptionId = detection.primaryMisconceptionId ?? verifyResult.misconceptionId ?? null;
+  const misconceptionId =
+    outcome === "incorrect"
+      ? (detection.primaryMisconceptionId ?? verifyResult.misconceptionId ?? null)
+      : null;
 
   const isDiagnostic = session.mode === "diagnostic";
   const isBoss = session.mode === "boss";
@@ -889,43 +950,49 @@ export async function processSessionAttempt(
   let reconciledMisconceptions: readonly MisconceptionId[] = [];
 
   if (isResolved && !isDiagnostic && !isBoss) {
-    // Replay authoritative transitions for this concept over all stored attempts
-    const updatedAttempts: CheckedAttempt[] = [
-      ...conceptAttempts.map((a) => ({
-        attemptId: a.id,
-        studentId: a.studentId,
-        sessionId: a.sessionId,
-        clientAttemptId: a.clientAttemptId,
-        itemInstanceId: a.itemInstanceId,
-        templateId: item.templateId,
-        conceptId: a.conceptId as ConceptId,
-        mode: a.mode as CheckedAttempt["mode"],
-        outcome: a.outcome as CheckedAttempt["outcome"],
-        misconceptionId: a.misconceptionId ? (a.misconceptionId as MisconceptionId) : undefined,
-        assistance: (a.assistanceLevel as CheckedAttempt["assistance"]) ?? 0,
-        tryNo: (a.tryNo as CheckedAttempt["tryNo"]) ?? 1,
-        isReview: a.isReview,
-        verifierVersion: (a.verifierVersion as "verify-1.0") || "verify-1.0",
-        at: a.createdAt.toISOString(),
-      })),
-      {
-        attemptId,
-        studentId,
-        sessionId,
-        clientAttemptId: payload.clientAttemptId,
-        itemInstanceId: item.id,
-        templateId: item.templateId,
-        conceptId,
-        mode: session.mode as CheckedAttempt["mode"],
-        outcome: outcome as CheckedAttempt["outcome"],
-        misconceptionId: misconceptionId ? (misconceptionId as MisconceptionId) : undefined,
-        assistance: effectiveAssistance as CheckedAttempt["assistance"],
-        tryNo: (payload.tryNo as CheckedAttempt["tryNo"]) ?? 1,
-        isReview: session.mode === "review",
-        verifierVersion: (verifyResult.verifierVersion as "verify-1.0") || "verify-1.0",
-        at: new Date().toISOString(),
-      },
-    ];
+    // Replay authoritative transitions for this concept over all stored attempts,
+    // joining item_instances so every historical attempt retains its true templateId (R2).
+    const storedConceptAttempts = await db
+      .select({
+        attemptId: attempts.id,
+        studentId: attempts.studentId,
+        sessionId: attempts.sessionId,
+        clientAttemptId: attempts.clientAttemptId,
+        itemInstanceId: attempts.itemInstanceId,
+        templateId: itemInstances.templateId,
+        conceptId: attempts.conceptId,
+        mode: attempts.mode,
+        outcome: attempts.outcome,
+        misconceptionId: attempts.misconceptionId,
+        assistance: attempts.assistanceLevel,
+        tryNo: attempts.tryNo,
+        isReview: attempts.isReview,
+        verifierVersion: attempts.verifierVersion,
+        at: attempts.createdAt,
+      })
+      .from(attempts)
+      .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
+      .where(and(eq(attempts.studentId, studentId), eq(attempts.conceptId, conceptId)))
+      .orderBy(asc(attempts.createdAt), asc(attempts.id));
+
+    const updatedAttempts: CheckedAttempt[] = storedConceptAttempts.map((row) => ({
+      attemptId: row.attemptId,
+      studentId: row.studentId,
+      sessionId: row.sessionId,
+      clientAttemptId: row.clientAttemptId,
+      itemInstanceId: row.itemInstanceId,
+      templateId: row.templateId,
+      conceptId: row.conceptId as ConceptId,
+      mode: row.mode as CheckedAttempt["mode"],
+      outcome: row.outcome as CheckedAttempt["outcome"],
+      misconceptionId: row.misconceptionId ? (row.misconceptionId as MisconceptionId) : undefined,
+      assistance: (row.assistance >= 0 && row.assistance <= 3 ? row.assistance : 0) as
+        0 | 1 | 2 | 3,
+      tryNo: (row.tryNo === 1 || row.tryNo === 2 ? row.tryNo : 1) as 1 | 2,
+      isReview: row.isReview,
+      verifierVersion: (row.verifierVersion as "verify-1.0") || "verify-1.0",
+      at: row.at.toISOString(),
+    }));
 
     const transitionHistory = replayTransitions(conceptId, updatedAttempts, {
       templatesForConcept: 3,
@@ -942,6 +1009,8 @@ export async function processSessionAttempt(
       effectiveAssistance === 0,
     );
 
+    const eligibleIndependent = newState.history.filter((a) => a.assistance === 0);
+
     await studentRepo.upsertConceptBelief({
       studentId,
       conceptId,
@@ -955,10 +1024,8 @@ export async function processSessionAttempt(
         : null,
       lastEvidenceAt: new Date(),
       activeMisconceptionIds: [...reconciledMisconceptions],
-      independentN: updatedAttempts.filter((a) => a.assistance === 0).length,
-      independentCorrectN: updatedAttempts.filter(
-        (a) => a.assistance === 0 && a.outcome === "correct",
-      ).length,
+      independentN: eligibleIndependent.length,
+      independentCorrectN: eligibleIndependent.filter((a) => a.outcome === "correct").length,
     });
 
     // Check Sparks
@@ -1107,23 +1174,8 @@ export async function processSessionAttempt(
       sessionCompleted = true;
       nextStep = null;
 
-      // Project beliefs and save
-      const projections = projectDiagnosticBeliefs(nextDiagState);
-      for (const [projConceptId, proj] of Object.entries(projections) as [
-        ConceptId,
-        { status: Belief["status"]; reliability: Belief["reliability"] },
-      ][]) {
-        await studentRepo.upsertConceptBelief({
-          studentId,
-          conceptId: projConceptId,
-          status: proj.status,
-          reliability: proj.reliability,
-          estimate: null,
-          activeMisconceptionIds: [],
-          lastEvidenceAt: new Date(),
-        });
-      }
-
+      // Non-negotiable 1 & R3: diagnostic completion only updates the recommended
+      // starting focus; it never overwrites concept_beliefs outside beliefReducer.
       const recStart: ConceptId = nextDiagState.recommendedStartConceptId ?? "MATH-FRAC-PART";
       await studentRepo.updateStudentState({
         focusConceptId: recStart,
@@ -1861,11 +1913,18 @@ export async function getHomeDashboard(
     : null;
 
   const activeSessionRow = await studentRepo.getActiveSession();
+  const activeSessionCounters =
+    (activeSessionRow?.counters as Record<string, unknown> | null) ?? {};
+  const activeSessionLessonId =
+    activeSessionRow?.mode === "lesson" && typeof activeSessionCounters.lessonId === "string"
+      ? activeSessionCounters.lessonId
+      : null;
   const activeSession = activeSessionRow
     ? {
         id: activeSessionRow.id,
         mode: activeSessionRow.mode,
         focusConceptId: (activeSessionRow.focusConceptId as ConceptId) ?? null,
+        lessonId: activeSessionLessonId,
         stepSeq: activeSessionRow.stepSeq,
       }
     : null;

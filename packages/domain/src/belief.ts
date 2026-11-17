@@ -1,4 +1,5 @@
 import {
+  type AttemptMode,
   type Belief,
   type CheckedAttempt,
   type ConceptId,
@@ -6,6 +7,24 @@ import {
   POLICY_VERSION,
   type Reliability,
 } from "./types";
+
+/**
+ * Attempt modes eligible to update concept beliefs (Non-negotiable 3 & R4).
+ * Boss battles, diagnostics, and any unrecognised mode are excluded so they
+ * never gain mastery eligibility through later replay.
+ */
+export const ELIGIBLE_BELIEF_MODES: ReadonlySet<AttemptMode> = new Set<AttemptMode>([
+  "learn",
+  "review",
+  "quest",
+  "quick_check",
+  "solve_followup",
+  "lesson",
+]);
+
+export function isBeliefEligibleAttemptMode(mode: string): boolean {
+  return ELIGIBLE_BELIEF_MODES.has(mode as AttemptMode);
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STALE_AFTER_MS = 30 * DAY_MS;
@@ -81,7 +100,7 @@ function distinctCount(values: readonly string[]): number {
 function hasRepeatedMisconception(lastFourChecked: readonly CheckedAttempt[]): boolean {
   const counts = new Map<MisconceptionId, number>();
   for (const att of lastFourChecked) {
-    if (!att.misconceptionId) {
+    if (att.outcome !== "incorrect" || !att.misconceptionId) {
       continue;
     }
     const next = (counts.get(att.misconceptionId) ?? 0) + 1;
@@ -99,7 +118,7 @@ function collectActiveMisconceptions(
   const seen = new Set<MisconceptionId>();
   const result: MisconceptionId[] = [];
   for (const att of lastFourChecked) {
-    if (att.misconceptionId && !seen.has(att.misconceptionId)) {
+    if (att.outcome === "incorrect" && att.misconceptionId && !seen.has(att.misconceptionId)) {
       seen.add(att.misconceptionId);
       result.push(att.misconceptionId);
     }
@@ -137,6 +156,9 @@ export function beliefReducer(
     );
   }
   if (a.outcome !== "correct" && a.outcome !== "incorrect") {
+    return b;
+  }
+  if (!isBeliefEligibleAttemptMode(a.mode)) {
     return b;
   }
 

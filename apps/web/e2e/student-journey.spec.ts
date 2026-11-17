@@ -760,6 +760,10 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
   test("S16: Stopping point 'Save & Finish for Now' preserves state and shows evidence-based next action banner on Learn", async ({
     page,
   }) => {
+    // Isolate Desktop and Mobile runs for shared demo student Ananya: now that R5
+    // is fixed, S5's practice session no longer silently abandons S16's saved lesson.
+    await resetStudentEvidence(["stu_01J00000000000000000000004"]);
+
     // 1. Sign in as Ananya (has active status & consent)
     await page.goto("/login");
     await page.fill("#joinCode", "DEMO7A");

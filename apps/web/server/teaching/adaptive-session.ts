@@ -6,6 +6,7 @@ import {
   and,
   desc,
   eq,
+  sql,
 } from "@gaps/db";
 import type {
   AdaptiveLessonProgress,
@@ -172,18 +173,21 @@ async function findSession(
   lessonId: string,
   statuses: readonly string[],
 ): Promise<SessionRow | undefined> {
-  const rows = await db
-    .select()
-    .from(learningSessions)
-    .where(and(eq(learningSessions.studentId, studentId), eq(learningSessions.mode, "lesson")))
-    .orderBy(desc(learningSessions.startedAt))
-    .limit(20);
+  // Query directly by exact lessonId identity rather than scanning a fixed recent window (R8).
   for (const status of statuses) {
-    const found = rows.find(
-      (s) =>
-        s.status === status &&
-        (s.counters as Record<string, unknown> | null)?.lessonId === lessonId,
-    );
+    const [found] = await db
+      .select()
+      .from(learningSessions)
+      .where(
+        and(
+          eq(learningSessions.studentId, studentId),
+          eq(learningSessions.mode, "lesson"),
+          eq(learningSessions.status, status),
+          sql`${learningSessions.counters}->>'lessonId' = ${lessonId}`,
+        ),
+      )
+      .orderBy(desc(learningSessions.startedAt))
+      .limit(1);
     if (found) return found;
   }
   return undefined;
@@ -238,42 +242,47 @@ export async function startOrResumeAdaptiveLesson(
   options?: AdaptiveSessionOptions,
 ): Promise<LessonSessionResponse> {
   assertLessonAvailable(def);
-  const studentRepo = createStudentRepo(studentId, db);
 
-  const existing = await findSession(db, studentId, def.lessonId, ["active"]);
-  if (existing) {
-    const state = readState(existing);
-    if (state) {
-      // Resume: the stored step is returned as is. Nothing is decided again.
-      return buildSessionResponse(existing, def, state);
-    }
-    // Rule F.3: unreadable stored state never fails the request. The session
-    // is closed and a fresh authored-engine session replaces it.
-    log.warn("lesson.adaptive.state_unreadable", { lessonId: def.lessonId });
-    await studentRepo.updateSession(existing.id, { status: "abandoned", endedAt: new Date() });
-  }
-
-  const priorAttempts = await db
-    .select({ itemInstanceId: attempts.itemInstanceId })
-    .from(attempts)
-    .where(and(eq(attempts.studentId, studentId), eq(attempts.conceptId, def.objectiveId)));
-
-  const objectiveStatus = await readObjectiveStatus(studentRepo, def.objectiveId);
-  const initial = createAdaptiveLessonState({
-    objectiveId: def.objectiveId,
-    subject: def.subject,
-    level: def.level,
-    priorItemIds: [...new Set(priorAttempts.map((a) => a.itemInstanceId))],
-  });
-  const firstStep = await decideNextStep(initial, objectiveStatus, resolveEngine(options));
-  const state = appendStep(initial, firstStep);
-
-  // The session, its first activity and the decision behind it are stored
-  // together before anything is returned to the student.
-  const created = await db.transaction(async (tx) => {
+  // Serialize check-or-create per (studentId, lessonId) so concurrent/retried
+  // starts never create duplicate active sessions (R7).
+  return db.transaction(async (tx) => {
     const txDb = tx as unknown as DbClient;
     const txRepo = createStudentRepo(studentId, txDb);
-    const session = await txRepo.createSession({
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext(${studentId}), hashtext(${def.lessonId}))`,
+    );
+
+    const existing = await findSession(txDb, studentId, def.lessonId, ["active"]);
+    if (existing) {
+      const state = readState(existing);
+      if (state) {
+        // Resume: the stored step is returned as is. Nothing is decided again.
+        return buildSessionResponse(existing, def, state);
+      }
+      // Rule F.3: unreadable stored state never fails the request. The session
+      // is closed and a fresh authored-engine session replaces it.
+      log.warn("lesson.adaptive.state_unreadable", { lessonId: def.lessonId });
+      await txRepo.updateSession(existing.id, { status: "abandoned", endedAt: new Date() });
+    }
+
+    const priorAttempts = await txDb
+      .select({ itemInstanceId: attempts.itemInstanceId })
+      .from(attempts)
+      .where(and(eq(attempts.studentId, studentId), eq(attempts.conceptId, def.objectiveId)));
+
+    const objectiveStatus = await readObjectiveStatus(txRepo, def.objectiveId);
+    const initial = createAdaptiveLessonState({
+      objectiveId: def.objectiveId,
+      subject: def.subject,
+      level: def.level,
+      priorItemIds: [...new Set(priorAttempts.map((a) => a.itemInstanceId))],
+    });
+    const firstStep = await decideNextStep(initial, objectiveStatus, resolveEngine(options));
+    const state = appendStep(initial, firstStep);
+
+    // The session, its first activity and the decision behind it are stored
+    // together before anything is returned to the student.
+    const created = await txRepo.createSession({
       id: generateDomainId("session"),
       mode: "lesson",
       focusConceptId: def.objectiveId,
@@ -285,11 +294,9 @@ export async function startOrResumeAdaptiveLesson(
         activities: never[];
       },
     });
-    await recordDecision(txRepo, session.id, initial, firstStep, objectiveStatus);
-    return session;
+    await recordDecision(txRepo, created.id, initial, firstStep, objectiveStatus);
+    return buildSessionResponse(created, def, state);
   });
-
-  return buildSessionResponse(created, def, state);
 }
 
 function replayResponse(

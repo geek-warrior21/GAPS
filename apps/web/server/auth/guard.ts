@@ -1,4 +1,5 @@
 import type { UserRole } from "@gaps/contracts";
+import { and, cohorts, createTeacherRepo, eq, getDb, isNull, users, type DbClient } from "@gaps/db";
 import { AuthError } from "./service";
 import { verifySessionToken, type Principal } from "./session";
 
@@ -58,4 +59,82 @@ export function requireCoreConsent(principal: Principal): void {
       "CONSENT_REQUIRED",
     );
   }
+}
+
+/**
+ * Verifies the authenticated principal may access the given cohort:
+ * - teachers must be explicitly assigned to the cohort
+ * - staff_admins must belong to the cohort's organisation
+ */
+export async function assertCanAccessCohort(
+  principal: Principal,
+  cohortId: string,
+  db: DbClient = getDb(),
+): Promise<typeof cohorts.$inferSelect> {
+  if (principal.role === "teacher") {
+    const teacherRepo = createTeacherRepo(principal.userId, db);
+    const isAssigned = await teacherRepo.isAssignedToCohort(cohortId);
+    if (!isAssigned) {
+      throw new AuthError("Not assigned to this cohort", 403, "FORBIDDEN");
+    }
+  } else if (principal.role !== "staff_admin") {
+    throw new AuthError(`Access denied for role '${principal.role}'`, 403, "FORBIDDEN");
+  }
+
+  const [cohort] = await db.select().from(cohorts).where(eq(cohorts.id, cohortId)).limit(1);
+  if (!cohort) {
+    throw new AuthError("Cohort not found", 404, "NOT_FOUND");
+  }
+
+  if (principal.role === "staff_admin") {
+    if (!principal.orgId || cohort.orgId !== principal.orgId) {
+      throw new AuthError("Access denied for this organisation", 403, "FORBIDDEN");
+    }
+  }
+
+  return cohort;
+}
+
+/**
+ * Verifies the authenticated principal may access a student's records or evidence:
+ * - students may access only themselves
+ * - teachers may access only students in their assigned cohorts
+ * - staff_admins may access only students in their own organisation
+ */
+export async function assertCanAccessStudent(
+  principal: Principal,
+  studentId: string,
+  db: DbClient = getDb(),
+): Promise<typeof users.$inferSelect> {
+  if (principal.role === "student") {
+    if (principal.userId !== studentId) {
+      throw new AuthError("Access denied", 403, "FORBIDDEN");
+    }
+  } else if (principal.role === "teacher") {
+    const teacherRepo = createTeacherRepo(principal.userId, db);
+    const isAssigned = await teacherRepo.isAssignedToStudent(studentId);
+    if (!isAssigned) {
+      throw new AuthError("Not assigned to this student", 403, "FORBIDDEN");
+    }
+  } else if (principal.role !== "staff_admin") {
+    throw new AuthError(`Access denied for role '${principal.role}'`, 403, "FORBIDDEN");
+  }
+
+  const [student] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.id, studentId), eq(users.role, "student"), isNull(users.deletedAt)))
+    .limit(1);
+
+  if (!student) {
+    throw new AuthError("Student not found", 404, "NOT_FOUND");
+  }
+
+  if (principal.role === "staff_admin") {
+    if (!principal.orgId || student.orgId !== principal.orgId) {
+      throw new AuthError("Access denied for this organisation", 403, "FORBIDDEN");
+    }
+  }
+
+  return student;
 }

@@ -1,7 +1,11 @@
 export {
+  DEFAULT_OPENAI_BASE_URL,
+  DEFAULT_OPENAI_MODEL,
   getLlmHealthStatus,
   isAiRuntimeEnabled,
   readAiEnv,
+  resolveOpenAiBaseUrl,
+  resolveOpenAiModel,
   type AiEnvConfig,
   type LlmHealthStatus,
   type LlmProviderKind,

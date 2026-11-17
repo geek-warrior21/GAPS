@@ -20,12 +20,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ sessionI
       );
     }
 
+    const counters = (session.counters as Record<string, unknown> | null) ?? {};
+    const lessonId =
+      session.mode === "lesson" && typeof counters.lessonId === "string" ? counters.lessonId : null;
+
     return NextResponse.json({
       session: {
         id: session.id,
         studentId: session.studentId,
         mode: session.mode,
         focusConceptId: session.focusConceptId,
+        lessonId,
         status: session.status,
         budgetS: session.budgetS,
         stepSeq: session.stepSeq,

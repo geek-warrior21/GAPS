@@ -75,7 +75,14 @@ export type BeliefStatus =
 export type Reliability = "missing" | "stale" | "conflicting" | "supported";
 
 export type AttemptMode =
-  "learn" | "review" | "quest" | "boss" | "quick_check" | "solve_followup" | "diagnostic";
+  | "learn"
+  | "review"
+  | "quest"
+  | "boss"
+  | "quick_check"
+  | "solve_followup"
+  | "diagnostic"
+  | "lesson";
 
 export type AttemptOutcome = "correct" | "incorrect" | "unparseable" | "not_simplified";
 

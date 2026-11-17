@@ -2,6 +2,22 @@ import { z } from "zod";
 
 const LlmProviderSchema = z.enum(["disabled", "mock", "openai"]);
 
+export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
+export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
+
+/** Resolves an OpenAI-compatible model name, defaulting empty/whitespace values (R10). */
+export function resolveOpenAiModel(raw: string | undefined): string {
+  const trimmed = raw?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : DEFAULT_OPENAI_MODEL;
+}
+
+/** Resolves an OpenAI-compatible base URL, defaulting empty/whitespace values (R10). */
+export function resolveOpenAiBaseUrl(raw: string | undefined): string {
+  const trimmed = raw?.trim();
+  const base = trimmed && trimmed.length > 0 ? trimmed : DEFAULT_OPENAI_BASE_URL;
+  return base.replace(/\/+$/, "");
+}
+
 export type LlmProviderKind = z.infer<typeof LlmProviderSchema>;
 export type LlmHealthStatus = "ok" | "disabled" | "degraded";
 

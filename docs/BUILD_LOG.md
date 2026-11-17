@@ -1434,3 +1434,56 @@ Exact steps: `docs/demos/OPEN_TOPIC_DEMO.md`.
 As in the previous entry, plus: no staff sign-in screen exists, so the preview is reached by signing
 in through the API (see the demo guide); synthetic-learner lessons accumulate in the database and
 are not cleaned up; the mock provider remains selectable in the preview and is labelled, not blocked.
+
+---
+
+## 2026-11-18 — Learning Engine Hardening: Access/Consent/Errors (R12–R15, R17), Evidence Integrity (R1–R4), Session Continuity (R5–R9), Provider Config/Error Classification (R10–R11) (Gem)
+
+Continues from transferred baseline `96588f7336310cc0663cb057048f72ce408d1a2e` on branch `codex/gem-open-topic`.
+
+### 1. Baseline
+
+- Workspace `/Users/gyan/Desktop/GAPS-Gem`, branch `codex/gem-open-topic`, isolated local PostgreSQL 16 database `gaps_gem_open_topic` (leaving existing `gaps` database untouched), `.env` with `LLM_PROVIDER=disabled` and `AI_ZDR_CONFIRMED=false`.
+- `pnpm install --frozen-lockfile`: passed (Node `v22.23.5`, pnpm `12.18.0`).
+- Baseline `pnpm verify`: passed with 0 inherited failures (46 test files / 397 unit tests, 54/54 Playwright browser tests).
+
+### 2. Fixed (by batch, with status)
+
+- **Batch 1 — Access, Consent & Error Handling (R12–R15, R17):**
+  - **R12 (reproduced, fixed):** Defaulted `activePlanner` to `AuthoredLessonPlanner`; `startOrResumeFixedLesson` loads fixed authored lessons strictly from `getLessonById` without invoking `LlmLessonPlanner`; `LlmLessonPlanner` refuses LLM/fixture generation when `context.studentId` is supplied.
+  - **R13 (confirmed by inspection, fixed):** Added `this.name = "EngineError"` and recognized `EngineError` in `apps/web/server/api.ts` so known 4xx service errors return their real HTTP status and code instead of 500.
+  - **R14 (confirmed by inspection, fixed):** `errorResponse` now returns `"Internal server error"` on 500s and logs redacted diagnostics via `sanitizeErrorForLog` without exposing SQL queries, bound parameters, database URLs, secrets, or student free text.
+  - **R15 (confirmed by inspection, fixed):** Added `assertCanAccessStudent` and `assertCanAccessCohort` in `apps/web/server/auth/guard.ts` enforcing class assignment (teachers), organisation scoping (staff admins), and self-only access (students) across GapMap, GapMap evidence, cohort roster/students, and student consent/reset-pin routes. Added `orgId` to seeded demo `staff_admin` (`packages/db/src/seed.ts`).
+  - **R17 (confirmed by inspection, fixed):** Added `requireCoreConsent` to quick-check, quest start, boss start, Solve With Me, and lesson GET/start/respond routes; `initSolveWithMe` now enforces `FEATURE_SOLVE_WITH_ME`, `feature_flags.solve_enabled_global`, and `cohorts.solve_enabled`.
+- **Batch 2 — Learning-Evidence Integrity (R1–R4):**
+  - **R1 (reproduced, fixed):** `detectMisconception` short-circuits when `valuesEqual(candidateValue, correctValue)`, `engine.ts` only runs misconception detection when `outcome === "incorrect"`, and `beliefReducer` ignores `misconceptionId` on non-incorrect attempts.
+  - **R2 (reproduced, fixed):** `engine.ts` replays concept attempts by joining `attempts` with `item_instances` so every historical attempt retains its true `templateId` and `itemInstanceId`.
+  - **R3 (confirmed by inspection & reproduced, fixed):** Removed direct `projectDiagnosticBeliefs` writes to `concept_beliefs` on diagnostic completion; diagnostic completion updates only `student_state` focus/start recommendation and session counters, leaving verified progress intact.
+  - **R4 (confirmed by inspection & reproduced, fixed):** `beliefReducer` enforces an explicit `ELIGIBLE_BELIEF_MODES` allowlist (`learn`, `review`, `quest`, `quick_check`, `solve_followup`, `lesson`), ignoring `boss`, `diagnostic`, and unrecognised modes across all replay paths; `independentN` and `independentCorrectN` derive from `newState.history`.
+- **Batch 3 — Session Continuity (R5–R9):**
+  - **R5 (reproduced, fixed):** `StudentRepo.abandonActiveSessions` excludes `mode = "lesson"` by default so starting practice, quests, bosses, diagnostics, or quick checks preserves in-progress lessons.
+  - **R6 (confirmed by inspection, fixed):** `getHomeDashboard` and `GET /api/v1/sessions/[sessionId]` expose `lessonId` for lesson sessions; Home routes active lessons to `/lesson/<lessonId>` and practice sessions to `/session?sessionId=<id>&mode=<mode>`, where `/session` fetches the existing session instead of calling `POST /api/v1/sessions/start`.
+  - **R7 (reproduced, fixed):** Fixed and adaptive lesson starts serialize check-or-create per `(studentId, lessonId)` using PostgreSQL `pg_advisory_xact_lock(hashtext(studentId), hashtext(lessonId))`; `lesson/[lessonId]/page.tsx` cancels stale effect state updates.
+  - **R8 (reproduced, fixed):** Fixed and adaptive lesson lookups query directly by exact `counters->>'lessonId' = lessonId` instead of `.limit(5)` / `.limit(20)` windows.
+  - **R9 (confirmed by inspection, fixed):** `respondToOpenLesson` rejects ended sessions with `409 SESSION_ABANDONED` / `409 SESSION_COMPLETED`; `LessonPlayer.tsx` never falls back to rendering the last step as live when abandoned/completed and displays a recoverable `lesson-ended` UI state.
+- **Batch 4 — Provider Config & Live-Model Demonstration (R10–R11):**
+  - **R10 (confirmed by inspection, fixed):** `resolveOpenAiModel` and `resolveOpenAiBaseUrl` default empty/whitespace `LLM_MODEL_TUTOR` and `OPENAI_BASE_URL` cleanly across `factory.ts`, `OpenAiProvider`, and `gateway.ts`.
+  - **R11 (confirmed by inspection, fixed):** `OpenAiProvider.generate` distinguishes explicit content-policy/safety refusals (`reason: "refused"`) from HTTP 400/422 configuration/parameter errors (`reason: "error"` with safe metadata) and logs redacted failure diagnostics without secrets or prompts.
+  - **Live-model demonstration:** **BLOCKED** — no local provider credentials (`OPENAI_API_KEY` absent, `LLM_PROVIDER=disabled`). `pnpm demo:open-topic` exits 2 as designed. Mock wiring check (`pnpm demo:open-topic --dry-run-mock`) passed 12/12 wiring checks (explicitly reported separately from live-model tests).
+
+### 3. Tests Added / Updated
+
+- New `apps/web/server/access-consent-errors.test.ts` (10 tests covering R12–R15, R17).
+- New `packages/domain/src/evidence-integrity.test.ts` (5 tests covering R1, R4).
+- New `apps/web/server/evidence-integrity.test.ts` (4 integration tests covering R1–R4 across practice, diagnostic, boss, adaptive-lesson transitions and `verifyStudentReplay`).
+- New `apps/web/server/session-continuity.test.ts` (5 integration tests covering R5–R9 including concurrent starts and >25-session lookups).
+- Extended `packages/ai/src/providers.test.ts` (+3 tests covering R10, R11).
+- Updated test fixture helper `createStudent` in `apps/web/server/content-and-dev-access.test.ts` to grant `core_learning` consent so the production 404 route test exercises a consented student after R17 added consent gating to lesson routes.
+- Added `resetStudentEvidence(["stu_01J00000000000000000000004"])` at the start of Playwright scenario S16 (`apps/web/e2e/student-journey.spec.ts`): previously S16 passed on Mobile Chrome only because R5 caused Mobile S5's practice session to silently abandon Desktop S16's saved lesson for shared student Ananya. All S16 assertions remain unchanged.
+
+### 4. Verification Results
+
+- `pnpm test:coverage`: 50 test files, 424 tests passed; `packages/domain` line coverage **93.85%** (threshold >= 90%).
+- `pnpm demo:open-topic`: exit 2 (blocked: no local credentials).
+- `pnpm demo:open-topic --dry-run-mock`: 12 of 12 wiring checks passed (mock only, not live).
+- Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6 packages), lint (0 errors), format:check, content:check (42 templates), db:migrate, db:seed, **50 test files / 424 unit & integration tests**, Next.js build, and **54/54 Playwright browser tests** (Desktop + Mobile Chrome + dev-tools/open-topic mock suites).

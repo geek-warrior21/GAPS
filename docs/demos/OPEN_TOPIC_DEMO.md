@@ -15,15 +15,12 @@ with the mock provider, which proves the plumbing only.
    ```sh
    LLM_PROVIDER=openai
    OPENAI_API_KEY=<your key>
-   LLM_MODEL_TUTOR=<model name>          # REQUIRED, e.g. gpt-4o-mini. Do not leave it empty.
+   # Optional: defaults to gpt-4o-mini if omitted or left empty (R10 fixed).
+   # LLM_MODEL_TUTOR=gpt-4o-mini
    # Optional, for another OpenAI-compatible provider:
    # OPENAI_BASE_URL=https://<provider host>/v1
    DEV_TOOLS_ENABLED=true                # needed for part B only
    ```
-
-   `LLM_MODEL_TUTOR` must be set: `.env.example` ships it empty, and an empty
-   value is sent to the provider as the model name, so every call fails while the
-   report still says `gpt-4o-mini` (known problem R10 in the handoff).
 
    Leave `AI_ZDR_CONFIRMED=false` and `OPEN_TOPIC_STUDENT_ENTRY=false`. The
    demonstration uses synthetic learners and never touches a student account.

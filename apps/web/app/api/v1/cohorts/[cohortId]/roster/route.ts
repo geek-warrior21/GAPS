@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
-import { requirePrincipal } from "@/server/auth/guard";
+import { assertCanAccessCohort, requirePrincipal } from "@/server/auth/guard";
 import {
   and,
   conceptBeliefs,
   consentRecords,
-  createTeacherRepo,
   eq,
   getDb,
   inArray,
@@ -21,16 +20,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ cohortId
     const principal = await requirePrincipal(req, ["teacher", "staff_admin"]);
     const db = getDb();
 
-    if (principal.role === "teacher") {
-      const teacherRepo = createTeacherRepo(principal.userId, db);
-      const isAssigned = await teacherRepo.isAssignedToCohort(cohortId);
-      if (!isAssigned) {
-        return NextResponse.json(
-          { error: { code: "FORBIDDEN", message: "Not assigned to this cohort" } },
-          { status: 403 },
-        );
-      }
-    }
+    await assertCanAccessCohort(principal, cohortId, db);
 
     // Fetch students in cohort
     const students = await db

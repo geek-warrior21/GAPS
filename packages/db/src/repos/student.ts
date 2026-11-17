@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lte, notInArray, sql } from "drizzle-orm";
 import type { DbClient } from "../client";
 import {
   attempts,
@@ -40,7 +40,7 @@ export interface StudentRepo {
     sessionId: string,
     updates: Partial<typeof learningSessions.$inferInsert>,
   ): Promise<typeof learningSessions.$inferSelect | null>;
-  abandonActiveSessions(): Promise<number>;
+  abandonActiveSessions(options?: { excludeModes?: readonly string[] }): Promise<number>;
   recordAttempt(
     data: Omit<typeof attempts.$inferInsert, "studentId">,
   ): Promise<typeof attempts.$inferSelect>;
@@ -237,13 +237,19 @@ export function createStudentRepo(studentId: string, db: DbClient): StudentRepo 
       return updated ?? null;
     },
 
-    async abandonActiveSessions() {
+    async abandonActiveSessions(options = { excludeModes: ["lesson"] }) {
+      const excludeModes = options.excludeModes ?? ["lesson"];
+      const conditions = [
+        eq(learningSessions.studentId, studentId),
+        eq(learningSessions.status, "active"),
+      ];
+      if (excludeModes.length > 0) {
+        conditions.push(notInArray(learningSessions.mode, [...excludeModes]));
+      }
       const updated = await db
         .update(learningSessions)
         .set({ status: "abandoned", endedAt: new Date() })
-        .where(
-          and(eq(learningSessions.studentId, studentId), eq(learningSessions.status, "active")),
-        )
+        .where(and(...conditions))
         .returning();
       return updated.length;
     },

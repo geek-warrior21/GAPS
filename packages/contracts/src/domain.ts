@@ -69,6 +69,8 @@ export const AttemptModeSchema = z.enum([
   "boss",
   "quick_check",
   "solve_followup",
+  "diagnostic",
+  "lesson",
 ]);
 
 export const AttemptOutcomeSchema = z.enum([

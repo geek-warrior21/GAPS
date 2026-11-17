@@ -1,6 +1,74 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { AuthError } from "./auth/service";
+import { log } from "./log";
+
+interface HttpServiceError extends Error {
+  readonly statusCode: number;
+  readonly code: string;
+}
+
+const KNOWN_SERVICE_ERROR_NAMES = new Set(["LessonServiceError", "EngineError", "AuthError"]);
+
+function isHttpServiceError(err: unknown): err is HttpServiceError {
+  return (
+    err instanceof Error &&
+    KNOWN_SERVICE_ERROR_NAMES.has(err.name) &&
+    "statusCode" in err &&
+    "code" in err &&
+    typeof (err as { statusCode: unknown }).statusCode === "number" &&
+    typeof (err as { code: unknown }).code === "string"
+  );
+}
+
+const SQL_OR_SECRET_RE =
+  /failed query:|params:|postgres(?:ql)?:\/\/|bearer\s+\S+|sk-[a-z0-9_-]+|select\s+.+\s+from\s+|insert\s+into\s+|update\s+.+\s+set\s+|delete\s+from\s+/i;
+
+function extractSafeCode(err: unknown): string | undefined {
+  if (!err || typeof err !== "object") return undefined;
+  const direct = (err as { code?: unknown }).code;
+  if (typeof direct === "string" && /^[A-Z0-9_]{2,40}$/i.test(direct)) {
+    return direct;
+  }
+  const cause = (err as { cause?: unknown }).cause;
+  if (cause && typeof cause === "object") {
+    const causeCode = (cause as { code?: unknown }).code;
+    if (typeof causeCode === "string" && /^[A-Z0-9_]{2,40}$/i.test(causeCode)) {
+      return causeCode;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Extracts safe diagnostic metadata for structured error logs without exposing
+ * SQL queries, bound parameters, database URLs, secrets, or raw student text.
+ */
+export function sanitizeErrorForLog(err: unknown): Record<string, unknown> {
+  if (!(err instanceof Error)) {
+    return { errorName: typeof err, summary: "Non-Error thrown" };
+  }
+
+  const errObj = err as unknown as Record<string, unknown>;
+  const hasSqlFields = "query" in errObj || "params" in errObj;
+  const causeObj =
+    err.cause && typeof err.cause === "object" ? (err.cause as Record<string, unknown>) : null;
+  const causeHasSqlFields = Boolean(causeObj && ("query" in causeObj || "params" in causeObj));
+
+  const safeCode = extractSafeCode(err);
+  let summary: string;
+  if (hasSqlFields || causeHasSqlFields || SQL_OR_SECRET_RE.test(err.message)) {
+    summary = "Database or sensitive error (details redacted)";
+  } else {
+    summary = err.message.slice(0, 160);
+  }
+
+  return {
+    errorName: err.name,
+    ...(safeCode ? { errorCode: safeCode } : {}),
+    summary,
+  };
+}
 
 export function errorResponse(err: unknown): NextResponse {
   if (err instanceof AuthError) {
@@ -10,15 +78,18 @@ export function errorResponse(err: unknown): NextResponse {
     );
   }
 
-  // Service errors that carry their own HTTP status and code (lesson service).
-  if (
-    err instanceof Error &&
-    err.name === "LessonServiceError" &&
-    "statusCode" in err &&
-    "code" in err &&
-    typeof err.statusCode === "number" &&
-    typeof err.code === "string"
-  ) {
+  if (isHttpServiceError(err)) {
+    if (err.statusCode >= 500) {
+      log.error("api.service_error", {
+        ...sanitizeErrorForLog(err),
+        statusCode: err.statusCode,
+        serviceCode: err.code,
+      });
+      return NextResponse.json(
+        { error: { code: "INTERNAL_ERROR", message: "Internal server error" } },
+        { status: err.statusCode },
+      );
+    }
     return NextResponse.json(
       { error: { code: err.code, message: err.message } },
       { status: err.statusCode },
@@ -33,6 +104,9 @@ export function errorResponse(err: unknown): NextResponse {
     );
   }
 
-  const message = err instanceof Error ? err.message : "Internal Server Error";
-  return NextResponse.json({ error: { code: "INTERNAL_ERROR", message } }, { status: 500 });
+  log.error("api.unhandled_error", sanitizeErrorForLog(err));
+  return NextResponse.json(
+    { error: { code: "INTERNAL_ERROR", message: "Internal server error" } },
+    { status: 500 },
+  );
 }

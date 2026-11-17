@@ -2,35 +2,24 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-11-16, Asia/Kolkata.
-- **Status: RELEASED.** Clau stopped editing when this archive was packaged and
-  stays idle until Gyan explicitly returns ownership.
-- **Outgoing agent: Clau** (Gyan's friend's device, alias `friend-mac`).
-- **Incoming agent: Gem.**
-- Transfer method: ZIP handoff (see AGENT_WORKFLOW.md). Git is not required.
-- **This archive: `GAPS-clau-003-handoff.zip`**, a complete source snapshot. It
-  replaces `GAPS-clau-002-handoff.zip`. The application source is identical; only
-  documentation changed (this handoff, the demo guide, the manifest). It was
-  produced after release, at the device owner's request, to add the runtime
-  problems found in a read-only review. No source file was edited.
-- **Incoming snapshot (what Clau last had acknowledged): `GAPS-clau-001.zip`**,
-  SHA-256 `ffeb6e5dba4149a20255ca48ecb728c53aabf8bf0d80358cdd0b175e6f172576`.
-  Everything after it is in this archive and has not been acknowledged by Gyan.
-- Lineage: Gem `e62b296` → Clau commit `05c1ecca4dc0bbded5c2b88f380611aeff58dc7f`
-  → `GAPS-clau-001.zip` → `GAPS-clau-002.zip` → `GAPS-clau-002-handoff.zip` → this
-  archive. The application source in all three of the last is the same.
-- File manifest with per-file SHA-256: `docs/handoff/GAPS-clau-003-handoff-MANIFEST.txt`.
-  The archive's own SHA-256 is in a `.sha256` file beside it and in the delivery
-  message; it cannot be stored inside the archive.
-- **2026-11-17 update:** Gyan authorized committing this snapshot and pushing it
-  to `origin` on the branch `codex/clau-teaching-engine` (not `main`). The
-  snapshot's application source is committed on top of `05c1ecc` and pushed there.
-  Nothing is merged into `main` or deployed, and neither is authorized. Clau
-  remains released; this was a one-off publish, not a return of ownership.
-- `pnpm verify` before that commit: run 1 had 4 dev-server browser failures and
-  run 2 had 1 (pages aborted or stuck while `next dev` compiled on first use).
-  Run 3 passed fully (397 unit tests, 54/54 Playwright). The dev-server browser
-  tests are flaky on a cold start; treat that as a known infrastructure issue.
+- Updated: 2026-11-18, Asia/Kolkata.
+- **Status: ACTIVE (Gem).** Gem has taken ownership on branch `codex/gem-open-topic`
+  from transferred baseline `96588f7336310cc0663cb057048f72ce408d1a2e` (Clau's
+  released `codex/clau-teaching-engine` commit).
+- **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
+- **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
+- **Baseline verification (2026-11-18, isolated local DB `gaps_gem_open_topic`, `LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false`):**
+  - `pnpm install --frozen-lockfile`: passed (Node `22.23.5`, pnpm `12.18.0`).
+  - `pnpm verify`: **passed** (0 inherited failures) — typecheck, lint, format:check,
+    content:check, db:migrate, db:seed, **397 unit/integration tests in 46 files**,
+    Next.js build, and **54/54 Playwright browser tests**.
+- **Current task:** Resolve R12–R15, R17 (access, consent, error handling), R1–R4
+  (learning-evidence integrity), R5–R9 (session continuity), R10–R11 + live-model
+  open-topic demonstration (if credentials available), verify end-to-end, and prepare
+  `codex/gem-open-topic` for Gyan's merge decision (no push, merge, or deploy).
+- Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
+  `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`
+  (`codex/clau-teaching-engine`).
 
 ## Product direction (preserve this)
 
@@ -134,79 +123,111 @@ predate Clau's work; R7–R9, R12 and R33 are in or exposed by Clau's lesson cod
 
 ### Critical: learner progress is computed wrongly
 
-- [ ] **R1 (reproduced).** Correct practice answers are stored with a misconception
-      id, so two correct answers set "needs support". Parts of a whole, number line,
-      `<`/`>` comparison answers, decimals starting `0.`.
-      `packages/domain/src/misconception-tracker.ts:46`, `engine.ts:842`.
-- [ ] **R2 (reproduced).** Practice can never reach "demonstrated" and demotes an
-      objective that is: one correct practice answer reset a lesson-demonstrated
-      objective to "developing". `engine.ts:899` gives every past attempt the current
-      item's template id. Each demote-then-redemonstrate cycle can re-award the +20
-      mastery Sparks.
-- [ ] **R3 (traced).** Finishing a diagnostic overwrites all 14 maths belief rows
-      outside the belief reducer; untested objectives become "not assessed".
-      `engine.ts:1111-1125`. Breaks non-negotiable 1.
-- [ ] **R4 (traced).** Boss and diagnostic answers count as mastery evidence in later
-      replays: the reducer never reads the attempt mode. `packages/domain/src/belief.ts`,
-      `apps/web/server/lesson/service.ts` (recordLessonAssessment). Breaks non-negotiable 3.
+- [x] **R1 (reproduced, fixed by Gem).** Correct practice answers no longer receive
+      heuristic misconception IDs: `detectMisconception` short-circuits when
+      `valuesEqual(candidateValue, correctValue)`, `engine.ts` only runs misconception
+      detection on `outcome === "incorrect"`, and `beliefReducer` ignores any
+      `misconceptionId` on non-incorrect attempts.
+      Tests: `packages/domain/src/evidence-integrity.test.ts`, `apps/web/server/evidence-integrity.test.ts`.
+- [x] **R2 (reproduced, fixed by Gem).** `engine.ts` now joins `attempts` with
+      `item_instances` before replaying `replayTransitions` so every historical attempt
+      retains its actual `templateId` and `itemInstanceId`. Practice reaches
+      `"demonstrated"` across 2 templates, and practice after adaptive-lesson mastery
+      preserves `"demonstrated"` without demotion or re-awarding +20 Sparks.
+      Tests: `apps/web/server/evidence-integrity.test.ts` (verified with `verifyStudentReplay`).
+- [x] **R3 (confirmed by inspection & reproduced, fixed by Gem).** Diagnostic completion
+      in `engine.ts` no longer writes directly to `concept_beliefs` outside
+      `beliefReducer`; it updates only `student_state.focusConceptId`/`startConceptId`
+      and session counters, preserving all existing verified beliefs.
+      Tests: `apps/web/server/evidence-integrity.test.ts` (verified with `verifyStudentReplay`).
+- [x] **R4 (confirmed by inspection & reproduced, fixed by Gem).** `beliefReducer` now
+      enforces an explicit `ELIGIBLE_BELIEF_MODES` allowlist (`learn`, `review`, `quest`,
+      `quick_check`, `solve_followup`, `lesson`), ignoring `boss`, `diagnostic`, and any
+      unrecognised mode across all replay paths (`engine.ts`, `lesson/service.ts`,
+      `packages/db/src/replay.ts`), and `independentN`/`independentCorrectN` derive from
+      `newState.history`.
+      Tests: `packages/domain/src/evidence-integrity.test.ts`, `apps/web/server/evidence-integrity.test.ts`.
 
 ### Critical: sessions are lost or duplicated
 
-- [ ] **R5 (reproduced).** Starting any practice, quest, boss or quick check abandons
-      an in-progress lesson. `abandonActiveSessions` has no mode filter:
-      `packages/db/src/repos/student.ts:240`.
-- [ ] **R6 (traced).** Home's "Resume Session" never resumes: it starts a new session
-      and abandons the old one; for a lesson it creates a practice session with mode
-      "lesson". `apps/web/app/home/page.tsx:171`, `apps/web/app/session/page.tsx:28`.
-- [ ] **R7 (reproduced in a browser).** In development mode the lesson page sends two
-      start requests and two sessions are created. After finishing, Learn shows
-      "Continue Lesson" and reopens the leftover at step 1. Start is check-then-insert:
-      `apps/web/app/lesson/[lessonId]/page.tsx:18`, `lesson/service.ts`,
-      `teaching/adaptive-session.ts`. Development is the only mode that serves lessons today.
-- [ ] **R8 (reproduced).** Lesson lookup windows are too small. Fixed lessons look at
-      5 sessions (`lesson/service.ts`, `.limit(5)` in start and submit): the lesson is
-      lost after 5 newer active lesson sessions and submit returns 404. Engine-driven
-      lessons look at 20 (`teaching/adaptive-session.ts` findSession).
-- [ ] **R9 (traced).** An abandoned open-topic lesson renders its last step as live;
-      submitting gives a permanent 409 or loops on the same question.
-      `apps/web/components/lesson/LessonPlayer.tsx` (activeActivity fallback),
-      `apps/web/server/open-topic/session.ts`.
+- [x] **R5 (reproduced, fixed by Gem).** `StudentRepo.abandonActiveSessions` in
+      `packages/db/src/repos/student.ts` now excludes `mode = "lesson"` by default
+      (`excludeModes: ["lesson"]`), so starting practice, quests, bosses, diagnostics,
+      or quick checks never discards in-progress lessons.
+      Tests: `apps/web/server/session-continuity.test.ts`.
+- [x] **R6 (confirmed by inspection, fixed by Gem).** `getHomeDashboard` now returns
+      `activeSession.lessonId` for lesson sessions; Home routes active lessons to
+      `/lesson/<lessonId>` and active practice sessions to `/session?sessionId=<id>&mode=<mode>`;
+      `apps/web/app/session/page.tsx` fetches `GET /api/v1/sessions/<sessionId>` when
+      `sessionId` is present instead of calling `POST /api/v1/sessions/start`.
+      Tests: `apps/web/server/session-continuity.test.ts`.
+- [x] **R7 (reproduced, fixed by Gem).** `startOrResumeFixedLesson` and
+      `startOrResumeAdaptiveLesson` serialize check-or-create per `(studentId, lessonId)`
+      using PostgreSQL `pg_advisory_xact_lock(hashtext(studentId), hashtext(lessonId))`,
+      and `apps/web/app/lesson/[lessonId]/page.tsx` cancels stale effect state updates.
+      Concurrent and repeated starts return the exact same single active session.
+      Tests: `apps/web/server/session-continuity.test.ts`.
+- [x] **R8 (reproduced, fixed by Gem).** Fixed-lesson (`lesson/service.ts`) and
+      adaptive-lesson (`teaching/adaptive-session.ts`) lookups now query directly by
+      exact `counters->>'lessonId' = lessonId` instead of scanning `.limit(5)` or `.limit(20)`.
+      Tests: `apps/web/server/session-continuity.test.ts` (tested beyond 25 newer sessions).
+- [x] **R9 (confirmed by inspection, fixed by Gem).** `respondToOpenLesson` returns
+      `409 SESSION_ABANDONED` (or `409 SESSION_COMPLETED`) for ended sessions instead of
+      replaying or looping; `LessonPlayer.tsx` never falls back to the last activity when
+      abandoned/completed, renders a recoverable `lesson-ended` screen with navigation back
+      to `exitHref`, and transitions cleanly on 409 ended-session codes.
+      Tests: `apps/web/server/session-continuity.test.ts`.
 
 ### Will break the live demo: fix before running it
 
-- [ ] **R10 (traced).** `LLM_MODEL_TUTOR=` is empty in `.env.example`, and
-      `packages/ai/src/factory.ts:21` uses `??`, so the provider is sent an empty
-      model name and every call fails, while logs and the demo report say
-      `gpt-4o-mini`. Workaround: set `LLM_MODEL_TUTOR` to a real model name.
-- [ ] **R11 (traced).** Any HTTP 400 from the provider is reported as "refused" and
-      nothing is logged. A model that rejects `max_tokens` or `temperature` fails
-      silently. `packages/ai/src/providers/openai.ts:39-51`.
-- [ ] **R12 (reproduced with the mock provider).** With an AI provider configured and
-      `AI_ZDR_CONFIRMED=true`, every fixed-lesson start calls the lesson planner with
-      no consent check; the generated plan replaces the authored lesson and its
-      questions count as mastery evidence. Opening the conductors lesson returned the
-      circuits lesson. `apps/web/server/lesson/planner.ts:99-215, 362`. Keep
-      `AI_ZDR_CONFIRMED=false` until fixed.
+- [x] **R10 (confirmed by inspection, fixed by Gem).** `resolveOpenAiModel` and
+      `resolveOpenAiBaseUrl` in `packages/ai/src/env.ts` (wired into `factory.ts`,
+      `OpenAiProvider`, and `gateway.ts`) treat empty/whitespace `LLM_MODEL_TUTOR` and
+      `OPENAI_BASE_URL` as unset and default cleanly to `gpt-4o-mini` and
+      `https://api.openai.com/v1`.
+      Tests: `packages/ai/src/providers.test.ts`.
+- [x] **R11 (confirmed by inspection, fixed by Gem).** `OpenAiProvider.generate` now
+      classifies HTTP 400/422 configuration/parameter errors (e.g., unsupported `max_tokens`
+      or invalid model) as `reason: "error"` with safe metadata (`httpStatus`,
+      `providerErrorCode`, `providerErrorType`, `providerErrorParam`), reserves `"refused"`
+      for explicit content-policy / safety / `content_filter` refusals, and logs redacted
+      diagnostics without secrets or prompts.
+      Tests: `packages/ai/src/providers.test.ts`.
+- [x] **R12 (reproduced, fixed by Gem).** `activePlanner` defaults to
+      `AuthoredLessonPlanner`; `startOrResumeFixedLesson` loads fixed authored lessons
+      strictly from `getLessonById` (never `LlmLessonPlanner`); and `LlmLessonPlanner`
+      refuses LLM/fixture generation when `context.studentId` is supplied. Opening
+      conductors with `LLM_PROVIDER=mock` and `AI_ZDR_CONFIRMED=true` returns conductors,
+      never circuits or unconsented generated content.
+      Tests: `apps/web/server/access-consent-errors.test.ts`.
 
 ### High: errors and data exposure
 
-- [ ] **R13 (traced).** Every `EngineError` returns HTTP 500: `errorResponse` in
-      `apps/web/server/api.ts` does not recognise it. Affects sessions start, attempt,
-      help, advance, tutor, quest start, quick check, boss start, home.
-- [ ] **R14 (reproduced).** 500 responses return the raw error message, including SQL
-      and bound parameters, and nothing is logged. `apps/web/server/api.ts:36`. Seen
-      on two simultaneous submissions of a fixed-lesson check.
-- [ ] **R15 (traced).** Teachers and staff admins can read any student's GapMap and
-      raw answers; no class or organisation check.
-      `apps/web/app/api/v1/gapmap/route.ts:12`, `gapmap/[conceptId]/evidence/route.ts:14`.
-      Staff admins are also not scoped to their organisation on cohort and student routes.
+- [x] **R13 (confirmed by inspection, fixed by Gem).** `EngineError` sets
+      `this.name = "EngineError"` and `errorResponse` in `apps/web/server/api.ts` maps
+      known 4xx `EngineError` instances to their actual HTTP status and error code
+      (e.g., 409 `BOSS_LOCKED`, 404 `SESSION_NOT_FOUND`, 400 `SESSION_INACTIVE`).
+      Tests: `apps/web/server/access-consent-errors.test.ts`.
+- [x] **R14 (confirmed by inspection, fixed by Gem).** `errorResponse` returns a fixed
+      safe message (`"Internal server error"`) on 500s and logs redacted diagnostics via
+      `sanitizeErrorForLog` without SQL queries, bound parameters, database URLs, secrets,
+      or raw student text.
+      Tests: `apps/web/server/access-consent-errors.test.ts`.
+- [x] **R15 (confirmed by inspection, fixed by Gem).** Added `assertCanAccessStudent`
+      and `assertCanAccessCohort` in `apps/web/server/auth/guard.ts` enforcing class
+      assignment for teachers, organisation scoping for staff admins, and self-only
+      access for students across GapMap, GapMap evidence, cohort roster/students, and
+      student consent/reset-pin routes. Also seeded `orgId` on demo `staff_admin`.
+      Tests: `apps/web/server/access-consent-errors.test.ts`.
 - [ ] **R16 (traced).** Two practice items expose the answer before resolution: the
       number-line marker (`packages/content/src/templates/numline.ts:75,143`) and the
       second bar of the missing-numerator item (`templates/equiv.ts:95`). Breaks
       non-negotiable 8.
-- [ ] **R17 (traced).** Quick check, quest start, boss start and Solve With Me skip
-      `requireCoreConsent`. Solve With Me ignores `cohorts.solve_enabled`, the
-      `solve_enabled_global` flag and `FEATURE_SOLVE_WITH_ME`.
+- [x] **R17 (confirmed by inspection, fixed by Gem).** Added `requireCoreConsent` to
+      quick-check, quest start, boss start, Solve With Me, and lesson GET/start/respond
+      routes; `initSolveWithMe` now enforces `FEATURE_SOLVE_WITH_ME`,
+      `feature_flags.solve_enabled_global`, and `cohorts.solve_enabled`.
+      Tests: `apps/web/server/access-consent-errors.test.ts`.
 
 ### High: practice player
 
@@ -288,57 +309,46 @@ engine-driven lessons ended cleanly for three awkward learner patterns.
 
 ## Checks actually run, and results
 
-Run by Clau on this exact tree (local PostgreSQL 16.16, `LLM_PROVIDER=disabled`),
-immediately before packaging:
+Run by Gem on `codex/gem-open-topic` (isolated local PostgreSQL 16 database `gaps_gem_open_topic`, `LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false`):
 
-- `pnpm verify`: **passed.** Typecheck, lint, format check; `content:check` (42
-  templates; lessons 0 reviewed, 4 awaiting review); `db:migrate`; `db:seed`;
-  397 unit/integration tests in 46 files; build; 54 browser tests (46 on the
-  production build across Desktop and Mobile Chrome with AI off; 8 on a
-  development server with the mock provider).
-
-Run earlier on the same source, not repeated at packaging:
-
-- `pnpm demo:open-topic`: exit 2, blocked. `--dry-run-mock`: 12 of 12 wiring checks.
-- Manual check of the production build without the browser-test flag (done for
-  `GAPS-clau-001.zip`): every lesson start 404, developer page and APIs 404 for
-  admin, student and anonymous callers.
-
-After packaging `GAPS-clau-002-handoff.zip`: the read-only review above. For this
-archive only `pnpm format:check` was re-run (documentation-only change); the
-manifest check confirmed every source file is unchanged since the `pnpm verify` run.
-
-Never run: any live model; any deployed environment; `pnpm db:up` (no Docker).
+- **Baseline (on `96588f7336310cc0663cb057048f72ce408d1a2e`):**
+  - `pnpm install --frozen-lockfile`: passed.
+  - `pnpm verify`: **passed** (0 inherited failures) — 46 test files / 397 unit tests, 54/54 Playwright tests.
+- **Final verification (after fixing R1–R15 and R17):**
+  - `pnpm verify`: **passed** — typecheck, lint, format:check, content:check (42 templates),
+    db:migrate, db:seed, **50 test files / 424 unit & integration tests**, Next.js build, and
+    **54/54 Playwright browser tests** (46 production AI-off + 8 dev-server mock/dev-tools).
+  - `pnpm test:coverage`: **50 test files, 424 tests passed**; `packages/domain` **93.85% lines** (`belief.ts` 98.34%, `misconception-tracker.ts` 97.56%).
+  - `pnpm demo:open-topic`: exit 2 — **BLOCKED** (no local `OPENAI_API_KEY`; `LLM_PROVIDER=disabled`).
+  - `pnpm demo:open-topic --dry-run-mock`: **12 of 12 wiring checks passed** (mock provider only, NOT a live demonstration).
 
 Results by kind:
 
-| Kind                                                  | Result                                     |
-| ----------------------------------------------------- | ------------------------------------------ |
-| Live-model tests                                      | Not run (blocked: no credentials)          |
-| Authored lessons, authored fallback, gates (no model) | 81 of 81                                   |
-| Open-topic failure and refusal paths (no model)       | 9 of 9                                     |
-| Open-topic wiring with mock and scripted providers    | 42 of 42 unit; 8 of 8 browser (dev server) |
-| Browser, production build, AI off                     | 46 of 46                                   |
+| Kind                                                     | Result                                                    |
+| -------------------------------------------------------- | --------------------------------------------------------- |
+| Live-model tests (`pnpm demo:open-topic`)                | Not run — BLOCKED (no local provider credentials in env)  |
+| Access, consent, error handling regressions (R12–15,R17) | 10 of 10 (`access-consent-errors.test.ts`)                |
+| Evidence integrity regressions (R1–R4)                   | 5 of 5 domain + 4 of 4 integration (`evidence-integrity`) |
+| Session continuity regressions (R5–R9)                   | 5 of 5 (`session-continuity.test.ts`)                     |
+| Provider config & error classification (R10–R11)         | 11 of 11 (`packages/ai/src/providers.test.ts`)            |
+| Open-topic wiring with mock provider (`--dry-run-mock`)  | 12 of 12 wiring checks (not a live demonstration)         |
 
-## Exact next steps for Gem
+## Exact next steps
 
-1. **First task: establish the baseline.** Unpack into a NEW directory, verify
-   the files against the manifest, run the setup below, then `pnpm verify`.
-   Compare with the results above before editing anything. Record differences.
-2. Read "Known runtime problems". Fix R10 and R11 first, and keep
-   `AI_ZDR_CONFIRMED=false` (R12): otherwise the live demo fails or misleads.
-3. Ask Gyan for provider credentials and the provider and model to use. Put them
-   in `.env` (names below), **including a non-empty `LLM_MODEL_TUTOR`**. Do not
-   commit them.
-4. Run `pnpm demo:open-topic` and follow `docs/demos/OPEN_TOPIC_DEMO.md` part B.
-   Read `docs/demos/open-topic-live-demo.md` critically: check the science and
-   maths, not just the PASS lines.
-5. Tune prompts and validation against what the real model returns. Keep every
-   rejection rule that protects a non-negotiable; loosen only false positives.
-6. Agree with Gyan the order for the rest of the runtime problems. Suggested:
-   R1–R4 (wrong progress), then R5–R9 (lost sessions), then R13–R17.
-7. Report live results separately from mock results, and say plainly if the
-   demonstration is still incomplete.
+1. **Live-model demonstration (remaining blocker for open-topic sign-off):**
+   Configure local credentials in `.env` (do not commit):
+   `LLM_PROVIDER=openai`, `OPENAI_API_KEY=<local key>`, optionally
+   `OPENAI_BASE_URL=<provider endpoint>` and `LLM_MODEL_TUTOR=<model>` (now
+   safely defaults to `gpt-4o-mini` if empty). Keep `AI_ZDR_CONFIRMED=false` and
+   `OPEN_TOPIC_STUDENT_ENTRY=false`.
+2. Run `pnpm demo:open-topic` to verify photosynthesis, states of matter, and
+   negative numbers with a live model, inspect `docs/demos/open-topic-live-demo.md`
+   critically, and exercise Part B in `/dev/open-topic` (`DEV_TOOLS_ENABLED=true`).
+3. Remaining known runtime findings outside this batch: **R16** (high — visual
+   answer leak on 2 practice templates), **R18–R22** (high — practice player),
+   and medium/lower backlog **R23–R41**.
+4. Gyan reviews `codex/gem-open-topic` diff and live-model results before any
+   merge into `main`, push, or deployment.
 
 ## Setup commands
 

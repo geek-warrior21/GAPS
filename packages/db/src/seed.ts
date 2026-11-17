@@ -154,6 +154,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .values({
       id: adminId,
       role: "staff_admin",
+      orgId,
       displayName: "Staff Admin",
       email: "admin@demo.gaps",
       passwordHash: hashPassword("AdminDemo2026!"),
@@ -165,6 +166,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .onConflictDoUpdate({
       target: users.id,
       set: {
+        orgId,
         displayName: "Staff Admin",
         email: "admin@demo.gaps",
         status: "active",

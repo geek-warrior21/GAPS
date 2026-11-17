@@ -1,3 +1,4 @@
+import { resolveOpenAiBaseUrl, resolveOpenAiModel } from "../env";
 import type { GenerateRequest, GenerateResult, LLMProvider, ModerationResult } from "../types";
 
 export interface OpenAiProviderOptions {
@@ -6,16 +7,52 @@ export interface OpenAiProviderOptions {
   readonly model?: string;
 }
 
+interface ProviderErrorPayload {
+  error?: {
+    code?: unknown;
+    type?: unknown;
+    param?: unknown;
+    message?: unknown;
+  };
+}
+
+const POLICY_REFUSAL_RE =
+  /content[_ -]?policy|content[_ -]?filter|policy[_ -]?violation|safety[_ -]?system|safety[_ -]?filter/i;
+
+function safeToken(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  return /^[a-z0-9_.-]{1,64}$/i.test(trimmed) ? trimmed : undefined;
+}
+
+function isPolicyRefusalError(status: number, payload: ProviderErrorPayload | null): boolean {
+  if (status !== 400 && status !== 422) return false;
+  const err = payload?.error;
+  if (!err) return false;
+  const code = typeof err.code === "string" ? err.code : "";
+  const type = typeof err.type === "string" ? err.type : "";
+  const message = typeof err.message === "string" ? err.message : "";
+  return (
+    POLICY_REFUSAL_RE.test(code) || POLICY_REFUSAL_RE.test(type) || POLICY_REFUSAL_RE.test(message)
+  );
+}
+
+function logProviderFailure(meta: Record<string, unknown>): void {
+  process.stderr.write(
+    `${JSON.stringify({ ts: new Date().toISOString(), level: "warn", event: "ai.openai.request_failed", meta })}\n`,
+  );
+}
+
 export class OpenAiProvider implements LLMProvider {
   readonly name = "openai" as const;
   private readonly apiKey: string;
-  private readonly baseUrl: string;
-  private readonly model: string;
+  readonly baseUrl: string;
+  readonly model: string;
 
   constructor(options: OpenAiProviderOptions) {
-    this.apiKey = options.apiKey;
-    this.baseUrl = (options.baseUrl ?? "https://api.openai.com/v1").replace(/\/+$/, "");
-    this.model = options.model ?? "gpt-4o-mini";
+    this.apiKey = options.apiKey.trim();
+    this.baseUrl = resolveOpenAiBaseUrl(options.baseUrl);
+    this.model = resolveOpenAiModel(options.model);
   }
 
   async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
@@ -46,18 +83,56 @@ export class OpenAiProvider implements LLMProvider {
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        if (response.status === 400 || response.status === 422) {
-          return { ok: false, reason: "refused" };
+        let errorPayload: ProviderErrorPayload | null = null;
+        try {
+          errorPayload = (await response.json()) as ProviderErrorPayload;
+        } catch {
+          errorPayload = null;
         }
-        return { ok: false, reason: "error" };
+
+        const providerErrorCode = safeToken(errorPayload?.error?.code);
+        const providerErrorType = safeToken(errorPayload?.error?.type);
+        const providerErrorParam = safeToken(errorPayload?.error?.param);
+        const reason = isPolicyRefusalError(response.status, errorPayload) ? "refused" : "error";
+
+        logProviderFailure({
+          purpose: req.purpose,
+          model: this.model,
+          httpStatus: response.status,
+          reason,
+          ...(providerErrorCode ? { providerErrorCode } : {}),
+          ...(providerErrorType ? { providerErrorType } : {}),
+          ...(providerErrorParam ? { providerErrorParam } : {}),
+        });
+
+        return {
+          ok: false,
+          reason,
+          httpStatus: response.status,
+          ...(providerErrorCode ? { providerErrorCode } : {}),
+          ...(providerErrorType ? { providerErrorType } : {}),
+          ...(providerErrorParam ? { providerErrorParam } : {}),
+        };
       }
 
       const body = (await response.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
+        choices?: Array<{
+          finish_reason?: string | null;
+          message?: { content?: string | null; refusal?: string | null };
+        }>;
         usage?: { prompt_tokens?: number; completion_tokens?: number };
       };
 
-      const rawContent = body.choices?.[0]?.message?.content;
+      const firstChoice = body.choices?.[0];
+      if (
+        firstChoice?.finish_reason === "content_filter" ||
+        (typeof firstChoice?.message?.refusal === "string" &&
+          firstChoice.message.refusal.trim().length > 0)
+      ) {
+        return { ok: false, reason: "refused" };
+      }
+
+      const rawContent = firstChoice?.message?.content;
       if (!rawContent) {
         return { ok: false, reason: "invalid_output" };
       }

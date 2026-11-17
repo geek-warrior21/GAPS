@@ -10,6 +10,7 @@ import {
   asc,
   desc,
   eq,
+  sql,
 } from "@gaps/db";
 import {
   type CurriculumTopicsResponse,
@@ -35,7 +36,6 @@ import {
   type MisconceptionId,
   replayTransitions,
 } from "@gaps/domain";
-import { getLessonPlanner } from "./planner";
 import { redactActivityForStudent } from "./redact";
 import { getAdaptiveLesson, getAdaptiveLessonForTopic } from "../teaching/adaptive-lessons";
 import { getAdaptiveLessonAvailability } from "../teaching/availability";
@@ -290,6 +290,8 @@ export async function recordLessonAssessment(params: RecordLessonAssessmentParam
   // 6. Persist updated concept belief
   const existingBelief = await studentRepo.getConceptBelief(conceptId);
 
+  const eligibleIndependent = newState.history.filter((a) => a.assistance === 0);
+
   await studentRepo.upsertConceptBelief({
     studentId,
     conceptId,
@@ -303,10 +305,8 @@ export async function recordLessonAssessment(params: RecordLessonAssessmentParam
       : null,
     lastEvidenceAt: new Date(),
     activeMisconceptionIds: [...newState.activeMisconceptionIds],
-    independentN: checkedAttempts.filter((a) => a.assistance === 0).length,
-    independentCorrectN: checkedAttempts.filter(
-      (a) => a.assistance === 0 && a.outcome === "correct",
-    ).length,
+    independentN: eligibleIndependent.length,
+    independentCorrectN: eligibleIndependent.filter((a) => a.outcome === "correct").length,
   });
 
   // 7. Check Sparks rewards: +20 for newly demonstrated mastery
@@ -428,148 +428,132 @@ async function startOrResumeFixedLesson(
   lessonId: string,
   db: DbClient,
 ): Promise<LessonSessionResponse> {
-  const studentRepo = createStudentRepo(studentId, db);
-
-  // 1. Resolve lesson plan via planner
-  const planner = getLessonPlanner();
-  let lesson: LessonPlan | null = null;
-
-  try {
-    const staticLesson = getLessonById(lessonId);
-    if (staticLesson) {
-      lesson = await planner.planLesson({
-        subject: staticLesson.subject,
-        level: staticLesson.level,
-        topicId: staticLesson.topicId,
-        lessonId: staticLesson.lessonId,
-      });
-    }
-  } catch (err) {
-    log.warn("lesson.session.planner_error", {
-      lessonId,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
-
-  if (!lesson) {
-    lesson = getLessonById(lessonId) ?? null;
-  }
+  // 1. Fixed authored lessons always come directly from the authored curriculum
+  // registry (never an LLM planner), so fixed-lesson starts never bypass AI
+  // consent controls or substitute generated questions into mastery evidence.
+  const lesson: LessonPlan | null = getLessonById(lessonId) ?? null;
 
   if (!lesson) {
     throw new LessonServiceError(`Lesson ${lessonId} not found`, 404, "LESSON_NOT_FOUND");
   }
-  // Applies to planned, fallback and resumed lessons alike.
+  // Applies to authored and resumed lessons alike.
   assertFixedLessonServable(lessonId, lesson);
 
-  // 2. Check for an active session with this lessonId
-  const existingSessions = await db
-    .select()
-    .from(learningSessions)
-    .where(
-      and(
-        eq(learningSessions.studentId, studentId),
-        eq(learningSessions.mode, "lesson"),
-        eq(learningSessions.status, "active"),
-      ),
-    )
-    .orderBy(desc(learningSessions.startedAt))
-    .limit(5);
+  // 2. Serialize check-or-create per (studentId, lessonId) so concurrent/retried
+  // starts never create duplicate active sessions (R7), and query by exact
+  // lessonId identity rather than a recent-history window (R8).
+  return db.transaction(async (tx) => {
+    const txDb = tx as unknown as DbClient;
+    const txRepo = createStudentRepo(studentId, txDb);
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext(${studentId}), hashtext(${lesson.lessonId}))`,
+    );
 
-  const activeLessonSession = existingSessions.find((s) => {
-    const c = s.counters as Record<string, unknown> | null;
-    return c?.lessonId === lesson!.lessonId;
-  });
+    const [activeLessonSession] = await txDb
+      .select()
+      .from(learningSessions)
+      .where(
+        and(
+          eq(learningSessions.studentId, studentId),
+          eq(learningSessions.mode, "lesson"),
+          eq(learningSessions.status, "active"),
+          sql`${learningSessions.counters}->>'lessonId' = ${lesson.lessonId}`,
+        ),
+      )
+      .orderBy(desc(learningSessions.startedAt))
+      .limit(1);
 
-  if (activeLessonSession) {
-    const counters = (activeLessonSession.counters as Record<string, unknown>) ?? {};
-    const currentActivityIndex =
-      typeof counters.currentActivityIndex === "number" ? counters.currentActivityIndex : 0;
-    const completedActivities = Array.isArray(counters.completedActivities)
-      ? (counters.completedActivities as string[])
-      : [];
-    const activityResponses =
-      typeof counters.activityResponses === "object" && counters.activityResponses !== null
-        ? (counters.activityResponses as Record<string, unknown>)
-        : {};
-    const activeBranch = (counters.activeBranch as ActiveBranchState | null) ?? null;
-    const assistanceStatus =
-      typeof counters.assistanceStatus === "object" && counters.assistanceStatus !== null
-        ? (counters.assistanceStatus as Record<string, string>)
-        : {};
+    if (activeLessonSession) {
+      const counters = (activeLessonSession.counters as Record<string, unknown>) ?? {};
+      const currentActivityIndex =
+        typeof counters.currentActivityIndex === "number" ? counters.currentActivityIndex : 0;
+      const completedActivities = Array.isArray(counters.completedActivities)
+        ? (counters.completedActivities as string[])
+        : [];
+      const activityResponses =
+        typeof counters.activityResponses === "object" && counters.activityResponses !== null
+          ? (counters.activityResponses as Record<string, unknown>)
+          : {};
+      const activeBranch = (counters.activeBranch as ActiveBranchState | null) ?? null;
+      const assistanceStatus =
+        typeof counters.assistanceStatus === "object" && counters.assistanceStatus !== null
+          ? (counters.assistanceStatus as Record<string, string>)
+          : {};
 
-    const sessionPlan = activeLessonSession.plan as LessonPlan | null;
-    const finalLesson =
-      sessionPlan && sessionPlan.lessonId === lesson.lessonId ? sessionPlan : lesson;
+      const sessionPlan = activeLessonSession.plan as LessonPlan | null;
+      const finalLesson =
+        sessionPlan && sessionPlan.lessonId === lesson.lessonId ? sessionPlan : lesson;
 
-    const activeActivity =
-      (counters.activeActivity as LessonActivity | undefined) ??
-      resolveActiveActivity(finalLesson, currentActivityIndex, activeBranch);
+      const activeActivity =
+        (counters.activeActivity as LessonActivity | undefined) ??
+        resolveActiveActivity(finalLesson, currentActivityIndex, activeBranch);
+
+      return {
+        session: {
+          id: activeLessonSession.id,
+          studentId: activeLessonSession.studentId,
+          status: activeLessonSession.status as "active" | "completed" | "abandoned",
+          mode: activeLessonSession.mode,
+          stepSeq: activeLessonSession.stepSeq,
+        },
+        lesson: finalLesson,
+        currentActivityIndex,
+        activeActivity,
+        activeBranch,
+        assistanceStatus,
+        completedActivities,
+        activityResponses,
+        isCompleted: activeLessonSession.status === "completed",
+      };
+    }
+
+    // 3. Create a new lesson session
+    const sessionId = generateDomainId("session");
+    const initialCounters = {
+      lessonId: lesson.lessonId,
+      subject: lesson.subject,
+      topicId: lesson.topicId,
+      currentActivityIndex: 0,
+      activeBranch: null as ActiveBranchState | null,
+      assistanceStatus: {} as Record<string, string>,
+      branchDecisions: [] as Array<Record<string, unknown>>,
+      completedActivities: [] as string[],
+      activityResponses: {} as Record<string, unknown>,
+      startedAt: new Date().toISOString(),
+    };
+
+    const topic = getTopicById(lesson.topicId);
+    const focusConceptId = (topic?.conceptId as ConceptId) ?? null;
+
+    const createdSession = await txRepo.createSession({
+      id: sessionId,
+      mode: "lesson",
+      focusConceptId,
+      status: "active",
+      budgetS: 1200,
+      stepSeq: 0,
+      counters: initialCounters,
+      plan: lesson,
+    });
 
     return {
       session: {
-        id: activeLessonSession.id,
-        studentId: activeLessonSession.studentId,
-        status: activeLessonSession.status as "active" | "completed" | "abandoned",
-        mode: activeLessonSession.mode,
-        stepSeq: activeLessonSession.stepSeq,
+        id: createdSession.id,
+        studentId: createdSession.studentId,
+        status: createdSession.status as "active" | "completed" | "abandoned",
+        mode: createdSession.mode,
+        stepSeq: createdSession.stepSeq,
       },
-      lesson: finalLesson,
-      currentActivityIndex,
-      activeActivity,
-      activeBranch,
-      assistanceStatus,
-      completedActivities,
-      activityResponses,
-      isCompleted: activeLessonSession.status === "completed",
+      lesson,
+      currentActivityIndex: 0,
+      activeActivity: lesson.activities[0],
+      activeBranch: null,
+      assistanceStatus: {},
+      completedActivities: [],
+      activityResponses: {},
+      isCompleted: false,
     };
-  }
-
-  // 3. Create a new lesson session
-  const sessionId = generateDomainId("session");
-  const initialCounters = {
-    lessonId: lesson.lessonId,
-    subject: lesson.subject,
-    topicId: lesson.topicId,
-    currentActivityIndex: 0,
-    activeBranch: null as ActiveBranchState | null,
-    assistanceStatus: {} as Record<string, string>,
-    branchDecisions: [] as Array<Record<string, unknown>>,
-    completedActivities: [] as string[],
-    activityResponses: {} as Record<string, unknown>,
-    startedAt: new Date().toISOString(),
-  };
-
-  const topic = getTopicById(lesson.topicId);
-  const focusConceptId = (topic?.conceptId as ConceptId) ?? null;
-
-  const createdSession = await studentRepo.createSession({
-    id: sessionId,
-    mode: "lesson",
-    focusConceptId,
-    status: "active",
-    budgetS: 1200,
-    stepSeq: 0,
-    counters: initialCounters,
-    plan: lesson,
   });
-
-  return {
-    session: {
-      id: createdSession.id,
-      studentId: createdSession.studentId,
-      status: createdSession.status as "active" | "completed" | "abandoned",
-      mode: createdSession.mode,
-      stepSeq: createdSession.stepSeq,
-    },
-    lesson,
-    currentActivityIndex: 0,
-    activeActivity: lesson.activities[0],
-    activeBranch: null,
-    assistanceStatus: {},
-    completedActivities: [],
-    activityResponses: {},
-    isCompleted: false,
-  };
 }
 
 export async function getLessonSession(
@@ -614,24 +598,38 @@ async function submitFixedLessonResponse(
 ): Promise<LessonRespondResponse> {
   const studentRepo = createStudentRepo(studentId, db);
 
-  // 1. Locate active session (or completed session for idempotent retries)
-  const existingSessions = await db
+  // 1. Locate active session (or completed session for idempotent retries) by exact lessonId (R8)
+  const [activeRow] = await db
     .select()
     .from(learningSessions)
-    .where(and(eq(learningSessions.studentId, studentId), eq(learningSessions.mode, "lesson")))
+    .where(
+      and(
+        eq(learningSessions.studentId, studentId),
+        eq(learningSessions.mode, "lesson"),
+        eq(learningSessions.status, "active"),
+        sql`${learningSessions.counters}->>'lessonId' = ${lessonId}`,
+      ),
+    )
     .orderBy(desc(learningSessions.startedAt))
-    .limit(5);
+    .limit(1);
 
-  let session = existingSessions.find((s) => {
-    const c = s.counters as Record<string, unknown> | null;
-    return c?.lessonId === lessonId && s.status === "active";
-  });
+  let session = activeRow;
 
   if (!session) {
-    session = existingSessions.find((s) => {
-      const c = s.counters as Record<string, unknown> | null;
-      return c?.lessonId === lessonId && s.status === "completed";
-    });
+    const [completedRow] = await db
+      .select()
+      .from(learningSessions)
+      .where(
+        and(
+          eq(learningSessions.studentId, studentId),
+          eq(learningSessions.mode, "lesson"),
+          eq(learningSessions.status, "completed"),
+          sql`${learningSessions.counters}->>'lessonId' = ${lessonId}`,
+        ),
+      )
+      .orderBy(desc(learningSessions.startedAt))
+      .limit(1);
+    session = completedRow;
   }
 
   if (!session) {

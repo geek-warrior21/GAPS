@@ -10,8 +10,10 @@ import { Header } from "@/components/common/Header";
 function SessionContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const sessionIdParam = searchParams.get("sessionId");
   const conceptId = searchParams.get("conceptId") as ConceptId | null;
-  const modeParam = (searchParams.get("mode") || "learn") as "learn" | "review" | "diagnostic";
+  const modeParam = (searchParams.get("mode") || "learn") as
+    "learn" | "review" | "diagnostic" | "quick_check" | "quest" | "boss";
 
   const [session, setSession] = useState<LearningSessionDto | null>(null);
   const [initialStep, setInitialStep] = useState<StepDto | null>(null);
@@ -20,11 +22,57 @@ function SessionContent() {
   const [isConsentPending, setIsConsentPending] = useState(false);
 
   useEffect(() => {
-    async function startSession() {
+    let cancelled = false;
+
+    async function initSession() {
       setIsLoading(true);
       setError(null);
 
       try {
+        // When resuming an existing session by ID, fetch it directly instead of
+        // starting a new session and abandoning the in-progress one (R6).
+        if (sessionIdParam) {
+          const res = await fetch(`/api/v1/sessions/${sessionIdParam}`);
+          if (cancelled) return;
+
+          if (res.status === 401) {
+            router.push("/login");
+            return;
+          }
+
+          if (res.status === 403) {
+            const errData = await res.json().catch(() => ({}));
+            if (errData.error?.code === "CONSENT_REQUIRED") {
+              setIsConsentPending(true);
+              setIsLoading(false);
+              return;
+            }
+          }
+
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error?.message || "Could not resume learning session");
+          }
+
+          const data = (await res.json()) as {
+            session: LearningSessionDto & { lessonId?: string | null };
+            step: StepDto | null;
+          };
+
+          if (data.session.mode === "lesson" && data.session.lessonId) {
+            router.replace(`/lesson/${data.session.lessonId}`);
+            return;
+          }
+
+          if (data.session.status !== "active" || !data.step) {
+            throw new Error("This session has already ended. Return Home to start a new one.");
+          }
+
+          setSession(data.session);
+          setInitialStep(data.step);
+          return;
+        }
+
         const res = await fetch("/api/v1/sessions/start", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -34,6 +82,7 @@ function SessionContent() {
             budgetS: 900,
           }),
         });
+        if (cancelled) return;
 
         if (res.status === 401) {
           router.push("/login");
@@ -55,17 +104,25 @@ function SessionContent() {
         }
 
         const data: StartSessionResponse = await res.json();
+        if (cancelled) return;
         setSession(data.session);
         setInitialStep(data.initialStep);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Error starting session");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Error starting session");
+        }
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     }
 
-    startSession();
-  }, [router, conceptId, modeParam]);
+    initSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [router, sessionIdParam, conceptId, modeParam]);
 
   if (isLoading) {
     return (

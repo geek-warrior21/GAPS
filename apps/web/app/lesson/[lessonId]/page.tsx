@@ -17,6 +17,7 @@ export default function LessonPage() {
 
   useEffect(() => {
     if (!lessonId) return;
+    let cancelled = false;
 
     async function startLesson() {
       setIsLoading(true);
@@ -27,6 +28,7 @@ export default function LessonPage() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
         });
+        if (cancelled) return;
 
         if (res.status === 401) {
           router.push("/login");
@@ -39,15 +41,23 @@ export default function LessonPage() {
         }
 
         const data: LessonSessionResponse = await res.json();
+        if (cancelled) return;
         setSessionData(data);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Error initializing lesson");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Error initializing lesson");
+        }
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     }
 
     startLesson();
+    return () => {
+      cancelled = true;
+    };
   }, [lessonId, router]);
 
   if (isLoading) {

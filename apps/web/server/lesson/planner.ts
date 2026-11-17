@@ -118,6 +118,30 @@ export class LlmLessonPlanner implements LessonPlanner {
       priorMastery: "not_started",
     };
 
+    // Real students must never bypass AI consent controls or receive LLM-planned
+    // lessons in place of authored fixed lessons (Non-negotiable 6 & R12).
+    if (context.studentId) {
+      const fallbackPlan = await this.fallbackPlanner.planLesson(context);
+      const latencyMs = Math.round(performance.now() - t0);
+      const validation = validateLessonPlan(fallbackPlan, effectiveObjectiveId, learnerProfile);
+
+      return {
+        plan: fallbackPlan,
+        isFallback: true,
+        fallbackReason: "STUDENT_CONSENT_REQUIRED",
+        metadata: {
+          model: "authored-fallback-v1",
+          version: "1.0",
+          latencyMs,
+          validation: validation.outcome,
+          learnerProfileUsed: {
+            profileType: learnerProfile.profileType,
+            namedMisconception: learnerProfile.namedMisconception,
+          },
+        },
+      };
+    }
+
     // If AI runtime is disabled or provider is disabled, use fallback with audit
     if (!isAiRuntimeEnabled()) {
       const fallbackPlan = await this.getProfileAwareFallbackPlan(
@@ -356,7 +380,7 @@ export class LlmLessonPlanner implements LessonPlanner {
   }
 }
 
-let activePlanner: LessonPlanner = new LlmLessonPlanner();
+let activePlanner: LessonPlanner = new AuthoredLessonPlanner();
 
 export function setLessonPlanner(planner: LessonPlanner): void {
   activePlanner = planner;

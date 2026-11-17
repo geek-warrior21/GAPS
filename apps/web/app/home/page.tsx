@@ -168,11 +168,14 @@ export default function HomePage() {
 
             <button
               type="button"
-              onClick={() =>
-                router.push(
-                  `/session?sessionId=${homeData.activeSession!.id}&mode=${homeData.activeSession!.mode}`,
-                )
-              }
+              onClick={() => {
+                const active = homeData.activeSession!;
+                if (active.mode === "lesson" && active.lessonId) {
+                  router.push(`/lesson/${active.lessonId}`);
+                  return;
+                }
+                router.push(`/session?sessionId=${active.id}&mode=${active.mode}`);
+              }}
               className="px-4 py-2 bg-primary hover:bg-primary-ink text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
             >
               Resume Session →

@@ -19,6 +19,7 @@ import {
   getLlmProvider,
   isAiRuntimeEnabled,
   readAiEnv,
+  resolveOpenAiModel,
 } from "@gaps/ai";
 import { generateDomainId } from "../session/engine";
 import { log } from "../log";
@@ -142,7 +143,7 @@ export function createModelCaller(options: {
   const env = options.env ?? process.env;
   const provider = options.provider ?? getLlmProvider(env);
   const model =
-    env.LLM_MODEL_TUTOR?.trim() || (provider.name === "openai" ? "gpt-4o-mini" : provider.name);
+    provider.name === "openai" ? resolveOpenAiModel(env.LLM_MODEL_TUTOR) : provider.name;
 
   return {
     providerName: provider.name,
@@ -155,6 +156,18 @@ export function createModelCaller(options: {
       const started = Date.now();
       const result = await provider.generate(req);
       const outcome = result.ok ? "ok" : result.reason;
+      if (!result.ok) {
+        log.warn("ai.gateway.call_failed", {
+          purpose: req.purpose,
+          provider: provider.name,
+          model,
+          reason: result.reason,
+          ...(result.httpStatus !== undefined ? { httpStatus: result.httpStatus } : {}),
+          ...(result.providerErrorCode ? { providerErrorCode: result.providerErrorCode } : {}),
+          ...(result.providerErrorType ? { providerErrorType: result.providerErrorType } : {}),
+          ...(result.providerErrorParam ? { providerErrorParam: result.providerErrorParam } : {}),
+        });
+      }
       try {
         await options.db.insert(llmCalls).values({
           id: `llm_${generateDomainId("decision")}`,

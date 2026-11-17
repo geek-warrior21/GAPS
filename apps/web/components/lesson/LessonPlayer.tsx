@@ -167,12 +167,13 @@ export function LessonPlayer({
   const [pendingResult, setPendingResult] = useState<LessonRespondResponse | null>(null);
 
   const { lesson, currentActivityIndex, isCompleted } = sessionData;
+  const isAbandoned = sessionData.session.status === "abandoned";
   const adaptive = sessionData.adaptive;
   const contentStatus = sessionData.contentStatus;
   // A model-generated lesson: labelled as a preview, and practice only.
   const isGeneratedPreview = contentStatus?.generatedPreview === true;
   const isPracticeOnly = contentStatus?.practiceOnly === true;
-  const isAwaitingNextStep = adaptive?.awaitingNextStep === true && !isCompleted;
+  const isAwaitingNextStep = adaptive?.awaitingNextStep === true && !isCompleted && !isAbandoned;
 
   // Asks the server again for a next step that could not be prepared earlier.
   const handleRetryNextStep = async () => {
@@ -189,7 +190,13 @@ export function LessonPlayer({
       setIsSubmitting(false);
     }
   };
-  const currentActivity = sessionData.activeActivity ?? lesson.activities[currentActivityIndex];
+  // Never render the last step as live when a session is abandoned or completed (R9).
+  const currentActivity =
+    isCompleted || isAbandoned
+      ? undefined
+      : adaptive
+        ? sessionData.activeActivity
+        : (sessionData.activeActivity ?? lesson.activities[currentActivityIndex]);
   const isFinalActivity = adaptive
     ? adaptive.isClosingStep
     : currentActivityIndex + 1 >= lesson.activities.length && !sessionData.activeBranch;
@@ -247,6 +254,24 @@ export function LessonPlayer({
 
         if (!res.ok) {
           const errorJson = await res.json().catch(() => ({}));
+          const errCode = errorJson.error?.code;
+          if (res.status === 409 && errCode === "SESSION_ABANDONED") {
+            setSessionData((prev) => ({
+              ...prev,
+              session: { ...prev.session, status: "abandoned" },
+              activeActivity: undefined,
+            }));
+            return;
+          }
+          if (res.status === 409 && errCode === "SESSION_COMPLETED") {
+            setSessionData((prev) => ({
+              ...prev,
+              session: { ...prev.session, status: "completed" },
+              isCompleted: true,
+              activeActivity: undefined,
+            }));
+            return;
+          }
           throw new Error(errorJson.error?.message || "Failed to submit activity response");
         }
 
@@ -352,7 +377,9 @@ export function LessonPlayer({
                 Remediation: {sessionData.activeBranch.stage.replace("_", " ")}
               </span>
             ) : (
-              <span>{isCompleted ? "COMPLETED" : currentActivity?.title}</span>
+              <span>
+                {isCompleted ? "COMPLETED" : isAbandoned ? "ENDED" : currentActivity?.title}
+              </span>
             )}
           </div>
 
@@ -408,8 +435,24 @@ export function LessonPlayer({
           </div>
         )}
 
-        {/* Completion Screen */}
-        {isCompleted && isPracticeOnly ? (
+        {/* Ended / Abandoned Session Recovery Screen (R9) */}
+        {isAbandoned ? (
+          <div
+            data-testid="lesson-ended"
+            className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-6 animate-fade-in"
+          >
+            <h2 className="text-2xl font-extrabold text-ink">{messages.openTopic.endedHeading}</h2>
+            <p className="text-sm text-muted font-medium max-w-lg mx-auto">
+              {messages.openTopic.endedBody}
+            </p>
+            <Link
+              href={exitHref}
+              className="inline-block px-8 py-3.5 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors"
+            >
+              {messages.openTopic.endedAction}
+            </Link>
+          </div>
+        ) : isCompleted && isPracticeOnly ? (
           <div
             data-testid="practice-complete"
             className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-6 animate-fade-in"

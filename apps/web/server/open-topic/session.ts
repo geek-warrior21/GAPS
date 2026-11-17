@@ -501,8 +501,20 @@ export async function respondToOpenLesson(
 ): Promise<LessonRespondResponse> {
   const { session, state } = await loadSession(studentId, lessonId, db);
 
+  if (session.status === "abandoned") {
+    throw new LessonServiceError(
+      "This lesson session has ended and can no longer be submitted.",
+      409,
+      "SESSION_ABANDONED",
+    );
+  }
+
   const alreadyAnswered = state.steps.find((s) => s.activity.id === activityId && s.resolvedAt);
   if (alreadyAnswered) return replay(session, state, alreadyAnswered);
+
+  if (session.status === "completed") {
+    throw new LessonServiceError("This lesson is already completed.", 409, "SESSION_COMPLETED");
+  }
 
   const step = currentOpenStep(state);
   if (!step || step.activity.id !== activityId || session.status !== "active") {

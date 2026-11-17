@@ -1,4 +1,4 @@
-import { readAiEnv } from "./env";
+import { readAiEnv, resolveOpenAiBaseUrl, resolveOpenAiModel } from "./env";
 import { DisabledProvider } from "./providers/disabled";
 import { MockProvider, type MockProviderOptions } from "./providers/mock";
 import { OpenAiProvider } from "./providers/openai";
@@ -16,9 +16,9 @@ export function getLlmProvider(
 
   if (cfg.provider === "openai" && cfg.apiKeyConfigured) {
     return new OpenAiProvider({
-      apiKey: env.OPENAI_API_KEY ?? "",
-      baseUrl: env.OPENAI_BASE_URL,
-      model: env.LLM_MODEL_TUTOR ?? "gpt-4o-mini",
+      apiKey: env.OPENAI_API_KEY?.trim() ?? "",
+      baseUrl: resolveOpenAiBaseUrl(env.OPENAI_BASE_URL),
+      model: resolveOpenAiModel(env.LLM_MODEL_TUTOR),
     });
   }
 

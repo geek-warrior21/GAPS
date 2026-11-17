@@ -1,5 +1,14 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { getDb, users, hashPin, learningSessions, seedDatabase, syncContent, eq } from "@gaps/db";
+import {
+  consentRecords,
+  getDb,
+  users,
+  hashPin,
+  learningSessions,
+  seedDatabase,
+  syncContent,
+  eq,
+} from "@gaps/db";
 import { ContentReviewSchema, type ContentReview } from "@gaps/contracts";
 import { LESSON_REGISTRY, CURRICULUM_TOPICS, TEMPLATES } from "@gaps/content";
 import { createStepFromItem } from "./session/engine";
@@ -250,6 +259,18 @@ describe("Lesson services under a production environment", () => {
         settings: {},
       })
       .onConflictDoNothing();
+    await db
+      .insert(consentRecords)
+      .values({
+        id: `con_gate_${label}_${Date.now()}_${n}`,
+        studentId: id,
+        scope: "core_learning",
+        method: "school_paper",
+        evidenceRef: "TEST-CONSENT",
+        recordedBy: "usr_01J00000000000000000000001",
+        grantedAt: new Date(),
+      })
+      .onConflictDoNothing();
     return id;
   };
 
@@ -371,6 +392,18 @@ describe("Learn entry points", () => {
         status: "active",
         avatar: { color: "teal", icon: "spark" },
         settings: {},
+      })
+      .onConflictDoNothing();
+    await db
+      .insert(consentRecords)
+      .values({
+        id: `con_gate_${label}_${Date.now()}_${n}`,
+        studentId: id,
+        scope: "core_learning",
+        method: "school_paper",
+        evidenceRef: "TEST-CONSENT",
+        recordedBy: "usr_01J00000000000000000000001",
+        grantedAt: new Date(),
       })
       .onConflictDoNothing();
     return id;
