@@ -13,10 +13,11 @@
   - `pnpm verify`: **passed** (0 inherited failures) — typecheck, lint, format:check,
     content:check, db:migrate, db:seed, **397 unit/integration tests in 46 files**,
     Next.js build, and **54/54 Playwright browser tests**.
-- **Current task:** Resolve R12–R15, R17 (access, consent, error handling), R1–R4
-  (learning-evidence integrity), R5–R9 (session continuity), R10–R11 + live-model
-  open-topic demonstration (if credentials available), verify end-to-end, and prepare
-  `codex/gem-open-topic` for Gyan's merge decision (no push, merge, or deploy).
+- **Current task:** Completed Batches 1–4 (`61252e6`, resolving R1–R15 and R17) and
+  Batch 5 (resolving R16 and R18–R22) on `codex/gem-open-topic`. Live-model open-topic
+  demonstration remains a separate pending task (blocked on local provider credentials;
+  student AI remains disabled with `LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false`).
+  No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`
   (`codex/clau-teaching-engine`).
@@ -219,10 +220,17 @@ predate Clau's work; R7–R9, R12 and R33 are in or exposed by Clau's lesson cod
       access for students across GapMap, GapMap evidence, cohort roster/students, and
       student consent/reset-pin routes. Also seeded `orgId` on demo `staff_admin`.
       Tests: `apps/web/server/access-consent-errors.test.ts`.
-- [ ] **R16 (traced).** Two practice items expose the answer before resolution: the
-      number-line marker (`packages/content/src/templates/numline.ts:75,143`) and the
-      second bar of the missing-numerator item (`templates/equiv.ts:95`). Breaks
-      non-negotiable 8.
+- [x] **R16 (split: `equiv.ts` confirmed & fixed; `numline.ts` inaccurate/preserved by Gem).** - `packages/content/src/templates/equiv.ts:95` (`MATH-FRAC-EQUIV/missing-numerator`):
+      confirmed premature disclosure — Bar 2 previously pre-shaded `a * k` parts (the
+      exact unknown numerator) and sent `shaded: a * k` to the client. Fixed to emit
+      `{ parts: p.b * p.k, shaded: 0, highlightUnknown: true }` and updated
+      `VisualViewer.tsx` to render `highlightUnknown` bars unshaded (`data-unknown="true"`,
+      dashed border, `?/${parts}` if labeled) while preserving the aligned comparison bar. - `packages/content/src/templates/numline.ts:75,143` (`unit-interval`, `beyond-one`):
+      finding is inaccurate as premature answer disclosure — plotting the unlabeled dot
+      on the number line is legitimate, necessary question content, and `VisualViewer.tsx`
+      renders only an unlabeled orange `<circle>` (never the answer fraction string).
+      Preserved intentionally and verified in student-facing SVG markup.
+      Tests: `apps/web/server/practice-flow.test.ts`.
 - [x] **R17 (confirmed by inspection, fixed by Gem).** Added `requireCoreConsent` to
       quick-check, quest start, boss start, Solve With Me, and lesson GET/start/respond
       routes; `initSolveWithMe` now enforces `FEATURE_SOLVE_WITH_ME`,
@@ -231,20 +239,45 @@ predate Clau's work; R7–R9, R12 and R33 are in or exposed by Clau's lesson cod
 
 ### High: practice player
 
-- [ ] **R18 (traced).** Typing in the tutor box edits the learner's answer and Enter
-      submits it: the answer pad listens on `window` without checking the target.
-      `apps/web/components/math/AnswerPad.tsx:25-71`.
-- [ ] **R19 (traced).** A retried answer gets a new `clientAttemptId` and counts twice
-      (`components/session/SessionPlayer.tsx:87`). The server does not check the item
-      is the session's current one and trusts the client's `tryNo` (`engine.ts:797, 849`).
-      A retry of an attempt whose response was never cached is replayed twice.
-- [ ] **R20 (traced).** Unparseable and not-simplified answers consume the question
-      and count as misses, although the feedback says "try again". `engine.ts:849-856`.
-- [ ] **R21 (traced).** Home's "Start Quest" starts a learn session, so the Daily
-      Quest never progresses from Home. `apps/web/app/home/page.tsx:349`.
-- [ ] **R22 (traced).** A tutor reply, and a help request, overwrite the whole
-      `counters` blob from a stale read, undoing an answer submitted meanwhile.
-      `apps/web/server/tutor/service.ts:258`, `engine.ts:1744`.
+- [x] **R18 (confirmed by inspection & reproduced, fixed by Gem).** `AnswerPad.tsx`
+      `window` keydown listener now exports and checks `isEditableKeyboardTarget` on
+      both `e.target` and `document.activeElement` (ignoring `INPUT`, `TEXTAREA`,
+      `SELECT`, `contentEditable`, and descendants), ignores modifier shortcuts, and
+      ignores `Enter`/`Space` on buttons/links. Typing digits/slashes and pressing
+      `Enter` in the AI Tutor input no longer modifies or submits AnswerPad.
+      Tests: `apps/web/server/practice-flow.test.ts`, `apps/web/e2e/practice-flow.spec.ts`.
+- [x] **R19 (confirmed by inspection & reproduced, fixed by Gem).** `SessionPlayer.tsx`
+      retains `clientAttemptId` in `pendingAttemptRef` across network/5xx retries for
+      the same submission. `processSessionAttempt` in `engine.ts` runs inside a
+      transaction guarded by `pg_advisory_xact_lock(hashtext('session'), hashtext(sessionId))`,
+      checks `(sessionId, clientAttemptId)` idempotency first (even if the session
+      completed on first delivery or a legacy row has `{}` cached response), validates
+      `payload.itemInstanceId === currentStep.item.id` (`409 ITEM_MISMATCH`), derives
+      `effectiveTryNo` server-side from prior substantive `"incorrect"` attempts, and
+      caches `response` inside the same transaction.
+      Tests: `apps/web/server/practice-flow.test.ts`, `apps/web/e2e/practice-flow.spec.ts`.
+- [x] **R20 (confirmed by inspection & reproduced, fixed by Gem).** `processSessionAttempt`
+      in `engine.ts` treats `unparseable` and `not_simplified` as non-resolving format
+      retries (`isFormatRetry`, `tryAgain: true`, `teachingAction: "ASK_CLARIFICATION"`),
+      keeping `stepSeq` and `currentStep.item` unchanged and excluding them from
+      `effectiveTryNo` try counts; `SessionPlayer.tsx` only increments `tryNo` to `2` on
+      `outcome === "incorrect"`. Neither `unparseable` nor `not_simplified` consumes the
+      question or a try.
+      Tests: `apps/web/server/practice-flow.test.ts`.
+- [x] **R21 (confirmed by inspection & reproduced, fixed by Gem).** `apps/web/app/home/page.tsx`
+      now supports `"quest"` in `handleStartSession` and wires `QuestCard`'s
+      `onStartQuest` to `handleStartSession(undefined, "quest")`, navigating to
+      `/session?mode=quest` and launching the Daily Quest session.
+      Tests: `apps/web/e2e/practice-flow.spec.ts`.
+- [x] **R22 (confirmed by inspection & reproduced, fixed by Gem).** `processSessionAttempt`,
+      `requestSessionHelp`, `advanceLearningSessionStep` (`engine.ts`), and
+      `handleTutorTurn` (`tutor/service.ts`) all acquire the same per-session advisory
+      lock inside DB transactions, re-read fresh `counters`, and preserve existing fields
+      (`...currentCounters` added to all adaptive branches in `engine.ts`; `handleTutorTurn`
+      keeps LLM/moderation calls outside the lock and merges only `tutorMessages`,
+      `hintsRevealed`, and `itemAssistance` inside the lock). Concurrent answer + help/tutor
+      writes preserve both progress and assistance provenance.
+      Tests: `apps/web/server/practice-flow.test.ts`.
 
 ### Medium
 

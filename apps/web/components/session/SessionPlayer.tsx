@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import type {
   ItemViewDto,
   LearningSessionDto,
@@ -46,6 +46,8 @@ export function SessionPlayer({
   const [isLoadingHelp, setIsLoadingHelp] = useState(false);
   const [currentRung, setCurrentRung] = useState(0);
   const [isTutorOpen, setIsTutorOpen] = useState(false);
+  // Retain the same clientAttemptId across network retries for an identical submission (R19).
+  const pendingAttemptRef = useRef<{ key: string; clientAttemptId: string } | null>(null);
 
   const handleAdvance = async () => {
     setIsAdvancing(true);
@@ -78,20 +80,26 @@ export function SessionPlayer({
         : null;
 
   const handleSubmit = async () => {
-    if (!item || !answerValue.trim() || isSubmitting) return;
+    const trimmed = answerValue.trim();
+    if (!item || !trimmed || isSubmitting) return;
 
     setIsSubmitting(true);
     setFeedback(null);
 
+    const attemptKey = `${session.id}:${item.id}:${tryNo}:${trimmed}`;
+    if (pendingAttemptRef.current?.key !== attemptKey) {
+      pendingAttemptRef.current = { key: attemptKey, clientAttemptId: crypto.randomUUID() };
+    }
+    const clientAttemptId = pendingAttemptRef.current.clientAttemptId;
+
     try {
-      const clientAttemptId = crypto.randomUUID();
       const res = await fetch(`/api/v1/sessions/${session.id}/attempt`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           clientAttemptId,
           itemInstanceId: item.id,
-          rawAnswer: answerValue.trim(),
+          rawAnswer: trimmed,
           assistanceLevel,
           tryNo,
           latencyMs: 1500,
@@ -100,11 +108,16 @@ export function SessionPlayer({
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        // Clear pending id on 4xx validation/state errors; keep it on 5xx for safe retry.
+        if (res.status >= 400 && res.status < 500) {
+          pendingAttemptRef.current = null;
+        }
         setFeedback(err.error?.message || "Failed to submit answer. Please try again.");
         setIsSubmitting(false);
         return;
       }
 
+      pendingAttemptRef.current = null;
       const data: SubmitAttemptResponse = await res.json();
       setLastOutcome(data.outcome);
       setFeedback(data.feedback);
@@ -114,9 +127,14 @@ export function SessionPlayer({
       }
 
       if (data.tryAgain) {
-        // First try was incorrect: student gets a second try
-        setTryNo(2);
-        // Clear input for second try
+        // R20: unparseable / not_simplified do not consume a try; only a substantive
+        // incorrect first try advances to try 2.
+        if (data.outcome === "incorrect") {
+          setTryNo(2);
+        }
+        if (data.nextStep) {
+          setCurrentStep(data.nextStep);
+        }
         setAnswerValue("");
       } else {
         // Resolved
@@ -133,6 +151,7 @@ export function SessionPlayer({
         }
       }
     } catch {
+      // Keep pendingAttemptRef so retrying after a network error reuses the same clientAttemptId.
       setFeedback("Network error. Please check your connection.");
     } finally {
       setIsSubmitting(false);

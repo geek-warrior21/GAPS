@@ -1487,3 +1487,37 @@ Continues from transferred baseline `96588f7336310cc0663cb057048f72ce408d1a2e` o
 - `pnpm demo:open-topic`: exit 2 (blocked: no local credentials).
 - `pnpm demo:open-topic --dry-run-mock`: 12 of 12 wiring checks passed (mock only, not live).
 - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6 packages), lint (0 errors), format:check, content:check (42 templates), db:migrate, db:seed, **50 test files / 424 unit & integration tests**, Next.js build, and **54/54 Playwright browser tests** (Desktop + Mobile Chrome + dev-tools/open-topic mock suites).
+
+---
+
+## 2026-11-18 — Practice-Flow Hardening: Visual Disclosure Audit (R16) & Player/Engine Integrity (R18–R22) (Gem)
+
+Continues from `61252e6ba0b9061dd0497b5e495e0f47fd98389a` on branch `codex/gem-open-topic`. Strictly scoped to R16 and R18–R22; student AI remains disabled (`LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false`), and the live-model open-topic demonstration remains a separate pending task.
+
+### 1. Findings & Fixes
+
+- **R19 (confirmed by inspection & reproduced, fixed):**
+  - `apps/web/components/session/SessionPlayer.tsx`: added `pendingAttemptRef` keyed on `(sessionId, itemId, tryNo, rawAnswer)` so network/5xx retries reuse the exact same `clientAttemptId` (cleared on 2xx or 4xx).
+  - `apps/web/server/session/engine.ts`: wrapped `processSessionAttempt` in a DB transaction serialized by `pg_advisory_xact_lock(hashtext('session'), hashtext(sessionId))`. Checks `(sessionId, clientAttemptId)` idempotency first (even if the session completed on first delivery, and safely reconstructs legacy rows with empty `{}` cached responses without re-scoring). Validates `payload.itemInstanceId === currentStep.item.id` (`409 ITEM_MISMATCH`), derives `effectiveTryNo` authoritatively from prior substantive `"incorrect"` attempts on `(sessionId, stepSeq, itemInstanceId)`, and caches `response` atomically inside the transaction.
+- **R22 (confirmed by inspection & reproduced, fixed):**
+  - `apps/web/server/session/engine.ts` & `apps/web/server/tutor/service.ts`: serialized `processSessionAttempt`, `requestSessionHelp`, `advanceLearningSessionStep`, and `handleTutorTurn` on the same per-session advisory lock. Added `...currentCounters` to all adaptive branches in `engine.ts` so attempt updates never drop `tutorMessages`, `hintsRevealed`, or `itemAssistance`; `handleTutorTurn` keeps LLM/moderation calls outside the lock, then re-reads fresh session counters inside the lock and merges only tutor fields (`tutorMessages`, `hintsRevealed`, `itemAssistance`).
+- **R18 (confirmed by inspection & reproduced, fixed):**
+  - `apps/web/components/math/AnswerPad.tsx`: exported `isEditableKeyboardTarget` and guarded the `window` `keydown` listener against editable targets (`INPUT`, `TEXTAREA`, `SELECT`, `contentEditable`, descendants) on both `e.target` and `document.activeElement`, modifier shortcuts, and `Enter`/`Space` on buttons/links. Typing in the AI Tutor input no longer edits or submits the AnswerPad.
+- **R20 (confirmed by inspection & reproduced, fixed):**
+  - `apps/web/server/session/engine.ts` & `apps/web/components/session/SessionPlayer.tsx`: treated `unparseable` and `not_simplified` as non-resolving format retries (`isFormatRetry`, `tryAgain: true`, `teachingAction: "ASK_CLARIFICATION"`), keeping `stepSeq` and `currentStep.item` unchanged and excluding format retries from `effectiveTryNo` try counts. `SessionPlayer` only advances `tryNo` to `2` on `outcome === "incorrect"`.
+- **R21 (confirmed by inspection & reproduced, fixed):**
+  - `apps/web/app/home/page.tsx`: added `"quest"` to `handleStartSession` and wired `QuestCard`'s `onStartQuest` to `handleStartSession(undefined, "quest")` so Home's Start Quest button launches `/session?mode=quest` instead of a `learn` session.
+- **R16 (split: `equiv.ts` confirmed & fixed; `numline.ts` inaccurate/preserved):**
+  - `packages/content/src/templates/equiv.ts` & `apps/web/components/visuals/VisualViewer.tsx`: `MATH-FRAC-EQUIV/missing-numerator` previously pre-shaded Bar 2 with `shaded: p.a * p.k` (the exact answer). Fixed to emit `{ parts: p.b * p.k, shaded: 0, highlightUnknown: true }`, and updated `VisualViewer` to render `highlightUnknown` bars unshaded (`data-unknown="true"`, dashed border, `?/${parts}` if labeled) while preserving the aligned comparison bar.
+  - `packages/content/src/templates/numline.ts`: audited both `unit-interval` and `beyond-one` templates and `VisualViewer.tsx`. Plotting the unlabeled dot on the number line is legitimate, necessary question content, and `VisualViewer` renders only an unlabeled `<circle>` without printing the fraction answer. Preserved intentionally.
+
+### 2. Tests Added / Updated
+
+- New `apps/web/server/practice-flow.test.ts` (9 tests): covers R19 (concurrent & sequential duplicate delivery, empty-cache legacy row retry, 409 `ITEM_MISMATCH`, server-derived `tryNo`), R22 (concurrent attempt + help and attempt + tutor writes preserving progress & assistance provenance), R20 (`unparseable` and `not_simplified` format retries without consuming tries/questions), R16 (student-facing `VisualViewer` HTML for `equiv` unshaded bar and `numline` unlabeled dot), and R18 (`isEditableKeyboardTarget`).
+- New `apps/web/e2e/practice-flow.spec.ts` (3 browser scenarios x Desktop + Mobile Chrome = 6 E2E runs): verifies R18 (typing `"1/2"` + `Enter` in tutor input leaves AnswerPad untouched), R19 (network abort + retry sends identical `clientAttemptId`), and R21 (Home Start Quest opens `/session?mode=quest` and displays `quest session`).
+- Updated `apps/web/server/evidence-integrity.test.ts`: switched R1–R4 test helper to answer each session's actual served `currentStep.item.id` (instead of injecting ad-hoc items) to comply with R19's new server-side current-item validation while keeping all R1–R4 assertions intact.
+
+### 3. Verification Results
+
+- `pnpm test:coverage`: **51 test files, 433 tests passed**; `packages/domain` line coverage **94.06%** (threshold >= 90%).
+- Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6 packages), lint (0 errors), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **51 test files / 433 unit & integration tests**, Next.js build, and **60/60 Playwright browser tests** (Desktop Chrome, Mobile Chrome, and dev-tools/open-topic mock suites).

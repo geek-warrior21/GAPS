@@ -62,7 +62,7 @@ export default function HomePage() {
 
   const handleStartSession = (
     conceptId?: string,
-    mode: "learn" | "review" | "diagnostic" | "quick_check" = "learn",
+    mode: "learn" | "review" | "diagnostic" | "quick_check" | "quest" = "learn",
   ) => {
     const url = conceptId
       ? `/session?conceptId=${conceptId}&mode=${mode}`
@@ -351,7 +351,7 @@ export default function HomePage() {
           {/* Daily Quest Card */}
           <QuestCard
             quest={homeData.dailyQuest}
-            onStartQuest={() => handleStartSession(homeData.focusConcept.id, "learn")}
+            onStartQuest={() => handleStartSession(undefined, "quest")}
           />
         </div>
 

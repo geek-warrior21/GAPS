@@ -8,7 +8,7 @@ import {
   scrubPii,
 } from "@gaps/ai";
 import { createStudentRepo, getDb, learningSessions, llmCalls, type DbClient } from "@gaps/db";
-import { eq } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import type {
   TutorHistoryResponseDto,
   TutorMessageDto,
@@ -243,40 +243,72 @@ QUESTION CONTEXT: ${context.currentQuestion?.promptText ?? "None"}
     tutorAssistance = 2;
   }
 
-  const itemAssistanceMap = (counters.itemAssistance as Record<string, number>) ?? {};
-  let updatedItemAssistance = itemAssistanceMap;
+  // Persist conversation and item assistance by locking the session row,
+  // re-reading fresh counters, and merging only tutor fields so newer attempt
+  // progress or concurrent help writes are never overwritten (R22).
+  return db.transaction(async (tx) => {
+    const txDb = tx as unknown as DbClient;
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext('session'), hashtext(${sessionId}))`,
+    );
 
-  if (tutorAssistance > 0 && context.currentQuestion?.itemInstanceId) {
-    const itemId = context.currentQuestion.itemInstanceId;
-    const existingLevel = itemAssistanceMap[itemId] ?? 0;
-    updatedItemAssistance = {
-      ...itemAssistanceMap,
-      [itemId]: Math.max(existingLevel, tutorAssistance),
+    const freshSession = await createStudentRepo(studentId, txDb).getSession(sessionId);
+    if (!freshSession) {
+      throw new EngineError("Session not found", 404);
+    }
+
+    const freshCounters = (freshSession.counters as Record<string, unknown>) ?? {};
+    const freshMessages: TutorMessageDto[] =
+      (freshCounters.tutorMessages as TutorMessageDto[]) ?? [];
+
+    // Re-check idempotency inside the lock for concurrent duplicate tutor requests
+    const dupStudentMsg = freshMessages.find((m) => m.clientMessageId === req.clientMessageId);
+    if (dupStudentMsg) {
+      const idx = freshMessages.indexOf(dupStudentMsg);
+      const dupAssistantMsg = freshMessages[idx + 1];
+      const used = freshMessages.filter((m) => m.role === "assistant").length;
+      return {
+        reply: dupAssistantMsg ?? dupStudentMsg,
+        conversation: freshMessages,
+        remainingTurns: Math.max(0, MAX_TUTOR_TURNS_PER_SESSION - used),
+      };
+    }
+
+    const freshItemAssistance = (freshCounters.itemAssistance as Record<string, number>) ?? {};
+    let mergedItemAssistance = freshItemAssistance;
+    if (tutorAssistance > 0 && context.currentQuestion?.itemInstanceId) {
+      const itemId = context.currentQuestion.itemInstanceId;
+      const existingLevel = freshItemAssistance[itemId] ?? 0;
+      mergedItemAssistance = {
+        ...freshItemAssistance,
+        [itemId]: Math.max(existingLevel, tutorAssistance),
+      };
+    }
+
+    const freshHintsRevealed =
+      typeof freshCounters.hintsRevealed === "number" ? freshCounters.hintsRevealed : 0;
+    const updatedMessages = [...freshMessages, studentMessage, assistantMessage];
+    const updatedCounters = {
+      ...freshCounters,
+      tutorMessages: updatedMessages,
+      hintsRevealed: Math.max(freshHintsRevealed, newHintsCount),
+      itemAssistance: mergedItemAssistance,
     };
-  }
 
-  const updatedMessages = [...currentMessages, studentMessage, assistantMessage];
-  const updatedCounters = {
-    ...counters,
-    tutorMessages: updatedMessages,
-    hintsRevealed: newHintsCount,
-    itemAssistance: updatedItemAssistance,
-  };
+    await tx
+      .update(learningSessions)
+      .set({ counters: serializeForDb(updatedCounters) as Record<string, unknown> })
+      .where(and(eq(learningSessions.id, sessionId), eq(learningSessions.studentId, studentId)));
 
-  // Persist conversation in session counters
-  await db
-    .update(learningSessions)
-    .set({ counters: serializeForDb(updatedCounters) as Record<string, unknown> })
-    .where(eq(learningSessions.id, sessionId));
+    const remainingTurns = Math.max(
+      0,
+      MAX_TUTOR_TURNS_PER_SESSION - updatedMessages.filter((m) => m.role === "assistant").length,
+    );
 
-  const remainingTurns = Math.max(
-    0,
-    MAX_TUTOR_TURNS_PER_SESSION - updatedMessages.filter((m) => m.role === "assistant").length,
-  );
-
-  return {
-    reply: assistantMessage,
-    conversation: updatedMessages,
-    remainingTurns,
-  };
+    return {
+      reply: assistantMessage,
+      conversation: updatedMessages,
+      remainingTurns,
+    };
+  });
 }

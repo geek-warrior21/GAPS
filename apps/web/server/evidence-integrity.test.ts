@@ -17,12 +17,14 @@ import {
 import { TEMPLATES, generateItem } from "@gaps/content";
 import { format, type AnswerSpec, type ConceptId } from "@gaps/domain";
 import {
+  advanceLearningSessionStep,
   deserializeAnswerSpec,
   generateDomainId,
   processSessionAttempt,
   serializeForDb,
   startLearningSession,
 } from "./session/engine";
+import type { StepDto } from "@gaps/contracts";
 import { startOrResumeLessonSession, submitLessonActivityResponse } from "./lesson/service";
 import { getBankItem } from "./teaching/item-bank";
 
@@ -157,6 +159,41 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     await closeSqlClients();
   });
 
+  async function answerCurrentItemCorrectly(
+    studentId: string,
+    sessionId: string,
+    startStep: StepDto,
+    clientAttemptId: string,
+  ) {
+    let step = startStep;
+    let guard = 0;
+    while (step.kind !== "item" && guard < 4) {
+      guard += 1;
+      const adv = await advanceLearningSessionStep(studentId, sessionId, db);
+      step = adv.step;
+    }
+    expect(step.kind).toBe("item");
+    if (step.kind !== "item") throw new Error("Expected item step");
+
+    const loaded = await getItemInstance(db, step.item.id);
+    expect(loaded).not.toBeNull();
+    const correctRaw = formatCorrectAnswer(deserializeAnswerSpec(loaded!.answer));
+    const res = await processSessionAttempt(
+      studentId,
+      sessionId,
+      {
+        clientAttemptId,
+        itemInstanceId: step.item.id,
+        rawAnswer: correctRaw,
+        assistanceLevel: 0,
+        tryNo: 1,
+        latencyMs: 500,
+      },
+      db,
+    );
+    return { res, itemId: step.item.id };
+  }
+
   it("R1: Two correct practice answers on heuristic concepts never record misconceptionId or set needs_support", async () => {
     const studentId = await createFreshStudent("r1");
     const conceptsToCheck: ConceptId[] = [
@@ -168,31 +205,25 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
 
     let attemptCounter = 0;
     for (const conceptId of conceptsToCheck) {
-      const { session } = await startLearningSession(
+      const { session, initialStep } = await startLearningSession(
         studentId,
         { mode: "learn", focusConceptId: conceptId, budgetS: 900 },
         db,
       );
 
+      let step = initialStep;
       for (let i = 0; i < 2; i++) {
         attemptCounter += 1;
-        const { instance, correctRaw } = await createItemFromTemplate(conceptId, i % 2, 100 + i);
-        const res = await processSessionAttempt(
+        const { res } = await answerCurrentItemCorrectly(
           studentId,
           session.id,
-          {
-            clientAttemptId: `11111111-1111-4111-8111-${String(attemptCounter).padStart(12, "0")}`,
-            itemInstanceId: instance.id,
-            rawAnswer: correctRaw,
-            assistanceLevel: 0,
-            tryNo: 1,
-            latencyMs: 500,
-          },
-          db,
+          step,
+          `11111111-1111-4111-8111-${String(attemptCounter).padStart(12, "0")}`,
         );
         expect(res.outcome).toBe("correct");
         expect(res.belief?.status).toBe("developing");
         expect(res.belief?.activeMisconceptionIds).toEqual([]);
+        if (res.nextStep) step = res.nextStep;
       }
 
       const repo = createStudentRepo(studentId, db);
@@ -207,44 +238,39 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
   });
 
   it("R2: Practice reaches demonstrated across 2 templates, and practice after adaptive-lesson mastery preserves demonstrated without re-awarding Sparks", async () => {
-    // Part A: Pure practice reaches demonstrated on 3 distinct items across 2 templates
+    // Part A: Pure practice reaches demonstrated on served items across >= 2 templates
     const studentA = await createFreshStudent("r2_practice");
-    const { session: sA } = await startLearningSession(
+    const { session: sA, initialStep: sAStep } = await startLearningSession(
       studentA,
       { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
       db,
     );
 
-    const items = [
-      await createItemFromTemplate("MATH-FRAC-PART", 0, 201),
-      await createItemFromTemplate("MATH-FRAC-PART", 1, 202),
-      await createItemFromTemplate("MATH-FRAC-PART", 0, 203),
-    ];
-
     let lastStatus = "";
     let masterySparks = 0;
-    for (let i = 0; i < items.length; i++) {
-      const res = await processSessionAttempt(
+    let stepA = sAStep;
+    const seenTemplates = new Set<string>();
+    let nA = 0;
+    while (lastStatus !== "demonstrated" && nA < 6) {
+      nA += 1;
+      const { res, itemId } = await answerCurrentItemCorrectly(
         studentA,
         sA.id,
-        {
-          clientAttemptId: `22222222-2222-4222-8222-${String(i + 1).padStart(12, "0")}`,
-          itemInstanceId: items[i]!.instance.id,
-          rawAnswer: items[i]!.correctRaw,
-          assistanceLevel: 0,
-          tryNo: 1,
-          latencyMs: 600,
-        },
-        db,
+        stepA,
+        `22222222-2222-4222-8222-${String(nA).padStart(12, "0")}`,
       );
       expect(res.outcome).toBe("correct");
+      const loaded = await getItemInstance(db, itemId);
+      if (loaded) seenTemplates.add(loaded.templateId);
       lastStatus = res.belief?.status ?? "";
       masterySparks += res.sparksAwarded;
+      if (res.nextStep) stepA = res.nextStep;
     }
 
     expect(lastStatus).toBe("demonstrated");
-    // 3 * (+2 first try correct) + 20 mastery = 26
-    expect(masterySparks).toBe(26);
+    expect(seenTemplates.size).toBeGreaterThanOrEqual(2);
+    // nA * (+2 first try correct) + 20 mastery
+    expect(masterySparks).toBe(nA * 2 + 20);
     expect((await verifyStudentReplay(studentA, db)).ok).toBe(true);
 
     // Part B: Demonstrate in adaptive lesson, then answer 1 correct practice item -> stays demonstrated, no demotion, no re-awarded +20 Sparks
@@ -256,24 +282,16 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     expect(beliefAfterLesson?.status).toBe("demonstrated");
     const sparksBeforePractice = await repoB.getSparksTotal();
 
-    const { session: sB } = await startLearningSession(
+    const { session: sB, initialStep: sBStep } = await startLearningSession(
       studentB,
       { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
       db,
     );
-    const practiceItem = await createItemFromTemplate("MATH-FRAC-PART", 2, 204);
-    const pracRes = await processSessionAttempt(
+    const { res: pracRes } = await answerCurrentItemCorrectly(
       studentB,
       sB.id,
-      {
-        clientAttemptId: "22222222-2222-4222-8222-000000000099",
-        itemInstanceId: practiceItem.instance.id,
-        rawAnswer: practiceItem.correctRaw,
-        assistanceLevel: 0,
-        tryNo: 1,
-        latencyMs: 500,
-      },
-      db,
+      sBStep,
+      "22222222-2222-4222-8222-000000000099",
     );
 
     expect(pracRes.outcome).toBe("correct");
@@ -291,24 +309,16 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     await demonstrateViaAdaptiveLesson(studentId);
 
     // 2. Establish developing progress on MATH-FRAC-EQUIV via practice
-    const { session: equivSession } = await startLearningSession(
+    const { session: equivSession, initialStep: equivStep } = await startLearningSession(
       studentId,
       { mode: "learn", focusConceptId: "MATH-FRAC-EQUIV", budgetS: 900 },
       db,
     );
-    const equivItem = await createItemFromTemplate("MATH-FRAC-EQUIV", 0, 301);
-    await processSessionAttempt(
+    await answerCurrentItemCorrectly(
       studentId,
       equivSession.id,
-      {
-        clientAttemptId: "33333333-3333-4333-8333-000000000001",
-        itemInstanceId: equivItem.instance.id,
-        rawAnswer: equivItem.correctRaw,
-        assistanceLevel: 0,
-        tryNo: 1,
-        latencyMs: 500,
-      },
-      db,
+      equivStep,
+      "33333333-3333-4333-8333-000000000001",
     );
 
     const repo = createStudentRepo(studentId, db);
@@ -438,26 +448,18 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
       latencyMs: 500,
     });
 
-    // Now submit 1 correct independent practice attempt on a 3rd distinct item ->
+    // Now submit 1 correct independent practice attempt on the served item ->
     // If boss & diagnostic leaked into replay, 3/3 across 2 templates would wrongly set "demonstrated"!
-    const { session: learnSession } = await startLearningSession(
+    const { session: learnSession, initialStep: learnStep } = await startLearningSession(
       studentId,
       { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
       db,
     );
-    const item3 = await createItemFromTemplate("MATH-FRAC-PART", 2, 403);
-    const learnRes = await processSessionAttempt(
+    const { res: learnRes, itemId: learnItemId } = await answerCurrentItemCorrectly(
       studentId,
       learnSession.id,
-      {
-        clientAttemptId: "44444444-4444-4444-8444-000000000003",
-        itemInstanceId: item3.instance.id,
-        rawAnswer: item3.correctRaw,
-        assistanceLevel: 0,
-        tryNo: 1,
-        latencyMs: 500,
-      },
-      db,
+      learnStep,
+      "44444444-4444-4444-8444-000000000003",
     );
 
     expect(learnRes.outcome).toBe("correct");
@@ -515,7 +517,7 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     expect(rawAttempts).toHaveLength(4);
 
     // Sanity check itemInstance deserialization for at least one recorded item
-    const loadedItem = await getItemInstance(db, item3.instance.id);
+    const loadedItem = await getItemInstance(db, learnItemId);
     expect(loadedItem).not.toBeNull();
     expect(deserializeAnswerSpec(loadedItem!.answer)).toBeDefined();
 

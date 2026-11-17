@@ -18,7 +18,8 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
       >
         {visual.bars.map((bar, barIdx) => {
           const parts = Math.max(1, bar.parts);
-          const shaded = Math.min(parts, Math.max(0, bar.shaded));
+          const isUnknown = bar.highlightUnknown === true;
+          const shaded = isUnknown ? 0 : Math.min(parts, Math.max(0, bar.shaded));
 
           return (
             <div key={barIdx} className="space-y-1">
@@ -26,13 +27,18 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
                 <div className="text-xs font-semibold text-muted flex justify-between">
                   <span>{bar.label}</span>
                   <span className="tabular-nums font-mono text-primary font-bold">
-                    {shaded}/{parts}
+                    {isUnknown ? `?/${parts}` : `${shaded}/${parts}`}
                   </span>
                 </div>
               )}
-              <div className="flex w-full h-10 border-2 border-primary-ink/70 rounded-xl overflow-hidden bg-surface-2 shadow-inner">
+              <div
+                data-unknown={isUnknown ? "true" : undefined}
+                className={`flex w-full h-10 border-2 rounded-xl overflow-hidden bg-surface-2 shadow-inner ${
+                  isUnknown ? "border-dashed border-primary/70" : "border-primary-ink/70"
+                }`}
+              >
                 {Array.from({ length: parts }).map((_, partIdx) => {
-                  const isShaded = partIdx < shaded;
+                  const isShaded = !isUnknown && partIdx < shaded;
                   return (
                     <div
                       key={partIdx}

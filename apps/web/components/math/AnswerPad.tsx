@@ -13,6 +13,38 @@ interface AnswerPadProps {
   isSubmitting?: boolean;
 }
 
+/**
+ * Returns true when a keyboard event originates from an editable control
+ * (such as the AI Tutor text box), so the global AnswerPad shortcut listener
+ * never hijacks typing or Enter submission there (R18).
+ */
+export function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!target || typeof target !== "object") return false;
+  const el = target as {
+    tagName?: string;
+    isContentEditable?: boolean;
+    closest?: (selector: string) => unknown;
+  };
+  const tag = el.tagName?.toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (el.isContentEditable) return true;
+  if (typeof el.closest === "function") {
+    if (el.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isInteractiveButtonOrLink(target: EventTarget | null): boolean {
+  if (!target || typeof target !== "object") return false;
+  const el = target as { tagName?: string; closest?: (selector: string) => unknown };
+  const tag = el.tagName?.toUpperCase();
+  if (tag === "BUTTON" || tag === "A") return true;
+  if (typeof el.closest === "function" && el.closest("button, a")) return true;
+  return false;
+}
+
 export function AnswerPad({
   inputSpec,
   value,
@@ -25,10 +57,22 @@ export function AnswerPad({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (disabled || isSubmitting) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (
+        isEditableKeyboardTarget(e.target) ||
+        (typeof document !== "undefined" && isEditableKeyboardTarget(document.activeElement))
+      ) {
+        return;
+      }
 
       if (e.key === "Enter") {
+        if (isInteractiveButtonOrLink(e.target)) return;
         e.preventDefault();
         if (value.trim().length > 0) onSubmit();
+        return;
+      }
+
+      if (e.key === " " && isInteractiveButtonOrLink(e.target)) {
         return;
       }
 

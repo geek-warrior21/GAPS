@@ -94,7 +94,9 @@ export const equivMissingNumeratorTemplate: Template<EquivNumParams> = {
       type: "fraction_bar",
       bars: [
         { parts: p.b, shaded: p.a },
-        { parts: p.b * p.k, shaded: p.a * p.k },
+        // Keep the aligned comparison bar divided into b*k parts, but do not
+        // pre-shade the unknown numerator answer a*k before resolution (R16).
+        { parts: p.b * p.k, shaded: 0, highlightUnknown: true },
       ],
     };
   },
