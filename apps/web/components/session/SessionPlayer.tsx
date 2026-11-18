@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import type {
-  ItemViewDto,
-  LearningSessionDto,
-  RequestHelpResponse,
-  RichTextDto,
-  StepDto,
-  SubmitAttemptResponse,
+import {
+  SubmitAttemptResponseSchema,
+  type ItemViewDto,
+  type LearningSessionDto,
+  type RequestHelpResponse,
+  type RichTextDto,
+  type StepDto,
+  type SubmitAttemptRequest,
+  type SubmitAttemptResponse,
 } from "@gaps/contracts";
 import { RichTextViewer } from "../math/RichTextViewer";
 import { AnswerPad } from "../math/AnswerPad";
@@ -46,8 +48,12 @@ export function SessionPlayer({
   const [isLoadingHelp, setIsLoadingHelp] = useState(false);
   const [currentRung, setCurrentRung] = useState(0);
   const [isTutorOpen, setIsTutorOpen] = useState(false);
-  // Retain the same clientAttemptId across network retries for an identical submission (R19).
-  const pendingAttemptRef = useRef<{ key: string; clientAttemptId: string } | null>(null);
+  // Retain the pending attempt identity and submitted payload until the
+  // response has been successfully read, validated, and applied (R19).
+  const pendingAttemptRef = useRef<{
+    key: string;
+    payload: SubmitAttemptRequest;
+  } | null>(null);
 
   const handleAdvance = async () => {
     setIsAdvancing(true);
@@ -59,6 +65,7 @@ export function SessionPlayer({
       if (res.ok) {
         const data = await res.json();
         if (data.step) {
+          pendingAttemptRef.current = null;
           setCurrentStep(data.step);
         }
       } else {
@@ -88,27 +95,30 @@ export function SessionPlayer({
 
     const attemptKey = `${session.id}:${item.id}:${tryNo}:${trimmed}`;
     if (pendingAttemptRef.current?.key !== attemptKey) {
-      pendingAttemptRef.current = { key: attemptKey, clientAttemptId: crypto.randomUUID() };
-    }
-    const clientAttemptId = pendingAttemptRef.current.clientAttemptId;
-
-    try {
-      const res = await fetch(`/api/v1/sessions/${session.id}/attempt`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clientAttemptId,
+      pendingAttemptRef.current = {
+        key: attemptKey,
+        payload: {
+          clientAttemptId: crypto.randomUUID(),
           itemInstanceId: item.id,
           rawAnswer: trimmed,
           assistanceLevel,
           tryNo,
           latencyMs: 1500,
-        }),
+        },
+      };
+    }
+    const attemptPayload = pendingAttemptRef.current.payload;
+
+    try {
+      const res = await fetch(`/api/v1/sessions/${session.id}/attempt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(attemptPayload),
       });
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        // Clear pending id on 4xx validation/state errors; keep it on 5xx for safe retry.
+        // Clear pending attempt on 4xx validation/state errors; keep it on 5xx for safe retry.
         if (res.status >= 400 && res.status < 500) {
           pendingAttemptRef.current = null;
         }
@@ -117,8 +127,13 @@ export function SessionPlayer({
         return;
       }
 
-      pendingAttemptRef.current = null;
-      const data: SubmitAttemptResponse = await res.json();
+      const rawData: unknown = await res.json();
+      const parsed = SubmitAttemptResponseSchema.safeParse(rawData);
+      if (!parsed.success) {
+        throw new Error("Invalid attempt response payload");
+      }
+      const data: SubmitAttemptResponse = parsed.data;
+
       setLastOutcome(data.outcome);
       setFeedback(data.feedback);
 
@@ -150,8 +165,14 @@ export function SessionPlayer({
           setCurrentStep(data.nextStep);
         }
       }
+
+      // Clear pending attempt identity only after the response has been
+      // successfully read, validated, and applied (R19).
+      pendingAttemptRef.current = null;
     } catch {
-      // Keep pendingAttemptRef so retrying after a network error reuses the same clientAttemptId.
+      // Keep pendingAttemptRef and answerValue intact so retrying after a
+      // network or response-read failure reuses the exact same clientAttemptId
+      // and submitted payload (R19).
       setFeedback("Network error. Please check your connection.");
     } finally {
       setIsSubmitting(false);

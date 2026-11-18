@@ -247,15 +247,19 @@ predate Clau's work; R7–R9, R12 and R33 are in or exposed by Clau's lesson cod
       `Enter` in the AI Tutor input no longer modifies or submits AnswerPad.
       Tests: `apps/web/server/practice-flow.test.ts`, `apps/web/e2e/practice-flow.spec.ts`.
 - [x] **R19 (confirmed by inspection & reproduced, fixed by Gem).** `SessionPlayer.tsx`
-      retains `clientAttemptId` in `pendingAttemptRef` across network/5xx retries for
-      the same submission. `processSessionAttempt` in `engine.ts` runs inside a
+      retains both `clientAttemptId` and the submitted payload in `pendingAttemptRef`
+      across network errors, 5xx responses, and 200 response-body read/validation
+      failures, clearing `pendingAttemptRef` only after `res.json()` is read,
+      validated against `SubmitAttemptResponseSchema`, and applied to UI state.
+      `processSessionAttempt` in `engine.ts` runs inside a
       transaction guarded by `pg_advisory_xact_lock(hashtext('session'), hashtext(sessionId))`,
       checks `(sessionId, clientAttemptId)` idempotency first (even if the session
       completed on first delivery or a legacy row has `{}` cached response), validates
       `payload.itemInstanceId === currentStep.item.id` (`409 ITEM_MISMATCH`), derives
       `effectiveTryNo` server-side from prior substantive `"incorrect"` attempts, and
       caches `response` inside the same transaction.
-      Tests: `apps/web/server/practice-flow.test.ts`, `apps/web/e2e/practice-flow.spec.ts`.
+      Tests: `apps/web/server/practice-flow.test.ts`, `apps/web/e2e/practice-flow.spec.ts`
+      (covers both network abort retry and committed-200 corrupt-body retry).
 - [x] **R20 (confirmed by inspection & reproduced, fixed by Gem).** `processSessionAttempt`
       in `engine.ts` treats `unparseable` and `not_simplified` as non-resolving format
       retries (`isFormatRetry`, `tryAgain: true`, `teachingAction: "ASK_CLARIFICATION"`),
@@ -342,6 +346,37 @@ engine-driven lessons ended cleanly for three awkward learner patterns.
 
 ## Checks actually run, and results
 
+### Latest: R19 response-body-loss follow-up (2026-11-18)
+
+The coordinating assistant completed verification of Gem's pending fix on top of
+`cab84e9`. The response is read, validated and applied before pending attempt
+identity/payload are cleared. The browser regression lets the server commit an
+incorrect answer, corrupts the HTTP 200 body, then verifies that retry records no
+additional attempt, consumed try, reward or learner evidence.
+
+- Full `pnpm verify`: **passed (exit 0)** — 51 files / **433 unit/integration
+  tests**, production build, and **62/62 browser tests** (54 production-server
+  desktop/mobile runs + 8 development-server mock-provider runs).
+- The initial run passed all 54 production-browser tests but failed the eight
+  developer tests during the recorded R41 reload loop. After preserving the
+  stale dev cache, the eight tests passed in isolation, followed by the complete
+  passing verification. No test or application change was made to obtain that pass.
+- Verified against the isolated local `gaps_gem_open_topic` database, with
+  `LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false` in local configuration. The
+  developer browser harness uses its existing mock-provider overrides only.
+- The manual dev server on port 3000 was gracefully stopped to release its lock.
+  Playwright's temporary servers exited after verification. Restart `pnpm dev`
+  when needed; stop it before running the full suite on this checkout.
+- Local evidence: `/private/tmp/gaps-final-verify-clean-cache.log` (full passing
+  run), `/private/tmp/gaps-dev-cache-verify.log` (8/8), and preserved cache at
+  `/private/tmp/gaps-dev-cache-backup-z1cj1h3_/dev`. Temporary paths are local-only.
+- Only handoff/build-log documentation was updated after the passing full gate;
+  the verified application and regression-test files were hash-checked unchanged.
+  The resulting commit hash is supplied in the delivery message.
+- No live-model demonstration, merge, push or deployment was performed.
+
+### Earlier verification
+
 Run by Gem on `codex/gem-open-topic` (isolated local PostgreSQL 16 database `gaps_gem_open_topic`, `LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false`):
 
 - **Baseline (on `96588f7336310cc0663cb057048f72ce408d1a2e`):**
@@ -377,9 +412,11 @@ Results by kind:
 2. Run `pnpm demo:open-topic` to verify photosynthesis, states of matter, and
    negative numbers with a live model, inspect `docs/demos/open-topic-live-demo.md`
    critically, and exercise Part B in `/dev/open-topic` (`DEV_TOOLS_ENABLED=true`).
-3. Remaining known runtime findings outside this batch: **R16** (high — visual
-   answer leak on 2 practice templates), **R18–R22** (high — practice player),
-   and medium/lower backlog **R23–R41**.
+3. R16 and R18–R22 are complete in Batch 5 (`cab84e9`), with the R19
+   response-body-loss follow-up verified on 2026-11-18. The number-line portion
+   of R16 was assessed as necessary question content and intentionally preserved.
+   Remaining backlog: **R23–R41**. R41 has a local cache-reset workaround, not
+   a permanent infrastructure fix.
 4. Gyan reviews `codex/gem-open-topic` diff and live-model results before any
    merge into `main`, push, or deployment.
 

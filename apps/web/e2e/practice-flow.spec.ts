@@ -1,5 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
-import { eq, getDb, learningSessions, quests } from "@gaps/db";
+import {
+  and,
+  attempts,
+  conceptBeliefs,
+  eq,
+  getDb,
+  learningSessions,
+  quests,
+  sparksLedger,
+} from "@gaps/db";
 
 const AARAV_ID = "stu_01J00000000000000000000003";
 
@@ -103,6 +112,163 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
     await expect(page.getByText(/Network error/i)).toHaveCount(0);
     await expect.poll(() => capturedAttemptIds.length).toBe(2);
     expect(capturedAttemptIds[1]).toBe(capturedAttemptIds[0]);
+  });
+
+  test("R19: retrying after a committed 200 response whose body fails to read reuses clientAttemptId without extra try, evidence, or rewards", async ({
+    page,
+  }) => {
+    const db = getDb();
+    const sparksBefore = await db
+      .select({ id: sparksLedger.id })
+      .from(sparksLedger)
+      .where(eq(sparksLedger.studentId, AARAV_ID));
+    const beliefBefore = await db
+      .select()
+      .from(conceptBeliefs)
+      .where(
+        and(eq(conceptBeliefs.studentId, AARAV_ID), eq(conceptBeliefs.conceptId, "MATH-FRAC-PART")),
+      );
+
+    await signInAsAarav(page);
+    await page.goto("/session?conceptId=MATH-FRAC-PART&mode=learn");
+
+    const checkBtn = page.locator("button:has-text('Check Answer')");
+    await expect(checkBtn).toBeVisible();
+
+    type AttemptPayload = {
+      clientAttemptId: string;
+      itemInstanceId: string;
+      rawAnswer: string;
+      assistanceLevel: number;
+      tryNo: number;
+      latencyMs: number;
+    };
+
+    type RetryResponse = {
+      attemptId?: string;
+      outcome?: string;
+      tryAgain?: boolean;
+      sparksAwarded?: number;
+      nextStep?: { kind?: string; stepSeq?: number; item?: { id?: string } } | null;
+    };
+
+    const capturedPayloads: AttemptPayload[] = [];
+    const retryResponses: RetryResponse[] = [];
+    let capturedSessionId: string | null = null;
+    let firstServerStatus = 0;
+
+    await page.route("**/api/v1/sessions/*/attempt", async (route) => {
+      const urlMatch = route
+        .request()
+        .url()
+        .match(/\/api\/v1\/sessions\/([^/]+)\/attempt/);
+      if (urlMatch?.[1]) {
+        capturedSessionId = urlMatch[1];
+      }
+
+      const body = route.request().postDataJSON() as AttemptPayload;
+      capturedPayloads.push(body);
+
+      if (capturedPayloads.length === 1) {
+        // 1. Let the incorrect first answer reach the real server and commit.
+        const realRes = await route.fetch();
+        firstServerStatus = realRes.status();
+        // 2. Return HTTP 200 headers with a corrupted/truncated body so res.json() fails.
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: '{"attemptId":',
+        });
+        return;
+      }
+
+      // 3. On browser retry, forward to the real server and pass through the real response.
+      const realRes = await route.fetch();
+      retryResponses.push((await realRes.json()) as RetryResponse);
+      await route.fulfill({ response: realRes });
+    });
+
+    // Enter a guaranteed-incorrect fraction ("9/1") for MATH-FRAC-PART (proper fraction 0 < a/b < 1)
+    await page.getByRole("button", { name: "9", exact: true }).click();
+    await page.getByRole("button", { name: "/", exact: true }).click();
+    await page.getByRole("button", { name: "1", exact: true }).click();
+    await expect(checkBtn).toBeEnabled();
+
+    // First click: server commits 200, but client fails to read corrupted body
+    await checkBtn.click();
+    await expect(page.getByText(/Network error/i)).toBeVisible();
+    expect(capturedPayloads).toHaveLength(1);
+    expect(firstServerStatus).toBe(200);
+    expect(capturedSessionId).toBeTruthy();
+
+    // Confirm the server already committed the first attempt before the browser retries
+    const committedBeforeRetry = await db
+      .select()
+      .from(attempts)
+      .where(eq(attempts.sessionId, capturedSessionId!));
+    expect(committedBeforeRetry).toHaveLength(1);
+    expect(committedBeforeRetry[0]?.outcome).toBe("incorrect");
+    expect(committedBeforeRetry[0]?.tryNo).toBe(1);
+    expect(committedBeforeRetry[0]?.clientAttemptId).toBe(capturedPayloads[0]!.clientAttemptId);
+
+    // Input and Check Answer remain intact so the learner can retry directly
+    await expect(checkBtn).toBeEnabled();
+
+    // Retry through the browser -> must reuse exact clientAttemptId and payload
+    await checkBtn.click();
+    await expect(page.getByText(/Network error/i)).toHaveCount(0);
+    await expect(page.getByText(/Not yet! Take another look/i)).toBeVisible();
+    await expect.poll(() => capturedPayloads.length).toBe(2);
+
+    // 4. Confirm the exact same clientAttemptId and submitted payload were reused
+    expect(capturedPayloads[1]!.clientAttemptId).toBe(capturedPayloads[0]!.clientAttemptId);
+    expect(capturedPayloads[1]).toEqual(capturedPayloads[0]);
+
+    // 5. Confirm one recorded attempt, no extra consumed try, and no duplicate evidence or rewards
+    const retryResponseJson = retryResponses[0];
+    expect(retryResponseJson?.outcome).toBe("incorrect");
+    expect(retryResponseJson?.tryAgain).toBe(true);
+    expect(retryResponseJson?.sparksAwarded).toBe(0);
+    expect(retryResponseJson?.nextStep?.kind).toBe("feedback_then_retry");
+    expect(retryResponseJson?.nextStep?.stepSeq).toBe(1);
+    expect(retryResponseJson?.nextStep?.item?.id).toBe(capturedPayloads[0]!.itemInstanceId);
+
+    const attemptsAfterRetry = await db
+      .select()
+      .from(attempts)
+      .where(eq(attempts.sessionId, capturedSessionId!));
+    expect(attemptsAfterRetry).toHaveLength(1);
+    expect(attemptsAfterRetry[0]?.id).toBe(committedBeforeRetry[0]?.id);
+    expect(attemptsAfterRetry[0]?.tryNo).toBe(1);
+
+    const [sessionRow] = await db
+      .select()
+      .from(learningSessions)
+      .where(eq(learningSessions.id, capturedSessionId!));
+    expect(sessionRow?.status).toBe("active");
+    expect(sessionRow?.stepSeq).toBe(1);
+    const counters = (sessionRow?.counters as Record<string, unknown> | null) ?? {};
+    expect(counters.completedSteps ?? 0).toBe(0);
+    const currentStep = sessionRow?.currentStep as {
+      kind?: string;
+      item?: { id?: string };
+    } | null;
+    expect(currentStep?.kind).toBe("feedback_then_retry");
+    expect(currentStep?.item?.id).toBe(capturedPayloads[0]!.itemInstanceId);
+
+    const sparksAfter = await db
+      .select({ id: sparksLedger.id })
+      .from(sparksLedger)
+      .where(eq(sparksLedger.studentId, AARAV_ID));
+    expect(sparksAfter).toHaveLength(sparksBefore.length);
+
+    const beliefAfter = await db
+      .select()
+      .from(conceptBeliefs)
+      .where(
+        and(eq(conceptBeliefs.studentId, AARAV_ID), eq(conceptBeliefs.conceptId, "MATH-FRAC-PART")),
+      );
+    expect(beliefAfter).toEqual(beliefBefore);
   });
 
   test("R21: Home Daily Quest button launches a quest session (mode=quest), not learn", async ({

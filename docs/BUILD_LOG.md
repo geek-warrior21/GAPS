@@ -1521,3 +1521,38 @@ Continues from `61252e6ba0b9061dd0497b5e495e0f47fd98389a` on branch `codex/gem-o
 
 - `pnpm test:coverage`: **51 test files, 433 tests passed**; `packages/domain` line coverage **94.06%** (threshold >= 90%).
 - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6 packages), lint (0 errors), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **51 test files / 433 unit & integration tests**, Next.js build, and **60/60 Playwright browser tests** (Desktop Chrome, Mobile Chrome, and dev-tools/open-topic mock suites).
+
+## 2026-11-18 — R19 response-body-loss recovery and final verification
+
+### Change
+
+Gem's pending `SessionPlayer` fix retains the complete submitted payload and
+`clientAttemptId` until a successful response has been read, validated with
+`SubmitAttemptResponseSchema`, and applied. Interrupted or malformed HTTP 200
+bodies preserve retry identity. The browser regression sends the first request
+to the real server before corrupting its response, then checks that retry uses
+the same payload and creates no extra attempt, consumed try, evidence or reward.
+Existing network-abort and server-concurrency regressions remain in place.
+
+### Verification completed by the coordinating assistant
+
+- Initial full run: 433 unit/integration tests and all 54 production-browser tests
+  passed; eight developer-browser tests failed in the known R41 reload loop.
+- Confirmed the manual port-3000 dev process held this checkout's development
+  lock and stopped only that process gracefully. After the test run exited,
+  preserved `.next/dev` in a temporary backup instead of deleting source files.
+- Re-ran the eight developer-browser tests against a fresh cache: **8/8 passed**.
+- Final full `pnpm verify`: **exit 0**, including typecheck, lint, formatting,
+  42-template content check, migrations/seed on isolated `gaps_gem_open_topic`,
+  **51 files / 433 unit/integration tests**, production build, and **62/62 browser
+  tests**. The committed-response-loss regression passed on desktop and mobile.
+- No code or test changes were made during cache recovery. After the full gate,
+  only these documentation records were updated and checked for formatting;
+  application/test hashes were checked against the verified tree.
+
+### Remaining scope
+
+Live-model demonstration is still blocked on local credentials. Student AI
+remains disabled. R23–R41 remain tracked; the cache recovery is a workaround.
+This is a local follow-up commit on `codex/gem-open-topic`; no merge, push or
+deployment is included. The user-facing manual dev server remains stopped.
