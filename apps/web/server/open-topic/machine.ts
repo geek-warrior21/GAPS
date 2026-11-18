@@ -111,6 +111,39 @@ export function currentOpenStep(state: OpenTopicState): OpenStep | undefined {
   return state.steps[state.steps.length - 1];
 }
 
+export interface PredictionSummary {
+  prompt: string;
+  selectedChoiceId: string;
+  selectedChoiceText: string | null;
+  otherChoiceTexts: string[];
+  /** Soft teaching clue only: never sets isCorrect, a misconception, or mastery. */
+  matchedExpected: boolean;
+  observationShown: string;
+  explanationShown: string;
+}
+
+/**
+ * Extracts what the learner chose and what observation was already revealed for
+ * a resolved `predict_and_observe` step. Topic-agnostic for maths and science.
+ */
+export function summarizePredictionStep(step: OpenStep): PredictionSummary | null {
+  const config = step.activity.config;
+  if (config.type !== "predict_and_observe" || !step.outcome) return null;
+  const selectedChoiceId = step.outcome.submittedAnswer.trim();
+  const chosen = config.predictionChoices.find((c) => c.id === selectedChoiceId) ?? null;
+  return {
+    prompt: config.prompt,
+    selectedChoiceId,
+    selectedChoiceText: chosen?.text ?? null,
+    otherChoiceTexts: config.predictionChoices
+      .filter((c) => c.id !== selectedChoiceId)
+      .map((c) => c.text),
+    matchedExpected: chosen?.isExpected === true,
+    observationShown: config.observationReveal.expectedObservation,
+    explanationShown: config.observationReveal.explanation,
+  };
+}
+
 export function isOpenClosingStep(step: OpenStep): boolean {
   return step.role === "closing";
 }
@@ -225,6 +258,35 @@ export function evaluateOpenPolicy(state: OpenTopicState): OpenPolicyDecision {
   if (eligibleActions.length === 0) {
     return { kind: "close", rationale: "No generatable action is eligible." };
   }
+
+  // Right after a predict_and_observe step (outside assessed-error remediation),
+  // let the planner choose any supported follow-up (comparison, short explanation,
+  // or new case) from the meaning of the learner's choice. A single prediction is
+  // a clue for teaching only: never a misconception, never mastery evidence.
+  const lastStep = currentOpenStep(state);
+  const lastPrediction = lastStep ? summarizePredictionStep(lastStep) : null;
+  if (lastPrediction && policy.evidence.lessonStage !== "remediating") {
+    const predictionEligible: LessonTeachingAction[] = Array.from(
+      new Set<LessonTeachingAction>([
+        ...eligibleActions,
+        "explore",
+        "explain",
+        "demonstrate",
+        "independent_check",
+      ]),
+    ).filter((a) => generatable.includes(a));
+    return {
+      kind: "generate",
+      eligibleActions: predictionEligible,
+      recommendedAction: lastPrediction.matchedExpected ? "independent_check" : "explore",
+      isDiagnostic: false,
+      stage: policy.evidence.lessonStage ?? "teaching",
+      policyRationale: lastPrediction.matchedExpected
+        ? "The learner's prediction aligned with the observation. Offer a new case where they can apply that reasoning (or a brief explanation if helpful). A single prediction is a clue for teaching only and never establishes mastery."
+        : "The learner's prediction differed from the observation. Offer a concrete comparison or brief explanation that helps them test their idea against what was observed. A single prediction is a clue for teaching only and never establishes a misconception or changes mastery.",
+    };
+  }
+
   return {
     kind: "generate",
     eligibleActions,
@@ -367,6 +429,21 @@ function extractAnswer(response: unknown): string {
  */
 export function gradeOpenStep(step: OpenStep, response: unknown): OpenStepOutcome {
   const config = step.activity.config;
+  if (config.type === "predict_and_observe") {
+    const submitted = extractAnswer(response).trim();
+    const ids = config.predictionChoices.map((c) => c.id);
+    if (!ids.includes(submitted)) {
+      throw new OpenResponseError("Choose one of the prediction options shown for this step.");
+    }
+    return {
+      // Prediction choices are structural option ids only (never free text),
+      // never graded, never establish a misconception, and never count as mastery evidence.
+      submittedAnswer: submitted.slice(0, 32),
+      suspectedMisconception: null,
+      countedAsEvidence: false,
+      feedback: "Saved.",
+    };
+  }
   if (config.type !== "independent_check") {
     return {
       // Teaching steps store a short structural value only, never free text.
@@ -439,9 +516,12 @@ export function takeQueuedStep(
   const next = state.queue[0];
   const last = currentOpenStep(state);
   const lastMissed = last?.outcome?.isCorrect === false;
+  const lastPrediction = last ? summarizePredictionStep(last) : null;
+  const predictionDiverged = lastPrediction !== null && !lastPrediction.matchedExpected;
   if (
     !next ||
     lastMissed ||
+    predictionDiverged ||
     decision.isDiagnostic ||
     !decision.eligibleActions.includes(next.action)
   ) {

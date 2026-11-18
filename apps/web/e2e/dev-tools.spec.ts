@@ -339,4 +339,100 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
     );
     await expect(player.locator("[data-testid='practice-complete']")).toBeVisible();
   });
+
+  test("P2 (mock demo): Cold Glass predict -> observe -> follow-up branches on choice meaning and survives refresh", async ({
+    page,
+  }) => {
+    await signInAsStaffAdmin(page);
+    await page.goto("/dev/open-topic");
+
+    await expect(page.locator("[data-testid='provider-readiness']")).toContainText(
+      "MOCK provider in use",
+    );
+
+    const startColdGlass = async () => {
+      const start = page.locator("[data-testid='preview-start']");
+      await expect(async () => {
+        await page.getByRole("button", { name: "Water droplets on a cold glass" }).click();
+        await expect(start).toBeEnabled({ timeout: 1500 });
+      }).toPass({ timeout: 60000 });
+      await page.locator("[data-testid='preview-level']").selectOption("6");
+      await start.click();
+      await expect(page).toHaveURL(/\/dev\/open-topic\?lesson=open-ses_/);
+    };
+
+    const player = page.locator("[data-testid='preview-player']");
+
+    // --- Path A: Learner predicts water passed through the glass ---
+    await startColdGlass();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 1");
+    await expect(player).toContainText(
+      "Water droplets appear on the outside of a cold glass. Where did the water come from?",
+    );
+    // Reveal is hidden until the learner chooses a prediction
+    await expect(player.getByText("Observation & Why It Happens")).toHaveCount(0);
+    await expect(player.getByRole("button", { name: /Test Prediction & Observe/i })).toBeDisabled();
+
+    await player
+      .getByRole("button", { name: /Water passed through tiny gaps in the glass from inside/i })
+      .click();
+    await player.getByRole("button", { name: /Test Prediction & Observe/i }).click();
+    await expect(player.locator("[data-testid='prediction-chosen-recap']")).toContainText(
+      "Water passed through tiny gaps in the glass from inside.",
+    );
+    await expect(player.getByText("Observation & Why It Happens")).toBeVisible();
+    await player.getByRole("button", { name: /Continue to Next Activity/i }).click();
+
+    // Path A follow-up: comparison experiment testing whether water crosses glass
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player).toContainText("Test That Idea: The Red-Water Comparison");
+    await expect(player).toContainText(
+      "Suppose the red liquid inside leaked through the glass. What colour would you expect the drops outside to be?",
+    );
+    await expect(page.locator("[data-testid='open-trace-step-1']")).toContainText(
+      "Prediction clue:",
+    );
+
+    // Refresh preserves Path A's delivered comparison follow-up
+    await page.reload();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player).toContainText("Test That Idea: The Red-Water Comparison");
+
+    // Picking "Red" connects the learner's reasoning to the reveal (ungraded) -> explain -> new case
+    await player.getByRole("button", { name: /^Red/i }).click();
+    await player.getByRole("button", { name: /Test Prediction & Observe/i }).click();
+    await expect(player.locator("[data-testid='prediction-reveal-note']")).toContainText(
+      "That fits the leak idea. Now look: the drops outside are clear. What else could explain them?",
+    );
+    await player.getByRole("button", { name: /Continue to Next Activity/i }).click();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 3");
+    await expect(player).toContainText("Connecting the Clues: Condensation");
+
+    // --- Path B: Same opening prediction, learner predicts water came from the air ---
+    await page.getByRole("button", { name: "Close lesson" }).click();
+    await startColdGlass();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 1");
+
+    await player
+      .getByRole("button", {
+        name: /Invisible water vapour in the air cooled on the cold glass/i,
+      })
+      .click();
+    await player.getByRole("button", { name: /Test Prediction & Observe/i }).click();
+    await expect(player.locator("[data-testid='prediction-chosen-recap']")).toContainText(
+      "Invisible water vapour in the air cooled on the cold glass.",
+    );
+    await player.getByRole("button", { name: /Continue to Next Activity/i }).click();
+
+    // Path B follow-up: wiped-dry cold bottle new case asking whether new drops form in dry air
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player).toContainText("Try a New Case: The Cold Steel Bottle");
+    await expect(player).toContainText("wipe the outside completely dry");
+    await expect(player).toContainText("Would new drops form on the outside?");
+
+    // Refresh preserves Path B's delivered new-case follow-up
+    await page.reload();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player).toContainText("Try a New Case: The Cold Steel Bottle");
+  });
 });

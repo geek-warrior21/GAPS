@@ -58,6 +58,9 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 120000,
       env: {
+        // Isolated dev output directory so Playwright's dev server never collides
+        // with a developer's local `pnpm dev` (.next/dev/lock) on port 3000.
+        NEXT_DIST_DIR: ".next/playwright-dev",
         DEV_TOOLS_ENABLED: "true",
         // Open-topic journeys use the mock provider here. It proves the wiring
         // and the player, not that a real model can teach.

@@ -3,7 +3,13 @@ import type { LessonRespondResponse, OpenLessonRequest, OpenLessonResponse } fro
 import { getLlmProvider, readAiEnv } from "@gaps/ai";
 import { createModelCaller } from "../ai/gateway";
 import { OpenTopicEngine } from "./engine";
-import { type OpenStep, type OpenTopicState, currentOpenStep, isOpenTopicState } from "./machine";
+import {
+  type OpenStep,
+  type OpenTopicState,
+  currentOpenStep,
+  isOpenTopicState,
+  summarizePredictionStep,
+} from "./machine";
 import {
   OPEN_LESSON_PREFIX,
   type OpenTopicDeps,
@@ -151,6 +157,10 @@ export interface PreviewTraceStep {
   idealInteraction: string | null;
   learnerAnswer: string | null;
   isCorrect: boolean | null;
+  /** Selected prediction option text for predict_and_observe steps (clue only, never evidence). */
+  predictionChoice: string | null;
+  /** Observation already shown to the learner on a predict_and_observe step. */
+  observationShown: string | null;
 }
 
 export interface PreviewTrace {
@@ -169,6 +179,7 @@ export interface PreviewTrace {
 function traceStep(step: OpenStep): PreviewTraceStep {
   const config = step.activity.config;
   const isCheck = config.type === "independent_check";
+  const pred = summarizePredictionStep(step);
   return {
     seq: step.seq,
     action: step.action,
@@ -187,6 +198,8 @@ function traceStep(step: OpenStep): PreviewTraceStep {
     idealInteraction: step.decision.idealInteraction,
     learnerAnswer: step.outcome?.submittedAnswer ?? null,
     isCorrect: step.outcome?.isCorrect ?? null,
+    predictionChoice: pred?.selectedChoiceText ?? null,
+    observationShown: pred?.observationShown ?? null,
   };
 }
 

@@ -94,6 +94,8 @@ export const PredictAndObserveConfigSchema = z.object({
       id: z.string(),
       text: z.string(),
       isExpected: z.boolean().optional(),
+      /** Optional choice-specific line shown after reveal to connect the learner's reasoning to the observation (ungraded). */
+      revealNote: z.string().optional(),
     }),
   ),
   /**

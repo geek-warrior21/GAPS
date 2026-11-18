@@ -1539,3 +1539,391 @@ describe("Mock provider fault modes reach the learner as a retryable failure", (
     });
   });
 });
+
+describe("Mock demonstration: predict -> observe -> explain -> try a new case (zero external model calls)", () => {
+  const db = getDb();
+  const createdIds: string[] = [];
+
+  async function makeLearner(tag: string): Promise<string> {
+    const id = `stu_pred_loop_${tag}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    createdIds.push(id);
+    await db.insert(users).values({
+      id,
+      role: "student",
+      orgId: "org_01J00000000000000000000001",
+      cohortId: "coh_01J00000000000000000000001",
+      displayName: `Prediction ${tag}`,
+      username: `pred_${tag}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      pinHash: hashPin("112233"),
+      status: "active",
+      avatar: { color: "teal", icon: "spark" },
+      settings: {},
+    });
+    return id;
+  }
+
+  afterEach(async () => {
+    for (const id of createdIds.splice(0)) {
+      await db.delete(users).where(eq(users.id, id));
+    }
+  });
+
+  it("Mock demo (science): two learners at the same Cold Glass prediction get different follow-ups based on choice meaning, survive refresh, and never set misconceptions or mastery", async () => {
+    const { respondToOpenLesson, startOrResumeOpenLesson } = await import("./open-topic/session");
+    const learnerGlass = await makeLearner("glass");
+    const learnerAir = await makeLearner("air");
+
+    const mockGlass = new MockProvider();
+    const mockAir = new MockProvider();
+    const depsGlass: OpenTopicDeps = {
+      resolveEngine: async () => ({
+        engine: new OpenTopicEngine(createModelCaller({ db, provider: mockGlass }), 5000),
+      }),
+    };
+    const depsAir: OpenTopicDeps = {
+      resolveEngine: async () => ({
+        engine: new OpenTopicEngine(createModelCaller({ db, provider: mockAir }), 5000),
+      }),
+    };
+
+    // 1. Both simulated learners start at the exact same concrete Cold Glass prediction
+    const createdGlass = await createOpenLesson(
+      learnerGlass,
+      { topic: "Water droplets on a cold glass", level: 6 },
+      db,
+      depsGlass,
+    );
+    const createdAir = await createOpenLesson(
+      learnerAir,
+      { topic: "Water droplets on a cold glass", level: 6 },
+      db,
+      depsAir,
+    );
+    expect(createdGlass.status).toBe("ready");
+    expect(createdAir.status).toBe("ready");
+    if (createdGlass.status !== "ready" || createdAir.status !== "ready") return;
+
+    const openGlass = await startOrResumeOpenLesson(
+      learnerGlass,
+      createdGlass.lessonId,
+      db,
+      depsGlass,
+    );
+    const openAir = await startOrResumeOpenLesson(learnerAir, createdAir.lessonId, db, depsAir);
+
+    expect(openGlass.activeActivity?.type).toBe("predict_and_observe");
+    expect(openAir.activeActivity?.type).toBe("predict_and_observe");
+    expect(openGlass.activeActivity).toEqual(openAir.activeActivity);
+    if (openGlass.activeActivity?.config.type !== "predict_and_observe") return;
+    expect(openGlass.activeActivity.config.prompt).toContain(
+      "Water droplets appear on the outside of a cold glass",
+    );
+
+    // Invalid prediction choice is rejected cleanly
+    await expect(
+      respondToOpenLesson(
+        learnerGlass,
+        createdGlass.lessonId,
+        openGlass.activeActivity.id,
+        { choiceId: "not_a_real_choice", verified: true },
+        db,
+        depsGlass,
+      ),
+    ).rejects.toMatchObject({ statusCode: 400, code: "INVALID_RESPONSE" });
+
+    // 2. Vary ONLY the learner's prediction choice
+    const step2Glass = await respondToOpenLesson(
+      learnerGlass,
+      createdGlass.lessonId,
+      openGlass.activeActivity.id,
+      { choiceId: "p_glass", verified: true },
+      db,
+      depsGlass,
+    );
+    const step2Air = await respondToOpenLesson(
+      learnerAir,
+      createdAir.lessonId,
+      openAir.activeActivity!.id,
+      { choiceId: "p_air", verified: true },
+      db,
+      depsAir,
+    );
+
+    // 3. Prove the selected option text, observation already shown, and learning goal reached the planner
+    const glassStepCall = mockGlass.recordedCalls.find((c) => c.purpose === "lesson_step");
+    const airStepCall = mockAir.recordedCalls.find((c) => c.purpose === "lesson_step");
+    expect(glassStepCall).toBeDefined();
+    expect(airStepCall).toBeDefined();
+
+    expect(glassStepCall!.input).toContain(
+      'Selected option text: "Water passed through tiny gaps in the glass from inside."',
+    );
+    expect(glassStepCall!.input).toContain("Observation already shown:");
+    expect(glassStepCall!.input).toContain("Current learning goal:");
+
+    expect(airStepCall!.input).toContain(
+      'Selected option text: "Invisible water vapour in the air cooled on the cold glass."',
+    );
+    expect(airStepCall!.input).toContain("Observation already shown:");
+    expect(airStepCall!.input).toContain("Current learning goal:");
+
+    // 4. Prove the two follow-ups teach meaningfully different things
+    // Path A (water passed through glass) -> red-water comparison predict_and_observe
+    expect(step2Glass.activeActivity?.type).toBe("predict_and_observe");
+    expect(step2Glass.activeActivity?.title).toContain("Red-Water Comparison");
+    if (step2Glass.activeActivity?.config.type === "predict_and_observe") {
+      expect(step2Glass.activeActivity.config.prompt).toContain(
+        "Suppose the red liquid inside leaked through the glass. What colour would you expect the drops outside to be?",
+      );
+      expect(step2Glass.activeActivity.config.predictionChoices.map((c) => c.text)).toEqual([
+        "Red",
+        "Clear",
+      ]);
+      expect(step2Glass.activeActivity.config.predictionChoices[0]?.revealNote).toBe(
+        "That fits the leak idea. Now look: the drops outside are clear. What else could explain them?",
+      );
+    }
+
+    // Path B (water came from air) -> wiped-dry cold bottle new case asking about new drops in dry air
+    expect(step2Air.activeActivity?.type).toBe("independent_check");
+    expect(step2Air.activeActivity?.title).toContain("Cold Steel Bottle");
+    // Server redaction still hides the answer key on generated checks
+    if (step2Air.activeActivity?.config.type === "independent_check") {
+      expect(step2Air.activeActivity.config.prompt).toContain("wipe the outside completely dry");
+      expect(step2Air.activeActivity.config.prompt).toContain(
+        "Would new drops form on the outside?",
+      );
+      expect(step2Air.activeActivity.config.correctAnswer).toBe("");
+      expect(step2Air.activeActivity.config.serverGraded).toBe(true);
+    }
+
+    // 5. Prove refreshing preserves the exact delivered follow-up with zero extra planner calls
+    const glassCallsBeforeRefresh = mockGlass.recordedCalls.length;
+    const airCallsBeforeRefresh = mockAir.recordedCalls.length;
+
+    const refreshedGlass = await startOrResumeOpenLesson(
+      learnerGlass,
+      createdGlass.lessonId,
+      db,
+      depsGlass,
+    );
+    const refreshedAir = await startOrResumeOpenLesson(
+      learnerAir,
+      createdAir.lessonId,
+      db,
+      depsAir,
+    );
+
+    expect(refreshedGlass.activeActivity).toEqual(step2Glass.activeActivity);
+    expect(refreshedAir.activeActivity).toEqual(step2Air.activeActivity);
+    expect(mockGlass.recordedCalls.length).toBe(glassCallsBeforeRefresh);
+    expect(mockAir.recordedCalls.length).toBe(airCallsBeforeRefresh);
+
+    // Path A picks "Red" (stays ungraded!) and continues through explain -> try a new case
+    const step3Glass = await respondToOpenLesson(
+      learnerGlass,
+      createdGlass.lessonId,
+      step2Glass.activeActivity!.id,
+      { choiceId: "c_red", verified: true },
+      db,
+      depsGlass,
+    );
+    expect(step3Glass.isCorrect).toBeUndefined();
+    expect(step3Glass.activeActivity?.type).toBe("intro");
+    expect(step3Glass.activeActivity?.title).toContain("Connecting the Clues");
+
+    const step4Glass = await respondToOpenLesson(
+      learnerGlass,
+      createdGlass.lessonId,
+      step3Glass.activeActivity!.id,
+      { acknowledged: true },
+      db,
+      depsGlass,
+    );
+    expect(step4Glass.activeActivity?.type).toBe("independent_check");
+    expect(step4Glass.activeActivity?.title).toContain("Try a New Case");
+
+    // 6. Confirm predictions never set misconceptions, never record attempts, and never change mastery
+    for (const [sid, lid] of [
+      [learnerGlass, createdGlass.lessonId],
+      [learnerAir, createdAir.lessonId],
+    ] as const) {
+      const [row] = await db
+        .select()
+        .from(learningSessions)
+        .where(eq(learningSessions.id, lid.slice("open-".length)));
+      const st = (row?.counters as { openTopicState?: OpenTopicState } | null)?.openTopicState;
+      expect(st?.steps[0]?.outcome?.isCorrect).toBeUndefined();
+      expect(st?.steps[0]?.outcome?.suspectedMisconception).toBeNull();
+      expect(st?.steps[0]?.outcome?.countedAsEvidence).toBe(false);
+
+      expect(await db.select().from(attempts).where(eq(attempts.studentId, sid))).toHaveLength(0);
+      expect(
+        await db.select().from(conceptBeliefs).where(eq(conceptBeliefs.studentId, sid)),
+      ).toHaveLength(0);
+    }
+  });
+
+  it("Reuses the exact same topic-agnostic prediction-to-planner path for maths", async () => {
+    const { respondToOpenLesson, startOrResumeOpenLesson } = await import("./open-topic/session");
+    const learnerSign = await makeLearner("math_sign");
+    const learnerRight = await makeLearner("math_right");
+
+    const recordedPrompts: string[] = [];
+    const mathsGenerator: TextGenerator = {
+      providerName: "mock",
+      model: "mock-maths-scripted",
+      async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
+        if (req.purpose === "lesson_open") {
+          const opening = {
+            kind: "plan",
+            title: "Adding Positive to Negative",
+            subject: "maths",
+            learningGoal:
+              "Use movement on a number line to add a positive integer to a negative integer.",
+            proposedPrerequisites: ["Ordering integers on a number line"],
+            suspectedMisconceptions: ["Adding magnitudes and keeping the minus sign"],
+            opening: [
+              {
+                action: "explore",
+                activity: {
+                  id: "x",
+                  type: "predict_and_observe",
+                  title: "Temperature Rise Puzzle",
+                  instructions: "Pick where you expect to land, then reveal the move.",
+                  config: {
+                    type: "predict_and_observe",
+                    prompt:
+                      "The temperature starts at -3 degrees and rises by 5 degrees. Where will it land?",
+                    predictionChoices: [
+                      { id: "m_minus8", text: "-8 degrees (add 3 and 5, keep minus)" },
+                      {
+                        id: "m_plus2",
+                        text: "+2 degrees (3 steps up to 0, then 2 steps past 0)",
+                        isExpected: true,
+                      },
+                    ],
+                    observationReveal: {
+                      expectedObservation:
+                        "Rising 5 degrees moves up: -3 -> -2 -> -1 -> 0 -> +1 -> +2.",
+                      explanation: "Moving up by 5 passes 0 after 3 steps and ends at +2.",
+                    },
+                  },
+                },
+                rationale: "[Mock scripted maths] Opening prediction.",
+              },
+            ],
+          };
+          return { ok: true, value: req.schema.parse(opening), usage: { inTok: 10, outTok: 10 } };
+        }
+
+        recordedPrompts.push(req.input);
+        const choseMinus8 = req.input.includes(
+          'Selected option text: "-8 degrees (add 3 and 5, keep minus)"',
+        );
+        const step = choseMinus8
+          ? {
+              action: "explore",
+              activity: {
+                id: "x",
+                type: "predict_and_observe",
+                title: "Compare Directions: Rising vs Dropping",
+                instructions: "Compare warming up against cooling down from -3.",
+                config: {
+                  type: "predict_and_observe",
+                  prompt:
+                    "If rising 5 degrees from -3 landed at -8, where would dropping 5 degrees from -3 go?",
+                  predictionChoices: [
+                    {
+                      id: "d_same",
+                      text: "Both rising and dropping land at -8.",
+                    },
+                    {
+                      id: "d_opposite",
+                      text: "Dropping goes left to -8, while rising goes right to +2.",
+                      isExpected: true,
+                    },
+                  ],
+                  observationReveal: {
+                    expectedObservation:
+                      "Dropping moves left to -8; rising moves right across 0 to +2.",
+                    explanation: "Opposite changes move in opposite directions on the number line.",
+                  },
+                },
+              },
+              rationale: "[Mock scripted maths] Comparison for magnitude-addition prediction.",
+            }
+          : {
+              action: "independent_check",
+              activity: {
+                id: "x",
+                type: "independent_check",
+                title: "Try a New Case: Elevator Floors",
+                instructions: "Apply the same reasoning to a new case.",
+                config: {
+                  type: "independent_check",
+                  prompt:
+                    "An elevator starts at basement floor -4 and goes up 7 floors. What floor does it reach?",
+                  questionType: "number",
+                  correctAnswer: "3",
+                  explanation: "4 floors up reaches 0, and 3 more floors reaches +3.",
+                },
+              },
+              answerCheck: { expression: "-4 + 7" },
+              rationale: "[Mock scripted maths] New case after aligned prediction.",
+            };
+        return { ok: true, value: req.schema.parse(step), usage: { inTok: 10, outTok: 10 } };
+      },
+    };
+    const deps: OpenTopicDeps = {
+      resolveEngine: async () => ({ engine: new OpenTopicEngine(mathsGenerator, 5000) }),
+    };
+
+    const c1 = await createOpenLesson(
+      learnerSign,
+      { topic: "adding negative numbers", level: 7 },
+      db,
+      deps,
+    );
+    const c2 = await createOpenLesson(
+      learnerRight,
+      { topic: "adding negative numbers", level: 7 },
+      db,
+      deps,
+    );
+    if (c1.status !== "ready" || c2.status !== "ready") throw new Error("expected ready");
+
+    const s1 = await startOrResumeOpenLesson(learnerSign, c1.lessonId, db, deps);
+    const s2 = await startOrResumeOpenLesson(learnerRight, c2.lessonId, db, deps);
+
+    const f1 = await respondToOpenLesson(
+      learnerSign,
+      c1.lessonId,
+      s1.activeActivity!.id,
+      { choiceId: "m_minus8", verified: true },
+      db,
+      deps,
+    );
+    const f2 = await respondToOpenLesson(
+      learnerRight,
+      c2.lessonId,
+      s2.activeActivity!.id,
+      { choiceId: "m_plus2", verified: true },
+      db,
+      deps,
+    );
+
+    expect(recordedPrompts).toHaveLength(2);
+    expect(recordedPrompts[0]).toContain(
+      'Selected option text: "-8 degrees (add 3 and 5, keep minus)"',
+    );
+    expect(recordedPrompts[0]).toContain("Observation already shown:");
+    expect(recordedPrompts[1]).toContain(
+      'Selected option text: "+2 degrees (3 steps up to 0, then 2 steps past 0)"',
+    );
+    expect(f1.activeActivity?.type).toBe("predict_and_observe");
+    expect(f1.activeActivity?.title).toContain("Compare Directions");
+    expect(f2.activeActivity?.type).toBe("independent_check");
+    expect(f2.activeActivity?.title).toContain("Elevator Floors");
+  });
+});

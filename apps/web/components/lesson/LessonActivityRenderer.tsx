@@ -208,6 +208,7 @@ export function LessonActivityRenderer({
 
   // --- 3. PREDICT AND OBSERVE ACTIVITY ---
   if (config.type === "predict_and_observe") {
+    const chosenOption = config.predictionChoices.find((c) => c.id === selectedPrediction) ?? null;
     return (
       <div className="space-y-6">
         <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-5">
@@ -230,7 +231,7 @@ export function LessonActivityRenderer({
           {/* Prediction Choices */}
           <div className="space-y-3">
             <p className="text-xs font-extrabold text-muted uppercase tracking-wider">
-              Step 1: Make your scientific prediction
+              Step 1: Make your prediction
             </p>
             <div className="grid grid-cols-1 gap-2.5">
               {config.predictionChoices.map((choice) => {
@@ -280,6 +281,22 @@ export function LessonActivityRenderer({
                 <span>👁️</span>
                 <span>Observation & Why It Happens</span>
               </div>
+              {chosenOption && (
+                <p
+                  data-testid="prediction-chosen-recap"
+                  className="text-xs font-bold text-teal-900/80 bg-white/60 rounded-xl px-3 py-2 border border-teal-500/20"
+                >
+                  Your prediction: {chosenOption.text}
+                </p>
+              )}
+              {chosenOption?.revealNote && (
+                <p
+                  data-testid="prediction-reveal-note"
+                  className="text-sm font-bold text-teal-950 leading-relaxed"
+                >
+                  {chosenOption.revealNote}
+                </p>
+              )}
               <p className="text-sm font-bold text-teal-950">
                 {config.observationReveal.expectedObservation}
               </p>

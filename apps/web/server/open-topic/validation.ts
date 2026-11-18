@@ -101,7 +101,10 @@ function collectText(
     if (c.hookQuestion) out.push({ field: "prompt", text: c.hookQuestion });
   } else if (c.type === "predict_and_observe") {
     out.push({ field: "prompt", text: c.prompt });
-    for (const choice of c.predictionChoices) out.push({ field: "choice", text: choice.text });
+    for (const choice of c.predictionChoices) {
+      out.push({ field: "choice", text: choice.text });
+      if (choice.revealNote) out.push({ field: "feedback", text: choice.revealNote });
+    }
     out.push(
       { field: "feedback", text: c.observationReveal.expectedObservation },
       { field: "feedback", text: c.observationReveal.explanation },

@@ -1,4 +1,5 @@
 import type { GenerateRequest, GenerateResult, LLMProvider, ModerationResult } from "../types";
+import { findDemoNextStepFixture, findDemoOpeningFixture } from "./mock-demo-fixtures";
 
 export type MockFaultMode =
   | "timeout"
@@ -113,6 +114,8 @@ function mockLessonOpening(input: string): unknown {
   if (/\b(cricket|movie|game|song)\b/.test(lower)) {
     return { kind: "out_of_scope", reason: "Not a school maths or science topic." };
   }
+  const demoOpening = findDemoOpeningFixture(topic);
+  if (demoOpening) return demoOpening;
   const title = topic.charAt(0).toUpperCase() + topic.slice(1);
   return {
     kind: "plan",
@@ -137,6 +140,15 @@ function mockLessonStep(input: string): unknown {
   const recommended = (/RECOMMENDED_ACTION: (\S+)/.exec(input)?.[1] ?? "").trim();
   const n = (input.match(/^\d+\. \[/gm) ?? []).length + 1;
   const probe = input.includes("DIAGNOSTIC PROBE");
+  const demoNext = findDemoNextStepFixture({
+    topicTitle: topic,
+    input,
+    eligible,
+    recommended,
+    probe,
+    stepNumber: n,
+  });
+  if (demoNext) return demoNext;
   // Guided practice needs a simulation the mock never has: use a supported alternative.
   const action =
     recommended === "guided_practice"

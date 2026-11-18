@@ -8,7 +8,12 @@ import type { PreviewTrace, ProviderReadiness } from "@/server/open-topic/dev-pr
 
 const API = "/api/v1/dev/open-topic";
 // Example topics only: each is a plain string typed into the same box.
-const EXAMPLES = ["photosynthesis", "states of matter", "negative numbers"];
+const EXAMPLES = [
+  "Water droplets on a cold glass",
+  "photosynthesis",
+  "states of matter",
+  "negative numbers",
+];
 
 export function OpenTopicPreviewClient({ initialLessonId }: { initialLessonId: string | null }) {
   const router = useRouter();
@@ -381,6 +386,17 @@ export function OpenTopicPreviewClient({ initialLessonId }: { initialLessonId: s
                       )}
                       {step.modelRationale && (
                         <div className="text-muted">Model rationale: {step.modelRationale}</div>
+                      )}
+                      {step.predictionChoice && (
+                        <div className="font-bold text-amber-900">
+                          Prediction clue: &ldquo;{step.predictionChoice}&rdquo; (teaching clue
+                          only, never a misconception or mastery evidence)
+                        </div>
+                      )}
+                      {step.observationShown && (
+                        <div className="text-muted">
+                          Observation shown: &ldquo;{step.observationShown}&rdquo;
+                        </div>
                       )}
                       {step.isCorrect !== null && (
                         <div className="font-bold">

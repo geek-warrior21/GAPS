@@ -3,7 +3,12 @@ import type { LessonTeachingAction, SourceReference, SubjectId } from "@gaps/con
 import { SubjectIdSchema } from "@gaps/contracts";
 import type { GenerateFailureReason, GenerateRequest, GenerateResult } from "@gaps/ai";
 import type { ObjectiveSourcePack } from "../lesson/planner-source-pack";
-import type { OpenPolicyDecision, OpenTopicState } from "./machine";
+import {
+  type OpenPolicyDecision,
+  type OpenTopicState,
+  currentOpenStep,
+  summarizePredictionStep,
+} from "./machine";
 import {
   type AcceptedStep,
   GeneratedStepSchema,
@@ -95,9 +100,10 @@ Every step is: { "action", "activity": { "id": "x", "type", "title", "instructio
    config: { "type": "intro", "headline": string, "body": string (max 900 chars, plain text), "hookQuestion"?: string }
 
 2. type "predict_and_observe" (actions: explore, demonstrate). The learner picks a prediction, then reads what
-   actually happens and why. Works for any topic. No simulation is needed.
+   actually happens and why. Works for any topic. No simulation is needed. Keep choice labels neutral so they
+   do not give away the observation beforehand; optional "revealNote" connects each choice's reasoning to the reveal.
    config: { "type": "predict_and_observe", "prompt": string,
-     "predictionChoices": [ { "id": "p1", "text": string, "isExpected"?: true } ]  (2 to 4, exactly one isExpected),
+     "predictionChoices": [ { "id": "p1", "text": string, "isExpected"?: true, "revealNote"?: string } ]  (2 to 4, exactly one isExpected),
      "observationReveal": { "expectedObservation": string, "explanation": string } }
 
 3. type "independent_check" (action: independent_check). One question, graded by the server.
@@ -169,11 +175,14 @@ Decide ONE of:
     small enough for 10 minutes), "proposedPrerequisites": string[] (your proposal, at most 5),
     "suspectedMisconceptions": string[] (common ones you expect, at most 5), "opening": [steps] }
 
-For (c), "opening" is a SHORT sequence of 2 or 3 steps, not a whole lesson. Later steps are chosen one at a time
+For (c), "opening" is a SHORT sequence of 1 to 3 steps, not a whole lesson. Later steps are chosen one at a time
 from the learner's answers, so do not plan them now.
-- Step 1 action must be one of: explain, demonstrate, explore.
-- A middle step, if any, must be action "explore".
-- The LAST step must be action "independent_check": one question that shows what the learner already understands.
+- Option 1 (recommended for concrete experiment-style loops: predict -> observe -> explain -> try a new case):
+  a SINGLE step with action "explore" and type "predict_and_observe" presenting a concrete phenomenon or puzzle,
+  2 to 4 meaningful prediction choices, and a short observation reveal the learner can immediately connect to their prediction.
+  Because there is only 1 opening step, the next step adapts right away to the option they chose.
+- Option 2 (2 or 3 steps): Step 1 action must be one of: explain, demonstrate, explore; a middle step, if any, must be
+  action "explore"; and the LAST step must be action "independent_check".
 
 LEARNER EVIDENCE (verified by the system): ${
     req.learnerEvidence.length > 0 ? req.learnerEvidence.join("; ") : "none for this topic"
@@ -195,6 +204,19 @@ function describeHistory(state: OpenTopicState): string {
   return state.steps
     .map((s) => {
       const config = s.activity.config;
+      const pred = summarizePredictionStep(s);
+      if (pred) {
+        const alignment = pred.matchedExpected
+          ? "aligned with observation"
+          : "differed from observation";
+        return (
+          `${s.seq}. [${s.action}] ${s.activity.title}.` +
+          ` Prediction prompt: "${pred.prompt}"` +
+          ` -> learner predicted "${pred.selectedChoiceText ?? pred.selectedChoiceId}" (${alignment}; teaching clue only, not a misconception or mastery evidence).` +
+          ` Observation shown: "${pred.observationShown}"` +
+          ` Explanation shown: "${pred.explanationShown}"`
+        );
+      }
       const question = config.type === "independent_check" ? ` Question: "${config.prompt}"` : "";
       let result = "";
       if (s.outcome && s.outcome.isCorrect !== undefined) {
@@ -211,6 +233,21 @@ function describeHistory(state: OpenTopicState): string {
     .join("\n");
 }
 
+function describeLastPredictionClue(state: OpenTopicState): string {
+  const last = currentOpenStep(state);
+  const pred = last ? summarizePredictionStep(last) : null;
+  if (!pred) return "";
+  return `
+LAST PREDICTION CLUE (treat as a clue for teaching only; a single prediction never establishes a misconception or changes mastery)
+Current learning goal: ${state.learningGoal}
+Prediction prompt: "${pred.prompt}"
+Selected option text: "${pred.selectedChoiceText ?? pred.selectedChoiceId}"
+Other options: ${pred.otherChoiceTexts.map((t) => `"${t}"`).join(" | ") || "none"}
+Observation already shown: "${pred.observationShown}"
+Short explanation already shown: "${pred.explanationShown}"
+`;
+}
+
 function stepPrompt(
   state: OpenTopicState,
   decision: Extract<OpenPolicyDecision, { kind: "generate" }>,
@@ -218,6 +255,7 @@ function stepPrompt(
   allowedSimulations: readonly string[],
   correction?: string[],
 ): string {
+  const predictionClue = describeLastPredictionClue(state);
   return `Lesson topic: "${state.title}" (learner's words: "${state.topicText}"), Class ${state.level}, ${state.subject}.
 Learning goal: ${state.learningGoal}
 Your earlier proposals (not verified): prerequisites: ${state.modelProposed.prerequisites.join("; ") || "none"}.
@@ -225,7 +263,7 @@ Suspected misconceptions: ${state.modelProposed.misconceptions.join("; ") || "no
 
 WHAT HAS HAPPENED SO FAR
 ${describeHistory(state)}
-
+${predictionClue}
 SERVER DECISION (you must stay inside it)
 ELIGIBLE_ACTIONS: ${decision.eligibleActions.join(", ")}
 RECOMMENDED_ACTION: ${decision.recommendedAction}
@@ -236,8 +274,14 @@ ${
     : ""
 }
 Choose exactly ONE next step. Its "action" must be one of ELIGIBLE_ACTIONS. Respond to what the learner just did:
-after a missed answer, teach the idea a different way rather than repeating; after a correct answer, ask a
-question that is different from every earlier question and a little harder. Never repeat an earlier question.
+${
+  predictionClue
+    ? "- Respond to the MEANING of the learner's selected prediction and build on the observation already shown (do not repeat it verbatim).\n" +
+      '- If the learner\'s prediction differed from the observation, offer a concrete comparison (action "explore" with predict_and_observe) or short explanation (action "explain"/"demonstrate") that helps them test their idea.\n' +
+      '- If the learner\'s prediction aligned with the observation, offer a NEW CASE (action "independent_check" or a fresh predict_and_observe) where they can apply that reasoning.\n' +
+      "- Never treat a single prediction as a confirmed misconception or mastery evidence."
+    : "after a missed answer, teach the idea a different way rather than repeating; after a correct answer, ask a\nquestion that is different from every earlier question and a little harder. Never repeat an earlier question."
+}
 
 Answer with one JSON object: the step itself (see catalogue), not a list.
 
@@ -333,7 +377,8 @@ export class OpenTopicEngine {
     };
     const earlierPrompts = new Set(
       state.steps.flatMap((s) =>
-        s.activity.config.type === "independent_check"
+        s.activity.config.type === "independent_check" ||
+        s.activity.config.type === "predict_and_observe"
           ? [s.activity.config.prompt.trim().toLowerCase()]
           : [],
       ),
@@ -355,7 +400,7 @@ export class OpenTopicEngine {
       if (checked.ok) {
         const config = checked.step.activity.config;
         const repeated =
-          config.type === "independent_check" &&
+          (config.type === "independent_check" || config.type === "predict_and_observe") &&
           earlierPrompts.has(config.prompt.trim().toLowerCase());
         const probeShape =
           !decision.isDiagnostic ||
