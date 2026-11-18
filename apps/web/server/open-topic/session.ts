@@ -18,14 +18,18 @@ import { log } from "../log";
 import { advanceOpenLesson, initialOpenState } from "./advance";
 import { type GenerationFailure, OpenTopicEngine } from "./engine";
 import {
+  type OpenMissChoice,
   type OpenStep,
   type OpenTopicState,
   OpenResponseError,
+  applyTryAgainChoice,
   buildOpenPolicyInput,
   currentOpenStep,
   gradeOpenStep,
   isOpenClosingStep,
   isOpenTopicState,
+  recordPendingMiss,
+  resolveMissWithChoice,
   resolveOpenStep,
 } from "./machine";
 import { allowedSimulations, findAuthoredLesson, findSources, sanitizeTopic } from "./topics";
@@ -106,6 +110,15 @@ function progressOf(state: OpenTopicState, status: SessionRow["status"]): Adapti
     isClosingStep: unresolved && isOpenClosingStep(step),
     isPaused: status === "active" && unresolved && step.role === "pause",
     awaitingNextStep: status === "active" && state.awaitingNextStep,
+    ...(status === "active" && unresolved && step.missPending
+      ? {
+          pendingMissChoice: {
+            activityId: step.activity.id,
+            feedback: step.missPending.feedback,
+            answerRevealed: step.missPending.answerRevealed,
+          },
+        }
+      : {}),
   };
 }
 
@@ -491,7 +504,46 @@ function replay(session: SessionRow, state: OpenTopicState, step: OpenStep): Les
   };
 }
 
+const inFlightMissChoices = new Map<string, Promise<LessonRespondResponse>>();
+
+function parseMissChoice(response: unknown): OpenMissChoice | null {
+  if (typeof response !== "object" || response === null) return null;
+  const choice = (response as { missChoice?: unknown }).missChoice;
+  return choice === "try_again" || choice === "another_way" ? choice : null;
+}
+
 export async function respondToOpenLesson(
+  studentId: string,
+  lessonId: string,
+  activityId: string,
+  response: unknown,
+  db: DbClient,
+  deps: OpenTopicDeps = {},
+): Promise<LessonRespondResponse> {
+  const missChoice = parseMissChoice(response);
+  if (missChoice) {
+    // Coalesce concurrent double-clicks on "Show me another way" / "Let me try again"
+    // so the planner is never called twice for the same missed question.
+    const key = `${studentId}:${lessonId}:${activityId}:${missChoice}`;
+    const existing = inFlightMissChoices.get(key);
+    if (existing) return existing;
+    const promise = respondToOpenLessonInner(
+      studentId,
+      lessonId,
+      activityId,
+      response,
+      db,
+      deps,
+    ).finally(() => {
+      inFlightMissChoices.delete(key);
+    });
+    inFlightMissChoices.set(key, promise);
+    return promise;
+  }
+  return respondToOpenLessonInner(studentId, lessonId, activityId, response, db, deps);
+}
+
+async function respondToOpenLessonInner(
   studentId: string,
   lessonId: string,
   activityId: string,
@@ -550,6 +602,143 @@ export async function respondToOpenLesson(
     };
   }
 
+  // Handle explicit learner choice after a missed generated practice question:
+  // "Let me try again" vs "Show me another way".
+  const missChoice = parseMissChoice(response);
+  if (missChoice) {
+    if (!step.missPending) {
+      // Idempotent replay when "Let me try again" was already applied earlier.
+      if (missChoice === "try_again" && (step.priorMisses?.length ?? 0) > 0) {
+        return {
+          activityId,
+          accepted: true,
+          feedback: "Try this question again.",
+          nextActivityIndex: Math.max(0, state.steps.length - 1),
+          activeBranch: null,
+          activeActivity: redactActivityForStudent(step.activity),
+          isCompleted: false,
+          sparksAwarded: 0,
+          adaptive: progressOf(state, session.status),
+        };
+      }
+      throw new LessonServiceError(
+        "No missed question choice is waiting for this step.",
+        409,
+        "MISS_CHOICE_NOT_PENDING",
+      );
+    }
+
+    // "Let me try again" when the answer was NOT revealed: zero planner calls!
+    if (missChoice === "try_again" && !step.missPending.answerRevealed) {
+      const retryState = applyTryAgainChoice(state);
+      const updated = await saveIfUnchanged(
+        db,
+        studentId,
+        session,
+        retryState,
+        false,
+        async (repo) => {
+          await repo.recordEvent({
+            sessionId: session.id,
+            type: "open_topic_step",
+            payload: {
+              seq: step.seq,
+              action: step.action,
+              role: step.role,
+              missChoice: "try_again",
+              answerRevealed: false,
+              contentBasis: state.contentStatus.basis,
+              provisional: true,
+              countedAsEvidence: false,
+            },
+          });
+        },
+      );
+
+      if (!updated) {
+        const fresh = await loadSession(studentId, lessonId, db);
+        const stored = fresh.state.steps.find((s) => s.activity.id === activityId && s.resolvedAt);
+        if (stored) return replay(fresh.session, fresh.state, stored);
+        const cur = activeStep(fresh.state, fresh.session.status);
+        return {
+          activityId,
+          accepted: true,
+          feedback: "Try this question again.",
+          nextActivityIndex: Math.max(0, fresh.state.steps.length - 1),
+          activeBranch: null,
+          activeActivity: cur ? redactActivityForStudent(cur.activity) : undefined,
+          isCompleted: false,
+          sparksAwarded: 0,
+          adaptive: progressOf(fresh.state, fresh.session.status),
+        };
+      }
+
+      const active = activeStep(retryState, updated.status);
+      return {
+        activityId,
+        accepted: true,
+        feedback: "Try this question again.",
+        nextActivityIndex: Math.max(0, retryState.steps.length - 1),
+        activeBranch: null,
+        activeActivity: active ? redactActivityForStudent(active.activity) : undefined,
+        isCompleted: false,
+        sparksAwarded: 0,
+        adaptive: progressOf(retryState, updated.status),
+      };
+    }
+
+    // "Show me another way" (or "Let me try again" if the answer had already been revealed):
+    // persist the choice, consult the planner ONCE, and store the delivered step.
+    const resolvedState = resolveMissWithChoice(state, missChoice);
+    const resolvedStep = currentOpenStep(resolvedState);
+    const next = await advance(resolvedState, studentId, db, session.id, deps);
+    const appended =
+      next.steps.length > resolvedState.steps.length ? currentOpenStep(next) : undefined;
+
+    const updated = await saveIfUnchanged(db, studentId, session, next, false, async (repo) => {
+      await repo.recordEvent({
+        sessionId: session.id,
+        type: "open_topic_step",
+        payload: {
+          seq: step.seq,
+          action: step.action,
+          role: step.role,
+          submittedAnswer: resolvedStep?.outcome?.submittedAnswer ?? "",
+          isCorrect: false,
+          missChoice,
+          assistanceLevel: step.assistanceLevel,
+          answerVerification: step.verification ?? null,
+          contentBasis: state.contentStatus.basis,
+          provisional: true,
+          countedAsEvidence: false,
+        },
+      });
+      if (appended)
+        await recordStepDecision(repo, session.id, resolvedState, appended, state.generator);
+    });
+
+    if (!updated) {
+      const fresh = await loadSession(studentId, lessonId, db);
+      const stored = fresh.state.steps.find((s) => s.activity.id === activityId && s.resolvedAt);
+      if (stored) return replay(fresh.session, fresh.state, stored);
+      throw new LessonServiceError("Please try that again.", 409, "SESSION_BUSY");
+    }
+
+    const active = activeStep(next, updated.status);
+    return {
+      activityId,
+      accepted: true,
+      feedback: resolvedStep?.outcome?.feedback,
+      isCorrect: false,
+      nextActivityIndex: Math.max(0, next.steps.length - 1),
+      activeBranch: null,
+      activeActivity: active ? redactActivityForStudent(active.activity) : undefined,
+      isCompleted: false,
+      sparksAwarded: 0,
+      adaptive: progressOf(next, updated.status),
+    };
+  }
+
   let outcome;
   try {
     outcome = gradeOpenStep(step, response);
@@ -558,6 +747,96 @@ export async function respondToOpenLesson(
       throw new LessonServiceError(err.message, 400, "INVALID_RESPONSE");
     }
     throw err;
+  }
+
+  // Interactive open-topic player: on the first miss of a generated practice
+  // question, save the miss without calling the planner so the learner can
+  // choose "Let me try again" or "Show me another way" (survives refresh).
+  const deferMissAction =
+    typeof response === "object" &&
+    response !== null &&
+    Boolean((response as { deferMissAction?: unknown }).deferMissAction);
+  if (
+    deferMissAction &&
+    outcome.isCorrect === false &&
+    step.role === "assessment" &&
+    (step.priorMisses?.length ?? 0) === 0
+  ) {
+    if (step.missPending) {
+      return {
+        activityId,
+        accepted: true,
+        feedback: step.missPending.feedback,
+        isCorrect: false,
+        nextActivityIndex: Math.max(0, state.steps.length - 1),
+        activeBranch: null,
+        activeActivity: redactActivityForStudent(step.activity),
+        isCompleted: false,
+        sparksAwarded: 0,
+        adaptive: progressOf(state, session.status),
+      };
+    }
+
+    const pendingState = recordPendingMiss(state, response, outcome);
+    const updated = await saveIfUnchanged(
+      db,
+      studentId,
+      session,
+      pendingState,
+      false,
+      async (repo) => {
+        await repo.recordEvent({
+          sessionId: session.id,
+          type: "open_topic_step",
+          payload: {
+            seq: step.seq,
+            action: step.action,
+            role: step.role,
+            submittedAnswer: outcome.submittedAnswer,
+            isCorrect: false,
+            missPendingChoice: true,
+            assistanceLevel: step.assistanceLevel,
+            answerVerification: step.verification ?? null,
+            contentBasis: state.contentStatus.basis,
+            provisional: true,
+            countedAsEvidence: false,
+          },
+        });
+      },
+    );
+
+    if (!updated) {
+      const fresh = await loadSession(studentId, lessonId, db);
+      const stored = fresh.state.steps.find((s) => s.activity.id === activityId && s.resolvedAt);
+      if (stored) return replay(fresh.session, fresh.state, stored);
+      const cur = activeStep(fresh.state, fresh.session.status);
+      return {
+        activityId,
+        accepted: true,
+        feedback: cur?.missPending?.feedback ?? outcome.feedback,
+        isCorrect: false,
+        nextActivityIndex: Math.max(0, fresh.state.steps.length - 1),
+        activeBranch: null,
+        activeActivity: cur ? redactActivityForStudent(cur.activity) : undefined,
+        isCompleted: false,
+        sparksAwarded: 0,
+        adaptive: progressOf(fresh.state, fresh.session.status),
+      };
+    }
+
+    const cur = currentOpenStep(pendingState);
+    return {
+      activityId,
+      accepted: true,
+      feedback: cur?.missPending?.feedback ?? outcome.feedback,
+      isCorrect: false,
+      nextActivityIndex: Math.max(0, pendingState.steps.length - 1),
+      activeBranch: null,
+      activeActivity: redactActivityForStudent(step.activity),
+      isCompleted: false,
+      sparksAwarded: 0,
+      adaptive: progressOf(pendingState, updated.status),
+    };
   }
 
   const closing = isOpenClosingStep(step);

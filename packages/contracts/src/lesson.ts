@@ -283,6 +283,17 @@ export const AdaptiveLessonProgressSchema = z.object({
    * be prepared (provider unavailable). The learner can retry or come back later.
    */
   awaitingNextStep: z.boolean().optional(),
+  /**
+   * Present when the learner missed a generated practice question and is
+   * choosing between "Let me try again" and "Show me another way".
+   */
+  pendingMissChoice: z
+    .object({
+      activityId: z.string(),
+      feedback: z.string(),
+      answerRevealed: z.boolean(),
+    })
+    .optional(),
 });
 export type AdaptiveLessonProgress = z.infer<typeof AdaptiveLessonProgressSchema>;
 

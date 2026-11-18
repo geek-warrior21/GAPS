@@ -1926,4 +1926,228 @@ describe("Mock demonstration: predict -> observe -> explain -> try a new case (z
     expect(f2.activeActivity?.type).toBe("independent_check");
     expect(f2.activeActivity?.title).toContain("Elevator Floors");
   });
+
+  it("Mock demo (Class 7 maths -3 + 5): missed check offers Let me try again (no planner call) and Show me another way (different explanation, double-click safe, refresh safe, assisted fresh case)", async () => {
+    const { respondToOpenLesson, startOrResumeOpenLesson } = await import("./open-topic/session");
+    const learnerRetry = await makeLearner("math_retry");
+    const learnerAnother = await makeLearner("math_another");
+
+    const mockRetry = new MockProvider();
+    const mockAnother = new MockProvider();
+    const depsRetry: OpenTopicDeps = {
+      resolveEngine: async () => ({
+        engine: new OpenTopicEngine(createModelCaller({ db, provider: mockRetry }), 5000),
+      }),
+    };
+    const depsAnother: OpenTopicDeps = {
+      resolveEngine: async () => ({
+        engine: new OpenTopicEngine(createModelCaller({ db, provider: mockAnother }), 5000),
+      }),
+    };
+
+    const cRetry = await createOpenLesson(
+      learnerRetry,
+      { topic: "Moving right from -3", level: 7 },
+      db,
+      depsRetry,
+    );
+    const cAnother = await createOpenLesson(
+      learnerAnother,
+      { topic: "Moving right from -3", level: 7 },
+      db,
+      depsAnother,
+    );
+    if (cRetry.status !== "ready" || cAnother.status !== "ready") {
+      throw new Error("expected ready");
+    }
+
+    // Both advance past Step 1 (first explanation) to Step 2 (-3 + 5 question)
+    const s1Retry = await startOrResumeOpenLesson(learnerRetry, cRetry.lessonId, db, depsRetry);
+    const s1Another = await startOrResumeOpenLesson(
+      learnerAnother,
+      cAnother.lessonId,
+      db,
+      depsAnother,
+    );
+    expect(s1Retry.activeActivity?.type).toBe("intro");
+
+    const qRetry = await respondToOpenLesson(
+      learnerRetry,
+      cRetry.lessonId,
+      s1Retry.activeActivity!.id,
+      { acknowledged: true },
+      db,
+      depsRetry,
+    );
+    const qAnother = await respondToOpenLesson(
+      learnerAnother,
+      cAnother.lessonId,
+      s1Another.activeActivity!.id,
+      { acknowledged: true },
+      db,
+      depsAnother,
+    );
+    expect(qRetry.activeActivity?.type).toBe("independent_check");
+    expect(qRetry.activeActivity?.title).toBe("Start at -3, Move 5 Right");
+
+    // --- Path 1: Learner misses with "-8", refreshes, picks "Let me try again" ---
+    const callsBeforeMiss = mockRetry.recordedCalls.length;
+    const missRetry = await respondToOpenLesson(
+      learnerRetry,
+      cRetry.lessonId,
+      qRetry.activeActivity!.id,
+      { answer: "-8", deferMissAction: true },
+      db,
+      depsRetry,
+    );
+    expect(missRetry.isCorrect).toBe(false);
+    expect(missRetry.adaptive?.pendingMissChoice?.activityId).toBe(qRetry.activeActivity!.id);
+    expect(missRetry.adaptive?.pendingMissChoice?.answerRevealed).toBe(false);
+    expect(missRetry.feedback).not.toContain("+2");
+    expect(mockRetry.recordedCalls.length).toBe(callsBeforeMiss);
+
+    // Refreshing preserves pendingMissChoice
+    const refreshedPending = await startOrResumeOpenLesson(
+      learnerRetry,
+      cRetry.lessonId,
+      db,
+      depsRetry,
+    );
+    expect(refreshedPending.adaptive?.pendingMissChoice?.activityId).toBe(
+      qRetry.activeActivity!.id,
+    );
+
+    // Clicking "Let me try again" returns to the SAME question with ZERO planner calls
+    const tryAgainRes = await respondToOpenLesson(
+      learnerRetry,
+      cRetry.lessonId,
+      qRetry.activeActivity!.id,
+      { missChoice: "try_again" },
+      db,
+      depsRetry,
+    );
+    expect(tryAgainRes.activeActivity?.id).toBe(qRetry.activeActivity!.id);
+    expect(tryAgainRes.adaptive?.pendingMissChoice).toBeUndefined();
+    expect(mockRetry.recordedCalls.length).toBe(callsBeforeMiss);
+
+    // Refresh preserves the retry-ready question; answering "2" resolves cleanly
+    const refreshedRetry = await startOrResumeOpenLesson(
+      learnerRetry,
+      cRetry.lessonId,
+      db,
+      depsRetry,
+    );
+    expect(refreshedRetry.activeActivity?.id).toBe(qRetry.activeActivity!.id);
+    const retryHit = await respondToOpenLesson(
+      learnerRetry,
+      cRetry.lessonId,
+      qRetry.activeActivity!.id,
+      { answer: "2", deferMissAction: true },
+      db,
+      depsRetry,
+    );
+    expect(retryHit.isCorrect).toBe(true);
+
+    // --- Path 2: Learner misses with "-8", double-clicks "Show me another way" ---
+    const missAnother = await respondToOpenLesson(
+      learnerAnother,
+      cAnother.lessonId,
+      qAnother.activeActivity!.id,
+      { answer: "-8", deferMissAction: true },
+      db,
+      depsAnother,
+    );
+    expect(missAnother.adaptive?.pendingMissChoice?.activityId).toBe(qAnother.activeActivity!.id);
+
+    const callsBeforeAnother = mockAnother.recordedCalls.length;
+    const [click1, click2] = await Promise.all([
+      respondToOpenLesson(
+        learnerAnother,
+        cAnother.lessonId,
+        qAnother.activeActivity!.id,
+        { missChoice: "another_way" },
+        db,
+        depsAnother,
+      ),
+      respondToOpenLesson(
+        learnerAnother,
+        cAnother.lessonId,
+        qAnother.activeActivity!.id,
+        { missChoice: "another_way" },
+        db,
+        depsAnother,
+      ),
+    ]);
+    // Sequential third click also replays without calling planner again
+    const click3 = await respondToOpenLesson(
+      learnerAnother,
+      cAnother.lessonId,
+      qAnother.activeActivity!.id,
+      { missChoice: "another_way" },
+      db,
+      depsAnother,
+    );
+
+    // Strictly ONE planner call for the double-clicked "Show me another way"
+    expect(mockAnother.recordedCalls.length).toBe(callsBeforeAnother + 1);
+    expect(click1.activeActivity).toEqual(click2.activeActivity);
+    expect(click3.activeActivity).toEqual(click1.activeActivity);
+
+    // Planner received learning goal, learner's choice, missed answer, and explanation already seen
+    const anotherStepCall = mockAnother.recordedCalls.find((c) => c.purpose === "lesson_step");
+    expect(anotherStepCall).toBeDefined();
+    expect(anotherStepCall!.input).toContain("Current learning goal:");
+    expect(anotherStepCall!.input).toContain('Learner choice: "Show me another way"');
+    expect(anotherStepCall!.input).toContain('Learner\'s missed answer: "-8"');
+    expect(anotherStepCall!.input).toContain("Explanation already seen:");
+    expect(anotherStepCall!.input).toContain(
+      "Adding a positive number moves right on the number line",
+    );
+
+    // Delivered explanation shows the two-part move around 0 (3 steps to 0, then 2 more to +2)
+    expect(click1.activeActivity?.type).toBe("intro");
+    expect(click1.activeActivity?.title).toBe("Split the Move at Zero");
+    if (click1.activeActivity?.config.type === "intro") {
+      expect(click1.activeActivity.config.body).toContain("3 steps right from -3 to reach 0");
+      expect(click1.activeActivity.config.body).toContain("2 more steps right from 0 to reach +2");
+    }
+
+    // Refresh preserves Step 3 without another planner call
+    const refreshedAnother = await startOrResumeOpenLesson(
+      learnerAnother,
+      cAnother.lessonId,
+      db,
+      depsAnother,
+    );
+    expect(refreshedAnother.activeActivity).toEqual(click1.activeActivity);
+    expect(mockAnother.recordedCalls.length).toBe(callsBeforeAnother + 1);
+
+    // Continuing past the second explanation delivers a FRESH assisted question
+    const freshStep = await respondToOpenLesson(
+      learnerAnother,
+      cAnother.lessonId,
+      click1.activeActivity!.id,
+      { acknowledged: true },
+      db,
+      depsAnother,
+    );
+    expect(freshStep.activeActivity?.type).toBe("independent_check");
+    expect(freshStep.activeActivity?.title).toBe("Try a Fresh Case: Start at -4, Move 7 Right");
+
+    const resumedFresh = await startOrResumeOpenLesson(
+      learnerAnother,
+      cAnother.lessonId,
+      db,
+      depsAnother,
+    );
+    expect(resumedFresh.assistanceStatus?.[freshStep.activeActivity!.id]).toBe("assisted");
+
+    // Generated practice stays provisional: zero attempts and zero concept_beliefs
+    for (const sid of [learnerRetry, learnerAnother]) {
+      expect(await db.select().from(attempts).where(eq(attempts.studentId, sid))).toHaveLength(0);
+      expect(
+        await db.select().from(conceptBeliefs).where(eq(conceptBeliefs.studentId, sid)),
+      ).toHaveLength(0);
+    }
+  });
 });

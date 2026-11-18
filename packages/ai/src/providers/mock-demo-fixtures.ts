@@ -404,7 +404,201 @@ const COLD_GLASS_SCENARIO: MockDemoScenario = {
   },
 };
 
-export const MOCK_DEMO_SCENARIOS: readonly MockDemoScenario[] = [COLD_GLASS_SCENARIO];
+const NEGATIVE_MOVE_LEARNING_GOAL =
+  "Add a positive integer to a negative integer by moving right across zero on the number line.";
+
+const NEGATIVE_MOVE_FRESH_CASES = [
+  {
+    title: "Try a Fresh Case: Start at -4, Move 7 Right",
+    prompt:
+      "Start at -4 on a number line and move 7 units to the right. What number do you land on?",
+    correctAnswer: "3",
+    expression: "-4 + 7",
+    explanation:
+      "Break 7 into two parts at zero: 4 steps right from -4 reaches 0, and 3 more steps right reaches +3 (3).",
+  },
+  {
+    title: "Try a Fresh Case: Start at -6, Move 8 Right",
+    prompt:
+      "Start at -6 on a number line and move 8 units to the right. What number do you land on?",
+    correctAnswer: "2",
+    expression: "-6 + 8",
+    explanation:
+      "Break 8 into two parts at zero: 6 steps right from -6 reaches 0, and 2 more steps right reaches +2 (2).",
+  },
+  {
+    title: "Try a Fresh Case: Start at -2, Move 6 Right",
+    prompt:
+      "Start at -2 on a number line and move 6 units to the right. What number do you land on?",
+    correctAnswer: "4",
+    expression: "-2 + 6",
+    explanation:
+      "Break 6 into two parts at zero: 2 steps right from -2 reaches 0, and 4 more steps right reaches +4 (4).",
+  },
+] as const;
+
+const NEGATIVE_MOVE_SCENARIO: MockDemoScenario = {
+  id: "moving-right-from-minus-3",
+  matchesTopic: (lower) =>
+    lower.includes("moving right from -3") ||
+    lower.includes("starting at -3") ||
+    lower.includes("-3 + 5"),
+  matchesTitle: (lower) => lower.includes("moving right from -3"),
+  buildOpening: () => ({
+    kind: "plan",
+    title: "Moving Right from -3",
+    subject: "maths",
+    learningGoal: NEGATIVE_MOVE_LEARNING_GOAL,
+    proposedPrerequisites: ["Locating negative and positive integers on a number line"],
+    suspectedMisconceptions: [
+      "Adding the two sizes and keeping the minus sign (getting -8 for -3 + 5)",
+    ],
+    opening: [
+      {
+        action: "explain",
+        activity: {
+          id: "x",
+          type: "intro",
+          title: "Moving Right on the Number Line",
+          instructions: "Read this quick introduction, then try the first move.",
+          config: {
+            type: "intro",
+            headline: "Adding a positive number moves right on the number line",
+            body: "Picture a number line with 0 in the middle, negative numbers to the left, and positive numbers to the right. Whenever you add a positive number, you count that many steps to the right — even when you start on the negative side.",
+            hookQuestion: "Let's try starting at -3 and moving 5 units right.",
+          },
+        },
+        rationale: "[Mock demo fixture] First explanation before the -3 + 5 practice question.",
+      },
+      {
+        action: "independent_check",
+        activity: {
+          id: "x",
+          type: "independent_check",
+          title: "Start at -3, Move 5 Right",
+          instructions: "Type the integer you land on.",
+          config: {
+            type: "independent_check",
+            prompt:
+              "You start at -3 on a number line and move 5 units to the right. What number do you land on?",
+            questionType: "number",
+            correctAnswer: "2",
+            explanation:
+              "Starting at -3 and moving 5 units right passes 0 after 3 steps and lands on +2 (2).",
+          },
+        },
+        answerCheck: { expression: "-3 + 5" },
+        rationale: "[Mock demo fixture] First practice question (-3 + 5).",
+      },
+    ],
+  }),
+  buildNextStep: ({ input, eligible, probe, stepNumber }) => {
+    const lowerHistory = input.toLowerCase();
+    const learnerChoice = extractField(input, "Learner choice").toLowerCase();
+    const missedAnswer = extractField(input, "Learner's missed answer");
+
+    if (probe && eligible.includes("independent_check")) {
+      return {
+        action: "independent_check",
+        activity: {
+          id: "x",
+          type: "independent_check",
+          title: "Quick Check: Direction on the Number Line",
+          instructions: "Choose the better match.",
+          config: {
+            type: "independent_check",
+            prompt:
+              "When you start at -3 and move 5 units to the right, do you end up greater than 0 or less than -3?",
+            questionType: "choice",
+            choices: [
+              { id: "a", text: "Greater than 0, because moving right passes 0 after 3 steps." },
+              { id: "b", text: "Less than -3, because you started on a negative number." },
+            ],
+            correctAnswer: "a",
+            explanation:
+              "Moving right increases the number: 3 steps take -3 to 0, and 2 more steps take it to +2.",
+          },
+        },
+        rationale: "[Mock demo fixture] 2-choice diagnostic probe after a missed integer move.",
+      };
+    }
+
+    // "Show me another way": show the move in two parts around zero (3 steps to 0, then 2 more to +2)
+    if (
+      learnerChoice === "show me another way" &&
+      !lowerHistory.includes("split the move at zero") &&
+      (eligible.includes("explain") || eligible.includes("demonstrate"))
+    ) {
+      return {
+        action: eligible.includes("explain") ? "explain" : "demonstrate",
+        activity: {
+          id: "x",
+          type: "intro",
+          title: "Split the Move at Zero",
+          instructions: "Follow the move in two parts around zero, then try a fresh case.",
+          config: {
+            type: "intro",
+            headline: "Split the 5-step move into two parts around 0",
+            body: "Think of a lift starting at basement floor -3 and going up 5 floors. Break the move into two parts at ground floor 0: first go 3 steps right from -3 to reach 0. That leaves 2 more steps to go. Move 2 more steps right from 0 to reach +2.",
+            hookQuestion: "Now try splitting a fresh move at zero.",
+          },
+        },
+        rationale: `[Mock demo fixture] Learner missed with "${missedAnswer}" and chose "Show me another way". Used a two-part split-at-zero lift representation instead of repeating the first explanation.`,
+      };
+    }
+
+    if (eligible.includes("independent_check")) {
+      const nextCase = NEGATIVE_MOVE_FRESH_CASES.find(
+        (c) => !lowerHistory.includes(c.prompt.toLowerCase()),
+      );
+      if (nextCase) {
+        return {
+          action: "independent_check",
+          activity: {
+            id: "x",
+            type: "independent_check",
+            title: nextCase.title,
+            instructions: "Type the integer you land on.",
+            config: {
+              type: "independent_check",
+              prompt: nextCase.prompt,
+              questionType: "number",
+              correctAnswer: nextCase.correctAnswer,
+              explanation: nextCase.explanation,
+            },
+          },
+          answerCheck: { expression: nextCase.expression },
+          rationale: `[Mock demo fixture] Fresh case ${stepNumber} after seeing the two-part move at zero.`,
+        };
+      }
+    }
+
+    if (eligible.includes("explain") || eligible.includes("demonstrate")) {
+      return {
+        action: eligible.includes("explain") ? "explain" : "demonstrate",
+        activity: {
+          id: "x",
+          type: "intro",
+          title: `Zero as a Stepping Stone (${stepNumber})`,
+          instructions: "Read this short reminder before the next fresh case.",
+          config: {
+            type: "intro",
+            headline: "Always hop to 0 first, then count what is left",
+            body: "Whenever you start at a negative number and move right, first ask: how many steps reach 0? Subtract those from your total move, and count the remaining steps right from 0.",
+          },
+        },
+        rationale: "[Mock demo fixture] Alternative recap card.",
+      };
+    }
+
+    return null;
+  },
+};
+
+export const MOCK_DEMO_SCENARIOS: readonly MockDemoScenario[] = [
+  COLD_GLASS_SCENARIO,
+  NEGATIVE_MOVE_SCENARIO,
+];
 
 export function findDemoOpeningFixture(topic: string): unknown | null {
   const lower = topic.trim().toLowerCase();

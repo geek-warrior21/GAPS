@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type {
@@ -162,6 +162,8 @@ export function LessonPlayer({
   const router = useRouter();
   const [sessionData, setSessionData] = useState<LessonSessionResponse>(initialData);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // A server-graded check keeps its result on screen until the learner continues.
   const [pendingResult, setPendingResult] = useState<LessonRespondResponse | null>(null);
@@ -197,11 +199,19 @@ export function LessonPlayer({
       : adaptive
         ? sessionData.activeActivity
         : (sessionData.activeActivity ?? lesson.activities[currentActivityIndex]);
+  const activeMissChoice =
+    currentActivity && adaptive?.pendingMissChoice?.activityId === currentActivity.id
+      ? adaptive.pendingMissChoice
+      : null;
   const isFinalActivity = adaptive
     ? adaptive.isClosingStep
     : currentActivityIndex + 1 >= lesson.activities.length && !sessionData.activeBranch;
 
-  const applyResult = (answered: LessonActivity, result: LessonRespondResponse) => {
+  const applyResult = (
+    answered: LessonActivity,
+    result: LessonRespondResponse,
+    markCompleted = true,
+  ) => {
     setSessionData((prev) => {
       const next = result.activeActivity;
       const activities =
@@ -215,9 +225,10 @@ export function LessonPlayer({
         currentActivityIndex: result.nextActivityIndex,
         activeActivity: result.activeActivity,
         activeBranch: result.activeBranch,
-        completedActivities: prev.completedActivities.includes(answered.id)
-          ? prev.completedActivities
-          : [...prev.completedActivities, answered.id],
+        completedActivities:
+          !markCompleted || prev.completedActivities.includes(answered.id)
+            ? prev.completedActivities
+            : [...prev.completedActivities, answered.id],
         isCompleted: result.isCompleted,
         sparksAwarded: (prev.sparksAwarded ?? 0) + result.sparksAwarded,
       };
@@ -231,8 +242,49 @@ export function LessonPlayer({
     applyResult(currentActivity, result);
   };
 
+  const handleMissChoice = async (choice: "try_again" | "another_way") => {
+    if (!currentActivity || submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    try {
+      const res = await fetch(`${endpointBase}/${lesson.lessonId}/respond`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          activityId: currentActivity.id,
+          response: { missChoice: choice },
+        }),
+      });
+
+      if (!res.ok) {
+        const errorJson = await res.json().catch(() => ({}));
+        throw new Error(
+          errorJson.error?.message || "Failed to save your choice. Please try again.",
+        );
+      }
+
+      const result: LessonRespondResponse = await res.json();
+      onProgress?.();
+      const stayedOnSameQuestion = result.activeActivity?.id === currentActivity.id;
+      applyResult(currentActivity, result, !stayedOnSameQuestion);
+      if (stayedOnSameQuestion) {
+        setRetryNonce((n) => n + 1);
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Something went wrong. Please try again.",
+      );
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   const handleRespond = async (response: unknown) => {
-    if (!currentActivity) return;
+    if (!currentActivity || submittingRef.current) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     setErrorMessage(null);
 
@@ -243,12 +295,19 @@ export function LessonPlayer({
         // Deterministic in-memory preview evaluation (no database writes, fully isolated)
         result = evaluatePreviewActivityResponse(lesson, sessionData, currentActivity, response);
       } else {
+        const requestPayload =
+          isGeneratedPreview &&
+          currentActivity.config.type === "independent_check" &&
+          typeof response === "object" &&
+          response !== null
+            ? { ...(response as Record<string, unknown>), deferMissAction: true }
+            : response;
         const res = await fetch(`${endpointBase}/${lesson.lessonId}/respond`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             activityId: currentActivity.id,
-            response,
+            response: requestPayload,
           }),
         });
 
@@ -284,6 +343,13 @@ export function LessonPlayer({
         return;
       }
 
+      // First miss on a generated practice check: show persisted two-choice screen
+      // ("Let me try again" vs "Show me another way") without calling the planner yet.
+      if (result.adaptive?.pendingMissChoice?.activityId === currentActivity.id) {
+        applyResult(currentActivity, result, false);
+        return;
+      }
+
       const isServerGradedCheck =
         currentActivity.config.type === "independent_check" &&
         currentActivity.config.serverGraded === true;
@@ -299,6 +365,7 @@ export function LessonPlayer({
         err instanceof Error ? err.message : "Something went wrong. Please try again.",
       );
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -551,7 +618,7 @@ export function LessonPlayer({
           </div>
         ) : currentActivity ? (
           <LessonActivityRenderer
-            key={currentActivity.id}
+            key={`${currentActivity.id}-${retryNonce}`}
             activity={currentActivity}
             isSubmitting={isSubmitting}
             onRespond={handleRespond}
@@ -565,6 +632,8 @@ export function LessonPlayer({
                 : null
             }
             onContinue={handleContinue}
+            missChoiceFeedback={activeMissChoice ? activeMissChoice.feedback : null}
+            onMissChoice={activeMissChoice ? handleMissChoice : undefined}
             feedbackNote={isPracticeOnly ? messages.openTopic.practiceFeedback : undefined}
           />
         ) : (

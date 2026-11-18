@@ -54,6 +54,18 @@ export interface OpenStepOutcome {
   feedback: string;
 }
 
+export type OpenMissChoice = "try_again" | "another_way";
+
+export interface OpenMissRecord {
+  submittedAnswer: string;
+  feedback: string;
+  at: string;
+  /** True only if the feedback already revealed the answer. */
+  answerRevealed: boolean;
+  choice?: OpenMissChoice;
+  chosenAt?: string;
+}
+
 export interface OpenStep {
   seq: number;
   action: LessonTeachingAction;
@@ -66,6 +78,12 @@ export interface OpenStep {
   response?: unknown;
   outcome?: OpenStepOutcome;
   resolvedAt?: string;
+  /** Present while the learner is choosing "Let me try again" vs "Show me another way". */
+  missPending?: OpenMissRecord;
+  /** Prior misses on this same question before retry or resolution. */
+  priorMisses?: OpenMissRecord[];
+  /** Explicit learner choice that resolved a missed question. */
+  missChoice?: OpenMissChoice;
 }
 
 export interface OpenTopicState {
@@ -141,6 +159,59 @@ export function summarizePredictionStep(step: OpenStep): PredictionSummary | nul
     matchedExpected: chosen?.isExpected === true,
     observationShown: config.observationReveal.expectedObservation,
     explanationShown: config.observationReveal.explanation,
+  };
+}
+
+export interface AnotherWayContext {
+  questionPrompt: string;
+  submittedAnswerText: string;
+  learnerChoiceLabel: "Show me another way" | "Let me try again";
+  answerRevealed: boolean;
+  explanationsSeen: string[];
+}
+
+/** Collects explanations/observations already shown in this lesson (topic-agnostic). */
+export function summarizeExplanationsSeen(state: OpenTopicState): string[] {
+  const seen: string[] = [];
+  for (const s of state.steps) {
+    const cfg = s.activity.config;
+    if (cfg.type === "intro") {
+      seen.push(`${cfg.headline}: ${cfg.body}`);
+    } else if (cfg.type === "predict_and_observe" && s.outcome) {
+      seen.push(
+        `${cfg.observationReveal.expectedObservation} ${cfg.observationReveal.explanation}`.trim(),
+      );
+    }
+  }
+  return seen;
+}
+
+/**
+ * Extracts context for the planner when a learner missed a generated practice
+ * question and explicitly chose "Show me another way" (or retried after a
+ * revealed answer). Topic-agnostic for maths and science.
+ */
+export function summarizeAnotherWayContext(state: OpenTopicState): AnotherWayContext | null {
+  const last = currentOpenStep(state);
+  if (!last || !last.outcome || last.outcome.isCorrect !== false) return null;
+  if (last.missChoice !== "another_way" && last.missChoice !== "try_again") return null;
+  const cfg = last.activity.config;
+  if (cfg.type !== "independent_check") return null;
+
+  const submitted = last.outcome.submittedAnswer;
+  const choiceText =
+    cfg.questionType === "choice"
+      ? (cfg.choices ?? []).find((c) => c.id === submitted)?.text
+      : undefined;
+  const latestMiss = last.priorMisses?.at(-1);
+
+  return {
+    questionPrompt: cfg.prompt,
+    submittedAnswerText: choiceText ? `${submitted} ("${choiceText}")` : submitted,
+    learnerChoiceLabel:
+      last.missChoice === "another_way" ? "Show me another way" : "Let me try again",
+    answerRevealed: latestMiss?.answerRevealed === true,
+    explanationsSeen: summarizeExplanationsSeen(state),
   };
 }
 
@@ -259,11 +330,41 @@ export function evaluateOpenPolicy(state: OpenTopicState): OpenPolicyDecision {
     return { kind: "close", rationale: "No generatable action is eligible." };
   }
 
+  // Right after a missed generated practice question where the learner explicitly
+  // chose "Show me another way", ask the planner for a different representation
+  // or concrete example (explain / demonstrate / explore), never repeating the
+  // explanation they already saw. Bounded remediation (pause above) still holds.
+  const lastStep = currentOpenStep(state);
+  const anotherWay = summarizeAnotherWayContext(state);
+  if (anotherWay) {
+    if (anotherWay.learnerChoiceLabel === "Show me another way") {
+      return {
+        kind: "generate",
+        eligibleActions: ["explain", "demonstrate", "explore"],
+        recommendedAction: "explain",
+        isDiagnostic: false,
+        stage: "remediating",
+        policyRationale:
+          "The learner missed a generated practice question and chose 'Show me another way'. Present a different representation or concrete example using a supported component, building on the explanation they already saw, then follow with a fresh assisted question.",
+      };
+    }
+    if (anotherWay.answerRevealed) {
+      return {
+        kind: "generate",
+        eligibleActions: ["independent_check"],
+        recommendedAction: "independent_check",
+        isDiagnostic: false,
+        stage: "remediating",
+        policyRationale:
+          "The learner chose to try again after the answer was already revealed. Offer a fresh equivalent question rather than treating a repeat as an independent attempt.",
+      };
+    }
+  }
+
   // Right after a predict_and_observe step (outside assessed-error remediation),
   // let the planner choose any supported follow-up (comparison, short explanation,
   // or new case) from the meaning of the learner's choice. A single prediction is
   // a clue for teaching only: never a misconception, never mastery evidence.
-  const lastStep = currentOpenStep(state);
   const lastPrediction = lastStep ? summarizePredictionStep(lastStep) : null;
   if (lastPrediction && policy.evidence.lessonStage !== "remediating") {
     const predictionEligible: LessonTeachingAction[] = Array.from(
@@ -484,6 +585,102 @@ export function gradeOpenStep(step: OpenStep, response: unknown): OpenStepOutcom
   };
 }
 
+export const MISS_CHOICE_FEEDBACK =
+  "Not yet. You can try this question again, or ask to see it another way.";
+
+/**
+ * Records a first missed answer on an open-topic practice check without
+ * resolving the step or calling the planner yet, so the learner can choose
+ * "Let me try again" or "Show me another way" (persisted across refresh).
+ */
+export function recordPendingMiss(
+  state: OpenTopicState,
+  response: unknown,
+  outcome: OpenStepOutcome,
+  now: Date = new Date(),
+): OpenTopicState {
+  const steps = [...state.steps];
+  const last = steps[steps.length - 1];
+  if (!last) return state;
+  const record: OpenMissRecord = {
+    submittedAnswer: outcome.submittedAnswer,
+    feedback: MISS_CHOICE_FEEDBACK,
+    at: now.toISOString(),
+    // Open-topic miss feedback never reveals the answer key.
+    answerRevealed: false,
+  };
+  steps[steps.length - 1] = {
+    ...last,
+    response,
+    missPending: record,
+  };
+  return { ...state, steps };
+}
+
+/**
+ * Applies "Let me try again" when the answer was NOT revealed: moves the
+ * pending miss into priorMisses and returns the learner to the same question
+ * with zero planner calls.
+ */
+export function applyTryAgainChoice(state: OpenTopicState, now: Date = new Date()): OpenTopicState {
+  const steps = [...state.steps];
+  const last = steps[steps.length - 1];
+  if (!last?.missPending) return state;
+  const recorded: OpenMissRecord = {
+    ...last.missPending,
+    choice: "try_again",
+    chosenAt: now.toISOString(),
+  };
+  const { missPending: _cleared, ...rest } = last;
+  void _cleared;
+  steps[steps.length - 1] = {
+    ...rest,
+    priorMisses: [...(last.priorMisses ?? []), recorded],
+  };
+  return { ...state, steps };
+}
+
+/**
+ * Resolves a pending miss with the learner's explicit choice ("another_way",
+ * or "try_again" if an answer was already revealed so the planner supplies a
+ * fresh equivalent question).
+ */
+export function resolveMissWithChoice(
+  state: OpenTopicState,
+  choice: OpenMissChoice,
+  now: Date = new Date(),
+): OpenTopicState {
+  const steps = [...state.steps];
+  const last = steps[steps.length - 1];
+  if (!last?.missPending) return state;
+  const pending = last.missPending;
+  const recorded: OpenMissRecord = {
+    ...pending,
+    choice,
+    chosenAt: now.toISOString(),
+  };
+  const outcome: OpenStepOutcome = {
+    submittedAnswer: pending.submittedAnswer,
+    isCorrect: false,
+    suspectedMisconception: last.decision.suspectedMisconceptions[pending.submittedAnswer] ?? null,
+    countedAsEvidence: false,
+    feedback:
+      choice === "another_way"
+        ? "Let's look at this idea another way."
+        : "Not yet. Let's try a fresh question on this idea.",
+  };
+  const { missPending: _cleared, ...rest } = last;
+  void _cleared;
+  steps[steps.length - 1] = {
+    ...rest,
+    priorMisses: [...(last.priorMisses ?? []), recorded],
+    missChoice: choice,
+    outcome,
+    resolvedAt: now.toISOString(),
+  };
+  return { ...state, steps };
+}
+
 export function resolveOpenStep(
   state: OpenTopicState,
   response: unknown,
@@ -493,7 +690,9 @@ export function resolveOpenStep(
   const steps = [...state.steps];
   const last = steps[steps.length - 1];
   if (!last) return state;
-  steps[steps.length - 1] = { ...last, response, outcome, resolvedAt: now.toISOString() };
+  const { missPending: _cleared, ...rest } = last;
+  void _cleared;
+  steps[steps.length - 1] = { ...rest, response, outcome, resolvedAt: now.toISOString() };
   const continuedAfterPause = last.role === "pause";
   return {
     ...state,

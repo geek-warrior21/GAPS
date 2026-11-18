@@ -163,8 +163,16 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await expect(page.getByText("Verify hands-on in the simulator")).toHaveCount(0);
     await page.click("button:has-text('Continue to Next Activity')");
 
-    // Step 3: first question, missed
+    // Step 3: first question, missed -> offers "Let me try again" vs "Show me another way";
+    // trying again and missing a second time resolves Step 3 into a diagnostic probe.
     await expect(stepLabel(page)).toHaveText("STEP 3");
+    await page.locator('button:has-text("Other option 3")').click();
+    await page.click("button:has-text('Submit Answer')");
+    await expect(page.getByText("Good Try — Learning Opportunity")).toBeVisible();
+    await expect(page.locator("[data-testid='feedback-note']")).toBeVisible();
+    await expect(page.locator("[data-testid='miss-choice-try-again']")).toBeVisible();
+    await expect(page.locator("[data-testid='miss-choice-another-way']")).toBeVisible();
+    await page.click("[data-testid='miss-choice-try-again']");
     await answerCheck(page, "Other option 3", "not yet");
 
     // Step 4: the lesson changes direction: a diagnostic probe, not the next question

@@ -10,6 +10,7 @@ const API = "/api/v1/dev/open-topic";
 // Example topics only: each is a plain string typed into the same box.
 const EXAMPLES = [
   "Water droplets on a cold glass",
+  "Moving right from -3",
   "photosynthesis",
   "states of matter",
   "negative numbers",

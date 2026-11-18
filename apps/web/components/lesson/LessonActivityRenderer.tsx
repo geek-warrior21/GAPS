@@ -24,6 +24,9 @@ interface LessonActivityRendererProps {
   /** Result of a server-graded check, shown until the learner continues. */
   serverResult?: ServerCheckResult | null;
   onContinue?: () => void;
+  /** Present after a missed generated check awaiting "Let me try again" vs "Show me another way". */
+  missChoiceFeedback?: string | null;
+  onMissChoice?: (choice: "try_again" | "another_way") => Promise<void>;
   /** Shown under a check's result, e.g. to mark it as practice feedback. */
   feedbackNote?: string;
 }
@@ -42,6 +45,8 @@ export function LessonActivityRenderer({
   isFinalActivity = false,
   serverResult = null,
   onContinue,
+  missChoiceFeedback = null,
+  onMissChoice,
   feedbackNote,
 }: LessonActivityRendererProps) {
   const { config } = activity;
@@ -448,12 +453,19 @@ export function LessonActivityRenderer({
     // Server-graded checks never receive the answer: the response is sent first
     // and the result comes back from the server.
     const isServerGraded = config.serverGraded === true;
-    const shownResult = isServerGraded
-      ? serverResult
-        ? { isCorrect: serverResult.isCorrect, explanation: serverResult.feedback }
-        : null
-      : checkResult;
-    const isAnswered = isServerGraded ? serverResult !== null : checkSubmitted;
+    const isPendingMissChoice = Boolean(missChoiceFeedback && onMissChoice);
+    const shownResult = isPendingMissChoice
+      ? { isCorrect: false, explanation: missChoiceFeedback! }
+      : isServerGraded
+        ? serverResult
+          ? { isCorrect: serverResult.isCorrect, explanation: serverResult.feedback }
+          : null
+        : checkResult;
+    const isAnswered = isPendingMissChoice
+      ? true
+      : isServerGraded
+        ? serverResult !== null
+        : checkSubmitted;
 
     const handleCheckSubmit = () => {
       if (isServerGraded) {
@@ -570,29 +582,52 @@ export function LessonActivityRenderer({
               )}
             </div>
 
-            <div className="flex justify-end">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                data-testid="check-continue-button"
-                onClick={() => {
-                  if (isServerGraded) onContinue?.();
-                  else void onRespond({ answer: independentAnswer });
-                }}
-                className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <span>
-                  {isSubmitting
-                    ? "Submitting..."
-                    : isFinalActivity
-                      ? "Complete Lesson & Collect Sparks"
-                      : isServerGraded
-                        ? "Continue"
-                        : "Submit & Continue"}
-                </span>
-                <span>{isFinalActivity ? "✨" : "→"}</span>
-              </button>
-            </div>
+            {isPendingMissChoice ? (
+              <div className="flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  data-testid="miss-choice-try-again"
+                  onClick={() => void onMissChoice?.("try_again")}
+                  className="px-5 py-3 bg-surface hover:bg-surface-2 text-ink border border-line rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Let me try again
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  data-testid="miss-choice-another-way"
+                  onClick={() => void onMissChoice?.("another_way")}
+                  className="px-5 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isSubmitting ? "Preparing another way..." : "Show me another way"}
+                </button>
+              </div>
+            ) : (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  data-testid="check-continue-button"
+                  onClick={() => {
+                    if (isServerGraded) onContinue?.();
+                    else void onRespond({ answer: independentAnswer });
+                  }}
+                  className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <span>
+                    {isSubmitting
+                      ? "Submitting..."
+                      : isFinalActivity
+                        ? "Complete Lesson & Collect Sparks"
+                        : isServerGraded
+                          ? "Continue"
+                          : "Submit & Continue"}
+                  </span>
+                  <span>{isFinalActivity ? "✨" : "→"}</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

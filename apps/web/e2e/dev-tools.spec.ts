@@ -435,4 +435,108 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
     await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
     await expect(player).toContainText("Try a New Case: The Cold Steel Bottle");
   });
+
+  test("P3 (mock demo): Class 7 maths -3 + 5 offers Let me try again and Show me another way with refresh and double-click safety", async ({
+    page,
+  }) => {
+    await signInAsStaffAdmin(page);
+    await page.goto("/dev/open-topic");
+
+    await expect(page.locator("[data-testid='provider-readiness']")).toContainText(
+      "MOCK provider in use",
+    );
+
+    const player = page.locator("[data-testid='preview-player']");
+
+    const startMovingRight = async () => {
+      const start = page.locator("[data-testid='preview-start']");
+      await expect(async () => {
+        await page.getByRole("button", { name: "Moving right from -3" }).click();
+        await expect(start).toBeEnabled({ timeout: 1500 });
+      }).toPass({ timeout: 60000 });
+      await page.locator("[data-testid='preview-level']").selectOption("7");
+      await start.click();
+      await expect(page).toHaveURL(/\/dev\/open-topic\?lesson=open-ses_/);
+      await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 1");
+      await expect(player).toContainText("Moving Right on the Number Line");
+      await player.locator('button:has-text("Let\'s Explore")').click();
+      await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+      await expect(player).toContainText("Start at -3, Move 5 Right");
+    };
+
+    // --- Path 1: Miss -3 + 5 -> refresh -> "Let me try again" -> refresh -> answer 2 ---
+    await startMovingRight();
+    await player.locator("input[type='text']").fill("-8");
+    await player.getByRole("button", { name: "Submit Answer" }).click();
+
+    await expect(player.getByText("Good Try — Learning Opportunity")).toBeVisible();
+    await expect(player.locator("[data-testid='miss-choice-try-again']")).toBeVisible();
+    await expect(player.locator("[data-testid='miss-choice-another-way']")).toBeVisible();
+
+    // Refresh while the two choices are shown: same two-choice screen resumes
+    await page.reload();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player.locator("[data-testid='miss-choice-try-again']")).toBeVisible();
+    await expect(player.locator("[data-testid='miss-choice-another-way']")).toBeVisible();
+
+    // Click "Let me try again": stays on STEP 2 ready for a new attempt (no extra step)
+    await player.locator("[data-testid='miss-choice-try-again']").click();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player.locator("[data-testid='miss-choice-try-again']")).toHaveCount(0);
+    const retryInput = player.locator("input[type='text']");
+    await expect(retryInput).toBeEnabled();
+    await expect(retryInput).toHaveValue("");
+
+    // Refresh preserves retry-ready Step 2
+    await page.reload();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player.locator("input[type='text']")).toBeEnabled();
+
+    // Retry with the correct answer 2
+    await player.locator("input[type='text']").fill("2");
+    await player.getByRole("button", { name: "Submit Answer" }).click();
+    await expect(player.getByText("Correct Response!")).toBeVisible();
+
+    // --- Path 2: Miss -3 + 5 -> double-click "Show me another way" -> refresh -> fresh assisted case ---
+    await page.getByRole("button", { name: "Close lesson" }).click();
+    await startMovingRight();
+    await player.locator("input[type='text']").fill("-8");
+    await player.getByRole("button", { name: "Submit Answer" }).click();
+    await expect(player.locator("[data-testid='miss-choice-another-way']")).toBeVisible();
+
+    let anotherWayPosts = 0;
+    await page.route("**/api/v1/dev/open-topic/*/respond", async (route) => {
+      const body = route.request().postDataJSON() as {
+        response?: { missChoice?: string };
+      } | null;
+      if (body?.response?.missChoice === "another_way") {
+        anotherWayPosts += 1;
+      }
+      await route.continue();
+    });
+
+    // Rapid double click cannot request two explanations
+    await player.locator("[data-testid='miss-choice-another-way']").dblclick();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 3");
+    await expect(player).toContainText("Split the Move at Zero");
+    await expect(player).toContainText("3 steps right from -3 to reach 0");
+    await expect(player).toContainText("2 more steps right from 0 to reach +2");
+    expect(anotherWayPosts).toBe(1);
+
+    // Refresh preserves Step 3 (the delivered second explanation)
+    await page.reload();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 3");
+    await expect(player).toContainText("Split the Move at Zero");
+
+    // Continuing moves to a fresh assisted case (-4 + 7)
+    await player.locator('button:has-text("Let\'s Explore")').click();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 4");
+    await expect(player).toContainText("Try a Fresh Case: Start at -4, Move 7 Right");
+    await expect(page.locator("[data-testid='open-trace-step-4']")).toContainText(
+      "assisted practice",
+    );
+    await expect(page.locator("[data-testid='open-trace-step-4']")).toContainText(
+      "deterministic_answer_key",
+    );
+  });
 });

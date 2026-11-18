@@ -7,6 +7,7 @@ import {
   type OpenPolicyDecision,
   type OpenTopicState,
   currentOpenStep,
+  summarizeAnotherWayContext,
   summarizePredictionStep,
 } from "./machine";
 import {
@@ -248,6 +249,24 @@ Short explanation already shown: "${pred.explanationShown}"
 `;
 }
 
+function describeAnotherWayRequest(state: OpenTopicState): string {
+  const ctx = summarizeAnotherWayContext(state);
+  if (!ctx) return "";
+  const seenBlock =
+    ctx.explanationsSeen.length > 0
+      ? ctx.explanationsSeen.map((e, i) => `  ${i + 1}. "${e}"`).join("\n")
+      : "  (none shown yet)";
+  return `
+LEARNER FOLLOW-UP CHOICE AFTER MISSED QUESTION
+Current learning goal: ${state.learningGoal}
+Learner choice: "${ctx.learnerChoiceLabel}"
+Missed question: "${ctx.questionPrompt}"
+Learner's missed answer: "${ctx.submittedAnswerText}"
+Explanation already seen:
+${seenBlock}
+`;
+}
+
 function stepPrompt(
   state: OpenTopicState,
   decision: Extract<OpenPolicyDecision, { kind: "generate" }>,
@@ -256,6 +275,7 @@ function stepPrompt(
   correction?: string[],
 ): string {
   const predictionClue = describeLastPredictionClue(state);
+  const anotherWay = describeAnotherWayRequest(state);
   return `Lesson topic: "${state.title}" (learner's words: "${state.topicText}"), Class ${state.level}, ${state.subject}.
 Learning goal: ${state.learningGoal}
 Your earlier proposals (not verified): prerequisites: ${state.modelProposed.prerequisites.join("; ") || "none"}.
@@ -263,7 +283,7 @@ Suspected misconceptions: ${state.modelProposed.misconceptions.join("; ") || "no
 
 WHAT HAS HAPPENED SO FAR
 ${describeHistory(state)}
-${predictionClue}
+${predictionClue}${anotherWay}
 SERVER DECISION (you must stay inside it)
 ELIGIBLE_ACTIONS: ${decision.eligibleActions.join(", ")}
 RECOMMENDED_ACTION: ${decision.recommendedAction}
@@ -275,12 +295,16 @@ ${
 }
 Choose exactly ONE next step. Its "action" must be one of ELIGIBLE_ACTIONS. Respond to what the learner just did:
 ${
-  predictionClue
-    ? "- Respond to the MEANING of the learner's selected prediction and build on the observation already shown (do not repeat it verbatim).\n" +
-      '- If the learner\'s prediction differed from the observation, offer a concrete comparison (action "explore" with predict_and_observe) or short explanation (action "explain"/"demonstrate") that helps them test their idea.\n' +
-      '- If the learner\'s prediction aligned with the observation, offer a NEW CASE (action "independent_check" or a fresh predict_and_observe) where they can apply that reasoning.\n' +
-      "- Never treat a single prediction as a confirmed misconception or mastery evidence."
-    : "after a missed answer, teach the idea a different way rather than repeating; after a correct answer, ask a\nquestion that is different from every earlier question and a little harder. Never repeat an earlier question."
+  anotherWay
+    ? "- The learner missed the question and asked to see the idea another way.\n" +
+      "- Teach the same learning goal with a DIFFERENT representation or concrete example using a supported component (do NOT repeat the explanation already seen).\n" +
+      "- Keep it short and concrete; a fresh question will follow next."
+    : predictionClue
+      ? "- Respond to the MEANING of the learner's selected prediction and build on the observation already shown (do not repeat it verbatim).\n" +
+        '- If the learner\'s prediction differed from the observation, offer a concrete comparison (action "explore" with predict_and_observe) or short explanation (action "explain"/"demonstrate") that helps them test their idea.\n' +
+        '- If the learner\'s prediction aligned with the observation, offer a NEW CASE (action "independent_check" or a fresh predict_and_observe) where they can apply that reasoning.\n' +
+        "- Never treat a single prediction as a confirmed misconception or mastery evidence."
+      : "after a missed answer, teach the idea a different way rather than repeating; after a correct answer, ask a\nquestion that is different from every earlier question and a little harder. Never repeat an earlier question."
 }
 
 Answer with one JSON object: the step itself (see catalogue), not a list.
