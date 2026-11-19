@@ -163,96 +163,115 @@ export const SUPPORTED_ACTIVITY_CATALOGUE = `
 SUPPORTED ACTIVITY SPECIFICATIONS (Version 1.0):
 
 1. "intro"
-   - headline: string (engaging context headline)
-   - body: string (conceptual real-world framing)
-   - hookQuestion?: string (thought-provoking query)
+   - Teaching purpose: Conceptual grounding, concise direct instruction, real-world framing or summary.
+   - Parameter limits:
+     - headline: string (max 90 chars)
+     - body: string (max 900 chars, plain text)
+     - hookQuestion?: string (max 400 chars)
+   - Learner actions: Reads text card; acknowledges to proceed.
+   - Evidence produced: None (instructional only; zero belief evidence).
+   - Prerequisites: None.
 
-2. "interactive_manipulation"
-   - simulation:
-     a) fraction_strip:
-        - simulationKind: "fraction_strip"
-        - initialParts: number (1 to 12)
-        - initialShaded: number (0 to initialParts)
-        - minParts: number (>= 1)
-        - maxParts: number (<= 12)
-        - instruction: string
-     b) circuit_loop:
-        - simulationKind: "circuit_loop"
-        - initialSwitchState: "open" | "closed"
-        - initialWireConnected: boolean
-        - hasBattery: boolean
-        - hasBulb: boolean
-        - conductiveObject: "none" | "copper_key" | "rubber_eraser"
-        - instruction: string
-     c) number_line:
-        - simulationKind: "number_line"
-        - start: number (integer)
-        - min: number (integer, >= -50)
-        - max: number (integer, <= 50, > min)
-        - stepSize: number (positive integer, default 1)
-        - allowedMovement: "both" | "right_only" | "left_only"
-        - target?: number (integer)
-        - instruction: string
+2. "predict_and_observe"
+   - Teaching purpose: Testing an idea, eliciting intuition and confronting misconceptions before observation.
+   - Parameter limits:
+     - prompt: string (max 400 chars)
+     - predictionChoices: Array<{ id: string, text: string, isExpected?: boolean, revealNote?: string }> (2 to 4 choices, EXACTLY ONE isExpected: true)
+     - simulation?: (fraction_strip, circuit_loop, or number_line)
+     - observationReveal:
+       - expectedObservation: string (max 500 chars)
+       - explanation: string (max 500 chars)
+     - remediation?: (optional remediation branch for incorrect predictions)
+   - Learner actions: Evaluates choices, selects one prediction, reveals observation and explanation.
+   - Evidence produced: None (zero belief evidence; soft teaching clue only, never marks an error or establishes mastery).
+   - Prerequisites: None.
 
-3. "predict_and_observe"
-   - prompt: string (predict question)
-   - predictionChoices: Array<{ id: string, text: string, isExpected?: boolean }> (EXACTLY ONE isExpected: true)
-   - simulation: (fraction_strip, circuit_loop, or number_line)
-   - observationReveal:
-     - expectedObservation: string
-     - explanation: string
-   - remediation?: (optional remediation branch for incorrect predictions):
-     - branchId: string
-     - triggerCondition: string
-     - targetedExplanation: string
-     - remediationActivity: LessonActivity (hands-on exploration)
-     - followUpCheck: LessonActivity (independent_check)
-     - stoppingPoint: LessonActivity (stopping_point)
+3. "interactive_manipulation"
+   - Teaching purpose: Hands-on parameter manipulation in a verified simulation environment.
+   - Parameter limits:
+     - simulation:
+       a) fraction_strip: initialParts (1 to 12), initialShaded (0 to initialParts), minParts (>= 1), maxParts (<= 12), instruction
+       b) circuit_loop: initialSwitchState ("open" | "closed"), initialWireConnected, hasBattery, hasBulb, conductiveObject, instruction
+       c) number_line: start (integer), min (>=-50), max (<= 50, > min), stepSize (1), allowedMovement ("both" | "right_only" | "left_only"), target?, instruction
+   - Learner actions: Adjusts simulation parameters directly.
+   - Evidence produced: None (exploratory).
+   - Prerequisites: Simulation kind must be supported for the objective.
 
 4. "guided_practice"
-   - prompt: string
-   - simulation?: (fraction_strip, circuit_loop, or number_line)
-   - targetCriteria: { property: string, expectedValue: string }
-   - successFeedback: string
-   - retryFeedback: string
+   - Teaching purpose: Goal-directed practice and parameter tuning in a verified simulation.
+   - Parameter limits:
+     - prompt: string (max 400 chars)
+     - simulation: (fraction_strip, circuit_loop, or number_line)
+     - targetCriteria: { property: string, expectedValue: string }
+     - successFeedback: string (max 500 chars)
+     - retryFeedback: string (max 500 chars)
+   - Learner actions: Manipulates simulation to reach target criteria.
+   - Evidence produced: Assisted practice check.
+   - Prerequisites: Simulation kind must be supported for the objective.
 
 5. "independent_check"
-   - conceptId: string (valid concept ID)
-   - templateId?: string
-   - itemInstanceId?: string
-   - prompt: string
-   - questionType: "choice" | "number" | "fraction"
-   - choices: Array<{ id: string, text: string }> (for choice type)
-   - correctAnswer: string (must match a choice id)
-   - explanation: string
+   - Teaching purpose: Targeted assessment of a specific objective or concept application. Graded by server.
+   - Parameter limits:
+     - conceptId: string
+     - prompt: string (max 400 chars)
+     - questionType: "choice" | "number" | "fraction"
+     - choices: Array<{ id: string, text: string }> (for choice type, 2 to 5 choices)
+     - correctAnswer: string (must match a choice id or exact numeric value)
+     - explanation: string (max 500 chars)
+   - Learner actions: Selects choice or enters numeric answer; submits for evaluation.
+   - Evidence produced: Practice check attempt (unassisted or assisted; counted as practice, never unverified mastery).
+   - Prerequisites: Tested concept must have been introduced or explored earlier.
 
-6. "stopping_point"
-   - headline: string
-   - body: string
-   - recommendation: string
-   - keyTakeaways: string[]
+6. "number_line"
+   - Teaching purpose: Spatial reasoning about position, ordered magnitude, continuous scale, distance, directed movement (left/right, positive/negative), and change/operations as shifts.
+   - Parameter limits:
+     - start: number (integer)
+     - min: number (integer)
+     - max: number (integer, min < max, max - min <= 40)
+     - stepSize: number (positive integer, default 1)
+     - allowedMovement: "both" | "right_only" | "left_only"
+     - target?: number (optional integer in [min, max])
+     - prompt: string (max 400 chars)
+     - question?: string (max 400 chars)
+     - questionType: "choice" | "number"
+     - choices?: Array<{ id: string, text: string }> (2 to 5)
+     - correctAnswer: string
+     - explanation: string (max 500 chars)
+   - Learner actions: Steps left or right in visible unit hops using clicks, touch, or arrow keys; observes hops and landing point; answers where they landed.
+   - Evidence produced: Practice attempt when action is independent_check (unassisted or assisted); zero evidence when exploratory.
+   - Prerequisites: Objective involves numbers, integers, signs, order, distance, or change (addition/subtraction as movement).
 
-7. "number_line"
-   - start: number (integer)
-   - min: number (integer)
-   - max: number (integer)
-   - stepSize: number (positive integer, default 1)
-   - allowedMovement: "both" | "right_only" | "left_only"
-   - target?: number (optional integer)
-   - prompt: string
-   - question?: string
-   - questionType: "choice" | "number"
-   - choices?: Array<{ id: string, text: string }>
-   - correctAnswer: string
-   - explanation: string
+7. "sorting"
+   - Teaching purpose: Classification, property-based grouping, distinguishing category boundaries, and sorting examples vs non-examples.
+   - Parameter limits:
+     - prompt: string (max 400 chars)
+     - groups: Array<{ id: string, label: string, description?: string }> (2 to 5 groups)
+     - items: Array<{ id: string, text: string, hint?: string }> (2 to 12 items)
+     - correctMapping: Record<string, string> (map of itemId to groupId)
+     - explanation: string (max 500 chars)
+     - itemFeedback?: Record<string, string> (optional item-level reconsider hints)
+   - Learner actions: Assigns items to groups using click, drag, or keyboard buttons; reconsiders placement; submits for server feedback.
+   - Evidence produced: Practice attempt when action is independent_check (unassisted or assisted); zero evidence when exploratory.
+   - Prerequisites: Objective involves categorical distinctions, states of matter, properties of materials, classification, or partitioning concepts.
 
-8. "sorting"
-   - prompt: string
-   - groups: Array<{ id: string, label: string, description?: string }> (2 to 5 groups)
-   - items: Array<{ id: string, text: string, hint?: string }> (2 to 12 items)
-   - correctMapping: Record<string, string> (map of itemId to groupId)
-   - explanation: string
-   - itemFeedback?: Record<string, string> (optional item-level reconsider hints)
+8. "stopping_point"
+   - Teaching purpose: Bounded pause or consolidation after a practice round.
+   - Parameter limits:
+     - headline: string
+     - body: string
+     - recommendation: string
+     - keyTakeaways: string[]
+   - Learner actions: Acknowledges pause or session end.
+   - Evidence produced: None.
+   - Prerequisites: Handled by server when step cap or mastery streak is reached.
+
+SELECTION PRINCIPLES:
+- Match components based on teaching capabilities:
+  * Number lines support position, distance, sign, and directional change/translation.
+  * Sorting supports classification, grouping by properties, and category boundaries.
+  * Predictions support testing an idea, confronting intuition, and hypothesis formation before observation.
+  * Intro cards support direct conceptual grounding, framing, and concise explanations.
+- Never repeat an equivalent explanation or question immediately after "Show me another way." Switch representation.
 `;
 
 export function buildPlannerPrompt(params: {

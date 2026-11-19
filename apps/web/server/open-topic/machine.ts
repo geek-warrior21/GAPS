@@ -43,6 +43,8 @@ export interface OpenStepDecision {
   usedSourceIds: string[];
   origin: "generated" | "server";
   policyVersion: string;
+  /** Short decision reason explaining why this activity capability was selected. */
+  decisionReason?: string;
 }
 
 export interface OpenStepOutcome {
@@ -449,6 +451,7 @@ export function appendGeneratedStep(
     ...(accepted.verification ? { verification: accepted.verification } : {}),
     decision: {
       rationale: accepted.rationale,
+      decisionReason: accepted.rationale,
       eligibleActions: [...decision.eligibleActions],
       lessonStage: decision.stage,
       suspectedMisconceptions: { ...accepted.suspectedMisconceptions },
@@ -513,6 +516,7 @@ export function appendServerStep(
     assistanceLevel: 0,
     decision: {
       rationale,
+      decisionReason: rationale,
       eligibleActions: ["pause"],
       lessonStage: kind === "pause" ? "paused" : "consolidating",
       suspectedMisconceptions: {},

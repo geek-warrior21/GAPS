@@ -380,7 +380,33 @@ const COLD_GLASS_SCENARIO: MockDemoScenario = {
       }
     }
 
-    // 4. Fallback explanation if remediation requests explain/demonstrate.
+    // 4. "Show me another way": switch to sponge analogy representation rather than repeating dry-air explanation
+    const learnerChoice = extractField(input, "Learner choice").toLowerCase();
+    if (
+      learnerChoice === "show me another way" &&
+      !lowerHistory.includes("air as a sponge") &&
+      (eligible.includes("explain") || eligible.includes("demonstrate"))
+    ) {
+      return {
+        action: eligible.includes("explain") ? "explain" : "demonstrate",
+        activity: {
+          id: "x",
+          type: "intro",
+          title: "The Air as a Sponge",
+          instructions:
+            "Think about air moisture with a sponge analogy before trying another case.",
+          config: {
+            type: "intro",
+            headline: "Air holds moisture just like a sponge holds water",
+            body: "Think of warm air as an open sponge holding invisible water vapour. When the sponge touches cold glass, it is like cold fingers gently squeezing the sponge: it can no longer hold as much moisture, so water droplets appear on the cold surface.",
+          },
+        },
+        rationale:
+          "[Mock demo fixture] Switched to sponge-analogy representation of water vapour capacity after learner requested another way, avoiding repetition of dry-air explanation.",
+      };
+    }
+
+    // 5. Fallback explanation if remediation requests explain/demonstrate.
     if (eligible.includes("explain") || eligible.includes("demonstrate")) {
       const action = eligible.includes("explain") ? "explain" : "demonstrate";
       return {
@@ -771,8 +797,92 @@ const STATES_OF_MATTER_SCENARIO: MockDemoScenario = {
       },
     ],
   }),
-  buildNextStep: ({ stepNumber }) => {
-    if (stepNumber === 2) {
+  buildNextStep: ({ input, eligible, probe, stepNumber }) => {
+    const learnerChoice = extractField(input, "Learner choice").toLowerCase();
+    const lowerHistory = input.toLowerCase();
+
+    if (probe && eligible.includes("independent_check")) {
+      return {
+        action: "independent_check",
+        activity: {
+          id: "act_probe_states",
+          type: "independent_check",
+          title: "Quick Check: Ice and Water",
+          instructions: "Choose the better match.",
+          config: {
+            type: "independent_check",
+            prompt: "Is an ice cube made of the same substance as liquid water?",
+            questionType: "choice",
+            choices: [
+              { id: "a", text: "Yes — both are water in different states." },
+              { id: "b", text: "No — ice is a completely different chemical compound." },
+            ],
+            correctAnswer: "a",
+            explanation:
+              "Ice and liquid water are both H2O (water); only their physical state differs.",
+          },
+        },
+        rationale: "[Mock demo fixture] 2-choice diagnostic probe after missed state check.",
+      };
+    }
+
+    if (
+      learnerChoice === "show me another way" &&
+      !lowerHistory.includes("building blocks of water") &&
+      (eligible.includes("explain") || eligible.includes("demonstrate"))
+    ) {
+      return {
+        action: eligible.includes("explain") ? "explain" : "demonstrate",
+        activity: {
+          id: "act_alt_states",
+          type: "intro",
+          title: "Building Blocks of Water",
+          instructions: "Look at the arrangement of water particles in another way.",
+          config: {
+            type: "intro",
+            headline: "Picture water particles like building blocks",
+            body: "Think of water particles as toy building blocks: in ice (solid), the blocks are locked tightly in fixed rows. When heated, the blocks loosen and slide around each other as liquid water, but every block is still the exact same piece — no new material was made.",
+          },
+        },
+        rationale:
+          "[Mock demo fixture] Switched to building-block arrangement representation to explain physical state change after learner requested another way, avoiding repetition of chemical vs physical definition.",
+      };
+    }
+
+    if (
+      lowerHistory.includes("building blocks of water") &&
+      eligible.includes("independent_check") &&
+      !lowerHistory.includes("boiling water into steam")
+    ) {
+      return {
+        action: "independent_check",
+        activity: {
+          id: "act_fresh_states",
+          type: "independent_check",
+          title: "Try a Fresh Case: Boiling Water into Steam",
+          instructions: "Apply the particle state idea to boiling.",
+          config: {
+            type: "independent_check",
+            prompt:
+              "When liquid water boils in a kettle and turns into steam (water vapour), did the water turn into a new substance?",
+            questionType: "choice",
+            choices: [
+              {
+                id: "a",
+                text: "No — steam is still water, with the particles spread far apart as a gas.",
+              },
+              { id: "b", text: "Yes — boiling destroys the water and creates smoke." },
+            ],
+            correctAnswer: "a",
+            explanation:
+              "Boiling spreads water particles out into gas (steam), but the substance remains water.",
+          },
+        },
+        rationale: "[Mock demo fixture] Fresh case check on boiling after another-way explanation.",
+      };
+    }
+
+    if (stepNumber === 2 && eligible.includes("independent_check")) {
       return {
         action: "independent_check",
         activity: {
@@ -806,9 +916,9 @@ const STATES_OF_MATTER_SCENARIO: MockDemoScenario = {
         },
       };
     }
-    if (stepNumber === 3) {
+    if (stepNumber >= 3 && (eligible.includes("explain") || eligible.includes("demonstrate"))) {
       return {
-        action: "demonstrate",
+        action: eligible.includes("explain") ? "explain" : "demonstrate",
         activity: {
           id: "act_3_states_summary",
           type: "intro",

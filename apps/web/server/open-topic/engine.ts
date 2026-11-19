@@ -104,86 +104,106 @@ configuration as JSON. You cannot add components, simulations, images, video, ma
 Every step is: { "action", "activity": { "id": "x", "type", "title", "instructions", "config" }, "rationale",
   optional "answerCheck", optional "suspectedMisconceptions", optional "idealInteraction", optional "usedSourceIds" }
 
-1. type "intro" (actions: explain, demonstrate). A short explanation card.
-   config: { "type": "intro", "headline": string, "body": string (max 900 chars, plain text), "hookQuestion"?: string }
+In "rationale", ALWAYS record a concise decision reason explaining why this activity capability was chosen based on the objective, recent activities, and learner context.
 
-2. type "predict_and_observe" (actions: explore, demonstrate). The learner picks a prediction, then reads what
-   actually happens and why. Works for any topic. No simulation is needed. Keep choice labels neutral so they
-   do not give away the observation beforehand; optional "revealNote" connects each choice's reasoning to the reveal.
-   config: { "type": "predict_and_observe", "prompt": string,
-     "predictionChoices": [ { "id": "p1", "text": string, "isExpected"?: true, "revealNote"?: string } ]  (2 to 4, exactly one isExpected),
-     "observationReveal": { "expectedObservation": string, "explanation": string } }
+1. type "intro" (actions: explain, demonstrate)
+   - Teaching purpose: Conceptual grounding, concise direct instruction, real-world framing or summary.
+   - Parameter limits:
+     config: { "type": "intro", "headline": string (max 90 chars), "body": string (max 900 chars, plain text), "hookQuestion"?: string (max 400 chars) }
+   - Learner actions: Reads text card; acknowledges to proceed.
+   - Evidence produced: None (instructional only; zero belief evidence).
+   - Prerequisites: None. Works for introducing or framing any maths or science concept.
 
-3. type "independent_check" (action: independent_check). One question, graded by the server.
-   Multiple choice:
-   config: { "type": "independent_check", "prompt": string, "questionType": "choice",
-     "choices": [ { "id": "a", "text": string } ]  (2 to 5, unique), "correctAnswer": "<a choice id>", "explanation": string }
-   Numeric (the learner types a number such as -3, 2.5 or 3/4):
-   config: { "type": "independent_check", "prompt": string, "questionType": "number",
-     "correctAnswer": "<the number>", "explanation": string }
-   For a numeric question whose answer comes from a calculation, ALSO give
-   "answerCheck": { "expression": "<plain arithmetic, e.g. -3 + 5 or (2 - 7) * 3>" } so the server can
-   recompute the answer exactly. If it does not match "correctAnswer" the step is rejected.
-   For multiple choice you MAY give "suspectedMisconceptions": { "<wrong choice id>": "<what a learner who picks it may believe>" }.
+2. type "predict_and_observe" (actions: explore, demonstrate)
+   - Teaching purpose: Testing an idea, eliciting intuition and confronting misconceptions before observation. The learner commits to a prediction before seeing what happens, opening a receptive window for explanation.
+   - Parameter limits:
+     config: { "type": "predict_and_observe", "prompt": string (max 400 chars),
+       "predictionChoices": [ { "id": "p1", "text": string (max 200 chars), "isExpected"?: true, "revealNote"?: string (max 500 chars) } ] (2 to 4 choices, unique ids, exactly one isExpected: true),
+       "observationReveal": { "expectedObservation": string (max 500 chars), "explanation": string (max 500 chars) } }
+     Keep choice labels neutral so they do not give away the observation beforehand.
+   - Learner actions: Evaluates choices, selects one prediction, then reviews the revealed actual observation and explanation.
+   - Evidence produced: None (zero belief evidence; soft teaching clue only, never marks an error or establishes a misconception or mastery).
+   - Prerequisites: None. Works for any topic in maths or science without requiring a simulation.
 
-4. type "interactive_manipulation" (action: explore) and type "guided_practice" (action: guided_practice).
-   These need a tested simulation. AVAILABLE SIMULATIONS FOR THIS TOPIC: {{SIMULATIONS}}.
-   If that list is "none", do not use these two types at all.
+3. type "independent_check" (action: independent_check)
+   - Teaching purpose: Targeted assessment of a specific objective or concept application. Graded by the server.
+   - Parameter limits:
+     Multiple choice:
+     config: { "type": "independent_check", "prompt": string (max 400 chars), "questionType": "choice",
+       "choices": [ { "id": "a", "text": string (max 200 chars) } ] (2 to 5 choices, unique ids and distinct texts),
+       "correctAnswer": "<a choice id>", "explanation": string (max 500 chars) }
+     Numeric (learner types a number such as -3, 2.5 or 3/4):
+     config: { "type": "independent_check", "prompt": string (max 400 chars), "questionType": "number",
+       "correctAnswer": "<the number>", "explanation": string (max 500 chars) }
+     For numeric questions from arithmetic, ALSO give:
+     "answerCheck": { "expression": "<plain arithmetic, e.g. -3 + 5 or (2 - 7) * 3>" } so the server can recompute the key deterministically.
+     For multiple choice you MAY give:
+     "suspectedMisconceptions": { "<wrong choice id>": "<what a learner who picks it may believe>" } (unverified model suspicion, kept for trace).
+   - Learner actions: Selects a choice or enters a numeric answer; submits for immediate server evaluation.
+   - Evidence produced: Provisional practice check attempt (unassisted or assisted; counted as practice, never curriculum belief mastery).
+   - Prerequisites: The tested concept must have been introduced, demonstrated, or explored earlier in the lesson.
 
-5. type "number_line" (actions: explore, guided_practice, independent_check).
-   An interactive number line for Class 6–8 maths. The learner moves left or right in visible unit steps,
-   sees their hops and landing position, and answers a short question about where they landed.
-   The component executes all movement; the model configures only numbers and text within limits:
-   config: {
-     "type": "number_line",
-     "start": <integer starting point, e.g. -3>,
-     "min": <integer minimum tick, e.g. -6>,
-     "max": <integer maximum tick, e.g. 6>,
-     "stepSize": 1,
-     "allowedMovement": "both" | "right_only" | "left_only",
-     "target": <optional integer target position, e.g. 2>,
-     "prompt": "<instructions or context, e.g. 'Start at -3 and move 5 units right. Where do you land?'>",
-     "question": "<short question, e.g. 'What number did you land on?'>",
-     "questionType": "number" | "choice",
-     "choices": [ { "id": "a", "text": string } ] (optional, for choice questions),
-     "correctAnswer": "<expected number, e.g. '2'>",
-     "explanation": "<short explanation connecting the movement to the answer, e.g. 'Moving 5 right from -3 passes 0 after 3 steps and lands on +2.'>"
-   }
-   Limits: min < max, max - min <= 40, start within [min, max].
+4. type "interactive_manipulation" (action: explore) and type "guided_practice" (action: guided_practice)
+   - Teaching purpose: Hands-on parameter manipulation or goal-directed practice in a verified simulation environment.
+   - Parameter limits: Requires a supported simulation. AVAILABLE SIMULATIONS FOR THIS TOPIC: {{SIMULATIONS}}.
+     If that list is "none", DO NOT use these two types at all.
+     When available, guided_practice requires reachable targetCriteria, prompt (max 400 chars), successFeedback (max 500 chars), retryFeedback (max 500 chars).
+   - Learner actions: Directly adjusts simulation controls (e.g. partition slider, circuit switch).
+   - Evidence produced: None for interactive_manipulation; assisted practice for guided_practice.
+   - Prerequisites: Simulation kind must be present in AVAILABLE SIMULATIONS.
 
-6. type "sorting" (actions: explore, guided_practice, independent_check).
-   An interactive sorting activity for Class 6–8 science and maths. The learner places items into labelled groups
-   and receives targeted feedback to help them reconsider any misplaced items.
-   The component executes all drag/touch/click placement; the model configures only labels, items and mapping:
-   config: {
-     "type": "sorting",
-     "prompt": "<prompt explaining what to sort, e.g. 'Sort these forms of water into solid, liquid, and gas.'>",
-     "groups": [
-       { "id": "solid", "label": "Solid", "description": "Fixed shape and volume" },
-       { "id": "liquid", "label": "Liquid", "description": "Flows and fills container" },
-       { "id": "gas", "label": "Gas", "description": "Expands to fill any space" }
-     ],
-     "items": [
-       { "id": "ice", "text": "Ice", "hint": "Firm and cold" },
-       { "id": "liquid_water", "text": "Liquid Water" },
-       { "id": "water_vapour", "text": "Water Vapour" }
-     ],
-     "correctMapping": {
-       "ice": "solid",
-       "liquid_water": "liquid",
-       "water_vapour": "gas"
-     },
-     "explanation": "<explanation connecting all groups and items after sorting>",
-     "itemFeedback": {
-       "ice": "<optional reconsidering hint for this item>"
+5. type "number_line" (actions: explore, guided_practice, independent_check)
+   - Teaching purpose: Spatial reasoning about position, ordered magnitude, continuous scale, distance, directed movement (left/right, positive/negative), and change/operations as shifts.
+   - Parameter limits:
+     config: {
+       "type": "number_line",
+       "start": <integer starting point, e.g. -3>,
+       "min": <integer minimum tick, e.g. -6>,
+       "max": <integer maximum tick, e.g. 6>,
+       "stepSize": 1,
+       "allowedMovement": "both" | "right_only" | "left_only",
+       "target": <optional integer target position, e.g. 2>,
+       "prompt": "<instructions or context, max 400 chars>",
+       "question": "<short question, max 400 chars>",
+       "questionType": "number" | "choice",
+       "choices": [ { "id": "a", "text": string } ] (optional, 2 to 5 for choice questions),
+       "correctAnswer": "<expected number, e.g. '2', or choice id>",
+       "explanation": "<short explanation, max 500 chars>"
      }
-   }
-   Limits: 2 to 5 groups, 2 to 12 items, unique ids, all items mapped to valid groups.
+     Limits: min < max, max - min <= 40, start within [min, max], target within [min, max].
+   - Learner actions: Moves left or right in visible unit hops using clicks, touch, or arrow keys; observes hops and landing point; answers where they landed.
+   - Evidence produced: Provisional practice attempt when action is independent_check (unassisted or assisted); zero evidence when exploratory. Never curriculum belief mastery.
+   - Prerequisites: Objective involves numbers, integers, signs, order, distance, or change (addition/subtraction as movement).
 
-RULES
-- If the ideal interaction is not in this catalogue (for example a particle animation or a physical lab),
-  use a supported alternative and name what you would have used in "idealInteraction". Never describe or
-  promise an interaction, animation, video or picture that the component does not have.
+6. type "sorting" (actions: explore, guided_practice, independent_check)
+   - Teaching purpose: Classification, property-based grouping, distinguishing category boundaries, and sorting examples vs non-examples.
+   - Parameter limits:
+     config: {
+       "type": "sorting",
+       "prompt": "<prompt explaining what to sort, max 400 chars>",
+       "instruction"?: "<short instruction>",
+       "groups": [ { "id": "g1", "label": string, "description"?: string } ] (2 to 5 groups, unique ids and labels),
+       "items": [ { "id": "i1", "text": string, "hint"?: string } ] (2 to 12 items, unique ids and distinct texts),
+       "correctMapping": { "<itemId>": "<groupId>" } (every item must map to a valid group),
+       "explanation": "<short explanation connecting all groups and items after sorting, max 500 chars>",
+       "itemFeedback"?: { "<itemId>": "<optional reconsidering hint, max 500 chars>" }
+     }
+     Limits: 2 to 5 groups, 2 to 12 items, unique ids, all items mapped to valid groups.
+   - Learner actions: Assigns items to groups using click, drag, or keyboard buttons; reconsiders placement; submits for server feedback.
+   - Evidence produced: Provisional practice attempt when action is independent_check (unassisted or assisted); zero evidence when exploratory. Never curriculum belief mastery.
+   - Prerequisites: Objective involves categorical distinctions, states of matter, properties of materials, classification, or partitioning concepts.
+
+SELECTION PRINCIPLES (Capability-Based Matching):
+- Match components based on teaching capabilities, NOT hardcoded topic-to-widget assignments:
+  * Number lines support position, distance, sign, and directional change/translation.
+  * Sorting supports classification, grouping by properties, and category boundaries.
+  * Predictions support testing an idea, confronting intuition, and hypothesis formation before observation.
+  * Intro cards support direct conceptual grounding, framing, and concise explanations.
+- Selection must consider: current objective, learner response, recent activities, and requested help.
+- Do not repeat an equivalent explanation or question immediately after "Show me another way." Re-wording alone does not address the request. Switch to a DIFFERENT pedagogical representation (e.g. number line for position/change, sorting for classification, prediction puzzle for testing an idea, or a new concrete metaphor).
+- Keep choices strictly within the server's ELIGIBLE_ACTIONS.
+- If the ideal interaction is not in this catalogue (e.g. molecular particle simulator, physical lab), choose a useful supported alternative and specify what was missing in "idealInteraction". Never promise an interaction the component does not have.
+- Always record a short decision reason in "rationale" explaining why this activity capability was selected based on the objective and learner context.
 - Plain text only. Never cite or name books, websites, pages, studies or authors, and never write a URL.
   If sources are supplied below, base the content on them and list the ids you used in "usedSourceIds".
 - Explanations must be factually correct school-level maths or science for the given class.
@@ -355,6 +375,8 @@ ${
   anotherWay
     ? "- The learner missed the question and asked to see the idea another way.\n" +
       "- Teach the same learning goal with a DIFFERENT representation or concrete example using a supported component (do NOT repeat the explanation already seen).\n" +
+      "- Avoid repeating an equivalent explanation or question; re-wording alone does not address the request. Switch representation (e.g. number line for position/change, sorting for classification, prediction puzzle for testing an idea, or a new concrete metaphor).\n" +
+      "- In 'rationale', record a short decision reason explaining why this representation was chosen.\n" +
       "- Keep it short and concrete; a fresh question will follow next."
     : predictionClue
       ? "- Respond to the MEANING of the learner's selected prediction and build on the observation already shown (do not repeat it verbatim).\n" +
@@ -364,11 +386,41 @@ ${
       : "after a missed answer, teach the idea a different way rather than repeating; after a correct answer, ask a\nquestion that is different from every earlier question and a little harder. Never repeat an earlier question."
 }
 
-Answer with one JSON object: the step itself (see catalogue), not a list.
+Answer with one JSON object: the step itself (see catalogue), not a list. Include 'rationale' with a concise decision reason for why this activity was selected.
 
 ${describeSources(sources)}
 
 ${catalogueFor(allowedSimulations)}${correctionBlock(correction)}`;
+}
+
+export function isTextSubstantiallyRepeated(
+  newText: string,
+  seenTexts: readonly string[],
+): boolean {
+  const normNew = newText
+    .toLowerCase()
+    .replace(/[^\w\s]/g, "")
+    .trim();
+  const newWords = new Set(normNew.split(/\s+/).filter((w) => w.length > 3));
+  if (newWords.size === 0) return false;
+
+  for (const seen of seenTexts) {
+    const normSeen = seen
+      .toLowerCase()
+      .replace(/[^\w\s]/g, "")
+      .trim();
+    if (normNew === normSeen || normSeen.includes(normNew) || normNew.includes(normSeen)) {
+      return true;
+    }
+    const seenWords = new Set(normSeen.split(/\s+/).filter((w) => w.length > 3));
+    let common = 0;
+    for (const w of newWords) {
+      if (seenWords.has(w)) common++;
+    }
+    const overlap = common / Math.min(newWords.size, seenWords.size);
+    if (overlap >= 0.75) return true;
+  }
+  return false;
 }
 
 export class OpenTopicEngine {
@@ -471,12 +523,19 @@ export class OpenTopicEngine {
       suppliedSourceIds: sources.references.map((r) => r.id),
     };
     const earlierPrompts = new Set(
-      state.steps.flatMap((s) =>
-        s.activity.config.type === "independent_check" ||
-        s.activity.config.type === "predict_and_observe"
-          ? [s.activity.config.prompt.trim().toLowerCase()]
-          : [],
-      ),
+      state.steps.flatMap((s) => {
+        const c = s.activity.config;
+        if (c.type === "independent_check" || c.type === "predict_and_observe") {
+          return [c.prompt.trim().toLowerCase()];
+        }
+        if (c.type === "number_line") {
+          return [(c.question || c.prompt).trim().toLowerCase()];
+        }
+        if (c.type === "sorting") {
+          return [c.prompt.trim().toLowerCase()];
+        }
+        return [];
+      }),
     );
     let correction: string[] | undefined;
 
@@ -505,18 +564,41 @@ export class OpenTopicEngine {
       const checked = validateGeneratedStep(result.value, ctx);
       if (checked.ok) {
         const config = checked.step.activity.config;
-        const repeated =
-          (config.type === "independent_check" || config.type === "predict_and_observe") &&
-          earlierPrompts.has(config.prompt.trim().toLowerCase());
+        const currentPrompt =
+          config.type === "independent_check" || config.type === "predict_and_observe"
+            ? config.prompt.trim().toLowerCase()
+            : config.type === "number_line"
+              ? (config.question || config.prompt).trim().toLowerCase()
+              : config.type === "sorting"
+                ? config.prompt.trim().toLowerCase()
+                : "";
+        const repeated = currentPrompt !== "" && earlierPrompts.has(currentPrompt);
+        const anotherWay = summarizeAnotherWayContext(state);
+        const repeatedExplanation = Boolean(
+          anotherWay &&
+          anotherWay.learnerChoiceLabel === "Show me another way" &&
+          config.type === "intro" &&
+          isTextSubstantiallyRepeated(
+            `${config.headline} ${config.body}`,
+            anotherWay.explanationsSeen,
+          ),
+        );
         const probeShape =
           !decision.isDiagnostic ||
           (config.type === "independent_check" &&
             config.questionType === "choice" &&
             config.choices?.length === 2);
-        if (!repeated && probeShape) return { ok: true, step: checked.step };
+        if (!repeated && !repeatedExplanation && probeShape) {
+          return { ok: true, step: checked.step };
+        }
         correction = [
           ...(repeated
             ? ["QUESTION_REPEATED: ask a question not used earlier in this lesson"]
+            : []),
+          ...(repeatedExplanation
+            ? [
+                "EXPLANATION_REPEATED: the learner requested another way; teach with a different representation or concrete example, do not repeat an earlier explanation",
+              ]
             : []),
           ...(probeShape
             ? []

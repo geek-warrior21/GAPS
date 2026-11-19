@@ -7,15 +7,23 @@
 - **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
 - **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
 - **Current milestone completed:**
+  - Capability-based activity catalogue guidance and structured specifications (`teaching purpose`, `parameter limits`, `learner actions`, `evidence produced`, `prerequisites`) in `apps/web/server/open-topic/engine.ts` and `apps/web/server/lesson/planner-source-pack.ts`.
+  - Pedagogical selection principles emphasizing capabilities (`number_line` for continuous magnitude and operations, `sorting` for classification and grouping, `predict_and_observe` for confronting intuition, `intro` for framing, `independent_check` for targeted assessment) over hardcoded topic-to-widget bindings.
+  - Repetition avoidance and representation switching: instructs planner to switch representation when learner chooses "Show me another way"; server-side duplicate detection (`isTextSubstantiallyRepeated`) rejects repeated explanations and questions with `EXPLANATION_REPEATED` or `QUESTION_REPEATED`.
+  - Developer decision tracing: `decisionReason` recorded in `OpenStepDecision` across machine and exposed in developer trace (`PreviewTraceStep.decisionReason`) for every step.
+  - Three mock cases demonstrated through the same planner interface:
+    1. Integer movement (`moving right from -3 on a number line`, maths, `number_line`).
+    2. States-of-matter sorting (`states of matter: solid, liquid, gas`, science, `sorting`).
+    3. Condensation prediction (`water droplets on a cold glass`, science, `predict_and_observe`).
+  - Added 9 unit and integration tests in `apps/web/server/open-topic-planner-catalogue.test.ts`.
   - Budgeted one-topic check mode in open-topic demonstration runner (`apps/web/scripts/open-topic-demo.ts`) with a strict two-call external model limit (Call 1: opening plan; Call 2: follow-up step after a scripted answer).
   - Request-boundary cap enforcement via `CallBudgetTracker` and `BudgetedProvider` in `@gaps/ai`: blocks any attempted 3rd call before network dispatch, counts retries against the cap, bounds output tokens and elapsed execution time, and tracks provider token usage.
   - Groq provider integration (`GroqProvider`) in `@gaps/ai` with explicit secret isolation: maps `GROQ_API_KEY` to Groq (`https://api.groq.com/openai/v1`, default `llama-3.3-70b-versatile`); never sends OpenAI keys to Groq or Groq keys to OpenAI.
   - Rate limit resilience: HTTP 429 parses `Retry-After` and reset headers into `retryAfterMs` and `retryAfterHuman`, retaining learner progress in state without unbounded correction loops.
-  - Corrected stale handoff to record earlier successful Groq contact (2026-11-18) and interrupted teaching run. Ready-to-run two-call check command added (run only when explicitly requested).
   - Reusable interactive Sorting activity component (`SortingWidget.tsx`) and activity type (`"sorting"`) for Class 6–8 science and maths with keyboard navigation, refresh persistence, and demonstrations (States of Matter, Integers, Conductors & Insulators).
   - UI Polish Elements 1, 2, and 3 preserved.
-- **Verification (2026-11-19, isolated local DB `gaps_gem_open_topic`, `LLM_PROVIDER=disabled`):**
-  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **56 test files / 480 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
+- **Verification (2026-11-19, local DB `gaps`, `LLM_PROVIDER=disabled`):**
+  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **57 test files / 489 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
   - No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`

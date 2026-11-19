@@ -1739,3 +1739,59 @@ deployment is included. The user-facing manual dev server remains stopped.
 - Added `apps/web/server/open-topic-budget.test.ts` (4 tests): 2-call cap enforcement on simulated lesson, retry counting against cap, rate limit progress retention with retry time, and secret mapping isolation.
 - Verified mock demo runner: `pnpm demo:open-topic --dry-run-mock` passed (exit 0) with all 4 validation and budget checks passing.
 - Full test suite: 56 test files, 480 unit and integration tests passed.
+
+## 2026-11-19 — Open-topic teaching: Capability-based activity catalogue guidance, repetition avoidance, and decision tracing
+
+### 1. Built
+
+- **Activity Catalogue Guidance & Pedagogical Selection Principles (`apps/web/server/open-topic/engine.ts`, `apps/web/server/lesson/planner-source-pack.ts`):**
+  - Traced existing catalogue, activity schemas, and teaching policy.
+  - Provided structured descriptions for every supported activity (`number_line`, `sorting`, `predict_and_observe`, `intro`, `independent_check`, `interactive_manipulation`, `guided_practice`):
+    - Teaching purpose
+    - Parameter limits
+    - Learner actions
+    - Evidence produced
+    - Prerequisites for using it
+  - Defined selection guidelines anchored around pedagogical capabilities rather than rigid topic-to-widget mappings:
+    - `number_line`: position, continuous magnitude, directed distance, and change/operation.
+    - `sorting`: classification, grouping by properties, boundary testing.
+    - `predict_and_observe`: testing an idea, confronting intuition, hypothesis testing before observation.
+    - `intro`: direct conceptual grounding, framing, and concise explanation.
+    - `independent_check`: targeted assessment of specific learning objective.
+    - `interactive_manipulation` & `guided_practice`: simulation-backed exploration and practice.
+  - Guided planner to operate strictly within the server's eligible actions and choose an appropriate supported alternative when the ideal activity is unavailable.
+- **Repetition Avoidance & Representation Switching on "Show Me Another Way" (`apps/web/server/open-topic/engine.ts`):**
+  - Instructed planner: when the learner chooses "Show me another way", never repeat an equivalent explanation or question; switch representation (e.g. from numerical formula to number line, or from chemical definition to particle building blocks / sponge analogy).
+  - Added server-side duplicate detection in `engine.ts` (`isTextSubstantiallyRepeated` checking >75% token overlap or containment against recent explanations and prompts across all activity types: `intro`, `predict_and_observe`, `independent_check`, `number_line`, and `sorting`).
+  - If the planner attempts to repeat an earlier explanation or question, the server rejects it with `EXPLANATION_REPEATED` or `QUESTION_REPEATED`, triggering the single-chance planner correction retry.
+- **Decision Reason Tracing (`apps/web/server/open-topic/machine.ts`, `apps/web/server/open-topic/dev-preview.ts`):**
+  - Added `decisionReason?: string` to `OpenStepDecision` in the lesson state machine.
+  - Captured planner rationale in `appendGeneratedStep` and policy explanation in `appendServerStep`.
+  - Exposed `decisionReason: string | null` in `PreviewTraceStep` in `apps/web/server/open-topic/dev-preview.ts`, recording concise reasons in the developer trace for each step taken.
+  - Allowed optional `studentId: string = SYNTHETIC_LEARNER_ID` in `getPreviewTrace` and `loadPreviewState` for auditing arbitrary learner journeys.
+- **Three Mock Demonstrations Through Shared Planner Interface (`packages/ai/src/providers/mock-demo-fixtures.ts`):**
+  - Case 1 (Integer movement): moving right from -3 on a number line (`NEGATIVE_MOVE_SCENARIO`, maths, `number_line`, crossing 0, another-way split-at-zero lift analogy, fresh practice checks).
+  - Case 2 (States-of-matter sorting): sorting ice, liquid water, and water vapour into solid, liquid, gas (`STATES_OF_MATTER_SCENARIO`, science, `sorting`, reconsideration feedback, another-way building-blocks representation, fresh case checks).
+  - Case 3 (Condensation prediction): water droplets on a cold glass (`COLD_GLASS_SCENARIO`, science, `predict_and_observe`, confronting cold-surface intuition, another-way sponge analogy, fresh application checks).
+
+### 2. Checks & Tests
+
+- Added `apps/web/server/open-topic-planner-catalogue.test.ts` (9 unit and integration tests):
+  1. Unit: Activity catalogue consistency between engine and planner source pack.
+  2. Unit: Selection principles emphasize capabilities over rigid topic bindings.
+  3. Case 1: Integer movement on number line, another-way split-at-zero, and decision reason in trace.
+  4. Case 2: States-of-matter sorting, another-way building-blocks shift, and decision reason in trace.
+  5. Case 3: Condensation prediction, another-way sponge analogy, and decision reason in trace.
+  6. Server validation: Rejects unsupported number-line configuration (max <= min).
+  7. Server validation: Rejects unsupported sorting configuration (< 2 groups).
+  8. Server validation: Rejects repeated explanation after "Show me another way" (`EXPLANATION_REPEATED`).
+  9. Non-negotiables: Assisted attempts, probes, and model-generated practice produce zero verified mastery.
+- Full gate execution: `pnpm verify` passed with exit 0:
+  - `pnpm typecheck`: 6/6 workspace packages passed.
+  - `pnpm lint`: 0 errors, 0 warnings.
+  - `pnpm format:check`: all files formatted.
+  - `pnpm content:check`: 42 templates verified across 500 seeds each.
+  - `pnpm db:migrate` & `pnpm db:seed`: passed on PostgreSQL 16.
+  - Unit & integration tests: 57 test files, 489 tests passed.
+  - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
+  - `pnpm test:e2e`: 67/67 Playwright browser tests passed (Mobile + Desktop).

@@ -154,8 +154,12 @@ export function askPreviewLesson(
   );
 }
 
-async function loadPreviewState(lessonId: string, db: DbClient): Promise<OpenTopicState | null> {
-  const session = await createStudentRepo(SYNTHETIC_LEARNER_ID, db).getSession(
+async function loadPreviewState(
+  lessonId: string,
+  db: DbClient,
+  studentId: string = SYNTHETIC_LEARNER_ID,
+): Promise<OpenTopicState | null> {
+  const session = await createStudentRepo(studentId, db).getSession(
     lessonId.slice(OPEN_LESSON_PREFIX.length),
   );
   const state = (session?.counters as Record<string, unknown> | null)?.openTopicState;
@@ -178,6 +182,8 @@ export interface PreviewTraceStep {
   lessonStage: string | null;
   /** The model's own words. Unverified. */
   modelRationale: string | null;
+  /** Short decision reason explaining why this activity capability was selected. */
+  decisionReason: string | null;
   idealInteraction: string | null;
   learnerAnswer: string | null;
   isCorrect: boolean | null;
@@ -203,6 +209,8 @@ export interface PreviewTrace {
 function traceStep(step: OpenStep): PreviewTraceStep {
   const config = step.activity.config;
   const isCheck = config.type === "independent_check";
+  const isNumLine = config.type === "number_line";
+  const isSort = config.type === "sorting";
   const pred = summarizePredictionStep(step);
   return {
     seq: step.seq,
@@ -211,14 +219,27 @@ function traceStep(step: OpenStep): PreviewTraceStep {
     origin: step.decision.origin,
     activityType: step.activity.type,
     title: step.activity.title,
-    question: isCheck ? config.prompt : null,
-    answerKey: isCheck ? config.correctAnswer : null,
+    question: isCheck
+      ? config.prompt
+      : isNumLine
+        ? (config.question ?? config.prompt)
+        : isSort
+          ? config.prompt
+          : null,
+    answerKey: isCheck
+      ? config.correctAnswer
+      : isNumLine
+        ? config.correctAnswer
+        : isSort
+          ? JSON.stringify(config.correctMapping)
+          : null,
     answerVerification: step.verification ?? null,
     assistance:
       step.role === "assessment" ? (step.assistanceLevel === 0 ? "independent" : "assisted") : null,
     eligibleActions: step.decision.eligibleActions,
     lessonStage: step.decision.lessonStage,
     modelRationale: step.decision.origin === "generated" ? step.decision.rationale : null,
+    decisionReason: step.decision.decisionReason ?? step.decision.rationale ?? null,
     idealInteraction: step.decision.idealInteraction,
     learnerAnswer: step.outcome?.submittedAnswer ?? null,
     isCorrect: step.outcome?.isCorrect ?? null,
@@ -230,8 +251,9 @@ function traceStep(step: OpenStep): PreviewTraceStep {
 export async function getPreviewTrace(
   lessonId: string,
   db: DbClient,
+  studentId: string = SYNTHETIC_LEARNER_ID,
 ): Promise<PreviewTrace | null> {
-  const state = await loadPreviewState(lessonId, db);
+  const state = await loadPreviewState(lessonId, db, studentId);
   if (!state) return null;
   return {
     lessonId,
