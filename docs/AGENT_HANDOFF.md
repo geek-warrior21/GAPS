@@ -2,11 +2,18 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-11-19, Asia/Kolkata.
+- Updated: 2026-11-20, Asia/Kolkata.
 - **Status: ACTIVE (Gem).** Gem has active ownership on branch `codex/gem-open-topic`.
 - **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
 - **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
 - **Current milestone completed:**
+  - Diagnosed and resolved "Learning session not found" (404 `SESSION_NOT_FOUND`) and header showing "Sign in" during an active quest:
+    - Root cause: `<Header />` in `apps/web/app/session/page.tsx` was unpopulated with user identity props, defaulting to `<Link href="/login">Sign in</Link>`.
+    - Principal scoping: `processSessionAttempt` strictly scopes sessions to authenticated students via `createStudentRepo(studentId).getSession(sessionId)`. Switched student accounts or stale session state produces a 404.
+    - Added clean recovery in `apps/web/components/session/SessionPlayer.tsx`: on 401 redirect to `/login`; on 404/400 mark `sessionUnavailable = true`, disable `AnswerPad` and help buttons to block repeated failing submissions, and show a dedicated "Session Unavailable" recovery card with a "Return to Learning →" action.
+    - Added quest session continuity in `apps/web/server/session/engine.ts`: `startDailyQuestSession` resumes an existing active quest session for today's quest instead of abandoning it.
+    - Synchronized browser URL in `session/page.tsx` with `mode` and `sessionId` while preserving existing params (e.g. `conceptId`), ensuring page reload resumes the session.
+    - Added focused regression test `R23` in `apps/web/server/session-continuity.test.ts`.
   - Capability-based activity catalogue guidance and structured specifications (`teaching purpose`, `parameter limits`, `learner actions`, `evidence produced`, `prerequisites`) in `apps/web/server/open-topic/engine.ts` and `apps/web/server/lesson/planner-source-pack.ts`.
   - Pedagogical selection principles emphasizing capabilities (`number_line` for continuous magnitude and operations, `sorting` for classification and grouping, `predict_and_observe` for confronting intuition, `intro` for framing, `independent_check` for targeted assessment) over hardcoded topic-to-widget bindings.
   - Repetition avoidance and representation switching: instructs planner to switch representation when learner chooses "Show me another way"; server-side duplicate detection (`isTextSubstantiallyRepeated`) rejects repeated explanations and questions with `EXPLANATION_REPEATED` or `QUESTION_REPEATED`.
@@ -22,8 +29,8 @@
   - Rate limit resilience: HTTP 429 parses `Retry-After` and reset headers into `retryAfterMs` and `retryAfterHuman`, retaining learner progress in state without unbounded correction loops.
   - Reusable interactive Sorting activity component (`SortingWidget.tsx`) and activity type (`"sorting"`) for Class 6–8 science and maths with keyboard navigation, refresh persistence, and demonstrations (States of Matter, Integers, Conductors & Insulators).
   - UI Polish Elements 1, 2, and 3 preserved.
-- **Verification (2026-11-19, local DB `gaps`, `LLM_PROVIDER=disabled`):**
-  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **57 test files / 489 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
+- **Verification (2026-11-20, local DB `gaps`, `LLM_PROVIDER=disabled`):**
+  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **57 test files / 490 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
   - No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   SubmitAttemptResponseSchema,
   type ItemViewDto,
@@ -19,6 +20,7 @@ import { TutorPanel } from "./TutorPanel";
 interface SessionPlayerProps {
   session: LearningSessionDto;
   initialStep: StepDto;
+  onSparksAwarded?: (sparks: number) => void;
   onSessionComplete?: () => void;
   onExit?: () => void;
 }
@@ -26,12 +28,15 @@ interface SessionPlayerProps {
 export function SessionPlayer({
   session,
   initialStep,
+  onSparksAwarded,
   onSessionComplete,
   onExit,
 }: SessionPlayerProps) {
+  const router = useRouter();
   const [currentStep, setCurrentStep] = useState<StepDto>(initialStep);
   const [answerValue, setAnswerValue] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [tryNo, setTryNo] = useState<1 | 2>(1);
   const [assistanceLevel, setAssistanceLevel] = useState<0 | 1 | 2 | 3>(0);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -56,12 +61,33 @@ export function SessionPlayer({
   } | null>(null);
 
   const handleAdvance = async () => {
+    if (sessionUnavailable) return;
     setIsAdvancing(true);
     setFeedback(null);
     try {
       const res = await fetch(`/api/v1/sessions/${session.id}/advance`, {
         method: "POST",
       });
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+      if (res.status === 404 || res.status === 400) {
+        const err = await res.json().catch(() => ({}));
+        if (
+          res.status === 404 ||
+          err.error?.code === "SESSION_NOT_FOUND" ||
+          err.error?.code === "NOT_FOUND" ||
+          err.error?.code === "SESSION_INACTIVE"
+        ) {
+          setSessionUnavailable(true);
+          setFeedback(
+            err.error?.message ||
+              "This learning session is no longer active or could not be found.",
+          );
+          return;
+        }
+      }
       if (res.ok) {
         const data = await res.json();
         if (data.step) {
@@ -88,7 +114,7 @@ export function SessionPlayer({
 
   const handleSubmit = async () => {
     const trimmed = answerValue.trim();
-    if (!item || !trimmed || isSubmitting) return;
+    if (!item || !trimmed || isSubmitting || sessionUnavailable) return;
 
     setIsSubmitting(true);
     setFeedback(null);
@@ -122,6 +148,27 @@ export function SessionPlayer({
         if (res.status >= 400 && res.status < 500) {
           pendingAttemptRef.current = null;
         }
+
+        if (res.status === 401) {
+          router.push("/login");
+          return;
+        }
+
+        if (
+          res.status === 404 ||
+          err.error?.code === "SESSION_NOT_FOUND" ||
+          err.error?.code === "NOT_FOUND" ||
+          err.error?.code === "SESSION_INACTIVE"
+        ) {
+          setSessionUnavailable(true);
+          setFeedback(
+            err.error?.message ||
+              "This learning session is no longer active or could not be found.",
+          );
+          setIsSubmitting(false);
+          return;
+        }
+
         setFeedback(err.error?.message || "Failed to submit answer. Please try again.");
         setIsSubmitting(false);
         return;
@@ -139,6 +186,7 @@ export function SessionPlayer({
 
       if (data.sparksAwarded > 0) {
         setSparksEarned((prev) => prev + data.sparksAwarded);
+        onSparksAwarded?.(data.sparksAwarded);
       }
 
       if (data.tryAgain) {
@@ -183,7 +231,7 @@ export function SessionPlayer({
     kind: "hint" | "explanation" | "worked_example",
     options?: { rung?: 1 | 2 | 3; route?: "picture" | "everyday" | "steps" },
   ) => {
-    if (!item || isLoadingHelp) return;
+    if (!item || isLoadingHelp || sessionUnavailable) return;
 
     setIsLoadingHelp(true);
     try {
@@ -196,6 +244,28 @@ export function SessionPlayer({
           route: options?.route,
         }),
       });
+
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+
+      if (res.status === 404 || res.status === 400) {
+        const err = await res.json().catch(() => ({}));
+        if (
+          res.status === 404 ||
+          err.error?.code === "SESSION_NOT_FOUND" ||
+          err.error?.code === "NOT_FOUND" ||
+          err.error?.code === "SESSION_INACTIVE"
+        ) {
+          setSessionUnavailable(true);
+          setFeedback(
+            err.error?.message ||
+              "This learning session is no longer active or could not be found.",
+          );
+          return;
+        }
+      }
 
       if (res.ok) {
         const data: RequestHelpResponse = await res.json();
@@ -496,6 +566,33 @@ export function SessionPlayer({
         </div>
       )}
 
+      {/* Session Unavailable Recovery Card */}
+      {sessionUnavailable && (
+        <div className="p-5 bg-amber-50 border border-amber-200 rounded-2xl space-y-3 text-center sm:text-left">
+          <div className="flex items-start gap-3">
+            <span className="text-2xl shrink-0" aria-hidden="true">
+              ⚠️
+            </span>
+            <div className="space-y-1 flex-1">
+              <h4 className="text-base font-extrabold text-amber-950">Session Unavailable</h4>
+              <p className="text-sm font-semibold text-amber-900 leading-relaxed">
+                This learning session is no longer active or could not be found. Return to your
+                dashboard to start a fresh quest or practice session.
+              </p>
+            </div>
+          </div>
+          <div className="pt-1 flex flex-col sm:flex-row gap-2">
+            <button
+              type="button"
+              onClick={onExit || (() => router.push("/home"))}
+              className="px-5 py-3 bg-primary text-white font-extrabold rounded-xl text-sm shadow-xs hover:bg-primary-ink transition-colors flex items-center justify-center gap-2"
+            >
+              Return to Learning →
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* AI Maths Tutor Panel */}
       <TutorPanel
         sessionId={session.id}
@@ -552,6 +649,7 @@ export function SessionPlayer({
           value={answerValue}
           onChange={setAnswerValue}
           onSubmit={handleSubmit}
+          disabled={sessionUnavailable}
           isSubmitting={isSubmitting}
         />
       </div>
@@ -560,9 +658,9 @@ export function SessionPlayer({
       <div className="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-line">
         <button
           type="button"
-          disabled={isLoadingHelp}
+          disabled={isLoadingHelp || sessionUnavailable}
           onClick={() => handleRequestHelp("hint", { rung: ((currentRung % 3) + 1) as 1 | 2 | 3 })}
-          className="px-3.5 py-1.5 bg-surface hover:bg-surface-2 active:bg-line border border-line rounded-xl text-xs font-bold text-primary flex items-center gap-1.5 shadow-2xs"
+          className="px-3.5 py-1.5 bg-surface hover:bg-surface-2 active:bg-line border border-line rounded-xl text-xs font-bold text-primary flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
         >
           <span>💡</span>
           <span>
@@ -572,9 +670,9 @@ export function SessionPlayer({
 
         <button
           type="button"
-          disabled={isLoadingHelp}
+          disabled={isLoadingHelp || sessionUnavailable}
           onClick={() => handleRequestHelp("worked_example")}
-          className="px-3.5 py-1.5 bg-surface hover:bg-surface-2 active:bg-line border border-line rounded-xl text-xs font-bold text-primary flex items-center gap-1.5 shadow-2xs"
+          className="px-3.5 py-1.5 bg-surface hover:bg-surface-2 active:bg-line border border-line rounded-xl text-xs font-bold text-primary flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
         >
           <span>📖</span>
           <span>Worked example</span>
@@ -582,9 +680,9 @@ export function SessionPlayer({
 
         <button
           type="button"
-          disabled={isLoadingHelp}
+          disabled={isLoadingHelp || sessionUnavailable}
           onClick={() => handleRequestHelp("explanation", { route: "picture" })}
-          className="px-3.5 py-1.5 bg-surface hover:bg-surface-2 active:bg-line border border-line rounded-xl text-xs font-bold text-primary flex items-center gap-1.5 shadow-2xs"
+          className="px-3.5 py-1.5 bg-surface hover:bg-surface-2 active:bg-line border border-line rounded-xl text-xs font-bold text-primary flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
         >
           <span>🖼️</span>
           <span>Explain with pictures</span>

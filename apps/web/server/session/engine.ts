@@ -426,9 +426,36 @@ export async function startDailyQuestSession(
   db: DbClient = getDb(),
 ): Promise<StartSessionResponse> {
   const studentRepo = createStudentRepo(studentId, db);
-  await studentRepo.abandonActiveSessions();
-
   const quest = await getDailyQuest(studentId, db);
+
+  // If the student already has an active quest session for today, resume it
+  // rather than abandoning it and discarding in-progress quest steps (R5/R6).
+  const activeSession = await studentRepo.getActiveSession();
+  const counters = (activeSession?.counters as Record<string, unknown> | null) ?? {};
+
+  if (
+    activeSession &&
+    activeSession.mode === "quest" &&
+    activeSession.status === "active" &&
+    activeSession.currentStep &&
+    counters.questId === quest.id
+  ) {
+    return {
+      session: {
+        id: activeSession.id,
+        studentId: activeSession.studentId,
+        mode: "quest",
+        focusConceptId: (activeSession.focusConceptId as ConceptId) ?? "MATH-FRAC-PART",
+        status: "active",
+        budgetS: activeSession.budgetS,
+        stepSeq: activeSession.stepSeq,
+        startedAt: activeSession.startedAt.toISOString(),
+      },
+      initialStep: activeSession.currentStep as StepDto,
+    };
+  }
+
+  await studentRepo.abandonActiveSessions();
   const firstSlot = quest.slots.find((s) => !s.completed) ?? quest.slots[0]!;
   const conceptId = firstSlot.conceptId ?? "MATH-FRAC-PART";
 

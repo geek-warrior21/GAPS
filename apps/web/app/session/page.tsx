@@ -20,6 +20,11 @@ function SessionContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isConsentPending, setIsConsentPending] = useState(false);
+  const [studentInfo, setStudentInfo] = useState<{
+    displayName: string;
+    sparksTotal: number;
+  } | null>(null);
+  const [sparksEarnedLive, setSparksEarnedLive] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -29,6 +34,26 @@ function SessionContent() {
       setError(null);
 
       try {
+        // Fetch student dashboard info to populate header (name, sparks, nav, sign-out)
+        // and detect expired authentication early.
+        const homeRes = await fetch("/api/v1/home");
+        if (cancelled) return;
+
+        if (homeRes.status === 401) {
+          router.push("/login");
+          return;
+        }
+
+        if (homeRes.ok) {
+          const homeJson = await homeRes.json();
+          if (homeJson.student) {
+            setStudentInfo({
+              displayName: homeJson.student.displayName,
+              sparksTotal: homeJson.student.sparksTotal ?? 0,
+            });
+          }
+        }
+
         // When resuming an existing session by ID, fetch it directly instead of
         // starting a new session and abandoning the in-progress one (R6).
         if (sessionIdParam) {
@@ -107,6 +132,14 @@ function SessionContent() {
         if (cancelled) return;
         setSession(data.session);
         setInitialStep(data.initialStep);
+
+        // Keep browser URL synchronized so refresh or reload resumes this exact session
+        if (typeof window !== "undefined") {
+          const currentParams = new URLSearchParams(window.location.search);
+          currentParams.set("mode", data.session.mode);
+          currentParams.set("sessionId", data.session.id);
+          window.history.replaceState(null, "", `/session?${currentParams.toString()}`);
+        }
       } catch (err: unknown) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Error starting session");
@@ -138,7 +171,7 @@ function SessionContent() {
   if (isConsentPending) {
     return (
       <div className="min-h-screen bg-surface-2 flex flex-col">
-        <Header />
+        <Header displayName={studentInfo?.displayName} sparksTotal={studentInfo?.sparksTotal} />
         <main className="flex-1 flex items-center justify-center p-4">
           <div className="max-w-md w-full p-8 bg-surface rounded-3xl border border-line shadow-sm text-center space-y-5">
             <span className="text-4xl">📋</span>
@@ -165,24 +198,22 @@ function SessionContent() {
   if (error || !session || !initialStep) {
     return (
       <div className="min-h-screen bg-surface-2 flex flex-col">
-        <Header />
+        <Header displayName={studentInfo?.displayName} sparksTotal={studentInfo?.sparksTotal} />
         <main className="flex-1 flex items-center justify-center p-4">
           <div className="max-w-md w-full p-6 bg-surface rounded-3xl border border-line shadow-sm text-center space-y-4">
-            <p className="text-sm font-bold text-ink">{error || "Unable to start session"}</p>
+            <span className="text-3xl" aria-hidden="true">
+              ⚠️
+            </span>
+            <p className="text-sm font-bold text-ink leading-relaxed">
+              {error || "Unable to start session"}
+            </p>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => router.push("/home")}
-                className="flex-1 py-2.5 bg-surface-2 hover:bg-line text-ink font-bold rounded-xl text-sm"
+                className="w-full py-2.5 bg-primary hover:bg-primary-ink text-white font-bold rounded-xl text-sm transition-colors shadow-xs"
               >
-                Go Home
-              </button>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="flex-1 py-2.5 bg-primary text-white font-bold rounded-xl text-sm"
-              >
-                Try Again
+                Return to Dashboard
               </button>
             </div>
           </div>
@@ -193,11 +224,15 @@ function SessionContent() {
 
   return (
     <div className="min-h-screen bg-surface-2 flex flex-col">
-      <Header />
+      <Header
+        displayName={studentInfo?.displayName}
+        sparksTotal={(studentInfo?.sparksTotal ?? 0) + sparksEarnedLive}
+      />
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
         <SessionPlayer
           session={session}
           initialStep={initialStep}
+          onSparksAwarded={(awarded) => setSparksEarnedLive((prev) => prev + awarded)}
           onSessionComplete={() => router.push("/home")}
           onExit={() => router.push("/home")}
         />

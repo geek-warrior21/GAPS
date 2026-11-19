@@ -1795,3 +1795,57 @@ deployment is included. The user-facing manual dev server remains stopped.
   - Unit & integration tests: 57 test files, 489 tests passed.
   - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
   - `pnpm test:e2e`: 67/67 Playwright browser tests passed (Mobile + Desktop).
+
+## 2026-11-20 — Learning session continuity, unavailable session recovery, and header identity
+
+### 1. Investigation & Root Causes
+
+- **Header showing "Sign in" during an active quest:**
+  - In `apps/web/app/session/page.tsx`, `<Header />` was rendered with no props (`displayName={undefined}`, `sparksTotal={undefined}`).
+  - In `apps/web/components/common/Header.tsx`, `{displayName ? <button onClick={handleLogout}>Sign out</button> : <Link href="/login">Sign in</Link>}`.
+  - Because `session/page.tsx` never fetched or passed student profile info, the header defaulted to unauthenticated presentation ("Sign in") even during an active student session.
+- **"Learning session not found" (404 `SESSION_NOT_FOUND`) during submission:**
+  - In `apps/web/server/session/engine.ts`, `processSessionAttempt` enforces principal scoping: `createStudentRepo(studentId, db).getSession(sessionId)`.
+  - The DB query filters by `WHERE id = sessionId AND student_id = authenticatedStudentId`.
+  - When a student switches accounts in another tab (or when session state becomes stale after a DB seed/reset), the request carries the new student's cookie while the page retains the old session's ID. The query returns null, throwing 404 `SESSION_NOT_FOUND`.
+  - If authentication tokens expire completely, the route guard throws 401 `UNAUTHORIZED`.
+- **Client failure to recover & repeated submissions:**
+  - `SessionPlayer.tsx` previously did not redirect on 401, nor did it freeze input on 404/400.
+  - An unavailable session left the `AnswerPad` and help buttons active, permitting infinite failing resubmissions against a dead session.
+  - `session/page.tsx` never synced `sessionId` into the browser URL, so a page refresh called `/sessions/start` fresh without resuming in-progress quest steps.
+  - `startDailyQuestSession` blindly abandoned active sessions rather than resuming an active quest session for today's quest.
+
+### 2. Built & Fixed
+
+- **Header Identity & Expired Login Navigation (`apps/web/app/session/page.tsx`):**
+  - Fetches `/api/v1/home` on mount to retrieve the student profile.
+  - If 401 `UNAUTHORIZED`, immediately redirects to `/login`.
+  - Passes `displayName` and `sparksTotal` (plus live-earned sparks via `onSparksAwarded`) to `<Header />` across active session, consent-pending, and error screens.
+  - Synchronizes browser URL with `window.history.replaceState` preserving search parameters (such as `conceptId`) and updating `mode` and `sessionId`, ensuring reload resumes the exact session.
+  - Replaced the reload loop button on the error screen with a "Return to Dashboard" action.
+- **Unavailable Session Recovery & Submission Lockout (`apps/web/components/session/SessionPlayer.tsx`):**
+  - Added `sessionUnavailable` state.
+  - On 401 response from attempt, advance, or help endpoints, immediately routes to `/login`.
+  - On 404 (`SESSION_NOT_FOUND` / `NOT_FOUND`) or 400 (`SESSION_INACTIVE`), marks `sessionUnavailable = true` and updates feedback message.
+  - Locks out submission: disables `<AnswerPad disabled={sessionUnavailable} />` and disables help buttons when `sessionUnavailable === true`, preventing repeated submissions.
+  - Displays a dedicated "Session Unavailable" recovery card with a clear "Return to Learning →" button directing the learner to `/home`.
+- **Quest Session Continuity (`apps/web/server/session/engine.ts`):**
+  - In `startDailyQuestSession`: Checks for an existing active quest session for today's quest (`mode === "quest"` with `currentStep` and matching `quest.id`). Resumes it directly instead of abandoning it and discarding in-progress steps.
+
+### 3. Checks & Tests
+
+- Added focused regression test `R23` in `apps/web/server/session-continuity.test.ts`:
+  1. Unauthenticated submission returns 401 `UNAUTHORIZED`.
+  2. Account switch (Student B token on Student A session) returns 404 `SESSION_NOT_FOUND` ("Learning session not found").
+  3. Stale / unknown session ID returns 404 `SESSION_NOT_FOUND`.
+  4. `startDailyQuestSession` resumes an existing active quest session without discarding steps.
+  5. Submitting an answer against the resumed session succeeds with 200 OK and records evidence.
+- Verified full commit gate: `pnpm verify` passed with exit code 0:
+  - `pnpm typecheck`: 6/6 workspace packages passed.
+  - `pnpm lint`: 0 errors, 0 warnings.
+  - `pnpm format:check`: all files formatted.
+  - `pnpm content:check`: 42 templates verified across 500 seeds each.
+  - `pnpm db:migrate` & `pnpm db:seed`: passed on PostgreSQL 16.
+  - Unit & integration tests: 57 test files, 490 tests passed.
+  - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
+  - `pnpm test:e2e`: 67/67 Playwright browser tests passed (Mobile + Desktop).

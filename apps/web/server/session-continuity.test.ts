@@ -30,6 +30,7 @@ import {
   startOrResumeOpenLesson,
 } from "./open-topic/session";
 import { GET as getSessionHandler } from "@/app/api/v1/sessions/[sessionId]/route";
+import { POST as attemptHandler } from "@/app/api/v1/sessions/[sessionId]/attempt/route";
 
 describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
   const db = getDb();
@@ -369,5 +370,117 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
         deps,
       ),
     ).rejects.toMatchObject({ statusCode: 409, code: "SESSION_ABANDONED" });
+  });
+
+  it("R23: Session attempt reproduces 'Learning session not found' on switched accounts/missing session, rejects unauthenticated calls with 401, and resumes valid quest session", async () => {
+    const studentAId = await createFreshStudent("r23_a");
+    const studentBId = await createFreshStudent("r23_b");
+    const authA = await createAuthSession(studentAId, "personal", db);
+    const authB = await createAuthSession(studentBId, "personal", db);
+
+    // 1. Student A starts a daily quest session
+    const questSessionA = await startDailyQuestSession(studentAId, db);
+    expect(questSessionA.session.mode).toBe("quest");
+    expect(questSessionA.initialStep.kind).toBe("item");
+    const itemStep = questSessionA.initialStep as { kind: "item"; item: { id: string } };
+
+    // 2. Expired / missing authentication leads to 401 UNAUTHORIZED
+    const unauthAttemptRes = await attemptHandler(
+      new Request(`http://localhost/api/v1/sessions/${questSessionA.session.id}/attempt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientAttemptId: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
+          itemInstanceId: itemStep.item.id,
+          rawAnswer: "1/2",
+          assistanceLevel: 0,
+          tryNo: 1,
+          latencyMs: 1000,
+        }),
+      }),
+      { params: Promise.resolve({ sessionId: questSessionA.session.id }) },
+    );
+    expect(unauthAttemptRes.status).toBe(401);
+    const unauthBody = await unauthAttemptRes.json();
+    expect(unauthBody.error?.code).toBe("UNAUTHORIZED");
+
+    // 3. Reproduce "Learning session not found" (404 SESSION_NOT_FOUND) when account switched to Student B
+    // Student B's auth token submits against Student A's quest session.
+    // Principal scoping ensures Student B cannot see Student A's session.
+    const crossStudentRes = await attemptHandler(
+      new Request(`http://localhost/api/v1/sessions/${questSessionA.session.id}/attempt`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: `gaps_session=${authB.token}`,
+        },
+        body: JSON.stringify({
+          clientAttemptId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000001",
+          itemInstanceId: itemStep.item.id,
+          rawAnswer: "1/2",
+          assistanceLevel: 0,
+          tryNo: 1,
+          latencyMs: 1000,
+        }),
+      }),
+      { params: Promise.resolve({ sessionId: questSessionA.session.id }) },
+    );
+    expect(crossStudentRes.status).toBe(404);
+    const crossStudentBody = await crossStudentRes.json();
+    expect(crossStudentBody.error?.code).toBe("SESSION_NOT_FOUND");
+    expect(crossStudentBody.error?.message).toBe("Learning session not found");
+
+    // 4. Also reproduces 404 SESSION_NOT_FOUND on non-existent/stale session ID
+    const staleSessionRes = await attemptHandler(
+      new Request("http://localhost/api/v1/sessions/ses_nonexistent_01/attempt", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: `gaps_session=${authA.token}`,
+        },
+        body: JSON.stringify({
+          clientAttemptId: "aaaaaaaa-aaaa-4aaa-8aaa-000000000002",
+          itemInstanceId: itemStep.item.id,
+          rawAnswer: "1/2",
+          assistanceLevel: 0,
+          tryNo: 1,
+          latencyMs: 1000,
+        }),
+      }),
+      { params: Promise.resolve({ sessionId: "ses_nonexistent_01" }) },
+    );
+    expect(staleSessionRes.status).toBe(404);
+    const staleSessionBody = await staleSessionRes.json();
+    expect(staleSessionBody.error?.code).toBe("SESSION_NOT_FOUND");
+    expect(staleSessionBody.error?.message).toBe("Learning session not found");
+
+    // 5. Valid session resumes: calling startDailyQuestSession returns existing active quest session
+    const resumedQuestSession = await startDailyQuestSession(studentAId, db);
+    expect(resumedQuestSession.session.id).toBe(questSessionA.session.id);
+    expect(resumedQuestSession.session.status).toBe("active");
+    expect(resumedQuestSession.initialStep).toEqual(questSessionA.initialStep);
+
+    // 6. Submitting with valid student owner accepts answer (200 OK)
+    const validAttemptRes = await attemptHandler(
+      new Request(`http://localhost/api/v1/sessions/${questSessionA.session.id}/attempt`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: `gaps_session=${authA.token}`,
+        },
+        body: JSON.stringify({
+          clientAttemptId: "aaaaaaaa-aaaa-4aaa-8aaa-000000000003",
+          itemInstanceId: itemStep.item.id,
+          rawAnswer: "1/2",
+          assistanceLevel: 0,
+          tryNo: 1,
+          latencyMs: 1000,
+        }),
+      }),
+      { params: Promise.resolve({ sessionId: questSessionA.session.id }) },
+    );
+    expect(validAttemptRes.status).toBe(200);
+    const validAttemptBody = await validAttemptRes.json();
+    expect(validAttemptBody.outcome).toBeDefined();
   });
 });
