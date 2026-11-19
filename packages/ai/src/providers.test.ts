@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { DisabledProvider } from "./providers/disabled";
+import { GroqProvider } from "./providers/groq";
 import { MockProvider } from "./providers/mock";
 import { OpenAiProvider } from "./providers/openai";
 import { getLlmProvider } from "./factory";
@@ -285,5 +286,143 @@ describe("OpenAiProvider error classification and model defaults (R10, R11)", ()
       fetchSpy.mockRestore();
       stderrSpy.mockRestore();
     }
+  });
+});
+
+describe("GroqProvider", () => {
+  it("factory returns GroqProvider when configured and enforces secret isolation", () => {
+    // Isolated: Groq key present
+    const provider = getLlmProvider({
+      LLM_PROVIDER: "groq",
+      GROQ_API_KEY: "gsk-groq-secret",
+    });
+    expect(provider.name).toBe("groq");
+    expect(provider).toBeInstanceOf(GroqProvider);
+    if (provider instanceof GroqProvider) {
+      expect(provider.baseUrl).toBe("https://api.groq.com/openai/v1");
+      expect(provider.model).toBe("llama-3.3-70b-versatile");
+    }
+
+    // Isolated: OpenAI key only -> returns DisabledProvider for groq
+    const disabledForGroq = getLlmProvider({
+      LLM_PROVIDER: "groq",
+      OPENAI_API_KEY: "sk-openai-secret",
+    });
+    expect(disabledForGroq.name).toBe("disabled");
+  });
+
+  it("handles HTTP 429 rate limit and parses retry-after timing without leaking secrets", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: {
+            message:
+              "Rate limit reached for model llama-3.3-70b-versatile. Please try again in 6m12s",
+            type: "tokens",
+            code: "rate_limit_exceeded",
+          },
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+            "x-ratelimit-reset-requests": "6m12s",
+          },
+        },
+      ),
+    );
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    try {
+      const provider = new GroqProvider({
+        apiKey: "gsk_super_secret_groq_key_12345",
+      });
+
+      const res = await provider.generate({
+        purpose: "lesson_open",
+        system: "confidential system prompt",
+        input: "confidential user input",
+        schema: TestSchema,
+        maxOutputTokens: 100,
+        timeoutMs: 2000,
+      });
+
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.reason).toBe("rate_limited");
+        expect(res.httpStatus).toBe(429);
+        expect(res.retryAfterHuman).toBe("6m 12s");
+        expect(res.retryAfterMs).toBe(372000);
+        expect(res.message).toContain("Rate limit reached");
+      }
+
+      // Check log safety: secrets must NEVER be written to stderr
+      const logged = stderrSpy.mock.calls.map((c) => String(c[0])).join("\n");
+      expect(logged).toContain("ai.groq.request_failed");
+      expect(logged).toContain("rate_limited");
+      expect(logged).not.toContain("gsk_super_secret_groq_key_12345");
+      expect(logged).not.toContain("confidential system prompt");
+      expect(logged).not.toContain("confidential user input");
+    } finally {
+      fetchSpy.mockRestore();
+      stderrSpy.mockRestore();
+    }
+  });
+
+  it("successfully parses valid response and returns token usage", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify({ message: "Hello from Groq" }) },
+            },
+          ],
+          usage: { prompt_tokens: 42, completion_tokens: 18 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    try {
+      const provider = new GroqProvider({ apiKey: "gsk_test" });
+      const res = await provider.generate({
+        purpose: "tutor",
+        system: "sys",
+        input: "in",
+        schema: TestSchema,
+        maxOutputTokens: 100,
+        timeoutMs: 2000,
+      });
+
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        expect(res.value.message).toBe("Hello from Groq");
+        expect(res.usage.inTok).toBe(42);
+        expect(res.usage.outTok).toBe(18);
+      }
+
+      // Check URL and auth header dispatched
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "https://api.groq.com/openai/v1/chat/completions",
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            Authorization: "Bearer gsk_test",
+          }),
+        }),
+      );
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("moderation returns unflagged without making network calls", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const provider = new GroqProvider({ apiKey: "gsk_test" });
+    const mod = await provider.moderate("any text");
+    expect(mod.ok).toBe(true);
+    expect(mod.flagged).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

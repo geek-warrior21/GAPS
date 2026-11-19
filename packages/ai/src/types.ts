@@ -24,7 +24,14 @@ export interface GenerateUsage {
   outTok: number;
 }
 
-export type GenerateFailureReason = "timeout" | "error" | "refused" | "invalid_output" | "disabled";
+export type GenerateFailureReason =
+  | "timeout"
+  | "error"
+  | "refused"
+  | "invalid_output"
+  | "disabled"
+  | "rate_limited"
+  | "budget_exceeded";
 
 export type GenerateResult<T> =
   | { ok: true; value: T; usage: GenerateUsage }
@@ -35,6 +42,9 @@ export type GenerateResult<T> =
       providerErrorCode?: string;
       providerErrorType?: string;
       providerErrorParam?: string;
+      retryAfterMs?: number;
+      retryAfterHuman?: string;
+      message?: string;
     };
 
 export interface ModerationResult {
@@ -44,7 +54,7 @@ export interface ModerationResult {
 }
 
 export interface LLMProvider {
-  readonly name: "openai" | "mock" | "disabled";
+  readonly name: "openai" | "groq" | "mock" | "disabled";
   generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>>;
   moderate(text: string): Promise<ModerationResult>;
 }

@@ -39,7 +39,14 @@ export interface TextGenerator {
 }
 
 export type GenerationFailure =
-  { kind: "provider"; reason: GenerateFailureReason } | { kind: "rejected"; issues: string[] };
+  | {
+      kind: "provider";
+      reason: GenerateFailureReason;
+      message?: string;
+      retryAfterMs?: number;
+      retryAfterHuman?: string;
+    }
+  | { kind: "rejected"; issues: string[] };
 
 const OPENING_ELIGIBLE: readonly LessonTeachingAction[] = ["explore", "demonstrate", "explain"];
 const FOLLOW_ON_ELIGIBLE: readonly LessonTeachingAction[] = [
@@ -395,8 +402,18 @@ export class OpenTopicEngine {
         maxOutputTokens: 2200,
         timeoutMs: this.timeoutMs * 2,
       });
-      if (!result.ok)
-        return { kind: "failed", failure: { kind: "provider", reason: result.reason } };
+      if (!result.ok) {
+        return {
+          kind: "failed",
+          failure: {
+            kind: "provider",
+            reason: result.reason,
+            message: result.message,
+            retryAfterMs: result.retryAfterMs,
+            retryAfterHuman: result.retryAfterHuman,
+          },
+        };
+      }
 
       const value = result.value;
       if (value.kind === "clarify") {
@@ -472,7 +489,18 @@ export class OpenTopicEngine {
         maxOutputTokens: 1200,
         timeoutMs: this.timeoutMs,
       });
-      if (!result.ok) return { ok: false, failure: { kind: "provider", reason: result.reason } };
+      if (!result.ok) {
+        return {
+          ok: false,
+          failure: {
+            kind: "provider",
+            reason: result.reason,
+            message: result.message,
+            retryAfterMs: result.retryAfterMs,
+            retryAfterHuman: result.retryAfterHuman,
+          },
+        };
+      }
 
       const checked = validateGeneratedStep(result.value, ctx);
       if (checked.ok) {

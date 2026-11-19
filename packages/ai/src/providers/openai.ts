@@ -1,4 +1,5 @@
 import { resolveOpenAiBaseUrl, resolveOpenAiModel } from "../env";
+import { parseRetryTime } from "./groq";
 import type { GenerateRequest, GenerateResult, LLMProvider, ModerationResult } from "../types";
 
 export interface OpenAiProviderOptions {
@@ -88,6 +89,40 @@ export class OpenAiProvider implements LLMProvider {
           errorPayload = (await response.json()) as ProviderErrorPayload;
         } catch {
           errorPayload = null;
+        }
+
+        const isRateLimit =
+          response.status === 429 || errorPayload?.error?.code === "rate_limit_exceeded";
+
+        if (isRateLimit) {
+          const { retryAfterMs, retryAfterHuman } = parseRetryTime(response.headers, errorPayload);
+          const rawMsg =
+            typeof errorPayload?.error?.message === "string"
+              ? errorPayload.error.message
+              : undefined;
+
+          logProviderFailure({
+            purpose: req.purpose,
+            model: this.model,
+            httpStatus: response.status,
+            reason: "rate_limited",
+            retryAfterMs,
+            retryAfterHuman,
+          });
+
+          return {
+            ok: false,
+            reason: "rate_limited",
+            httpStatus: response.status,
+            providerErrorCode: "rate_limit_exceeded",
+            retryAfterMs,
+            retryAfterHuman,
+            message:
+              rawMsg ??
+              (retryAfterHuman
+                ? `Rate limit reached (429). Retry in ${retryAfterHuman}.`
+                : "Rate limit reached (429)."),
+          };
         }
 
         const providerErrorCode = safeToken(errorPayload?.error?.code);

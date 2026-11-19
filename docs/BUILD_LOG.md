@@ -1702,3 +1702,40 @@ deployment is included. The user-facing manual dev server remains stopped.
   - Clicks "Let me try again", reconsiders placements using quick-move button on placed item card (Ice directly to Solid), submits, and verifies the full explanation connecting ice, water, and steam as water in different states.
   - Starts second configuration ("Sorting integers: positive, negative, zero"): sorts `+7`, `-4`, `0`, `+15`, `-9` using keyboard (focus 0 and press `2`) and quick buttons, submits, verifies zero-as-neutral-origin explanation, and advances to Step 2.
 - Full gate execution: `pnpm verify` passed with exit 0 (typecheck 6/6, lint 0 errors, format:check, content:check, db:migrate, db:seed, 54 test files / 464 unit tests, Next.js build, and 67/67 Playwright E2E browser tests).
+
+## 2026-11-19 — Open-topic teaching: Budgeted single-topic demo mode, Groq provider integration, and request-boundary cap enforcement
+
+### 1. Built
+
+- **Call Budget & Cap Enforcement (`packages/ai/src/budget.ts`):**
+  - Added `CallBudgetTracker`: atomic check-and-increment gate enforcing `maxCalls` cap, `maxElapsedMs` execution timeout, and aggregating token usage (`inTok`, `outTok`, `totalTok`).
+  - Added `BudgetedProvider`: wraps any `LLMProvider`, enforces budget limits at the request boundary _before_ any network dispatch occurs, and bounds `maxOutputTokens` per call.
+  - An attempted third request is blocked before network dispatch with reason `"budget_exceeded"`.
+  - Retries count against the same budget cap. Shared counter works across retries, fallback providers, and concurrent requests.
+- **Groq Provider Integration & Secret Isolation (`packages/ai/src/providers/groq.ts`, `env.ts`, `factory.ts`):**
+  - Added `GroqProvider` implementing `LLMProvider` with `name: "groq"`, default endpoint `https://api.groq.com/openai/v1`, and default model `llama-3.3-70b-versatile`.
+  - Explicit secret isolation: `LLM_PROVIDER=groq` maps strictly to `GROQ_API_KEY`; `LLM_PROVIDER=openai` maps strictly to `OPENAI_API_KEY`. Credentials cannot be accidentally sent across providers.
+  - Disabled provider mode and local secret handling preserved. Added `GROQ_API_KEY` and `GROQ_BASE_URL` to `.env.example`.
+- **Rate Limit Resilience & Timing (`packages/ai/src/providers/groq.ts`, `openai.ts`, `apps/web/server/open-topic`):**
+  - On HTTP 429, extracts `Retry-After` header, `x-ratelimit-reset-requests`, and payload duration strings into `retryAfterMs` and `retryAfterHuman` (e.g. "6m 12s").
+  - On rate limits and provider failures, student progress is completely retained in `state` (all steps, learner answers, and grades).
+  - Concise developer reasons exposed without leaking secrets, Authorization headers, or user tokens.
+  - Engine does not start unbounded correction loops; provider errors fail fast with clean developer diagnostics.
+- **Budgeted Demonstration Runner (`apps/web/scripts/open-topic-demo.ts`):**
+  - Converted default mode from 6-scenario suite to a budgeted single-topic check (default: Photosynthesis, Class 7, struggling learner, max 2 calls).
+  - Full suite preserved behind explicit opt-in flag (`--full-suite`).
+  - Declares limits upfront (topic, profile, max calls, output token bounds, timeout, model, endpoint).
+  - Reports call counts, token usage, validation checks, and whether the follow-up step adapted to the learner's response.
+  - Displays explicit scope disclaimer: _"A two-call result identifies what was accepted and whether the follow-up used the learner response. It cannot establish full-course quality or learning effectiveness."_
+- **Handoff Documentation (`docs/AGENT_HANDOFF.md`):**
+  - Corrected stale handoff to record the earlier successful Groq contact (2026-11-18, `api.groq.com`, `openai/gpt-oss-120b`, Photosynthesis opening planned and validated) and interrupted teaching run.
+  - Added ready-to-run two-call check command (`pnpm demo:open-topic` / `pnpm demo:open-topic --dry-run-mock`), to be run only upon explicit user request.
+
+### 2. Checks & Tests
+
+- Added `packages/ai/src/budget.test.ts` (7 tests): maxCalls cap enforcement, 3rd call blocking before dispatch, token aggregation, timeout enforcement, output bounding, and shared budget across providers.
+- Updated `packages/ai/src/env.test.ts` (5 tests): secret isolation between Groq and OpenAI, health status reporting, and ZDR confirmation checks.
+- Updated `packages/ai/src/providers.test.ts` (15 tests): GroqProvider instantiation, HTTP 429 rate limit parsing, retry-after timing, log secret scrubbing, and JSON output parsing.
+- Added `apps/web/server/open-topic-budget.test.ts` (4 tests): 2-call cap enforcement on simulated lesson, retry counting against cap, rate limit progress retention with retry time, and secret mapping isolation.
+- Verified mock demo runner: `pnpm demo:open-topic --dry-run-mock` passed (exit 0) with all 4 validation and budget checks passing.
+- Full test suite: 56 test files, 480 unit and integration tests passed.

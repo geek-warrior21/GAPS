@@ -1,5 +1,12 @@
-import { readAiEnv, resolveOpenAiBaseUrl, resolveOpenAiModel } from "./env";
+import {
+  readAiEnv,
+  resolveGroqBaseUrl,
+  resolveGroqModel,
+  resolveOpenAiBaseUrl,
+  resolveOpenAiModel,
+} from "./env";
 import { DisabledProvider } from "./providers/disabled";
+import { GroqProvider } from "./providers/groq";
 import { MockProvider, type MockProviderOptions } from "./providers/mock";
 import { OpenAiProvider } from "./providers/openai";
 import type { LLMProvider } from "./types";
@@ -12,6 +19,14 @@ export function getLlmProvider(
 
   if (cfg.provider === "mock") {
     return new MockProvider(mockOptions);
+  }
+
+  if (cfg.provider === "groq" && cfg.apiKeyConfigured) {
+    return new GroqProvider({
+      apiKey: env.GROQ_API_KEY?.trim() ?? "",
+      baseUrl: resolveGroqBaseUrl(env.GROQ_BASE_URL),
+      model: resolveGroqModel(env.LLM_MODEL_TUTOR || env.GROQ_MODEL),
+    });
   }
 
   if (cfg.provider === "openai" && cfg.apiKeyConfigured) {

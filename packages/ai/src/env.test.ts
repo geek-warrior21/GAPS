@@ -30,4 +30,69 @@ describe("@gaps/ai phase 0 safety defaults", () => {
     expect(getLlmHealthStatus({ LLM_PROVIDER: "mock" })).toBe("ok");
     expect(isAiRuntimeEnabled({ LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" })).toBe(true);
   });
+
+  it("enforces strict secret isolation between Groq and OpenAI", () => {
+    // Groq with no GROQ_API_KEY is degraded even if OPENAI_API_KEY is set
+    const groqWithOpenAiKey = readAiEnv({
+      LLM_PROVIDER: "groq",
+      OPENAI_API_KEY: "sk-openai-key",
+    });
+    expect(groqWithOpenAiKey.provider).toBe("groq");
+    expect(groqWithOpenAiKey.apiKeyConfigured).toBe(false);
+    expect(
+      getLlmHealthStatus({
+        LLM_PROVIDER: "groq",
+        OPENAI_API_KEY: "sk-openai-key",
+      }),
+    ).toBe("degraded");
+    expect(
+      isAiRuntimeEnabled({
+        LLM_PROVIDER: "groq",
+        OPENAI_API_KEY: "sk-openai-key",
+        AI_ZDR_CONFIRMED: "true",
+      }),
+    ).toBe(false);
+
+    // OpenAI with no OPENAI_API_KEY is degraded even if GROQ_API_KEY is set
+    const openAiWithGroqKey = readAiEnv({
+      LLM_PROVIDER: "openai",
+      GROQ_API_KEY: "gsk-groq-key",
+    });
+    expect(openAiWithGroqKey.provider).toBe("openai");
+    expect(openAiWithGroqKey.apiKeyConfigured).toBe(false);
+    expect(
+      getLlmHealthStatus({
+        LLM_PROVIDER: "openai",
+        GROQ_API_KEY: "gsk-groq-key",
+      }),
+    ).toBe("degraded");
+    expect(
+      isAiRuntimeEnabled({
+        LLM_PROVIDER: "openai",
+        GROQ_API_KEY: "gsk-groq-key",
+        AI_ZDR_CONFIRMED: "true",
+      }),
+    ).toBe(false);
+
+    // Groq with GROQ_API_KEY and ZDR confirmed is enabled
+    const groqValid = readAiEnv({
+      LLM_PROVIDER: "groq",
+      GROQ_API_KEY: "gsk-groq-key",
+      AI_ZDR_CONFIRMED: "true",
+    });
+    expect(groqValid.apiKeyConfigured).toBe(true);
+    expect(
+      getLlmHealthStatus({
+        LLM_PROVIDER: "groq",
+        GROQ_API_KEY: "gsk-groq-key",
+      }),
+    ).toBe("ok");
+    expect(
+      isAiRuntimeEnabled({
+        LLM_PROVIDER: "groq",
+        GROQ_API_KEY: "gsk-groq-key",
+        AI_ZDR_CONFIRMED: "true",
+      }),
+    ).toBe(true);
+  });
 });

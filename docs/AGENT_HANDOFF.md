@@ -7,19 +7,15 @@
 - **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
 - **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
 - **Current milestone completed:**
-  - Reusable interactive Sorting activity component (`SortingWidget.tsx`) and activity type (`"sorting"`) for Class 6–8 science and maths.
-  - Placed into shared activity catalogue, contracts (`SortingActivityConfigSchema`, `SortingGroup`, `SortingItem`), planner validation, engine prompt source pack, state machine grading, and lesson player renderer.
-  - Server-defined parameter bounds (2–5 groups, 2–12 items, unique IDs, complete mappings, non-empty explanation) preventing model code generation.
-  - Accessible interaction model supporting mouse clicks, touch taps (min 44x44px touch targets), and keyboard navigation (focusable item cards with `tabIndex={0}`, number keys 1–5 assign to groups, Enter/Space selects, Backspace/Delete removes from group, and quick-move buttons on placed items for easy reconsideration).
-  - Server-side grading with answer key redaction (`correctMapping: {}`, `explanation: ""`, `serverGraded: true`) ensuring zero client leaks prior to resolution.
-  - Targeted reconsideration feedback upon misclassification, integrated retry flow ("Let me try again" / "Show me another way"), and reload persistence (persisting in-progress and post-miss item placements across page refresh via `sessionStorage`).
-  - Complete mock-backed demonstrations:
-    1. States of Matter (Class 6 Science): sort ice, liquid water, and water vapour into solid, liquid, and gas, connecting all three as water in different states with distinct particle behaviours.
-    2. Integers Classification (Class 6/7 Maths): sort `+7`, `-4`, `0`, `+15`, `-9` into positive integers, zero (0), and negative integers, emphasizing zero as the neutral boundary on the integer number line.
-    3. Conductors and Insulators (Class 6 Science): sort copper wire, iron nail, rubber eraser, and plastic ruler without any new pages or topic-specific engine branches.
+  - Budgeted one-topic check mode in open-topic demonstration runner (`apps/web/scripts/open-topic-demo.ts`) with a strict two-call external model limit (Call 1: opening plan; Call 2: follow-up step after a scripted answer).
+  - Request-boundary cap enforcement via `CallBudgetTracker` and `BudgetedProvider` in `@gaps/ai`: blocks any attempted 3rd call before network dispatch, counts retries against the cap, bounds output tokens and elapsed execution time, and tracks provider token usage.
+  - Groq provider integration (`GroqProvider`) in `@gaps/ai` with explicit secret isolation: maps `GROQ_API_KEY` to Groq (`https://api.groq.com/openai/v1`, default `llama-3.3-70b-versatile`); never sends OpenAI keys to Groq or Groq keys to OpenAI.
+  - Rate limit resilience: HTTP 429 parses `Retry-After` and reset headers into `retryAfterMs` and `retryAfterHuman`, retaining learner progress in state without unbounded correction loops.
+  - Corrected stale handoff to record earlier successful Groq contact (2026-11-18) and interrupted teaching run. Ready-to-run two-call check command added (run only when explicitly requested).
+  - Reusable interactive Sorting activity component (`SortingWidget.tsx`) and activity type (`"sorting"`) for Class 6–8 science and maths with keyboard navigation, refresh persistence, and demonstrations (States of Matter, Integers, Conductors & Insulators).
   - UI Polish Elements 1, 2, and 3 preserved.
 - **Verification (2026-11-19, isolated local DB `gaps_gem_open_topic`, `LLM_PROVIDER=disabled`):**
-  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **54 test files / 464 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
+  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **56 test files / 480 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
   - No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`
@@ -42,23 +38,40 @@ assisted answers, probes and model output never establish mastery; generated
 practice feedback is kept apart from verified mastery; production serves only
 reviewed content; real-student model calls stay behind the consent controls.
 
-## Was live model generation exercised? No.
+## Was live model generation exercised? Yes (Groq contact, interrupted run; not demonstrated end-to-end)
 
-On 2026-11-18, Gyan supplied a local API key. The coordinating assistant moved
-it from the tracked `.env.example` into the ignored `.env`, restored the clean
-template, and restricted `.env` permissions. No key was printed or committed.
+On 2026-11-18, Gyan supplied local API credentials. The coordinating assistant moved
+them into the ignored `.env`, restored the clean template, and restricted `.env`
+permissions. No key was printed or committed.
 
-One synthetic connection probe through the existing OpenAI provider reached
-`api.openai.com` and returned HTTP 429, `credit_balance_exhausted`
-(`insufficient_quota`). The probe used `gpt-4o-mini`; that model remains available
-until 2027-01-14 according to OpenAI's current retirement schedule. No successful
-model generation occurred. The six teaching runs were not started.
+Live model generation was exercised on 2026-11-18 against Groq (`https://api.groq.com/openai/v1`,
+model `openai/gpt-oss-120b`). An opening sequence for Class 7 Photosynthesis (explain → explore →
+independent_check) was successfully planned by the model, passed strict server-side validation,
+and was delivered to synthetic learners (recorded in `docs/demos/open-topic-live-demo.md`).
+However, subsequent calls in the unbudgeted six-scenario suite met provider rate limits (HTTP 429)
+and provider errors, leaving the teaching run interrupted (4 of 12 checks passed, 0 of 6 runs
+completed to pause or closing).
 
-The next dependency is API credits in the organization owning the key. Local
-`LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false`, and student entry remains off;
-provider activation was limited to the probe process. Earlier results below are
-mock or scripted wiring checks. **Open-topic teaching remains
-demonstration-blocked; no live teaching or adaptation has been demonstrated.**
+To make checks short, budgeted, and predictable, the live-demo path has been upgraded:
+
+1. **Budgeted One-Topic Mode (default):** At most two external model calls total (Call 1: opening
+   sequence; Call 2: follow-up step after a scripted answer). An attempted 3rd call is strictly
+   blocked at the request boundary before network dispatch.
+2. **Groq Provider Integration:** First-class provider in `@gaps/ai` with explicit secret isolation
+   (`GROQ_API_KEY` for Groq; `OPENAI_API_KEY` for OpenAI; credentials cannot be sent across providers).
+3. **Rate Limits & Timing:** HTTP 429 parses `Retry-After` and reset headers into `retryAfterMs` and
+   `retryAfterHuman`, retaining learner progress in state without unbounded loops.
+4. **Declared Limits & Token Reporting:** Bounded output tokens and elapsed time declared upfront;
+   provider token usage (`inTok`, `outTok`, `totalTok`) and call counts reported.
+5. **Ready-to-run command (Run ONLY when Gyan explicitly requests it):**
+   ```bash
+   pnpm demo:open-topic
+   ```
+   (Or with explicit options: `pnpm demo:open-topic --topic="photosynthesis" --level=7 --profile=struggling`)
+   For zero-external wiring checks: `pnpm demo:open-topic --dry-run-mock`.
+
+A later two-call result identifies what was accepted and whether the follow-up used the learner
+response; it cannot establish full-course quality or learning effectiveness.
 
 ## Completed changes (all in this archive)
 

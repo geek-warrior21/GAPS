@@ -9,7 +9,9 @@ export type MockFaultMode =
   | "moderation_flagged"
   | "leaks_answer"
   | "too_long"
-  | "off_topic";
+  | "off_topic"
+  | "rate_limited"
+  | "budget_exceeded";
 
 export interface MockProviderOptions {
   readonly fault?: MockFaultMode;
@@ -182,7 +184,28 @@ export class MockProvider implements LLMProvider {
       return { ok: false, reason: "refused" };
     }
     if (fault === "invalid_json") {
-      return { ok: false, reason: "invalid_output" };
+      return {
+        ok: false,
+        reason: "invalid_output",
+        message: "Mock invalid output: malformed JSON",
+      };
+    }
+    if (fault === "rate_limited") {
+      return {
+        ok: false,
+        reason: "rate_limited",
+        httpStatus: 429,
+        retryAfterMs: 60000,
+        retryAfterHuman: "60s",
+        message: "Mock rate limit (429): retry in 60s",
+      };
+    }
+    if (fault === "budget_exceeded") {
+      return {
+        ok: false,
+        reason: "budget_exceeded",
+        message: "Mock call budget exceeded",
+      };
     }
 
     if (fault === "leaks_answer") {

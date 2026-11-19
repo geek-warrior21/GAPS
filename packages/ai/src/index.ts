@@ -1,9 +1,13 @@
 export {
+  DEFAULT_GROQ_BASE_URL,
+  DEFAULT_GROQ_MODEL,
   DEFAULT_OPENAI_BASE_URL,
   DEFAULT_OPENAI_MODEL,
   getLlmHealthStatus,
   isAiRuntimeEnabled,
   readAiEnv,
+  resolveGroqBaseUrl,
+  resolveGroqModel,
   resolveOpenAiBaseUrl,
   resolveOpenAiModel,
   type AiEnvConfig,
@@ -11,9 +15,18 @@ export {
   type LlmProviderKind,
 } from "./env";
 
+export {
+  BudgetedProvider,
+  CallBudgetTracker,
+  type BudgetStatus,
+  type CallBudgetOptions,
+} from "./budget";
+
 export { checkAnswerLeak, countWords, isWithinWordLimit, scrubPii } from "./guards";
 
 export { DisabledProvider } from "./providers/disabled";
+
+export { GroqProvider, type GroqProviderOptions, parseRetryTime } from "./providers/groq";
 
 export { MockProvider, type MockFaultMode, type MockProviderOptions } from "./providers/mock";
 

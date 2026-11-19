@@ -64,7 +64,9 @@ export async function advanceOpenLesson(
       waiting: true,
       reason:
         failure.kind === "provider"
-          ? `provider:${failure.reason}`
+          ? `provider:${failure.reason}${
+              failure.retryAfterHuman ? ` (retry in ${failure.retryAfterHuman})` : ""
+            }${failure.message ? ` - ${failure.message}` : ""}`
           : `rejected:${failure.issues.map((i) => i.split(":")[0]).join(",")}`,
     };
   }
