@@ -313,6 +313,8 @@ export const LessonPlanSchema = z.object({
   title: z.string(),
   description: z.string(),
   learningObjectives: z.array(z.string()),
+  learningGoal: z.string().optional(),
+  curiosityQuestion: z.string().optional(),
   activities: z.array(LessonActivitySchema).min(2),
   /** Covers the whole plan, including its embedded checks and remediation. */
   review: ContentReviewSchema.optional(),

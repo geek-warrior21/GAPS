@@ -99,6 +99,7 @@ export interface OpenTopicState {
   title: string;
   subject: SubjectId;
   learningGoal: string;
+  curiosityQuestion?: string;
   slug: string;
   /** Proposed by the model. Not verified curriculum relationships. */
   modelProposed: { prerequisites: string[]; misconceptions: string[] };

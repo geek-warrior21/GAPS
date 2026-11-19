@@ -215,6 +215,22 @@ export function LessonPlayer({
     ? adaptive.isClosingStep
     : currentActivityIndex + 1 >= lesson.activities.length && !sessionData.activeBranch;
 
+  const currentCfg = currentActivity?.config as Record<string, unknown> | undefined;
+  const curiosityQuestion =
+    (lesson as { curiosityQuestion?: string }).curiosityQuestion ||
+    (currentCfg?.hookQuestion as string | undefined) ||
+    (currentActivity?.type === "predict_and_observe" ? (currentCfg?.prompt as string) : null) ||
+    (currentActivity?.type === "sorting" ? (currentCfg?.prompt as string) : null) ||
+    (currentActivity?.type === "number_line"
+      ? ((currentCfg?.question || currentCfg?.prompt) as string)
+      : null) ||
+    null;
+
+  const learningGoal =
+    (lesson as { learningGoal?: string }).learningGoal ||
+    lesson.learningObjectives?.[0] ||
+    lesson.description;
+
   const applyResult = (
     answered: LessonActivity,
     result: LessonRespondResponse,
@@ -527,12 +543,13 @@ export function LessonPlayer({
 
               let barClass = "bg-line";
               if (isDone) barClass = "bg-primary";
-              else if (isCurrent) barClass = "bg-primary/40 animate-pulse";
+              else if (isCurrent)
+                barClass = "bg-primary/40 animate-pulse motion-reduce:animate-none";
 
               return (
                 <div
                   key={act.id}
-                  className={`h-2 rounded-full transition-all ${barClass}`}
+                  className={`h-2 rounded-full transition-all motion-reduce:transition-none ${barClass}`}
                   title={act.title}
                 />
               );
@@ -556,9 +573,46 @@ export function LessonPlayer({
           </div>
         )}
 
+        {/* Mission Goal & Curiosity Question Header Card */}
+        {!isCompleted && !isAbandoned && (
+          <div
+            data-testid="mission-card"
+            className="p-5 bg-surface rounded-3xl border border-line shadow-2xs space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-2xs font-black uppercase tracking-wider text-primary flex items-center gap-1.5">
+                <span>🎯</span>
+                <span>Mission Goal</span>
+              </span>
+              <span
+                data-testid="session-pace-note"
+                className="text-3xs font-bold text-muted bg-surface-2 px-2.5 py-0.5 rounded-full border border-line"
+              >
+                ⏱️ ~3–5 min exploration • No timer, learn at your own pace
+              </span>
+            </div>
+            <p
+              className="text-sm font-extrabold text-ink leading-relaxed"
+              data-testid="mission-goal"
+            >
+              {learningGoal}
+            </p>
+            {curiosityQuestion && (
+              <div className="pt-2 border-t border-line/60 flex items-start gap-2 text-xs">
+                <span className="text-amber-600 font-extrabold shrink-0" aria-hidden="true">
+                  ❓ Curiosity Question:
+                </span>
+                <span className="text-xs font-semibold text-ink" data-testid="curiosity-question">
+                  {curiosityQuestion}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Adaptive Remediation Indicator */}
         {sessionData.activeBranch && (
-          <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center justify-between text-amber-900 animate-fade-in">
+          <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center justify-between text-amber-900 animate-fade-in motion-reduce:animate-none">
             <div className="flex items-center gap-2">
               <span className="text-base">💡</span>
               <span className="text-xs font-extrabold">
@@ -576,7 +630,7 @@ export function LessonPlayer({
         {isAbandoned ? (
           <div
             data-testid="lesson-ended"
-            className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-6 animate-fade-in"
+            className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-6 animate-fade-in motion-reduce:animate-none"
           >
             <h2 className="text-2xl font-extrabold text-ink">{messages.openTopic.endedHeading}</h2>
             <p className="text-sm text-muted font-medium max-w-lg mx-auto">
@@ -592,21 +646,96 @@ export function LessonPlayer({
         ) : isCompleted && isPracticeOnly ? (
           <div
             data-testid="practice-complete"
-            className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-6 animate-fade-in"
+            className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-6 animate-fade-in motion-reduce:animate-none"
           >
-            <h2 className="text-2xl font-extrabold text-ink">
-              {messages.openTopic.completeHeading}
-            </h2>
-            <p className="text-sm text-muted font-medium max-w-lg mx-auto">
-              {messages.openTopic.completeBody}
-            </p>
-            <button
-              type="button"
-              onClick={() => router.push(exitHref)}
-              className="px-8 py-3.5 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
+            <div className="w-16 h-16 mx-auto rounded-3xl bg-teal-500/10 text-teal-600 flex items-center justify-center text-3xl shadow-inner">
+              ✨
+            </div>
+
+            <div className="space-y-2 max-w-lg mx-auto">
+              <span className="text-2xs font-black uppercase tracking-wider text-teal-700">
+                Mission Complete
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-ink">Exploration Summary</h2>
+              <p className="text-sm text-muted font-medium">
+                Here is what you investigated and practised during this session:
+              </p>
+            </div>
+
+            {/* Accurate Summary of Explored / Practised Content */}
+            <div
+              data-testid="mission-summary-card"
+              className="p-6 bg-surface-2/60 border border-line rounded-2xl max-w-lg mx-auto text-left space-y-4"
             >
-              Return to Curriculum
-            </button>
+              <div>
+                <span className="text-3xs font-black uppercase tracking-wider text-muted">
+                  Topic & Learning Goal
+                </span>
+                <h3 className="text-sm font-extrabold text-ink mt-0.5">{lesson.title}</h3>
+                <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
+                  {learningGoal}
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-line/60 space-y-2">
+                <span className="text-3xs font-black uppercase tracking-wider text-muted">
+                  Activities Completed ({sessionData.completedActivities.length} steps)
+                </span>
+                <ul className="space-y-1.5" data-testid="mission-completed-activities">
+                  {lesson.activities
+                    .filter((act) => sessionData.completedActivities.includes(act.id))
+                    .map((act) => (
+                      <li
+                        key={act.id}
+                        className="text-xs font-semibold text-ink flex items-start gap-2"
+                      >
+                        <span className="text-teal-600 font-black">✓</span>
+                        <span>{act.title}</span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+
+              {/* Strict Non-Mastery Disclaimer */}
+              <div
+                data-testid="non-mastery-notice"
+                className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-2xs text-amber-950 font-medium leading-relaxed"
+              >
+                <div className="font-extrabold text-amber-900 flex items-center gap-1.5 mb-1">
+                  <span>ℹ️</span>
+                  <span>Open-Topic Practice Only</span>
+                </div>
+                <span>
+                  {messages.openTopic.completeBody} This session provided hands-on inquiry and
+                  immediate feedback, but practice only never establishes verified curriculum
+                  mastery.
+                </span>
+              </div>
+            </div>
+
+            {/* Clear Choices to Finish or Continue */}
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                data-testid="finish-mission-btn"
+                onClick={() => router.push(exitHref)}
+                className="px-6 py-3 bg-primary hover:bg-primary-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                Finish & Return to Curriculum
+              </button>
+              <button
+                type="button"
+                data-testid="continue-explore-btn"
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    window.location.href = exitHref;
+                  }
+                }}
+                className="px-6 py-3 bg-surface-2 hover:bg-line text-ink border border-line rounded-xl text-sm font-bold transition-colors cursor-pointer"
+              >
+                Explore Another Topic
+              </button>
+            </div>
           </div>
         ) : isAwaitingNextStep && !pendingResult ? (
           <div
@@ -634,7 +763,7 @@ export function LessonPlayer({
             </div>
           </div>
         ) : isCompleted ? (
-          <div className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-8 animate-fade-in">
+          <div className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-8 animate-fade-in motion-reduce:animate-none">
             <div className="w-20 h-20 mx-auto rounded-3xl bg-teal-500/10 text-teal-600 flex items-center justify-center text-4xl shadow-inner">
               🎉
             </div>

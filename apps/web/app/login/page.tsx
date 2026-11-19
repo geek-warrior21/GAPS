@@ -57,6 +57,33 @@ export default function LoginPage() {
     setPin(p);
   };
 
+  const handleStaffAdminLogin = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/auth/staff-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "admin@demo.gaps",
+          password: "AdminDemo2026!",
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setError(err.error?.message || "Staff login failed.");
+        setIsLoading(false);
+        return;
+      }
+
+      router.push("/dev/open-topic");
+    } catch {
+      setError("Network error during staff login.");
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-surface-2 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center space-y-2">
@@ -187,6 +214,23 @@ export default function LoginPage() {
               >
                 <div className="text-xs font-bold text-ink">Kabir (Pending)</div>
                 <div className="text-[11px] text-accent font-semibold">Consent check</div>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleStaffAdminLogin}
+                className="col-span-2 p-2.5 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 rounded-xl text-left transition-colors flex items-center justify-between"
+                data-testid="quick-login-staff-admin"
+              >
+                <div>
+                  <div className="text-xs font-bold text-purple-950">Staff Admin (Dev Preview)</div>
+                  <div className="text-[11px] text-purple-800 font-semibold">
+                    Sign in & open /dev/open-topic
+                  </div>
+                </div>
+                <span className="text-2xs font-extrabold uppercase bg-purple-600 text-white px-2 py-0.5 rounded-full">
+                  Preview
+                </span>
               </button>
             </div>
           </div>

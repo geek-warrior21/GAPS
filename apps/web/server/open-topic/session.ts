@@ -171,6 +171,8 @@ function buildSessionResponse(session: SessionRow, state: OpenTopicState): Lesso
       topicId: `open:${state.slug}`,
       title: state.title,
       description: state.learningGoal,
+      learningGoal: state.learningGoal,
+      curiosityQuestion: state.curiosityQuestion,
       learningObjectives: [state.learningGoal],
       activities: state.steps.map((s) => redactActivityForStudent(s.activity)),
     },

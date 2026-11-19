@@ -126,6 +126,8 @@ const COLD_GLASS_SCENARIO: MockDemoScenario = {
     title: "Water Droplets on a Cold Glass",
     subject: "science",
     learningGoal: COLD_GLASS_LEARNING_GOAL,
+    curiosityQuestion:
+      "Water droplets appear on the outside of a cold glass. Where did the water come from?",
     proposedPrerequisites: ["Water can exist as an invisible gas (water vapour) in air"],
     suspectedMisconceptions: [
       "Thinking liquid water passes through tiny gaps in solid glass",
@@ -475,6 +477,8 @@ const NEGATIVE_MOVE_SCENARIO: MockDemoScenario = {
     title: "Moving Right from -3",
     subject: "maths",
     learningGoal: NEGATIVE_MOVE_LEARNING_GOAL,
+    curiosityQuestion:
+      "Why do we cross zero into positive numbers when adding 5 to -3 on a number line?",
     proposedPrerequisites: ["Locating negative and positive integers on a number line"],
     suspectedMisconceptions: [
       "Adding the two sizes and keeping the minus sign (getting -8 for -3 + 5)",
@@ -750,6 +754,8 @@ const STATES_OF_MATTER_SCENARIO: MockDemoScenario = {
     subject: "science",
     learningGoal:
       "Classify common substances into solid, liquid, and gas, and understand that all three are the same substance in different states.",
+    curiosityQuestion:
+      "Can ice, liquid water, and water vapour all be the exact same substance in different states?",
     proposedPrerequisites: ["Substances can take different forms depending on temperature"],
     suspectedMisconceptions: [
       "Thinking ice, water, and water vapour are completely different substances",

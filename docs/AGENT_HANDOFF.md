@@ -7,30 +7,31 @@
 - **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
 - **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
 - **Current milestone completed:**
-  - Diagnosed and resolved "Learning session not found" (404 `SESSION_NOT_FOUND`) and header showing "Sign in" during an active quest:
-    - Root cause: `<Header />` in `apps/web/app/session/page.tsx` was unpopulated with user identity props, defaulting to `<Link href="/login">Sign in</Link>`.
-    - Principal scoping: `processSessionAttempt` strictly scopes sessions to authenticated students via `createStudentRepo(studentId).getSession(sessionId)`. Switched student accounts or stale session state produces a 404.
-    - Added clean recovery in `apps/web/components/session/SessionPlayer.tsx`: on 401 redirect to `/login`; on 404/400 mark `sessionUnavailable = true`, disable `AnswerPad` and help buttons to block repeated failing submissions, and show a dedicated "Session Unavailable" recovery card with a "Return to Learning →" action.
-    - Added quest session continuity in `apps/web/server/session/engine.ts`: `startDailyQuestSession` resumes an existing active quest session for today's quest instead of abandoning it.
-    - Synchronized browser URL in `session/page.tsx` with `mode` and `sessionId` while preserving existing params (e.g. `conceptId`), ensuring page reload resumes the session.
-    - Added focused regression test `R23` in `apps/web/server/session-continuity.test.ts`.
-  - Capability-based activity catalogue guidance and structured specifications (`teaching purpose`, `parameter limits`, `learner actions`, `evidence produced`, `prerequisites`) in `apps/web/server/open-topic/engine.ts` and `apps/web/server/lesson/planner-source-pack.ts`.
-  - Pedagogical selection principles emphasizing capabilities (`number_line` for continuous magnitude and operations, `sorting` for classification and grouping, `predict_and_observe` for confronting intuition, `intro` for framing, `independent_check` for targeted assessment) over hardcoded topic-to-widget bindings.
-  - Repetition avoidance and representation switching: instructs planner to switch representation when learner chooses "Show me another way"; server-side duplicate detection (`isTextSubstantiallyRepeated`) rejects repeated explanations and questions with `EXPLANATION_REPEATED` or `QUESTION_REPEATED`.
-  - Developer decision tracing: `decisionReason` recorded in `OpenStepDecision` across machine and exposed in developer trace (`PreviewTraceStep.decisionReason`) for every step.
-  - Three mock cases demonstrated through the same planner interface:
-    1. Integer movement (`moving right from -3 on a number line`, maths, `number_line`).
-    2. States-of-matter sorting (`states of matter: solid, liquid, gas`, science, `sorting`).
-    3. Condensation prediction (`water droplets on a cold glass`, science, `predict_and_observe`).
-  - Added 9 unit and integration tests in `apps/web/server/open-topic-planner-catalogue.test.ts`.
-  - Budgeted one-topic check mode in open-topic demonstration runner (`apps/web/scripts/open-topic-demo.ts`) with a strict two-call external model limit (Call 1: opening plan; Call 2: follow-up step after a scripted answer).
-  - Request-boundary cap enforcement via `CallBudgetTracker` and `BudgetedProvider` in `@gaps/ai`: blocks any attempted 3rd call before network dispatch, counts retries against the cap, bounds output tokens and elapsed execution time, and tracks provider token usage.
-  - Groq provider integration (`GroqProvider`) in `@gaps/ai` with explicit secret isolation: maps `GROQ_API_KEY` to Groq (`https://api.groq.com/openai/v1`, default `llama-3.3-70b-versatile`); never sends OpenAI keys to Groq or Groq keys to OpenAI.
-  - Rate limit resilience: HTTP 429 parses `Retry-After` and reset headers into `retryAfterMs` and `retryAfterHuman`, retaining learner progress in state without unbounded correction loops.
-  - Reusable interactive Sorting activity component (`SortingWidget.tsx`) and activity type (`"sorting"`) for Class 6–8 science and maths with keyboard navigation, refresh persistence, and demonstrations (States of Matter, Integers, Conductors & Insulators).
-  - UI Polish Elements 1, 2, and 3 preserved.
+  - **Coherent Short Learning Mission Experience:**
+    - Opening: Concrete curiosity question (`curiosityQuestion`) and understandable learning goal (`learningGoal`) surfaced in header mission card (`data-testid="mission-card"`).
+    - Session pacing: Design target pacing indicator `⏱️ ~3–5 min exploration • No timer, learn at your own pace` without countdown pressure or streak loss (SPEC §9).
+    - Dynamic sequence variation: Sequence adapts flexibly based on learner responses and help requests (interaction -> action-tied explanation -> application case or representation shift) without rigid activity ratios or fixed step counts.
+    - Accessibility: Screen-reader labels, full keyboard interaction, and `motion-reduce:animate-none` / `motion-reduce:transition-none` across progress bars, mission cards, and zero-crossing alerts.
+    - Exploration Summary on completion: Screen renders `data-testid="mission-summary-card"` displaying topic, learning goal, list of completed activities (`data-testid="mission-completed-activities"`), clear finish choices (`Finish & Return to Curriculum` and `Explore Another Topic`), and strict non-mastery disclaimer (`data-testid="non-mastery-notice"`) verifying that provisional practice never establishes verified curriculum mastery (SPEC §10 Non-negotiable #3).
+  - **Paired Offline Journeys & Comparative Feedback Inspection:**
+    - Evaluated paired journeys for the same objective across correct answers, incorrect reconsideration, and "Show me another way" representation shifts:
+      1. Science Mission (States of Matter sorting: ice, water, steam): Correct journey reinforces grouping and advances to dry-ice application; incorrect journey provides action-tied reconsideration feedback; "Show me another way" shifts representation to particle building blocks and a boiling kettle application check.
+      2. Maths Mission (Moving right from -3 on a number line): Reuses the exact same session structure; correct journey reinforces zero crossing and advances to fresh integer check; incorrect journey offers directed distance hint; "Show me another way" shifts representation to an elevator/lift analogy.
+    - Non-negotiable verification: Confirmed 0 attempt rows and 0 belief rows created in database from generated open-topic practice.
+  - **Single-Click Preview Access for Gyan:**
+    - Added one-click "Staff Admin (Dev Preview)" button on `/login` (`data-testid="quick-login-staff-admin"`).
+    - Logs in as `admin@demo.gaps` via `/api/v1/auth/staff-login` and navigates directly to `/dev/open-topic`.
+  - **Checks & Gate Verification:**
+    - Added `apps/web/server/open-topic-mission.test.ts` (5 tests covering science mission, maths mission, paired journeys, and non-mastery invariants).
+    - Full `pnpm verify` commit gate passed (exit 0): typecheck (6/6), lint (0 errors), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, 58 test files / 495 tests passed, standalone Next.js build, and 67/67 Playwright browser tests passed.
+  - Prior milestones:
+    - Diagnosed and resolved "Learning session not found" (404 `SESSION_NOT_FOUND`) and header showing "Sign in" during an active quest.
+    - Capability-based activity catalogue guidance and structured specifications in `engine.ts` and `planner-source-pack.ts`.
+    - Budgeted one-topic check mode with strict two-call external model limit and Groq provider integration.
+    - Reusable interactive Sorting activity component (`SortingWidget.tsx`).
+    - UI Polish Elements 1, 2, and 3 preserved.
 - **Verification (2026-11-20, local DB `gaps`, `LLM_PROVIDER=disabled`):**
-  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **57 test files / 490 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
+  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **58 test files / 495 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
   - No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`

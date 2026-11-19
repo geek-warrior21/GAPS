@@ -1849,3 +1849,51 @@ deployment is included. The user-facing manual dev server remains stopped.
   - Unit & integration tests: 57 test files, 490 tests passed.
   - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
   - `pnpm test:e2e`: 67/67 Playwright browser tests passed (Mobile + Desktop).
+
+## 2026-11-20 — Coherent Short Learning Mission Experience, Paired Offline Journeys, and Preview Access
+
+### 1. Built
+
+- **Coherent Short Mission Flow (`packages/contracts/src/lesson.ts`, `apps/web/server/open-topic/engine.ts`, `apps/web/server/open-topic/advance.ts`, `apps/web/server/open-topic/session.ts`):**
+  - Extended lesson schema and opening generator with optional `curiosityQuestion?: string` and `learningGoal?: string`.
+  - Shaped mission structure:
+    - Opens with 1 concrete curiosity question (e.g., "Can ice, liquid water, and water vapour all be the exact same substance in different states?") and 1 understandable learning goal (e.g., "Classify everyday substances into solid, liquid, and gas, and understand that ice, liquid water, and water vapour are the same substance in different states.").
+    - Primary interactive activity (such as sorting or number line) remains prominent with readable text and contextual help.
+    - Follows with an action-tied explanation connecting what the learner observed to the concept.
+    - Follows with a fresh application case testing the concept in a new context, or switches representation when help is requested.
+  - Sequence variation: Dynamically adapts step sequences based on learner performance and requests without imposing fixed step ratios or uniform lengths across different topics.
+  - Pacing without pressure: Displays `⏱️ ~3–5 min exploration • No timer, learn at your own pace` as a design target, strictly avoiding timers, countdowns, ranking, or streak loss.
+  - Accessibility: Full keyboard support, aria attributes, and `motion-reduce:animate-none` / `motion-reduce:transition-none` across cards, banners, and progress bars.
+- **Exploration Summary & Non-Mastery Disclaimer (`apps/web/components/lesson/LessonPlayer.tsx`):**
+  - Enhanced completion screen with `data-testid="mission-summary-card"` displaying topic, learning goal, and list of completed activities (`data-testid="mission-completed-activities"`).
+  - Clear finish choices: "Finish & Return to Curriculum" (`data-testid="finish-mission-btn"`) and "Explore Another Topic" (`data-testid="continue-explore-btn"`).
+  - Strict non-negotiable #3 non-mastery notice: `data-testid="non-mastery-notice"` explicitly disclaiming that open-topic practice is provisional and never establishes verified curriculum mastery.
+- **Single-Click Preview Access for Gyan (`apps/web/app/login/page.tsx`):**
+  - Added a dedicated "Staff Admin (Dev Preview)" card under Quick Demo Accounts (`data-testid="quick-login-staff-admin"`).
+  - Submits valid staff credentials (`admin@demo.gaps` / `AdminDemo2026!`) to `/api/v1/auth/staff-login` and navigates directly to `/dev/open-topic`, giving Gyan an immediate single-click entry to test missions in the browser.
+
+### 2. Paired Offline Journeys & Comparative Inspection
+
+- Added `apps/web/server/open-topic-mission.test.ts` (5 tests) providing automated paired offline journeys for the same objective:
+  1. **Science Mission: States of Matter (~3-5 min exploration using sorting):**
+     - Journey A (Correct): Groups ice, liquid water, and water vapour into solid, liquid, and gas -> immediate positive confirmation -> clear explanation connecting states of water -> fresh application check (dry ice sublimation).
+     - Journey B (Incorrect reconsideration): Misplaces ice into liquid -> receives action-tied reconsideration feedback ("Look closely at ice. Does it have a fixed shape of its own, or does it flow like a liquid?") -> corrected placement -> proceeds to explanation and application.
+     - Journey C (Help request): Learner requests "Show me another way" -> engine avoids repeating definitions and shifts representation to the microscopic particle/building-blocks model -> presents a fresh boiling kettle scenario.
+  2. **Maths Mission: Moving Right from -3 on a Number Line (reusing same session structure):**
+     - Journey A (Correct): Moves from -3 to +2 -> zero-crossing confirmation -> explanation of directed distance -> fresh integer application (-5 + 8).
+     - Journey B (Incorrect): Reaches -8 -> receives number-line direction hint -> corrected movement -> advances.
+     - Journey C (Help request): Learner requests "Show me another way" -> engine shifts representation to an elevator/lift analogy.
+  3. **Non-Negotiable Mastery Invariant (#3):**
+     - Proves that neither assisted attempts, model-generated responses, nor completed open-topic missions produce rows in `attempts` or `conceptBeliefs`. Zero verified mastery is claimed.
+
+### 3. Checks & Verification
+
+- Verified full commit gate: `pnpm verify` passed with exit code 0:
+  - `pnpm typecheck`: 6/6 workspace packages passed.
+  - `pnpm lint`: 0 errors, 0 warnings.
+  - `pnpm format:check`: all files formatted.
+  - `pnpm content:check`: 42 templates verified across 500 seeds each.
+  - `pnpm db:migrate` & `pnpm db:seed`: passed on PostgreSQL 16.
+  - Unit & integration tests: 58 test files, 495 tests passed.
+  - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
+  - `pnpm test:e2e`: 67/67 Playwright browser tests passed (Mobile + Desktop).

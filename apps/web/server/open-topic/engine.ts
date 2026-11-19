@@ -67,6 +67,7 @@ const OpeningSchema = z.discriminatedUnion("kind", [
     title: z.string().min(2).max(80),
     subject: SubjectIdSchema,
     learningGoal: z.string().min(10).max(240),
+    curiosityQuestion: z.string().min(5).max(240).optional(),
     proposedPrerequisites: z.array(z.string().max(120)).max(5).default([]),
     suspectedMisconceptions: z.array(z.string().max(160)).max(5).default([]),
     opening: z.array(z.unknown()).min(1).max(3),
@@ -81,6 +82,7 @@ export type OpeningResult =
       title: string;
       subject: SubjectId;
       learningGoal: string;
+      curiosityQuestion?: string;
       proposedPrerequisites: string[];
       suspectedMisconceptions: string[];
       opening: AcceptedStep[];
@@ -501,6 +503,7 @@ export class OpenTopicEngine {
           title: value.title,
           subject: value.subject,
           learningGoal: value.learningGoal,
+          curiosityQuestion: value.curiosityQuestion,
           proposedPrerequisites: value.proposedPrerequisites,
           suspectedMisconceptions: value.suspectedMisconceptions,
           opening,

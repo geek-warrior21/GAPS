@@ -194,7 +194,7 @@ export function NumberLineWidget({
         {crossedZero && (
           <div
             data-testid="number-line-zero-banner"
-            className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-950 text-xs font-extrabold flex items-center gap-1.5 animate-fade-in"
+            className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-950 text-xs font-extrabold flex items-center gap-1.5 animate-fade-in motion-reduce:animate-none"
           >
             <span>⭐</span>
             <span>

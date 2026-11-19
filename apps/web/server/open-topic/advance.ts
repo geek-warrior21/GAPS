@@ -98,6 +98,7 @@ export function initialOpenState(params: {
     title: params.plan.title,
     subject: params.plan.subject,
     learningGoal: params.plan.learningGoal,
+    curiosityQuestion: params.plan.curiosityQuestion,
     slug: topicSlug(params.plan.title),
     // Proposed by the model. Not verified curriculum relationships.
     modelProposed: {
