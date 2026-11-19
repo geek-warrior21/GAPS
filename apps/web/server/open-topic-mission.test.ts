@@ -116,6 +116,14 @@ describe("Open-Topic Short Learning Mission: Coherent Experience & Paired Journe
       expect(responseA1.activeActivity?.type).toBe("independent_check");
       expect(responseA1.activeActivity?.title).toBe("State Changes Check");
 
+      // Verify the transfer question applies the taught water-state concepts (freezing in ice tray),
+      // and does NOT introduce untaught concepts like sublimation
+      const appCfg = responseA1.activeActivity?.config as { prompt?: string };
+      expect(appCfg?.prompt).toContain("ice tray");
+      expect(appCfg?.prompt).toContain("freezer");
+      expect(appCfg?.prompt).not.toContain("sublimation");
+      expect(appCfg?.prompt).not.toContain("dry ice");
+
       // Learner solves application question
       const responseA2 = await respondToOpenLesson(
         studentA,
@@ -126,6 +134,7 @@ describe("Open-Topic Short Learning Mission: Coherent Experience & Paired Journe
         deps,
       );
       expect(responseA2.isCorrect).toBe(true);
+      expect(responseA2.feedback).toContain("Freezing is a change of state");
 
       // ======================================================================
       // Journey 2: Incorrect response -> Action-tied reconsideration -> Retry

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
@@ -11,6 +11,22 @@ export default function LoginPage() {
   const [deviceKind, setDeviceKind] = useState<"shared" | "personal">("personal");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [demoAdminAvailable, setDemoAdminAvailable] = useState(false);
+
+  useEffect(() => {
+    async function checkDemoAdmin() {
+      try {
+        const res = await fetch("/api/v1/auth/demo-admin-login");
+        if (res.ok) {
+          const json = await res.json();
+          setDemoAdminAvailable(json.available === true);
+        }
+      } catch {
+        // Dev shortcut disabled or unavailable in current runtime
+      }
+    }
+    checkDemoAdmin();
+  }, []);
 
   const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -61,25 +77,20 @@ export default function LoginPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/v1/auth/staff-login", {
+      const res = await fetch("/api/v1/auth/demo-admin-login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: "admin@demo.gaps",
-          password: "AdminDemo2026!",
-        }),
       });
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        setError(err.error?.message || "Staff login failed.");
+        setError(err.error?.message || "Staff preview login failed.");
         setIsLoading(false);
         return;
       }
 
       router.push("/dev/open-topic");
     } catch {
-      setError("Network error during staff login.");
+      setError("Network error during staff preview login.");
       setIsLoading(false);
     }
   };
@@ -216,22 +227,26 @@ export default function LoginPage() {
                 <div className="text-[11px] text-accent font-semibold">Consent check</div>
               </button>
 
-              <button
-                type="button"
-                onClick={handleStaffAdminLogin}
-                className="col-span-2 p-2.5 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 rounded-xl text-left transition-colors flex items-center justify-between"
-                data-testid="quick-login-staff-admin"
-              >
-                <div>
-                  <div className="text-xs font-bold text-purple-950">Staff Admin (Dev Preview)</div>
-                  <div className="text-[11px] text-purple-800 font-semibold">
-                    Sign in & open /dev/open-topic
+              {demoAdminAvailable && (
+                <button
+                  type="button"
+                  onClick={handleStaffAdminLogin}
+                  className="col-span-2 p-2.5 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 rounded-xl text-left transition-colors flex items-center justify-between"
+                  data-testid="quick-login-staff-admin"
+                >
+                  <div>
+                    <div className="text-xs font-bold text-purple-950">
+                      Staff Admin (Dev Preview)
+                    </div>
+                    <div className="text-[11px] text-purple-800 font-semibold">
+                      Sign in & open /dev/open-topic
+                    </div>
                   </div>
-                </div>
-                <span className="text-2xs font-extrabold uppercase bg-purple-600 text-white px-2 py-0.5 rounded-full">
-                  Preview
-                </span>
-              </button>
+                  <span className="text-2xs font-extrabold uppercase bg-purple-600 text-white px-2 py-0.5 rounded-full">
+                    Preview
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         </div>

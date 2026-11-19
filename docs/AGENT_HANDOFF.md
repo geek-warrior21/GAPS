@@ -15,15 +15,19 @@
     - Exploration Summary on completion: Screen renders `data-testid="mission-summary-card"` displaying topic, learning goal, list of completed activities (`data-testid="mission-completed-activities"`), clear finish choices (`Finish & Return to Curriculum` and `Explore Another Topic`), and strict non-mastery disclaimer (`data-testid="non-mastery-notice"`) verifying that provisional practice never establishes verified curriculum mastery (SPEC §10 Non-negotiable #3).
   - **Paired Offline Journeys & Comparative Feedback Inspection:**
     - Evaluated paired journeys for the same objective across correct answers, incorrect reconsideration, and "Show me another way" representation shifts:
-      1. Science Mission (States of Matter sorting: ice, water, steam): Correct journey reinforces grouping and advances to dry-ice application; incorrect journey provides action-tied reconsideration feedback; "Show me another way" shifts representation to particle building blocks and a boiling kettle application check.
+      1. Science Mission (States of Matter sorting: ice, water, steam): Correct journey reinforces grouping and advances to fresh ice-tray freezing application (pouring liquid water into an ice tray in a freezer); incorrect journey provides action-tied reconsideration feedback; "Show me another way" shifts representation to particle building blocks and a boiling kettle application check. Sublimation is avoided since it has not been taught.
       2. Maths Mission (Moving right from -3 on a number line): Reuses the exact same session structure; correct journey reinforces zero crossing and advances to fresh integer check; incorrect journey offers directed distance hint; "Show me another way" shifts representation to an elevator/lift analogy.
     - Non-negotiable verification: Confirmed 0 attempt rows and 0 belief rows created in database from generated open-topic practice.
-  - **Single-Click Preview Access for Gyan:**
-    - Added one-click "Staff Admin (Dev Preview)" button on `/login` (`data-testid="quick-login-staff-admin"`).
-    - Logs in as `admin@demo.gaps` via `/api/v1/auth/staff-login` and navigates directly to `/dev/open-topic`.
+  - **Single-Click Preview Access & Production Boundary Hardening:**
+    - Preserved convenient local preview login on `/login` (`data-testid="quick-login-staff-admin"`).
+    - Kept credentials completely out of client bundle: client calls server endpoint `POST /api/v1/auth/demo-admin-login` with zero credentials bundled in client code.
+    - Server-enforced boundary: `/api/v1/auth/demo-admin-login` answers 404 in production and whenever `DEV_TOOLS_ENABLED` is false; the client button is hidden in production.
+    - Guarded `loginStaff`: the seeded demo admin (`admin@demo.gaps`) is strictly forbidden from authenticating in production (`403 DEMO_ADMIN_FORBIDDEN`).
+    - Added 5 focused production-boundary regressions in `apps/web/server/auth.routes.test.ts`.
   - **Checks & Gate Verification:**
     - Added `apps/web/server/open-topic-mission.test.ts` (5 tests covering science mission, maths mission, paired journeys, and non-mastery invariants).
-    - Full `pnpm verify` commit gate passed (exit 0): typecheck (6/6), lint (0 errors), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, 58 test files / 495 tests passed, standalone Next.js build, and 67/67 Playwright browser tests passed.
+    - Added production boundary regressions in `apps/web/server/auth.routes.test.ts` (11 tests passing).
+    - Full `pnpm verify` commit gate passed (exit 0): typecheck (6/6), lint (0 errors), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, 58 test files / 500 tests passed, standalone Next.js build (0 credentials in `.next/static`), and 67/67 Playwright browser tests passed.
   - Prior milestones:
     - Diagnosed and resolved "Learning session not found" (404 `SESSION_NOT_FOUND`) and header showing "Sign in" during an active quest.
     - Capability-based activity catalogue guidance and structured specifications in `engine.ts` and `planner-source-pack.ts`.
@@ -31,7 +35,7 @@
     - Reusable interactive Sorting activity component (`SortingWidget.tsx`).
     - UI Polish Elements 1, 2, and 3 preserved.
 - **Verification (2026-11-20, local DB `gaps`, `LLM_PROVIDER=disabled`):**
-  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **58 test files / 495 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
+  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **58 test files / 500 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
   - No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`

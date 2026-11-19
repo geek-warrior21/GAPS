@@ -1,8 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { closeSqlClients, getDb, seedDatabase, syncContent } from "@gaps/db";
 import { createAuthSession } from "./auth/session";
 import { POST as studentLoginHandler } from "@/app/api/v1/auth/student-login/route";
 import { POST as staffLoginHandler } from "@/app/api/v1/auth/staff-login/route";
+import {
+  GET as demoAdminGetHandler,
+  POST as demoAdminPostHandler,
+} from "@/app/api/v1/auth/demo-admin-login/route";
 import { POST as logoutHandler } from "@/app/api/v1/auth/logout/route";
 import { GET as meHandler } from "@/app/api/v1/me/route";
 import { GET as rosterHandler } from "@/app/api/v1/cohorts/[cohortId]/roster/route";
@@ -206,5 +210,83 @@ describe("Phase 4: Auth & Roster HTTP API Routes", () => {
     const loginData = await loginRes.json();
     expect(loginData.user.status).toBe("active");
     expect(loginData.user.consents).toContain("core_learning");
+  });
+
+  describe("Demo admin shortcut & production boundary regressions", () => {
+    it("POST /api/v1/auth/staff-login rejects seeded demo admin in production", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("PLAYWRIGHT_TEST", "");
+      try {
+        const req = new Request("http://localhost/api/v1/auth/staff-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: "admin@demo.gaps",
+            password: "AdminDemo2026!",
+          }),
+        });
+        const res = await staffLoginHandler(req);
+        expect(res.status).toBe(403);
+        const data = await res.json();
+        expect(data.error.code).toBe("DEMO_ADMIN_FORBIDDEN");
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it("demo-admin-login route answers 404 in production", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("PLAYWRIGHT_TEST", "");
+      try {
+        const getRes = await demoAdminGetHandler();
+        expect(getRes.status).toBe(404);
+
+        const postRes = await demoAdminPostHandler();
+        expect(postRes.status).toBe(404);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it("demo-admin-login route answers 404 when DEV_TOOLS_ENABLED is not set", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      vi.stubEnv("DEV_TOOLS_ENABLED", "false");
+      try {
+        const getRes = await demoAdminGetHandler();
+        expect(getRes.status).toBe(404);
+
+        const postRes = await demoAdminPostHandler();
+        expect(postRes.status).toBe(404);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it("demo-admin-login route succeeds in local development when DEV_TOOLS_ENABLED=true", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      vi.stubEnv("DEV_TOOLS_ENABLED", "true");
+      try {
+        const getRes = await demoAdminGetHandler();
+        expect(getRes.status).toBe(200);
+        expect(await getRes.json()).toEqual({ available: true });
+
+        const postRes = await demoAdminPostHandler();
+        expect(postRes.status).toBe(200);
+        const postData = await postRes.json();
+        expect(postData.user.role).toBe("staff_admin");
+        expect(postRes.headers.get("Set-Cookie")).toContain("gaps_session=");
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it("login page client bundle contains zero demo admin credentials", async () => {
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const pagePath = path.resolve(__dirname, "../app/login/page.tsx");
+      const content = await fs.readFile(pagePath, "utf-8");
+      expect(content).not.toContain("AdminDemo2026!");
+      expect(content).not.toContain("admin@demo.gaps");
+    });
   });
 });

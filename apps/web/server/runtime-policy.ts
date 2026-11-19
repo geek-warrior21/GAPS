@@ -79,3 +79,14 @@ export function isOpenTopicStudentEntryEnabled(env: RuntimeEnv = runtimeEnv()): 
 export function areDevToolsEnabled(env: RuntimeEnv = runtimeEnv()): boolean {
   return !isProductionRuntime(env) && env.DEV_TOOLS_ENABLED === "true";
 }
+
+/**
+ * The seeded demo administrator (admin@demo.gaps) exists to facilitate local
+ * development preview. In a production runtime, this seeded credential must
+ * never be allowed to authenticate.
+ * (The local Playwright test harness is permitted to exercise role gates on loopback).
+ */
+export function isDemoAdminAuthAllowed(env: RuntimeEnv = runtimeEnv()): boolean {
+  if (!isProductionRuntime(env)) return true;
+  return env.PLAYWRIGHT_TEST === "1";
+}

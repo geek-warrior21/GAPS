@@ -20,6 +20,7 @@ import type {
   UserStatus,
 } from "@gaps/contracts";
 import { createAuthSession, revokeSessionToken } from "./session";
+import { isDemoAdminAuthAllowed, type RuntimeEnv, runtimeEnv } from "../runtime-policy";
 
 export interface AuthResult {
   readonly user: UserProfileDto;
@@ -183,8 +184,20 @@ export async function loginStudent(
 export async function loginStaff(
   req: StaffLoginRequest,
   db: DbClient = getDb(),
+  env: RuntimeEnv = runtimeEnv(),
 ): Promise<AuthResult> {
   const email = req.email.trim().toLowerCase();
+
+  // Guard: Seeded demo administrator must never authenticate in production
+  if (!isDemoAdminAuthAllowed(env)) {
+    if (email === "admin@demo.gaps" || (email.endsWith("@demo.gaps") && email.includes("admin"))) {
+      throw new AuthError(
+        "Seeded demo administrator cannot authenticate in production",
+        403,
+        "DEMO_ADMIN_FORBIDDEN",
+      );
+    }
+  }
 
   // 1. Find staff user by email
   const [user] = await db
@@ -201,6 +214,14 @@ export async function loginStaff(
 
   if (!user) {
     throw new AuthError("Invalid email or password", 401, "INVALID_CREDENTIALS");
+  }
+
+  if (!isDemoAdminAuthAllowed(env) && user.id === "usr_01J00000000000000000000002") {
+    throw new AuthError(
+      "Seeded demo administrator cannot authenticate in production",
+      403,
+      "DEMO_ADMIN_FORBIDDEN",
+    );
   }
 
   // 2. Check lockout

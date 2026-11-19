@@ -899,25 +899,31 @@ const STATES_OF_MATTER_SCENARIO: MockDemoScenario = {
           config: {
             type: "independent_check",
             prompt:
-              "When an ice cube melts into liquid water on a warm plate, what actually happened?",
+              "You pour liquid water into an ice tray and place it into a freezer. A few hours later, solid ice cubes have formed. What happened to the water?",
             questionType: "choice",
             choices: [
               {
                 id: "a",
-                text: "The substance changed state from solid to liquid, but it is still water.",
+                text: "The liquid water cooled and froze into solid ice, but the substance is still water.",
               },
-              { id: "b", text: "The ice turned into a completely new chemical substance." },
-              { id: "c", text: "The ice was destroyed and new liquid was created." },
+              {
+                id: "b",
+                text: "The cold air reacted with the water to create a completely new chemical compound.",
+              },
+              {
+                id: "c",
+                text: "The liquid water was destroyed by the cold and new solid blocks appeared.",
+              },
             ],
             correctAnswer: "a",
             explanation:
-              "Melting is a change of state. The solid water (ice) absorbs heat and becomes liquid water, but the substance itself remains water.",
+              "Freezing is a change of state from liquid to solid. When liquid water loses heat in the freezer, it turns into ice, but it remains the exact same substance: water.",
           },
         },
         rationale:
-          "[Mock demo fixture] Follow-up check reinforcing that state changes do not alter the substance.",
+          "[Mock demo fixture] Follow-up check on freezing water in an ice tray, reinforcing that state changes do not alter the substance.",
         suspectedMisconceptions: {
-          b: "Thinks melting is a chemical change creating a new substance.",
+          b: "Thinks freezing is a chemical reaction creating a new substance.",
           c: "Thinks matter is destroyed and created during phase change.",
         },
       };

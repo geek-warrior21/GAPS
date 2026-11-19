@@ -1868,15 +1868,17 @@ deployment is included. The user-facing manual dev server remains stopped.
   - Enhanced completion screen with `data-testid="mission-summary-card"` displaying topic, learning goal, and list of completed activities (`data-testid="mission-completed-activities"`).
   - Clear finish choices: "Finish & Return to Curriculum" (`data-testid="finish-mission-btn"`) and "Explore Another Topic" (`data-testid="continue-explore-btn"`).
   - Strict non-negotiable #3 non-mastery notice: `data-testid="non-mastery-notice"` explicitly disclaiming that open-topic practice is provisional and never establishes verified curriculum mastery.
-- **Single-Click Preview Access for Gyan (`apps/web/app/login/page.tsx`):**
-  - Added a dedicated "Staff Admin (Dev Preview)" card under Quick Demo Accounts (`data-testid="quick-login-staff-admin"`).
-  - Submits valid staff credentials (`admin@demo.gaps` / `AdminDemo2026!`) to `/api/v1/auth/staff-login` and navigates directly to `/dev/open-topic`, giving Gyan an immediate single-click entry to test missions in the browser.
+- **Single-Click Preview Access & Production Boundary Hardening (`apps/web/app/login/page.tsx`, `apps/web/app/api/v1/auth/demo-admin-login/route.ts`, `apps/web/server/auth/service.ts`, `apps/web/server/runtime-policy.ts`):**
+  - Added dedicated server route `/api/v1/auth/demo-admin-login`: strictly answers 404 in production and whenever `DEV_TOOLS_ENABLED` is false; authenticates demo admin server-side only in local development preview.
+  - Zero credentials in client bundle: `/login` calls `POST /api/v1/auth/demo-admin-login` with no passwords or emails in client code or static JS chunks.
+  - Seeded demo admin locked out of production: `loginStaff` strictly forbids `admin@demo.gaps` (or seeded admin ID) from authenticating in production (`403 DEMO_ADMIN_FORBIDDEN`).
+  - Added 5 focused production-boundary regressions in `apps/web/server/auth.routes.test.ts`.
 
 ### 2. Paired Offline Journeys & Comparative Inspection
 
 - Added `apps/web/server/open-topic-mission.test.ts` (5 tests) providing automated paired offline journeys for the same objective:
   1. **Science Mission: States of Matter (~3-5 min exploration using sorting):**
-     - Journey A (Correct): Groups ice, liquid water, and water vapour into solid, liquid, and gas -> immediate positive confirmation -> clear explanation connecting states of water -> fresh application check (dry ice sublimation).
+     - Journey A (Correct): Groups ice, liquid water, and water vapour into solid, liquid, and gas -> immediate positive confirmation -> clear explanation connecting states of water -> fresh application check on water freezing in an ice tray (freezing as a physical change of state without altering the substance; sublimation avoided as it has not been taught).
      - Journey B (Incorrect reconsideration): Misplaces ice into liquid -> receives action-tied reconsideration feedback ("Look closely at ice. Does it have a fixed shape of its own, or does it flow like a liquid?") -> corrected placement -> proceeds to explanation and application.
      - Journey C (Help request): Learner requests "Show me another way" -> engine avoids repeating definitions and shifts representation to the microscopic particle/building-blocks model -> presents a fresh boiling kettle scenario.
   2. **Maths Mission: Moving Right from -3 on a Number Line (reusing same session structure):**
@@ -1894,6 +1896,6 @@ deployment is included. The user-facing manual dev server remains stopped.
   - `pnpm format:check`: all files formatted.
   - `pnpm content:check`: 42 templates verified across 500 seeds each.
   - `pnpm db:migrate` & `pnpm db:seed`: passed on PostgreSQL 16.
-  - Unit & integration tests: 58 test files, 495 tests passed.
-  - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
+  - Unit & integration tests: 58 test files, 500 tests passed.
+  - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed (0 demo credentials in client bundle).
   - `pnpm test:e2e`: 67/67 Playwright browser tests passed (Mobile + Desktop).
