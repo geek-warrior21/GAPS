@@ -1556,3 +1556,50 @@ Live-model demonstration is still blocked on local credentials. Student AI
 remains disabled. R23–R41 remain tracked; the cache recovery is a workaround.
 This is a local follow-up commit on `codex/gem-open-topic`; no merge, push or
 deployment is included. The user-facing manual dev server remains stopped.
+
+## 2026-11-18 — Live-provider connection blocked on API credits
+
+- Continued from `801a712` on `codex/gem-open-topic`; no application or test changes.
+- Gyan supplied an API key in `.env.example`. Moved it into ignored `.env`, set
+  local file permissions to owner-only, and restored the tracked template.
+  The key was never printed, staged, or committed by the coordinating assistant.
+- Ran one small synthetic request through `@gaps/ai` against the official OpenAI
+  endpoint using `gpt-4o-mini`. Result: HTTP 429, `credit_balance_exhausted`,
+  error type `insufficient_quota`; command exited 1. This is a billing blocker,
+  not a successful generation or teaching demonstration.
+- Stopped before the six synthetic teaching runs. No student data was used.
+  Local provider remains disabled; ZDR confirmation and student entry remain off.
+- Next: add API credits in the organization owning the key, then repeat the
+  connection probe and run `pnpm demo:open-topic` with process-only overrides.
+- Documentation-only status update; full verification was not repeated.
+  These notes remain uncommitted. No push, merge, or deployment.
+
+## 2026-11-19 — Open-topic teaching engine: Contextual "Ask a question" flow in lesson player
+
+### 1. Built
+
+- **Contextual Ask a Question Flow (`packages/contracts`, `apps/web/server`, `apps/web/components`):**
+  - Contracts: Added `LessonQASchema`, `LessonAskRequestSchema`, `LessonAskResponseSchema`, and extended `LessonSessionResponseSchema` with `qa?: LessonQASchema[]`.
+  - Open Step State & Session: Extended `OpenStep` with `qa?: LessonQA[]`. In `apps/web/server/open-topic/session.ts`, implemented `askOpenLessonQuestion` with full PII scrubbing (`scrubPii`), rich lesson context (topic, learning goal, prior steps history, current activity details), client message idempotency (`clientMessageId`), and strict answer leak protection before unanswered assessment steps (`assistanceLevel = 1`, `checkAnswerLeak`, replacing leaks with conceptual guidance).
+  - Safety & Consent: Enforced AI gateway controls (student AI permission, parent consent, class `ai_enabled`, kill switch). Assisted questions before assessments mark assistance and model answers never establish mastery or affect verified evidence.
+  - Endpoints: Added `POST /api/v1/lessons/[lessonId]/ask` (student endpoint with principal & consent checks) and `POST /api/v1/dev/open-topic/[lessonId]/ask` (dev preview endpoint).
+  - UI & Interaction: In `apps/web/components/lesson/LessonPlayer.tsx`, added a contextual "Ask a question" card beneath the current activity with conversation exchange history, error/retry states, and responsive styling. Used `<input type="search">` for the question query to keep activity answer inputs clean and disambiguated.
+  - Mock Provider Support: Updated `packages/ai/src/providers/mock.ts` with contextual tutor responses for integer addition on the number line ("Why do we cross zero?").
+
+### 2. Checks & Tests
+
+- Added `apps/web/server/open-topic-ask.test.ts` with 7 comprehensive unit/integration tests:
+  1. Class 7 maths demonstration: learner asks "Why do we cross zero?" during explanation, receives contextual answer, and continues lesson.
+  2. Context check: verifies topic, learning goal, prior step history, and current activity details are provided to model prompt, and verifies PII scrubbing.
+  3. Answer protection: verifies questions before an unanswered assessment cannot leak answer keys, marks assistance, and never establishes mastery.
+  4. Refresh & idempotency: verifies Q&A history persists across reload and reuses `clientMessageId`.
+  5. Failure recovery: verifies provider failure returns 503 retryable error and preserves learner progress without corrupting state.
+  6. Privacy & consent: verifies refusal when consent is missing or kill switch is active.
+  7. API route guards: verifies unauthenticated requests (401) and schema validation (400).
+- Added Playwright E2E browser test in `apps/web/e2e/open-topic.spec.ts` (`O4`):
+  - Starts Class 7 maths "Moving right from -3" lesson on Step 1.
+  - Enters "Why do we cross zero?" and submits.
+  - Verifies answer appears in context.
+  - Reloads page and confirms Q&A thread is preserved.
+  - Clicks "Let's Explore" to continue to Step 2.
+- Gate execution: `pnpm verify` passed with exit 0 (typecheck, lint 0 errors, format:check, content:check, db:migrate, db:seed, 52 test files / 443 unit tests, Next.js build, and 66/66 Playwright E2E browser tests).

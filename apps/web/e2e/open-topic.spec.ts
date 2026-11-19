@@ -244,4 +244,47 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await expect(page).toHaveURL(/\/learn/);
     await expect(page.locator("[data-testid='generated-preview-banner']")).toHaveCount(0);
   });
+
+  test("O4: Contextual 'Ask a question' flow during an explanation, persists across refresh, and allows continuing", async ({
+    page,
+  }) => {
+    await signIn(page, JOIN_CODE, USERNAME, PIN);
+    await openLearn(page);
+    await startTopic(page, "Moving right from -3", "7");
+
+    await expect(page).toHaveURL(/\/lesson\/open-ses_/);
+    await expect(stepLabel(page)).toHaveText("STEP 1");
+
+    // Ask a question card is present on Step 1
+    const askCard = page.locator("[data-testid='ask-question-card']");
+    await expect(askCard).toBeVisible();
+
+    const input = page.locator("[data-testid='ask-question-input']");
+    const submit = page.locator("[data-testid='ask-question-submit']");
+
+    await input.fill("Why do we cross zero?");
+    await expect(submit).toBeEnabled();
+    await submit.click();
+
+    // Verify answer is rendered in context
+    const qaThread = page.locator("[data-testid='qa-thread']");
+    await expect(qaThread).toBeVisible();
+    await expect(page.locator("[data-testid='qa-question']")).toHaveText("Why do we cross zero?");
+    const answer = page.locator("[data-testid='qa-answer']");
+    await expect(answer).toBeVisible();
+    await expect(answer).toContainText("Zero sits right between");
+
+    // Refresh page: Q&A thread persists
+    await page.reload();
+    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(qaThread).toBeVisible();
+    await expect(page.locator("[data-testid='qa-question']")).toHaveText("Why do we cross zero?");
+    await expect(page.locator("[data-testid='qa-answer']")).toContainText(
+      "Zero sits right between",
+    );
+
+    // Continue to Step 2
+    await page.click("button:has-text('Let\\'s Explore')");
+    await expect(stepLabel(page)).toHaveText("STEP 2");
+  });
 });

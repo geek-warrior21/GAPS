@@ -324,6 +324,10 @@ export class OpenTopicEngine {
     return { provider: this.generator.providerName, model: this.generator.model };
   }
 
+  get textGenerator(): TextGenerator {
+    return this.generator;
+  }
+
   async isTopicFlagged(topic: string): Promise<boolean> {
     return this.generator.isFlagged ? this.generator.isFlagged(topic) : false;
   }

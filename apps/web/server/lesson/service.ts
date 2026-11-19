@@ -14,6 +14,7 @@ import {
 } from "@gaps/db";
 import {
   type CurriculumTopicsResponse,
+  type LessonAskResponse,
   type LessonPlan,
   type LessonSessionResponse,
   type LessonRespondResponse,
@@ -42,6 +43,7 @@ import { getAdaptiveLessonAvailability } from "../teaching/availability";
 import { isContentServable, isOpenTopicStudentEntryEnabled, isReviewed } from "../runtime-policy";
 import {
   isOpenLessonId,
+  askOpenLessonQuestion,
   respondToOpenLesson,
   startOrResumeOpenLesson,
 } from "../open-topic/session";
@@ -562,6 +564,20 @@ export async function getLessonSession(
   db: DbClient = getDb(),
 ): Promise<LessonSessionResponse> {
   return startOrResumeLessonSession(studentId, lessonId, db);
+}
+
+export async function askLessonQuestion(
+  studentId: string,
+  lessonId: string,
+  activityId: string,
+  question: string,
+  clientMessageId?: string,
+  db: DbClient = getDb(),
+): Promise<LessonAskResponse> {
+  if (isOpenLessonId(lessonId)) {
+    return askOpenLessonQuestion(studentId, lessonId, activityId, question, clientMessageId, db);
+  }
+  throw new LessonServiceError("Ask a question is not available for this lesson type.", 400);
 }
 
 export async function submitLessonActivityResponse(

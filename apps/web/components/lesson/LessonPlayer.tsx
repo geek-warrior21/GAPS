@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type {
   LessonSessionResponse,
   LessonRespondResponse,
+  LessonAskResponse,
   LessonPlan,
   LessonActivity,
 } from "@gaps/contracts";
@@ -168,6 +169,12 @@ export function LessonPlayer({
   // A server-graded check keeps its result on screen until the learner continues.
   const [pendingResult, setPendingResult] = useState<LessonRespondResponse | null>(null);
 
+  // Contextual "Ask a question" flow state
+  const [questionInput, setQuestionInput] = useState("");
+  const [isAsking, setIsAsking] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
+  const lastQuestionRef = useRef<string>("");
+
   const { lesson, currentActivityIndex, isCompleted } = sessionData;
   const isAbandoned = sessionData.session.status === "abandoned";
   const adaptive = sessionData.adaptive;
@@ -203,6 +210,7 @@ export function LessonPlayer({
     currentActivity && adaptive?.pendingMissChoice?.activityId === currentActivity.id
       ? adaptive.pendingMissChoice
       : null;
+  const currentStepQAs = sessionData.qa?.filter((q) => q.activityId === currentActivity?.id) ?? [];
   const isFinalActivity = adaptive
     ? adaptive.isClosingStep
     : currentActivityIndex + 1 >= lesson.activities.length && !sessionData.activeBranch;
@@ -279,6 +287,62 @@ export function LessonPlayer({
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
+    }
+  };
+
+  const handleAskQuestion = async (textToAsk: string) => {
+    if (!currentActivity || !textToAsk.trim() || isAsking) return;
+    setIsAsking(true);
+    setAskError(null);
+    lastQuestionRef.current = textToAsk.trim();
+
+    try {
+      const res = await fetch(`${endpointBase}/${lesson.lessonId}/ask`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          activityId: currentActivity.id,
+          question: textToAsk.trim(),
+          clientMessageId: crypto.randomUUID(),
+        }),
+      });
+
+      if (!res.ok) {
+        const errorJson = await res.json().catch(() => ({}));
+        throw new Error(
+          errorJson.error?.message ||
+            "We could not get an answer just now. Please try asking again.",
+        );
+      }
+
+      const result: LessonAskResponse = await res.json();
+      setSessionData((prev) => ({
+        ...prev,
+        qa: result.qa,
+        assistanceStatus: result.assistanceStatus ?? prev.assistanceStatus,
+        adaptive: result.adaptive ?? prev.adaptive,
+      }));
+      setQuestionInput("");
+      onProgress?.();
+    } catch (err) {
+      setAskError(
+        err instanceof Error
+          ? err.message
+          : "We could not get an answer just now. Please try asking again.",
+      );
+    } finally {
+      setIsAsking(false);
+    }
+  };
+
+  const handleAskSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void handleAskQuestion(questionInput);
+  };
+
+  const handleRetryAsk = () => {
+    if (lastQuestionRef.current) {
+      void handleAskQuestion(lastQuestionRef.current);
     }
   };
 
@@ -617,25 +681,110 @@ export function LessonPlayer({
             </div>
           </div>
         ) : currentActivity ? (
-          <LessonActivityRenderer
-            key={`${currentActivity.id}-${retryNonce}`}
-            activity={currentActivity}
-            isSubmitting={isSubmitting}
-            onRespond={handleRespond}
-            isFinalActivity={isFinalActivity}
-            serverResult={
-              pendingResult
-                ? {
-                    isCorrect: pendingResult.isCorrect === true,
-                    feedback: pendingResult.feedback ?? "",
-                  }
-                : null
-            }
-            onContinue={handleContinue}
-            missChoiceFeedback={activeMissChoice ? activeMissChoice.feedback : null}
-            onMissChoice={activeMissChoice ? handleMissChoice : undefined}
-            feedbackNote={isPracticeOnly ? messages.openTopic.practiceFeedback : undefined}
-          />
+          <div className="space-y-6">
+            <LessonActivityRenderer
+              key={`${currentActivity.id}-${retryNonce}`}
+              activity={currentActivity}
+              isSubmitting={isSubmitting}
+              onRespond={handleRespond}
+              isFinalActivity={isFinalActivity}
+              serverResult={
+                pendingResult
+                  ? {
+                      isCorrect: pendingResult.isCorrect === true,
+                      feedback: pendingResult.feedback ?? "",
+                    }
+                  : null
+              }
+              onContinue={handleContinue}
+              missChoiceFeedback={activeMissChoice ? activeMissChoice.feedback : null}
+              onMissChoice={activeMissChoice ? handleMissChoice : undefined}
+              feedbackNote={isPracticeOnly ? messages.openTopic.practiceFeedback : undefined}
+            />
+
+            {/* Contextual Ask a Question Card */}
+            <div
+              data-testid="ask-question-card"
+              className="bg-surface rounded-2xl border border-primary/20 p-4 sm:p-5 shadow-xs space-y-3"
+            >
+              <div className="flex items-center gap-2 text-ink">
+                <span className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-xs font-black">
+                  ?
+                </span>
+                <span className="text-xs font-extrabold text-ink">
+                  Have a question about this step?
+                </span>
+                <span className="text-3xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/15 text-primary ml-auto">
+                  Ask Gaps
+                </span>
+              </div>
+
+              {/* Thread of previous Q&A on this specific activity */}
+              {currentStepQAs.length > 0 && (
+                <div data-testid="qa-thread" className="space-y-2.5 pt-1">
+                  {currentStepQAs.map((qa) => (
+                    <div key={qa.id} className="space-y-1.5" data-testid="qa-exchange">
+                      <div className="flex items-start gap-2 bg-surface-2 p-2.5 rounded-xl border border-line text-xs">
+                        <span className="font-extrabold text-muted shrink-0">You:</span>
+                        <span className="font-medium text-ink" data-testid="qa-question">
+                          {qa.question}
+                        </span>
+                      </div>
+                      <div className="flex items-start gap-2 bg-primary/10 p-2.5 rounded-xl border border-primary/20 text-xs">
+                        <span className="font-extrabold text-primary shrink-0">Gaps:</span>
+                        <span
+                          className="font-medium text-ink leading-relaxed"
+                          data-testid="qa-answer"
+                        >
+                          {qa.answer}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Provider / Network Error with Retry */}
+              {askError && (
+                <div
+                  data-testid="ask-error-message"
+                  className="p-3 bg-red-500/10 border border-red-500/20 text-red-900 rounded-xl text-xs font-bold flex items-center justify-between"
+                >
+                  <span>{askError}</span>
+                  <button
+                    type="button"
+                    data-testid="ask-retry-button"
+                    onClick={handleRetryAsk}
+                    className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-2xs font-extrabold cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {/* Input Form */}
+              <form onSubmit={handleAskSubmit} className="flex gap-2 pt-1">
+                <input
+                  type="search"
+                  data-testid="ask-question-input"
+                  value={questionInput}
+                  onChange={(e) => setQuestionInput(e.target.value)}
+                  placeholder="Type a short question about what you see here..."
+                  disabled={isAsking}
+                  maxLength={300}
+                  className="flex-1 min-h-10 px-3.5 py-2 rounded-xl border border-line bg-surface-2 text-xs font-medium text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+                <button
+                  type="submit"
+                  data-testid="ask-question-submit"
+                  disabled={isAsking || !questionInput.trim()}
+                  className="min-h-10 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  {isAsking ? "Thinking..." : "Ask"}
+                </button>
+              </form>
+            </div>
+          </div>
         ) : (
           <div className="p-8 bg-surface rounded-3xl border border-line text-center space-y-4">
             <p className="text-sm font-bold text-ink">No more activities in this lesson.</p>

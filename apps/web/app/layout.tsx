@@ -14,7 +14,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased font-sans text-text bg-surface-2 min-h-screen selection:bg-primary/20 selection:text-primary-ink">
+        {children}
+      </body>
     </html>
   );
 }

@@ -2,22 +2,20 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-11-18, Asia/Kolkata.
-- **Status: ACTIVE (Gem).** Gem has taken ownership on branch `codex/gem-open-topic`
-  from transferred baseline `96588f7336310cc0663cb057048f72ce408d1a2e` (Clau's
-  released `codex/clau-teaching-engine` commit).
+- Updated: 2026-11-19, Asia/Kolkata.
+- **Status: ACTIVE (Gem).** Gem has active ownership on branch `codex/gem-open-topic`.
 - **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
 - **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
-- **Baseline verification (2026-11-18, isolated local DB `gaps_gem_open_topic`, `LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false`):**
-  - `pnpm install --frozen-lockfile`: passed (Node `22.23.5`, pnpm `12.18.0`).
-  - `pnpm verify`: **passed** (0 inherited failures) — typecheck, lint, format:check,
-    content:check, db:migrate, db:seed, **397 unit/integration tests in 46 files**,
-    Next.js build, and **54/54 Playwright browser tests**.
-- **Current task:** Completed Batches 1–4 (`61252e6`, resolving R1–R15 and R17) and
-  Batch 5 (resolving R16 and R18–R22) on `codex/gem-open-topic`. Live-model open-topic
-  demonstration remains a separate pending task (blocked on local provider credentials;
-  student AI remains disabled with `LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false`).
-  No push, merge, or deploy.
+- **Current milestone completed:**
+  - Contextual "Ask a question" flow in open-topic lesson player (`LessonPlayer.tsx`) connected to learning goal, topic, and prior steps seen.
+  - Strict answer protection on unanswered assessments (`assistanceLevel = 1`, `checkAnswerLeak`).
+  - Full refresh persistence and client message idempotency.
+  - Fail-safe error handling and recovery (503 retry without state degradation).
+  - Complete mock-backed Class 7 maths demonstration ("Why do we cross zero?").
+  - UI Polish Elements 1, 2, and 3 preserved.
+- **Verification (2026-11-19, isolated local DB `gaps_gem_open_topic`, `LLM_PROVIDER=disabled`):**
+  - Full `pnpm verify`: **passed** (exit 0) — typecheck, lint (0 errors, 0 warnings), format:check, content:check, db:migrate, db:seed, **52 test files / 443 unit & integration tests**, Next.js build, and **66/66 Playwright browser tests** (Desktop, Mobile, Dev Server).
+  - No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`
   (`codex/clau-teaching-engine`).
@@ -41,12 +39,21 @@ reviewed content; real-student model calls stay behind the consent controls.
 
 ## Was live model generation exercised? No.
 
-No provider credentials were available on Clau's device at any point. No real
-model has generated a lesson, and no real model has been observed changing a
-teaching sequence. `pnpm demo:open-topic` exits 2 (blocked). Every open-topic
-result below comes from the mock provider or scripted test doubles, which prove
-wiring only. **Open-topic teaching is integration-complete and
-demonstration-blocked. Do not report it as demonstrated.**
+On 2026-11-18, Gyan supplied a local API key. The coordinating assistant moved
+it from the tracked `.env.example` into the ignored `.env`, restored the clean
+template, and restricted `.env` permissions. No key was printed or committed.
+
+One synthetic connection probe through the existing OpenAI provider reached
+`api.openai.com` and returned HTTP 429, `credit_balance_exhausted`
+(`insufficient_quota`). The probe used `gpt-4o-mini`; that model remains available
+until 2027-01-14 according to OpenAI's current retirement schedule. No successful
+model generation occurred. The six teaching runs were not started.
+
+The next dependency is API credits in the organization owning the key. Local
+`LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false`, and student entry remains off;
+provider activation was limited to the probe process. Earlier results below are
+mock or scripted wiring checks. **Open-topic teaching remains
+demonstration-blocked; no live teaching or adaptation has been demonstrated.**
 
 ## Completed changes (all in this archive)
 
@@ -404,14 +411,15 @@ Results by kind:
 ## Exact next steps
 
 1. **Live-model demonstration (remaining blocker for open-topic sign-off):**
-   Configure local credentials in `.env` (do not commit):
-   `LLM_PROVIDER=openai`, `OPENAI_API_KEY=<local key>`, optionally
-   `OPENAI_BASE_URL=<provider endpoint>` and `LLM_MODEL_TUTOR=<model>` (now
-   safely defaults to `gpt-4o-mini` if empty). Keep `AI_ZDR_CONFIRMED=false` and
-   `OPEN_TOPIC_STUDENT_ENTRY=false`.
-2. Run `pnpm demo:open-topic` to verify photosynthesis, states of matter, and
-   negative numbers with a live model, inspect `docs/demos/open-topic-live-demo.md`
-   critically, and exercise Part B in `/dev/open-topic` (`DEV_TOOLS_ENABLED=true`).
+   Gyan adds API credits to the organization owning the saved local key, then
+   retry one small synthetic connection probe. Keep credentials only in ignored
+   `.env`; keep student AI and student topic entry disabled.
+2. After the probe succeeds, run the synthetic demonstration with process-only
+   overrides: `LLM_PROVIDER=openai OPENAI_BASE_URL=https://api.openai.com/v1 LLM_MODEL_TUTOR=gpt-4o-mini AI_ZDR_CONFIRMED=false OPEN_TOPIC_STUDENT_ENTRY=false pnpm demo:open-topic`.
+   Verify photosynthesis, states of matter, and negative numbers; inspect
+   `docs/demos/open-topic-live-demo.md` critically, then exercise Part B in
+   `/dev/open-topic` with a separately enabled staff-only development server.
+   Recheck model availability if testing after 2027-01-14.
 3. R16 and R18–R22 are complete in Batch 5 (`cab84e9`), with the R19
    response-body-loss follow-up verified on 2026-11-18. The number-line portion
    of R16 was assessed as necessary question content and intentionally preserved.

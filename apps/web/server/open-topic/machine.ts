@@ -2,6 +2,7 @@ import type {
   LessonActivity,
   LessonContentStatus,
   LessonProgressStage,
+  LessonQA,
   LessonTeachingAction,
   SubjectId,
   TeachingAssessedResponse,
@@ -84,6 +85,8 @@ export interface OpenStep {
   priorMisses?: OpenMissRecord[];
   /** Explicit learner choice that resolved a missed question. */
   missChoice?: OpenMissChoice;
+  /** Questions asked by the learner on this activity and their answers. */
+  qa?: LessonQA[];
 }
 
 export interface OpenTopicState {

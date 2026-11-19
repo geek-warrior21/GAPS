@@ -1,5 +1,10 @@
 import { type DbClient, createStudentRepo, users } from "@gaps/db";
-import type { LessonRespondResponse, OpenLessonRequest, OpenLessonResponse } from "@gaps/contracts";
+import type {
+  LessonAskResponse,
+  LessonRespondResponse,
+  OpenLessonRequest,
+  OpenLessonResponse,
+} from "@gaps/contracts";
 import { getLlmProvider, readAiEnv } from "@gaps/ai";
 import { createModelCaller } from "../ai/gateway";
 import { OpenTopicEngine } from "./engine";
@@ -13,6 +18,7 @@ import {
 import {
   OPEN_LESSON_PREFIX,
   type OpenTopicDeps,
+  askOpenLessonQuestion,
   createOpenLesson,
   respondToOpenLesson,
   startOrResumeOpenLesson,
@@ -125,6 +131,24 @@ export function respondToPreviewLesson(
     lessonId,
     activityId,
     response,
+    db,
+    previewDeps(db),
+  );
+}
+
+export function askPreviewLesson(
+  lessonId: string,
+  activityId: string,
+  question: string,
+  clientMessageId: string | undefined,
+  db: DbClient,
+): Promise<LessonAskResponse> {
+  return askOpenLessonQuestion(
+    SYNTHETIC_LEARNER_ID,
+    lessonId,
+    activityId,
+    question,
+    clientMessageId,
     db,
     previewDeps(db),
   );

@@ -263,12 +263,42 @@ export class MockProvider implements LLMProvider {
       };
     } else {
       // tutor
-      candidate = {
-        message:
-          "Remember that the bottom number (denominator) tells us how many equal parts make the whole.",
-        actionType: "hint",
-        suggestedVisual: "fraction_bar",
-      };
+      const lowerInput = req.input.toLowerCase();
+      if (
+        lowerInput.includes("why do we cross zero") ||
+        lowerInput.includes("cross zero") ||
+        (lowerInput.includes("zero") && lowerInput.includes("negative")) ||
+        (lowerInput.includes("negative") && lowerInput.includes("number line"))
+      ) {
+        candidate = {
+          message:
+            "Zero sits right between negative and positive numbers. When you start on the negative side and move right by enough steps, you cross zero to reach positive numbers.",
+          actionType: "explain",
+        };
+      } else if (
+        lowerInput.includes("cold glass") ||
+        lowerInput.includes("water droplets") ||
+        lowerInput.includes("condensation")
+      ) {
+        candidate = {
+          message:
+            "When warm air touches a cold glass, invisible water vapour in the air cools down and condenses into droplets on the outside.",
+          actionType: "explain",
+        };
+      } else if (lowerInput.includes("photosynthesis")) {
+        candidate = {
+          message:
+            "Plants use light energy, water, and carbon dioxide to make food and release oxygen.",
+          actionType: "explain",
+        };
+      } else {
+        candidate = {
+          message:
+            "Remember that the bottom number (denominator) tells us how many equal parts make the whole.",
+          actionType: "hint",
+          suggestedVisual: "fraction_bar",
+        };
+      }
     }
 
     const parsed = req.schema.safeParse(candidate);

@@ -374,6 +374,31 @@ export const OpenLessonResponseSchema = z.discriminatedUnion("status", [
 ]);
 export type OpenLessonResponse = z.infer<typeof OpenLessonResponseSchema>;
 
+export const LessonQASchema = z.object({
+  id: z.string(),
+  activityId: z.string(),
+  question: z.string(),
+  answer: z.string(),
+  askedAt: z.string(),
+});
+export type LessonQA = z.infer<typeof LessonQASchema>;
+
+export const LessonAskRequestSchema = z.object({
+  activityId: z.string().min(1),
+  question: z.string().trim().min(1).max(300),
+  clientMessageId: z.string().uuid().optional(),
+});
+export type LessonAskRequest = z.infer<typeof LessonAskRequestSchema>;
+
+export const LessonAskResponseSchema = z.object({
+  activityId: z.string(),
+  answer: z.string(),
+  qa: z.array(LessonQASchema),
+  assistanceStatus: z.record(z.string(), z.string()).optional(),
+  adaptive: AdaptiveLessonProgressSchema.optional(),
+});
+export type LessonAskResponse = z.infer<typeof LessonAskResponseSchema>;
+
 export const LessonSessionResponseSchema = z.object({
   session: z.object({
     id: z.string(),
@@ -393,6 +418,7 @@ export const LessonSessionResponseSchema = z.object({
   assistanceStatus: z.record(z.string(), z.string()).optional(),
   completedActivities: z.array(z.string()),
   activityResponses: z.record(z.string(), z.unknown()),
+  qa: z.array(LessonQASchema).optional(),
   isCompleted: z.boolean(),
   sparksAwarded: z.number().optional(),
 });
