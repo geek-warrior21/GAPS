@@ -1,0 +1,394 @@
+"use client";
+
+import React, { useRef, useCallback } from "react";
+import type { NumberLineActivityConfig, NumberLineSimulation } from "@gaps/contracts";
+
+export type NumberLineWidgetConfig =
+  NumberLineActivityConfig | (NumberLineSimulation & { type?: "number_line" });
+
+interface NumberLineWidgetProps {
+  config: NumberLineWidgetConfig;
+  currentPosition: number;
+  hops: number[];
+  onPositionChange: (newPosition: number, direction: "left" | "right" | "jump" | "reset") => void;
+  disabled?: boolean;
+}
+
+export function NumberLineWidget({
+  config,
+  currentPosition,
+  hops,
+  onPositionChange,
+  disabled = false,
+}: NumberLineWidgetProps) {
+  const min = config.min ?? -10;
+  const max = config.max ?? 10;
+  const start = config.start;
+  const stepSize = config.stepSize ?? 1;
+  const allowedMovement = config.allowedMovement ?? "both";
+  const target = config.target;
+
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const canMoveLeft =
+    !disabled &&
+    (allowedMovement === "both" || allowedMovement === "left_only") &&
+    currentPosition - stepSize >= min;
+
+  const canMoveRight =
+    !disabled &&
+    (allowedMovement === "both" || allowedMovement === "right_only") &&
+    currentPosition + stepSize <= max;
+
+  const handleStepLeft = useCallback(() => {
+    if (!canMoveLeft) return;
+    onPositionChange(currentPosition - stepSize, "left");
+  }, [canMoveLeft, currentPosition, stepSize, onPositionChange]);
+
+  const handleStepRight = useCallback(() => {
+    if (!canMoveRight) return;
+    onPositionChange(currentPosition + stepSize, "right");
+  }, [canMoveRight, currentPosition, stepSize, onPositionChange]);
+
+  const handleReset = useCallback(() => {
+    if (disabled) return;
+    onPositionChange(start, "reset");
+  }, [disabled, start, onPositionChange]);
+
+  const isPositionAllowed = useCallback(
+    (pos: number) => {
+      if (pos < min || pos > max) return false;
+      if (allowedMovement === "right_only" && pos < start) return false;
+      if (allowedMovement === "left_only" && pos > start) return false;
+      return true;
+    },
+    [min, max, allowedMovement, start],
+  );
+
+  const handleTickClick = useCallback(
+    (val: number) => {
+      if (disabled || !isPositionAllowed(val)) return;
+      if (val === currentPosition) return;
+      const dir = val > currentPosition ? "right" : "left";
+      onPositionChange(val, dir);
+    },
+    [disabled, isPositionAllowed, currentPosition, onPositionChange],
+  );
+
+  // Keyboard navigation
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (disabled) return;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        handleStepLeft();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        handleStepRight();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        handleReset();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        if (canMoveRight && isPositionAllowed(max)) {
+          onPositionChange(max, "jump");
+        }
+      }
+    },
+    [
+      disabled,
+      handleStepLeft,
+      handleStepRight,
+      handleReset,
+      canMoveRight,
+      isPositionAllowed,
+      max,
+      onPositionChange,
+    ],
+  );
+
+  const totalSpan = max - min;
+  const getPercent = (val: number) => ((val - min) / totalSpan) * 100;
+
+  // All integer ticks
+  const ticks: number[] = [];
+  for (let i = min; i <= max; i += stepSize) {
+    ticks.push(i);
+  }
+
+  const delta = currentPosition - start;
+  const crossedZero =
+    (start < 0 && currentPosition >= 0) ||
+    (start > 0 && currentPosition <= 0) ||
+    currentPosition === 0;
+
+  // Pairwise hops for visual arcs
+  const hopArcs: Array<{ from: number; to: number; key: string }> = [];
+  for (let i = 0; i < hops.length - 1; i++) {
+    const from = hops[i]!;
+    const to = hops[i + 1]!;
+    hopArcs.push({ from, to, key: `hop_${i}_${from}_${to}` });
+  }
+
+  // Pointer drag along the number line
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (disabled) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+    const rawVal = min + ratio * totalSpan;
+    const snapped = Math.round((rawVal - min) / stepSize) * stepSize + min;
+    if (isPositionAllowed(snapped)) {
+      handleTickClick(snapped);
+    }
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      tabIndex={disabled ? -1 : 0}
+      role="slider"
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={currentPosition}
+      aria-label="Interactive Number Line"
+      onKeyDown={handleKeyDown}
+      className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-6 focus:outline-hidden focus:ring-2 focus:ring-primary/40 select-none"
+    >
+      {/* Top Status & Metrics Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-line">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+          <div className="px-3 py-1.5 rounded-xl bg-surface-2 border border-line text-ink flex items-center gap-1.5">
+            <span className="text-muted font-medium">Start:</span>
+            <span className="font-extrabold text-primary">{start}</span>
+          </div>
+
+          <div className="px-3 py-1.5 rounded-xl bg-surface-2 border border-line text-ink flex items-center gap-1.5">
+            <span className="text-muted font-medium">Movement:</span>
+            <span
+              data-testid="number-line-movement-delta"
+              className={`font-extrabold ${
+                delta > 0 ? "text-teal-600" : delta < 0 ? "text-amber-600" : "text-ink"
+              }`}
+            >
+              {delta > 0 ? `+${delta} right` : delta < 0 ? `${delta} left` : "0 steps"}
+            </span>
+          </div>
+
+          <div className="px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center gap-1.5">
+            <span className="text-primary/70 font-medium">Position:</span>
+            <span data-testid="number-line-current-position" className="font-black text-sm">
+              {currentPosition > 0 ? `+${currentPosition}` : currentPosition}
+            </span>
+          </div>
+
+          {target !== undefined && (
+            <div className="px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-900 flex items-center gap-1.5">
+              <span className="text-purple-700 font-medium">Target:</span>
+              <span className="font-extrabold">{target > 0 ? `+${target}` : target}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Zero Crossing Indicator */}
+        {crossedZero && (
+          <div
+            data-testid="number-line-zero-banner"
+            className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-950 text-xs font-extrabold flex items-center gap-1.5 animate-fade-in"
+          >
+            <span>⭐</span>
+            <span>
+              {currentPosition === 0
+                ? "At Zero (0)!"
+                : start < 0 && currentPosition > 0
+                  ? "Crossed 0 into positive integers!"
+                  : "Crossed 0 into negative integers!"}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Interactive Number Line Visualization */}
+      <div className="relative pt-12 pb-8 px-4 sm:px-6">
+        {/* SVG Hop Arcs Overlay */}
+        <svg
+          className="absolute inset-x-4 sm:inset-x-6 top-0 w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] h-12 overflow-visible pointer-events-none"
+          preserveAspectRatio="none"
+          viewBox="0 0 100 48"
+        >
+          <defs>
+            <marker
+              id="arrow-right"
+              viewBox="0 0 6 6"
+              refX="5"
+              refY="3"
+              markerWidth="4"
+              markerHeight="4"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 6 3 L 0 6 z" fill="var(--color-primary, #4f46e5)" />
+            </marker>
+            <marker
+              id="arrow-left"
+              viewBox="0 0 6 6"
+              refX="1"
+              refY="3"
+              markerWidth="4"
+              markerHeight="4"
+              orient="auto"
+            >
+              <path d="M 6 0 L 0 3 L 6 6 z" fill="var(--color-primary, #4f46e5)" />
+            </marker>
+          </defs>
+
+          {hopArcs.map(({ from, to, key }) => {
+            const x1 = getPercent(from);
+            const x2 = getPercent(to);
+            const midX = (x1 + x2) / 2;
+            const dist = Math.abs(x2 - x1);
+            // Arc height scales with distance between steps, min 16, max 40
+            const arcHeight = Math.min(42, Math.max(16, dist * 0.9));
+            const yStart = 46;
+            const yPeak = yStart - arcHeight;
+            const pathD = `M ${x1} ${yStart} Q ${midX} ${yPeak} ${x2} ${yStart}`;
+            const isRight = to > from;
+
+            return (
+              <g key={key}>
+                <path
+                  d={pathD}
+                  fill="none"
+                  stroke="var(--color-primary, #4f46e5)"
+                  strokeWidth="2"
+                  strokeDasharray="none"
+                  markerEnd={isRight ? "url(#arrow-right)" : "url(#arrow-left)"}
+                  opacity="0.85"
+                />
+              </g>
+            );
+          })}
+        </svg>
+
+        {/* Clickable / Draggable Track Area */}
+        <div
+          data-testid="number-line-track"
+          onPointerDown={handlePointerDown}
+          className="relative h-12 flex items-center cursor-pointer touch-none"
+          style={{ touchAction: "pan-y" }}
+        >
+          {/* Main Horizontal Axis Line */}
+          <div className="absolute inset-x-0 h-1 bg-ink/25 rounded-full" />
+
+          {/* Ticks and Markers */}
+          {ticks.map((val) => {
+            const pct = getPercent(val);
+            const isZero = val === 0;
+            const isStart = val === start;
+            const isTarget = target !== undefined && val === target;
+            const isAllowed = isPositionAllowed(val);
+
+            return (
+              <div
+                key={val}
+                style={{ left: `${pct}%` }}
+                className="absolute -translate-x-1/2 flex flex-col items-center"
+              >
+                {/* Tick Mark */}
+                <div
+                  className={`w-0.5 transition-all ${
+                    isZero ? "h-6 bg-primary w-1 rounded-full shadow-xs -mt-1" : "h-3.5 bg-ink/40"
+                  }`}
+                />
+
+                {/* Tick Label */}
+                <button
+                  type="button"
+                  disabled={disabled || !isAllowed}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleTickClick(val);
+                  }}
+                  data-testid={`number-line-tick-${val}`}
+                  aria-label={`Tick ${val}`}
+                  className={`mt-2 min-w-[32px] min-h-[36px] flex items-center justify-center text-xs font-bold rounded-lg transition-transform cursor-pointer disabled:cursor-not-allowed ${
+                    isZero
+                      ? "text-primary font-black scale-110"
+                      : isStart
+                        ? "text-primary font-extrabold"
+                        : "text-muted hover:text-ink"
+                  } ${!isAllowed ? "opacity-30" : ""}`}
+                >
+                  {val}
+                </button>
+
+                {/* Start Flag */}
+                {isStart && (
+                  <div className="absolute -top-6 -translate-x-1/2 left-1/2 px-1.5 py-0.5 rounded-md bg-primary/20 text-primary text-3xs font-extrabold uppercase tracking-wider whitespace-nowrap">
+                    Start
+                  </div>
+                )}
+
+                {/* Target Flag */}
+                {isTarget && (
+                  <div className="absolute -bottom-7 -translate-x-1/2 left-1/2 px-1.5 py-0.5 rounded-md bg-purple-500/20 text-purple-800 text-3xs font-extrabold uppercase tracking-wider whitespace-nowrap">
+                    Target
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Position Thumb Marker */}
+          <div
+            data-testid="number-line-thumb"
+            style={{ left: `${getPercent(currentPosition)}%` }}
+            className="absolute -translate-x-1/2 w-8 h-8 rounded-full bg-primary text-white border-2 border-surface shadow-md flex items-center justify-center font-black text-xs transition-all pointer-events-none z-10 scale-110 ring-4 ring-primary/25"
+          >
+            {currentPosition}
+          </div>
+        </div>
+      </div>
+
+      {/* Interaction Controls: Move Left, Reset, Move Right */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="number-line-step-left"
+            disabled={!canMoveLeft}
+            onClick={handleStepLeft}
+            aria-label="Move left on the number line"
+            className="min-h-[44px] min-w-[44px] px-4 py-2.5 bg-surface hover:bg-surface-2 text-ink border border-line rounded-2xl text-xs sm:text-sm font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+          >
+            <span>←</span>
+            <span>Move Left ({stepSize})</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="number-line-step-right"
+            disabled={!canMoveRight}
+            onClick={handleStepRight}
+            aria-label="Move right on the number line"
+            className="min-h-[44px] min-w-[44px] px-4 py-2.5 bg-primary hover:bg-primary-ink text-white rounded-2xl text-xs sm:text-sm font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+          >
+            <span>Move Right ({stepSize})</span>
+            <span>→</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          data-testid="number-line-reset"
+          disabled={disabled || currentPosition === start}
+          onClick={handleReset}
+          aria-label="Reset to start on the number line"
+          className="min-h-[44px] min-w-[44px] px-3.5 py-2 bg-surface hover:bg-surface-2 text-muted hover:text-ink border border-line rounded-2xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+        >
+          <span>↺</span>
+          <span>Reset</span>
+        </button>
+      </div>
+    </div>
+  );
+}

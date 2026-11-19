@@ -184,6 +184,8 @@ export function summarizeExplanationsSeen(state: OpenTopicState): string[] {
       seen.push(
         `${cfg.observationReveal.expectedObservation} ${cfg.observationReveal.explanation}`.trim(),
       );
+    } else if (cfg.type === "number_line" && s.outcome) {
+      seen.push(`${cfg.prompt}: ${cfg.explanation}`.trim());
     }
   }
   return seen;
@@ -199,7 +201,7 @@ export function summarizeAnotherWayContext(state: OpenTopicState): AnotherWayCon
   if (!last || !last.outcome || last.outcome.isCorrect !== false) return null;
   if (last.missChoice !== "another_way" && last.missChoice !== "try_again") return null;
   const cfg = last.activity.config;
-  if (cfg.type !== "independent_check") return null;
+  if (cfg.type !== "independent_check" && cfg.type !== "number_line") return null;
 
   const submitted = last.outcome.submittedAnswer;
   const choiceText =
@@ -209,7 +211,7 @@ export function summarizeAnotherWayContext(state: OpenTopicState): AnotherWayCon
   const latestMiss = last.priorMisses?.at(-1);
 
   return {
-    questionPrompt: cfg.prompt,
+    questionPrompt: cfg.type === "number_line" ? cfg.question || cfg.prompt : cfg.prompt,
     submittedAnswerText: choiceText ? `${submitted} ("${choiceText}")` : submitted,
     learnerChoiceLabel:
       last.missChoice === "another_way" ? "Show me another way" : "Let me try again",
@@ -284,6 +286,7 @@ export function buildOpenPolicyInput(state: OpenTopicState): TeachingDecisionInp
       "guided_practice",
       "independent_check",
       "stopping_point",
+      "number_line",
     ],
     remediationCycleCount: state.remediationCycles,
     subject: state.subject,
@@ -517,11 +520,22 @@ export class OpenResponseError extends Error {}
 
 function extractAnswer(response: unknown): string {
   if (typeof response === "string") return response;
+  if (typeof response === "number") return String(response);
   if (typeof response === "object" && response !== null) {
-    const r = response as { answer?: unknown; choiceId?: unknown; value?: unknown };
+    const r = response as {
+      answer?: unknown;
+      choiceId?: unknown;
+      value?: unknown;
+      position?: unknown;
+      currentPosition?: unknown;
+    };
     if (typeof r.answer === "string") return r.answer;
+    if (typeof r.answer === "number") return String(r.answer);
     if (typeof r.choiceId === "string") return r.choiceId;
     if (typeof r.value === "string") return r.value;
+    if (typeof r.value === "number") return String(r.value);
+    if (typeof r.position === "number") return String(r.position);
+    if (typeof r.currentPosition === "number") return String(r.currentPosition);
   }
   return "";
 }
@@ -546,6 +560,36 @@ export function gradeOpenStep(step: OpenStep, response: unknown): OpenStepOutcom
       suspectedMisconception: null,
       countedAsEvidence: false,
       feedback: "Saved.",
+    };
+  }
+  if (config.type === "number_line") {
+    const submitted = extractAnswer(response).trim();
+    if (!submitted) {
+      throw new OpenResponseError("Please answer the question before submitting.");
+    }
+    let isCorrect: boolean;
+    if (config.questionType === "choice") {
+      const ids = (config.choices ?? []).map((c) => c.id);
+      if (!ids.includes(submitted)) {
+        throw new OpenResponseError("Choose one of the answers shown for this question.");
+      }
+      isCorrect = submitted === config.correctAnswer;
+    } else {
+      if (!parseNumericAnswer(submitted)) {
+        throw new OpenResponseError("Type your answer as a number, like -3, 2.5 or 3/4.");
+      }
+      isCorrect = numericAnswersEqual(submitted, config.correctAnswer);
+    }
+    return {
+      submittedAnswer: submitted.slice(0, 32),
+      isCorrect,
+      suspectedMisconception: isCorrect
+        ? null
+        : (step.decision.suspectedMisconceptions[submitted] ?? null),
+      countedAsEvidence: false,
+      feedback: isCorrect
+        ? config.explanation
+        : "Not yet. Look at where the steps take you on the number line.",
     };
   }
   if (config.type !== "independent_check") {

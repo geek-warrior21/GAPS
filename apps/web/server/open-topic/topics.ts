@@ -167,12 +167,23 @@ const SIMULATION_TOPIC_WORDS: Readonly<Record<string, readonly string[]>> = {
     "electricity",
     "current",
   ],
+  number_line: ["numberline"],
 };
 
 /** Simulations a generated lesson on this topic may use. Empty for most topics. */
 export function allowedSimulations(topic: string): string[] {
   const tokens = new Set(topicTokens(topic));
+  const text = topic.toLowerCase();
   return Object.entries(SIMULATION_TOPIC_WORDS)
-    .filter(([, words]) => words.some((w) => tokens.has(w)))
+    .filter(([kind, words]) => {
+      if (kind === "number_line") {
+        return (
+          text.includes("number line") ||
+          text.includes("number-line") ||
+          words.some((w) => tokens.has(w))
+        );
+      }
+      return words.some((w) => tokens.has(w));
+    })
     .map(([kind]) => kind);
 }

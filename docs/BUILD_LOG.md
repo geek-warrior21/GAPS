@@ -1603,3 +1603,50 @@ deployment is included. The user-facing manual dev server remains stopped.
   - Reloads page and confirms Q&A thread is preserved.
   - Clicks "Let's Explore" to continue to Step 2.
 - Gate execution: `pnpm verify` passed with exit 0 (typecheck, lint 0 errors, format:check, content:check, db:migrate, db:seed, 52 test files / 443 unit tests, Next.js build, and 66/66 Playwright E2E browser tests).
+
+## 2026-11-19 — Open-topic teaching engine: Reusable interactive number-line activity for Class 6–8 maths
+
+### 1. Built
+
+- **Contracts & Activity Definition (`packages/contracts/src/lesson.ts`):**
+  - Added `"number_line"` to `LessonActivityTypeSchema`.
+  - Added `NumberLineActivityConfigSchema` and `NumberLineSimulationSchema` with strict server constraints: `min < max`, `max - min <= 40`, `start` in `[min, max]`, `stepSize: 1`, `allowedMovement: "left_only" | "right_only" | "both"`, optional `target`, `question`, and `correctAnswer`.
+  - Exported schemas and updated `LessonActivityConfigSchema`.
+- **Validation & Answer Protection (`apps/web/server/lesson`, `apps/web/server/open-topic`):**
+  - In `apps/web/server/lesson/redact.ts`, redacted `correctAnswer` and `explanation` from `number_line` activity configs prior to client transmission.
+  - In `apps/web/server/lesson/planner-validator.ts` and `apps/web/server/open-topic/validation.ts`, added server-defined bounds validation (`min < max`, `max - min <= 40`, stepSize, start in range, allowed movement enum) and arithmetic verification using `evaluateArithmetic` (Non-negotiable 2: exact rational/integer arithmetic, no floating point).
+  - In `apps/web/server/open-topic/topics.ts`, added simulation matcher for `number_line: ["numberline"]` and text check `text.includes("number line")` without colliding with `"negative numbers"`.
+  - In `apps/web/server/open-topic/machine.ts`, enabled `number_line` in available activity types, extracted answers from string/number/object payloads (`{ answer, position, value }`), and graded steps with integer/rational equality checking and provisional practice feedback.
+  - In `apps/web/server/lesson/planner-source-pack.ts` and `apps/web/server/open-topic/engine.ts`, documented `number_line` in the activity catalogue with strict parameter bounds to ensure the model only outputs configuration, never code.
+- **Interactive Component & UI (`apps/web/components/lesson/NumberLineWidget.tsx`, `LessonActivityRenderer.tsx`, `LessonPlayer.tsx`):**
+  - Interactive SVG & HTML Number Line component (`NumberLineWidget.tsx`) supporting:
+    - Visible integer step ticks from `min` to `max` with zero highlighted (distinct purple tick and zero line).
+    - Curved Bézier hop arcs above the axis indicating step-by-step motion with directional arrow heads.
+    - Start pin, movable thumb, and optional target badge.
+    - Buttons: "Move Left (step)", "Move Right (step)", and "Reset" with min 44x44px touch targets.
+    - Accessible pointer/drag (`touch-action: pan-y`), mouse clicks on ticks, and full keyboard navigation (`role="slider"`, `ArrowLeft`, `ArrowRight`, `Home`, `End`, ARIA `aria-valuenow`, `aria-valuemin`, `aria-valuemax`).
+    - Live readout: Start, Movement (+N right / -N left), Position, and dynamic Zero-Crossing banner ("At Zero (0)!" or "Crossed 0 into positive integers!").
+  - In `LessonActivityRenderer.tsx`, wired `NumberLineWidget` with optional question, "Use {position}" quick-fill button, explicit text input (`input[type="text"]` with `data-testid="number-line-answer-input"`), and submit handler (`data-testid="number-line-submit"`). Supports try-again / show-another-way on missed checks.
+  - In `LessonPlayer.tsx`, added `number_line` to `isServerGradedCheck` and `deferMissAction` forwarding.
+- **Mock Scenarios & Multi-Example Configuration (`packages/ai/src/providers/mock-demo-fixtures.ts`):**
+  - Configured Class 7 maths mock demonstration for `NEGATIVE_MOVE_SCENARIO` (−3 + 5 landing on +2, moving in steps through 0 with zero-crossing alert).
+  - Configured second scenario `SUBTRACTING_INTEGERS_SCENARIO` (2 − 6 landing on −4) demonstrating that another number line can be configured purely via data schema without new pages or topic-specific engine branches.
+
+### 2. Checks & Tests
+
+- Added `packages/contracts/src/lesson.test.ts` unit tests for `number_line` activity schema validation and boundary checks.
+- Added `apps/web/server/open-topic-number-line.test.ts` with 8 focused tests:
+  1. Class 7 maths demonstration (−3 + 5 landing at +2) with zero-crossing and explanation.
+  2. Subtraction demonstration (2 − 6 = −4) configured purely via data parameters.
+  3. Strict server validation rejecting out-of-range bounds (`max - min > 40`, `start` out of bounds, `min >= max`).
+  4. Redaction of `correctAnswer` before client delivery.
+  5. State machine step grading using exact integer/rational evaluation (no floating point).
+  6. Refresh safety preserving position, prompt, and step state.
+  7. Assistance tracking and miss handling ("Let me try again" / "Show me another way").
+  8. Zero model code generation (model outputs JSON configuration only).
+- Updated `apps/web/server/open-topic.test.ts` and `apps/web/server/open-topic-ask.test.ts` to align with the number-line activity step.
+- Added Playwright browser test in `apps/web/e2e/open-topic.spec.ts` (`O5`):
+  - Starts Class 7 maths "Moving right from -3" lesson.
+  - Interacts with `NumberLineWidget` via buttons (+5 steps to +2), keyboard navigation, and mouse/touch.
+  - Verifies hop arcs, zero-crossing banner ("Crossed 0 into positive integers!"), quick-fill position, answer submission, server grading, and reload preservation.
+- Full gate execution: `pnpm verify` passed with exit 0 (typecheck 6/6, lint 0 errors, format:check, content:check, db:migrate, db:seed, 53 test files / 452 unit tests, Next.js build, and 66/66 Playwright E2E browser tests).

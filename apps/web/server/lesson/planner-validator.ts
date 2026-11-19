@@ -55,6 +55,20 @@ export function validateActivityFactualRules(act: LessonActivity): string[] {
           `Factual Error in activity "${act.id}": circuit conductiveObject must be "none", "copper_key", or "rubber_eraser" (got "${String(obj)}").`,
         );
       }
+    } else if (cfg.simulation.simulationKind === "number_line") {
+      const start = Number(cfg.simulation.start);
+      const min = Number(cfg.simulation.min ?? -10);
+      const max = Number(cfg.simulation.max ?? 10);
+      if (min >= max) {
+        issues.push(
+          `Factual Error in activity "${act.id}": number_line min (${min}) must be less than max (${max}).`,
+        );
+      }
+      if (start < min || start > max) {
+        issues.push(
+          `Factual Error in activity "${act.id}": number_line start (${start}) outside allowed range [${min}, ${max}].`,
+        );
+      }
     }
   }
 
@@ -138,6 +152,48 @@ export function validateActivityFactualRules(act: LessonActivity): string[] {
     if (!cfg.explanation || cfg.explanation.trim().length < 10) {
       issues.push(
         `Factual Error in activity "${act.id}": independent_check must include a substantive explanation.`,
+      );
+    }
+  }
+
+  // Validate Number Line Activity Configuration
+  if (act.type === "number_line") {
+    const cfg = act.config as {
+      start?: number;
+      min?: number;
+      max?: number;
+      prompt?: string;
+      correctAnswer?: string;
+      explanation?: string;
+    };
+
+    const start = Number(cfg.start);
+    const min = Number(cfg.min ?? -10);
+    const max = Number(cfg.max ?? 10);
+
+    if (min >= max) {
+      issues.push(
+        `Factual Error in activity "${act.id}": number_line min (${min}) must be less than max (${max}).`,
+      );
+    }
+    if (start < min || start > max) {
+      issues.push(
+        `Factual Error in activity "${act.id}": number_line start (${start}) outside allowed range [${min}, ${max}].`,
+      );
+    }
+    if (!cfg.prompt || cfg.prompt.trim().length === 0) {
+      issues.push(
+        `Factual Error in activity "${act.id}": number_line must have a non-empty prompt.`,
+      );
+    }
+    if (cfg.correctAnswer === undefined || String(cfg.correctAnswer).trim().length === 0) {
+      issues.push(
+        `Factual Error in activity "${act.id}": number_line must have a valid correctAnswer.`,
+      );
+    }
+    if (!cfg.explanation || cfg.explanation.trim().length < 10) {
+      issues.push(
+        `Factual Error in activity "${act.id}": number_line must include a substantive explanation.`,
       );
     }
   }

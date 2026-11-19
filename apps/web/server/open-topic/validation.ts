@@ -29,9 +29,9 @@ export const GENERATABLE_ACTIONS = [
 const ALLOWED_TYPES: Readonly<Record<string, readonly LessonActivityType[]>> = {
   explain: ["intro"],
   demonstrate: ["intro", "predict_and_observe"],
-  explore: ["interactive_manipulation", "predict_and_observe"],
-  guided_practice: ["guided_practice"],
-  independent_check: ["independent_check"],
+  explore: ["interactive_manipulation", "predict_and_observe", "number_line"],
+  guided_practice: ["guided_practice", "number_line"],
+  independent_check: ["independent_check", "number_line"],
 };
 
 export const GeneratedStepSchema = z.object({
@@ -187,8 +187,19 @@ export function validateGeneratedStep(raw: unknown, ctx: ValidationContext): Ste
           "GUIDED_TARGET_UNREACHABLE: fraction strip target must be shaded/parts within range",
         );
       }
-    } else if (!["open", "closed"].includes(config.targetCriteria.expectedValue)) {
-      issues.push("GUIDED_TARGET_UNREACHABLE: circuit target must be open or closed");
+    } else if (config.simulation.simulationKind === "circuit_loop") {
+      if (!["open", "closed"].includes(config.targetCriteria.expectedValue)) {
+        issues.push("GUIDED_TARGET_UNREACHABLE: circuit target must be open or closed");
+      }
+    } else if (config.simulation.simulationKind === "number_line") {
+      const targetVal = Number(config.targetCriteria.expectedValue);
+      const min = config.simulation.min ?? -10;
+      const max = config.simulation.max ?? 10;
+      if (isNaN(targetVal) || targetVal < min || targetVal > max) {
+        issues.push(
+          "GUIDED_TARGET_UNREACHABLE: number line target must be an integer within [min, max]",
+        );
+      }
     }
   }
   issues.push(...validateActivityFactualRules(activity));
@@ -200,6 +211,45 @@ export function validateGeneratedStep(raw: unknown, ctx: ValidationContext): Ste
     if (ids.length > 4 || new Set(ids).size !== ids.length) {
       issues.push("PREDICTION_CHOICES_INVALID: 2 to 4 choices with unique ids");
     }
+  }
+  if (config.type === "number_line") {
+    verification = "model_key";
+    if (config.min >= config.max) {
+      issues.push("NUMBER_LINE_RANGE_INVALID: min must be less than max");
+    }
+    if (config.max - config.min > 40) {
+      issues.push("NUMBER_LINE_RANGE_TOO_LARGE: max - min must be at most 40");
+    }
+    if (config.start < config.min || config.start > config.max) {
+      issues.push("NUMBER_LINE_START_OUT_OF_RANGE: start must be between min and max");
+    }
+    if (config.questionType === "choice") {
+      const ids = (config.choices ?? []).map((c) => c.id);
+      if (ids.length < 2 || ids.length > 5 || new Set(ids).size !== ids.length) {
+        issues.push("CHOICES_INVALID: 2 to 5 choices with unique ids");
+      }
+      if (!ids.includes(config.correctAnswer)) issues.push("ANSWER_KEY_NOT_A_CHOICE");
+      const texts = (config.choices ?? []).map((c) => c.text.trim().toLowerCase());
+      if (new Set(texts).size !== texts.length) issues.push("CHOICES_DUPLICATED");
+    } else {
+      const key = parseNumericAnswer(config.correctAnswer);
+      if (!key) {
+        issues.push("ANSWER_KEY_NOT_NUMERIC: number questions need a numeric key");
+      } else if (gen.answerCheck) {
+        try {
+          if (eq(evaluateArithmetic(gen.answerCheck.expression), key)) {
+            verification = "deterministic_answer_key";
+          } else {
+            issues.push("ANSWER_KEY_MISMATCH: answerCheck.expression does not equal correctAnswer");
+          }
+        } catch (err) {
+          issues.push(
+            `ANSWER_CHECK_INVALID: ${err instanceof ArithmeticError ? err.message : "not arithmetic"}`,
+          );
+        }
+      }
+    }
+    if (!config.explanation.trim()) issues.push("EXPLANATION_MISSING");
   }
   if (config.type === "independent_check") {
     verification = "model_key";

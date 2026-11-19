@@ -177,7 +177,7 @@ describe("Open-topic 'Ask a question' contextual flow", () => {
     expect(responseResult.accepted).toBe(true);
     // Advances to Step 2: "Start at -3, Move 5 Right"
     expect(responseResult.activeActivity?.title).toBe("Start at -3, Move 5 Right");
-    expect(responseResult.activeActivity?.type).toBe("independent_check");
+    expect(responseResult.activeActivity?.type).toBe("number_line");
   });
 
   it("Context check: supplies topic, learning goal, prior step history, and current activity details to generator", async () => {
@@ -248,7 +248,7 @@ describe("Open-topic 'Ask a question' contextual flow", () => {
     );
 
     const step2 = step2Response.activeActivity!;
-    expect(step2.type).toBe("independent_check");
+    expect(step2.type).toBe("number_line");
     expect(step2.title).toBe("Start at -3, Move 5 Right");
 
     // Configure generator to attempt leaking the numeric answer "2"

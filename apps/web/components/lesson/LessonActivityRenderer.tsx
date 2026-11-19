@@ -7,9 +7,11 @@ import type {
   SimulationConfig,
   FractionStripSimulation,
   CircuitSimulation,
+  NumberLineSimulation,
 } from "@gaps/contracts";
 import { FractionStripWidget } from "./FractionStripWidget";
 import { CircuitSimulatorWidget } from "./CircuitSimulatorWidget";
+import { NumberLineWidget } from "./NumberLineWidget";
 
 export interface ServerCheckResult {
   isCorrect: boolean;
@@ -89,6 +91,24 @@ export function LessonActivityRenderer({
     explanation: string;
   } | null>(null);
 
+  // 5. Number Line Activity States
+  const [numberLinePosition, setNumberLinePosition] = useState<number>(() => {
+    if (config.type === "number_line") return config.start;
+    if (initialSim?.simulationKind === "number_line") return initialSim.start;
+    return 0;
+  });
+  const [numberLineHops, setNumberLineHops] = useState<number[]>(() => {
+    if (config.type === "number_line") return [config.start];
+    if (initialSim?.simulationKind === "number_line") return [initialSim.start];
+    return [0];
+  });
+  const [numberLineAnswer, setNumberLineAnswer] = useState("");
+  const [numberLineSubmitted, setNumberLineSubmitted] = useState(false);
+  const [numberLineLocalResult, setNumberLineLocalResult] = useState<{
+    isCorrect: boolean;
+    explanation: string;
+  } | null>(null);
+
   // Render Simulation Widget Helper
   const renderSimulation = (sim: SimulationConfig) => {
     if (sim.simulationKind === "fraction_strip") {
@@ -110,6 +130,23 @@ export function LessonActivityRenderer({
           wireConnected={circuitWire}
           onToggleSwitch={() => setCircuitSwitch((prev) => (prev === "open" ? "closed" : "open"))}
           onToggleWire={() => setCircuitWire((prev) => !prev)}
+        />
+      );
+    }
+    if (sim.simulationKind === "number_line") {
+      return (
+        <NumberLineWidget
+          config={sim as NumberLineSimulation}
+          currentPosition={numberLinePosition}
+          hops={numberLineHops}
+          onPositionChange={(pos, dir) => {
+            setNumberLinePosition(pos);
+            if (dir === "reset") {
+              setNumberLineHops([pos]);
+            } else {
+              setNumberLineHops((prev) => [...prev, pos]);
+            }
+          }}
         />
       );
     }
@@ -717,6 +754,229 @@ export function LessonActivityRenderer({
             )}
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // --- 7. NUMBER LINE ACTIVITY ---
+  if (config.type === "number_line") {
+    const isServerGraded = config.serverGraded !== false;
+    const isPendingMissChoice = Boolean(missChoiceFeedback && onMissChoice);
+    const shownResult = isPendingMissChoice
+      ? { isCorrect: false, explanation: missChoiceFeedback! }
+      : isServerGraded
+        ? serverResult
+          ? { isCorrect: serverResult.isCorrect, explanation: serverResult.feedback }
+          : null
+        : numberLineLocalResult;
+    const isAnswered = isPendingMissChoice
+      ? true
+      : isServerGraded
+        ? serverResult !== null
+        : numberLineSubmitted;
+
+    const handleNumberLineSubmit = () => {
+      const answerToSend = numberLineAnswer.trim();
+      if (isServerGraded) {
+        void onRespond({
+          position: numberLinePosition,
+          answer: answerToSend,
+          hops: numberLineHops,
+        });
+        return;
+      }
+      const isCorrect = answerToSend.toLowerCase() === config.correctAnswer.trim().toLowerCase();
+      setNumberLineLocalResult({
+        isCorrect,
+        explanation: config.explanation,
+      });
+      setNumberLineSubmitted(true);
+    };
+
+    return (
+      <div className="space-y-6">
+        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-xl font-black">
+              📏
+            </span>
+            <div>
+              <span className="text-2xs font-extrabold text-indigo-600 uppercase tracking-wider">
+                Number Line Exploration
+              </span>
+              <h2 className="text-lg font-extrabold text-ink">{activity.title}</h2>
+            </div>
+          </div>
+
+          <p className="text-sm text-ink/90 font-medium">{config.prompt}</p>
+        </div>
+
+        {/* Interactive Number Line Component */}
+        <NumberLineWidget
+          config={config}
+          currentPosition={numberLinePosition}
+          hops={numberLineHops}
+          disabled={isAnswered || isSubmitting}
+          onPositionChange={(pos, dir) => {
+            setNumberLinePosition(pos);
+            if (dir === "reset") {
+              setNumberLineHops([pos]);
+            } else {
+              setNumberLineHops((prev) => [...prev, pos]);
+            }
+          }}
+        />
+
+        {/* Question and Answer Section */}
+        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-5">
+          <div className="p-4 bg-surface-2/60 rounded-2xl border border-line">
+            <p className="text-sm font-bold text-ink leading-relaxed">
+              {config.question ?? "What number did you land on?"}
+            </p>
+          </div>
+
+          {config.questionType === "choice" && config.choices && (
+            <div className="grid grid-cols-1 gap-2.5">
+              {config.choices.map((choice) => {
+                const isSelected = numberLineAnswer === choice.id;
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    disabled={isAnswered || isSubmitting}
+                    onClick={() => setNumberLineAnswer(choice.id)}
+                    className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                      isSelected
+                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs"
+                        : "bg-surface border-line text-ink hover:bg-surface-2"
+                    } ${isAnswered ? "opacity-75 cursor-default" : ""}`}
+                  >
+                    <span className="text-sm">{choice.text}</span>
+                    <span className="text-xs font-bold text-muted">
+                      {isSelected ? "● Selected" : "○"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {config.questionType !== "choice" && (
+            <div className="space-y-2">
+              <label className="text-xs font-extrabold text-muted uppercase tracking-wider block">
+                Your Answer
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  data-testid="number-line-answer-input"
+                  disabled={isAnswered || isSubmitting}
+                  value={numberLineAnswer}
+                  onChange={(e) => setNumberLineAnswer(e.target.value)}
+                  placeholder="Type an integer, e.g. 2 or -3"
+                  className="w-full px-4 py-3 bg-surface-2 border border-line rounded-xl text-ink font-bold text-base focus:outline-hidden focus:border-primary"
+                />
+                <button
+                  type="button"
+                  disabled={isAnswered || isSubmitting}
+                  onClick={() => setNumberLineAnswer(String(numberLinePosition))}
+                  data-testid="number-line-use-position-button"
+                  className="px-3.5 py-2 bg-surface hover:bg-surface-2 text-ink border border-line rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-40"
+                  title="Fill in the number where you currently landed"
+                >
+                  Use {numberLinePosition}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!isAnswered && (
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                data-testid="number-line-submit"
+                disabled={!numberLineAnswer.trim() || isSubmitting}
+                onClick={handleNumberLineSubmit}
+                className="px-6 py-2.5 bg-primary hover:bg-primary-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40"
+              >
+                {isSubmitting ? "Checking..." : "Submit Answer"}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Server Result / Miss Choice / Explanation */}
+        {isAnswered && shownResult && (
+          <div className="space-y-6 animate-fade-in">
+            <div
+              className={`p-6 rounded-3xl border space-y-3 ${
+                shownResult.isCorrect
+                  ? "bg-teal-500/10 border-teal-500/20 text-teal-950"
+                  : "bg-amber-500/10 border-amber-500/20 text-amber-950"
+              }`}
+            >
+              <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider">
+                <span>{shownResult.isCorrect ? "✅" : "💡"}</span>
+                <span>
+                  {shownResult.isCorrect ? "Correct Response!" : "Good Try — Learning Opportunity"}
+                </span>
+              </div>
+              <p className="text-sm font-medium leading-relaxed">{shownResult.explanation}</p>
+              {feedbackNote && (
+                <p data-testid="feedback-note" className="text-2xs font-bold opacity-70">
+                  {feedbackNote}
+                </p>
+              )}
+            </div>
+
+            {isPendingMissChoice ? (
+              <div className="flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  data-testid="miss-choice-try-again"
+                  onClick={() => void onMissChoice?.("try_again")}
+                  className="px-5 py-3 bg-surface hover:bg-surface-2 text-ink border border-line rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Let me try again
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  data-testid="miss-choice-another-way"
+                  onClick={() => void onMissChoice?.("another_way")}
+                  className="px-5 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isSubmitting ? "Preparing another way..." : "Show me another way"}
+                </button>
+              </div>
+            ) : (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  data-testid="check-continue-button"
+                  onClick={() => {
+                    if (isServerGraded) onContinue?.();
+                    else void onRespond({ answer: numberLineAnswer, position: numberLinePosition });
+                  }}
+                  className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <span>
+                    {isSubmitting
+                      ? "Submitting..."
+                      : isFinalActivity
+                        ? "Complete Lesson & Collect Sparks"
+                        : isServerGraded
+                          ? "Continue"
+                          : "Submit & Continue"}
+                  </span>
+                  <span>{isFinalActivity ? "✨" : "→"}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   }

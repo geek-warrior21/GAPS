@@ -9,7 +9,7 @@ import type { LessonActivity } from "@gaps/contracts";
  */
 export function redactActivityForStudent(activity: LessonActivity): LessonActivity {
   const config =
-    activity.config.type === "independent_check"
+    activity.config.type === "independent_check" || activity.config.type === "number_line"
       ? { ...activity.config, correctAnswer: "", explanation: "", serverGraded: true }
       : activity.config;
 

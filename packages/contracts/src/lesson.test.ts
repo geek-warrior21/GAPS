@@ -344,4 +344,78 @@ describe("Lesson Contracts & Validation", () => {
     const parsed = LessonPlanSchema.safeParse(adaptiveActivity);
     expect(parsed.success).toBe(true);
   });
+
+  it("validates a lesson plan with interactive number_line activity and simulation", () => {
+    const numberLineLesson: LessonPlan = {
+      lessonId: "lesson-maths-numline-demo",
+      version: "1.0",
+      subject: "maths",
+      level: 7,
+      topicId: "maths-integers-numberline",
+      title: "Adding Integers on the Number Line",
+      description: "Move left or right on the number line to add and subtract integers.",
+      learningObjectives: ["Add positive integer to negative integer", "Cross zero on number line"],
+      activities: [
+        {
+          id: "act_1_intro",
+          type: "intro",
+          title: "Introduction to Moving on the Number Line",
+          instructions: "Read the concept overview",
+          config: {
+            type: "intro",
+            headline: "Moving Right Adds Positive Integers",
+            body: "Zero sits in the middle. Moving right increases the number.",
+          },
+        },
+        {
+          id: "act_2_numline",
+          type: "number_line",
+          title: "Start at -3, Move 5 Right",
+          instructions: "Use the step buttons to move from -3 to 0 and +2",
+          config: {
+            type: "number_line",
+            start: -3,
+            min: -10,
+            max: 10,
+            stepSize: 1,
+            allowedMovement: "right_only",
+            prompt: "Start at -3 and move 5 units right. What number do you land on?",
+            question: "Where did you land?",
+            questionType: "number",
+            correctAnswer: "2",
+            explanation:
+              "Starting at -3 and moving 5 units right takes 3 steps to 0 and 2 more to +2. So -3 + 5 = 2.",
+          },
+        },
+        {
+          id: "act_3_guided",
+          type: "guided_practice",
+          title: "Guided Number Line Challenge",
+          instructions: "Move the marker to land on -4",
+          config: {
+            type: "guided_practice",
+            prompt: "Start at 2 and move 6 units to the left.",
+            simulation: {
+              simulationKind: "number_line",
+              start: 2,
+              min: -10,
+              max: 10,
+              stepSize: 1,
+              allowedMovement: "left_only",
+              instruction: "Step left 6 units",
+            },
+            targetCriteria: {
+              property: "position",
+              expectedValue: "-4",
+            },
+            successFeedback: "Great job! 2 - 6 = -4.",
+            retryFeedback: "Not quite yet. Remember each step left decreases by 1.",
+          },
+        },
+      ],
+    };
+
+    const parsed = LessonPlanSchema.safeParse(numberLineLesson);
+    expect(parsed.success).toBe(true);
+  });
 });

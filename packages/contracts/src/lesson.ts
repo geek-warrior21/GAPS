@@ -38,6 +38,7 @@ export const LessonActivityTypeSchema = z.enum([
   "guided_practice",
   "independent_check",
   "stopping_point",
+  "number_line",
 ]);
 export type LessonActivityType = z.infer<typeof LessonActivityTypeSchema>;
 
@@ -65,9 +66,23 @@ export const CircuitSimulationSchema = z.object({
 });
 export type CircuitSimulation = z.infer<typeof CircuitSimulationSchema>;
 
+export const NumberLineSimulationSchema = z.object({
+  simulationKind: z.literal("number_line"),
+  start: z.number().int(),
+  min: z.number().int().default(-10),
+  max: z.number().int().default(10),
+  stepSize: z.number().int().positive().default(1),
+  allowedMovement: z.enum(["both", "right_only", "left_only"]).default("both"),
+  target: z.number().int().optional(),
+  instruction: z.string(),
+  initialPosition: z.number().int().optional(),
+});
+export type NumberLineSimulation = z.infer<typeof NumberLineSimulationSchema>;
+
 export const SimulationConfigSchema = z.discriminatedUnion("simulationKind", [
   FractionStripSimulationSchema,
   CircuitSimulationSchema,
+  NumberLineSimulationSchema,
 ]);
 export type SimulationConfig = z.infer<typeof SimulationConfigSchema>;
 
@@ -152,6 +167,24 @@ export const StoppingPointConfigSchema = z.object({
 });
 export type StoppingPointConfig = z.infer<typeof StoppingPointConfigSchema>;
 
+export const NumberLineActivityConfigSchema = z.object({
+  type: z.literal("number_line"),
+  start: z.number().int(),
+  min: z.number().int().default(-10),
+  max: z.number().int().default(10),
+  stepSize: z.number().int().positive().default(1),
+  allowedMovement: z.enum(["both", "right_only", "left_only"]).default("both"),
+  target: z.number().int().optional(),
+  prompt: z.string(),
+  question: z.string().optional(),
+  questionType: z.enum(["number", "choice"]).default("number"),
+  choices: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
+  correctAnswer: z.string(),
+  explanation: z.string(),
+  serverGraded: z.boolean().optional(),
+});
+export type NumberLineActivityConfig = z.infer<typeof NumberLineActivityConfigSchema>;
+
 export const LessonActivityConfigSchema = z.discriminatedUnion("type", [
   IntroConfigSchema,
   InteractiveManipulationConfigSchema,
@@ -159,6 +192,7 @@ export const LessonActivityConfigSchema = z.discriminatedUnion("type", [
   GuidedPracticeConfigSchema,
   IndependentCheckConfigSchema,
   StoppingPointConfigSchema,
+  NumberLineActivityConfigSchema,
 ]);
 export type LessonActivityConfig = z.infer<typeof LessonActivityConfigSchema>;
 

@@ -474,21 +474,29 @@ const NEGATIVE_MOVE_SCENARIO: MockDemoScenario = {
         action: "independent_check",
         activity: {
           id: "x",
-          type: "independent_check",
+          type: "number_line",
           title: "Start at -3, Move 5 Right",
-          instructions: "Type the integer you land on.",
+          instructions: "Move 5 units to the right from -3, then answer where you land.",
           config: {
-            type: "independent_check",
+            type: "number_line",
+            start: -3,
+            min: -6,
+            max: 6,
+            stepSize: 1,
+            allowedMovement: "right_only",
+            target: 2,
             prompt:
               "You start at -3 on a number line and move 5 units to the right. What number do you land on?",
+            question: "What number do you land on?",
             questionType: "number",
             correctAnswer: "2",
             explanation:
-              "Starting at -3 and moving 5 units right passes 0 after 3 steps and lands on +2 (2).",
+              "Starting at -3, moving 3 units right reaches 0, and moving 2 more units right lands on +2.",
           },
         },
         answerCheck: { expression: "-3 + 5" },
-        rationale: "[Mock demo fixture] First practice question (-3 + 5).",
+        rationale:
+          "[Mock demo fixture] First practice question (-3 + 5) on the interactive number line.",
       },
     ],
   }),
@@ -595,9 +603,108 @@ const NEGATIVE_MOVE_SCENARIO: MockDemoScenario = {
   },
 };
 
+const SUBTRACTING_INTEGERS_SCENARIO: MockDemoScenario = {
+  id: "subtracting-integers-number-line",
+  matchesTopic: (lower) =>
+    lower.includes("subtracting on a number line") ||
+    lower.includes("2 - 6") ||
+    lower.includes("moving left on a number line"),
+  matchesTitle: (lower) =>
+    lower.includes("subtracting on a number line") || lower.includes("2 - 6"),
+  buildOpening: () => ({
+    kind: "plan",
+    title: "Subtracting on the Number Line: 2 - 6",
+    subject: "maths",
+    learningGoal:
+      "Understand subtracting positive integers on a number line by moving left past zero into negative numbers.",
+    proposedPrerequisites: ["Locating integers on a number line"],
+    suspectedMisconceptions: [
+      "Subtracting smaller from larger and keeping the positive sign (getting 4 for 2 - 6)",
+    ],
+    opening: [
+      {
+        action: "explain",
+        activity: {
+          id: "x",
+          type: "intro",
+          title: "Moving Left on the Number Line",
+          instructions: "Read this quick introduction, then try moving left.",
+          config: {
+            type: "intro",
+            headline: "Subtracting a positive number moves left on the number line",
+            body: "Whenever you subtract a positive number, you count that many steps to the left. If you move left past zero, you enter negative numbers.",
+            hookQuestion: "Let's try starting at 2 and moving 6 units left (2 - 6).",
+          },
+        },
+        rationale: "[Mock demo fixture] Introduction for 2 - 6 on the number line.",
+      },
+      {
+        action: "independent_check",
+        activity: {
+          id: "x",
+          type: "number_line",
+          title: "Start at 2, Move 6 Left",
+          instructions: "Move 6 units to the left from 2, then answer where you land.",
+          config: {
+            type: "number_line",
+            start: 2,
+            min: -6,
+            max: 6,
+            stepSize: 1,
+            allowedMovement: "left_only",
+            target: -4,
+            prompt:
+              "You start at 2 on a number line and move 6 units to the left (2 - 6). Where do you land?",
+            question: "What number did you land on?",
+            questionType: "number",
+            correctAnswer: "-4",
+            explanation:
+              "Starting at 2 and moving 6 units left passes 0 after 2 steps and lands on -4.",
+          },
+        },
+        answerCheck: { expression: "2 - 6" },
+        rationale: "[Mock demo fixture] Second supported number-line example: 2 - 6.",
+      },
+    ],
+  }),
+  buildNextStep: ({ eligible }) => {
+    if (eligible.includes("independent_check")) {
+      return {
+        action: "independent_check",
+        activity: {
+          id: "x",
+          type: "number_line",
+          title: "Start at 1, Move 4 Left",
+          instructions: "Move 4 units left from 1, then answer where you land.",
+          config: {
+            type: "number_line",
+            start: 1,
+            min: -6,
+            max: 6,
+            stepSize: 1,
+            allowedMovement: "left_only",
+            target: -3,
+            prompt:
+              "Start at 1 on the number line and move 4 units left (1 - 4). Where do you land?",
+            question: "What number did you land on?",
+            questionType: "number",
+            correctAnswer: "-3",
+            explanation:
+              "Starting at 1, moving 1 unit left reaches 0, and moving 3 more units left lands on -3.",
+          },
+        },
+        answerCheck: { expression: "1 - 4" },
+        rationale: "[Mock demo fixture] Fresh case for leftward movement.",
+      };
+    }
+    return null;
+  },
+};
+
 export const MOCK_DEMO_SCENARIOS: readonly MockDemoScenario[] = [
   COLD_GLASS_SCENARIO,
   NEGATIVE_MOVE_SCENARIO,
+  SUBTRACTING_INTEGERS_SCENARIO,
 ];
 
 export function findDemoOpeningFixture(topic: string): unknown | null {

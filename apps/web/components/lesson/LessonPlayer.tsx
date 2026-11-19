@@ -361,7 +361,8 @@ export function LessonPlayer({
       } else {
         const requestPayload =
           isGeneratedPreview &&
-          currentActivity.config.type === "independent_check" &&
+          (currentActivity.config.type === "independent_check" ||
+            currentActivity.config.type === "number_line") &&
           typeof response === "object" &&
           response !== null
             ? { ...(response as Record<string, unknown>), deferMissAction: true }
@@ -415,8 +416,10 @@ export function LessonPlayer({
       }
 
       const isServerGradedCheck =
-        currentActivity.config.type === "independent_check" &&
-        currentActivity.config.serverGraded === true;
+        (currentActivity.config.type === "independent_check" &&
+          currentActivity.config.serverGraded === true) ||
+        (currentActivity.config.type === "number_line" &&
+          currentActivity.config.serverGraded !== false);
 
       if (isServerGradedCheck && !isPreview) {
         // Show the server's verdict first; the next activity follows on Continue.

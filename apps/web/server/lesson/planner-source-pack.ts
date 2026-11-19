@@ -184,11 +184,20 @@ SUPPORTED ACTIVITY SPECIFICATIONS (Version 1.0):
         - hasBulb: boolean
         - conductiveObject: "none" | "copper_key" | "rubber_eraser"
         - instruction: string
+     c) number_line:
+        - simulationKind: "number_line"
+        - start: number (integer)
+        - min: number (integer, >= -50)
+        - max: number (integer, <= 50, > min)
+        - stepSize: number (positive integer, default 1)
+        - allowedMovement: "both" | "right_only" | "left_only"
+        - target?: number (integer)
+        - instruction: string
 
 3. "predict_and_observe"
    - prompt: string (predict question)
    - predictionChoices: Array<{ id: string, text: string, isExpected?: boolean }> (EXACTLY ONE isExpected: true)
-   - simulation: (fraction_strip or circuit_loop)
+   - simulation: (fraction_strip, circuit_loop, or number_line)
    - observationReveal:
      - expectedObservation: string
      - explanation: string
@@ -202,7 +211,7 @@ SUPPORTED ACTIVITY SPECIFICATIONS (Version 1.0):
 
 4. "guided_practice"
    - prompt: string
-   - simulation?: (fraction_strip or circuit_loop)
+   - simulation?: (fraction_strip, circuit_loop, or number_line)
    - targetCriteria: { property: string, expectedValue: string }
    - successFeedback: string
    - retryFeedback: string
@@ -222,6 +231,20 @@ SUPPORTED ACTIVITY SPECIFICATIONS (Version 1.0):
    - body: string
    - recommendation: string
    - keyTakeaways: string[]
+
+7. "number_line"
+   - start: number (integer)
+   - min: number (integer)
+   - max: number (integer)
+   - stepSize: number (positive integer, default 1)
+   - allowedMovement: "both" | "right_only" | "left_only"
+   - target?: number (optional integer)
+   - prompt: string
+   - question?: string
+   - questionType: "choice" | "number"
+   - choices?: Array<{ id: string, text: string }>
+   - correctAnswer: string
+   - explanation: string
 `;
 
 export function buildPlannerPrompt(params: {

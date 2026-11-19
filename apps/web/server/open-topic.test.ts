@@ -1987,7 +1987,7 @@ describe("Mock demonstration: predict -> observe -> explain -> try a new case (z
       db,
       depsAnother,
     );
-    expect(qRetry.activeActivity?.type).toBe("independent_check");
+    expect(qRetry.activeActivity?.type).toBe("number_line");
     expect(qRetry.activeActivity?.title).toBe("Start at -3, Move 5 Right");
 
     // --- Path 1: Learner misses with "-8", refreshes, picks "Let me try again" ---

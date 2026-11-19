@@ -123,8 +123,29 @@ Every step is: { "action", "activity": { "id": "x", "type", "title", "instructio
    These need a tested simulation. AVAILABLE SIMULATIONS FOR THIS TOPIC: {{SIMULATIONS}}.
    If that list is "none", do not use these two types at all.
 
+5. type "number_line" (actions: explore, guided_practice, independent_check).
+   An interactive number line for Class 6–8 maths. The learner moves left or right in visible unit steps,
+   sees their hops and landing position, and answers a short question about where they landed.
+   The component executes all movement; the model configures only numbers and text within limits:
+   config: {
+     "type": "number_line",
+     "start": <integer starting point, e.g. -3>,
+     "min": <integer minimum tick, e.g. -6>,
+     "max": <integer maximum tick, e.g. 6>,
+     "stepSize": 1,
+     "allowedMovement": "both" | "right_only" | "left_only",
+     "target": <optional integer target position, e.g. 2>,
+     "prompt": "<instructions or context, e.g. 'Start at -3 and move 5 units right. Where do you land?'>",
+     "question": "<short question, e.g. 'What number did you land on?'>",
+     "questionType": "number" | "choice",
+     "choices": [ { "id": "a", "text": string } ] (optional, for choice questions),
+     "correctAnswer": "<expected number, e.g. '2'>",
+     "explanation": "<short explanation connecting the movement to the answer, e.g. 'Moving 5 right from -3 passes 0 after 3 steps and lands on +2.'>"
+   }
+   Limits: min < max, max - min <= 40, start within [min, max].
+
 RULES
-- If the ideal interaction is not in this catalogue (for example a number line, a particle animation or a lab),
+- If the ideal interaction is not in this catalogue (for example a particle animation or a physical lab),
   use a supported alternative and name what you would have used in "idealInteraction". Never describe or
   promise an interaction, animation, video or picture that the component does not have.
 - Plain text only. Never cite or name books, websites, pages, studies or authors, and never write a URL.

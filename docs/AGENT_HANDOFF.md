@@ -7,14 +7,16 @@
 - **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
 - **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
 - **Current milestone completed:**
+  - Reusable interactive Number-Line activity component (`NumberLineWidget.tsx`) and activity type (`"number_line"`) for Class 6–8 maths.
+  - Server-defined parameter bounds (`min < max`, `max - min <= 40`, `start` in `[min, max]`, stepSize, allowed directions, exact integer/rational evaluation) preventing model code generation.
+  - SVG and touch/pointer/keyboard-accessible number line with curved hop arcs, directional arrow markers, zero-crossing notifications, and responsive controls (min 44x44px touch targets).
   - Contextual "Ask a question" flow in open-topic lesson player (`LessonPlayer.tsx`) connected to learning goal, topic, and prior steps seen.
   - Strict answer protection on unanswered assessments (`assistanceLevel = 1`, `checkAnswerLeak`).
-  - Full refresh persistence and client message idempotency.
-  - Fail-safe error handling and recovery (503 retry without state degradation).
-  - Complete mock-backed Class 7 maths demonstration ("Why do we cross zero?").
+  - Full refresh persistence, assistance tracking, and client message idempotency.
+  - Complete mock-backed Class 7 maths demonstrations: −3 + 5 landing at +2, and subtracted integers 2 − 6 landing at −4.
   - UI Polish Elements 1, 2, and 3 preserved.
 - **Verification (2026-11-19, isolated local DB `gaps_gem_open_topic`, `LLM_PROVIDER=disabled`):**
-  - Full `pnpm verify`: **passed** (exit 0) — typecheck, lint (0 errors, 0 warnings), format:check, content:check, db:migrate, db:seed, **52 test files / 443 unit & integration tests**, Next.js build, and **66/66 Playwright browser tests** (Desktop, Mobile, Dev Server).
+  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **53 test files / 452 unit & integration tests**, Next.js build, and **66/66 Playwright browser tests** (Desktop, Mobile, Dev Server).
   - No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`
@@ -93,8 +95,7 @@ Detail for each is in docs/BUILD_LOG.md (the last five entries are Clau's).
 3. **No factual check of generated content.** The server cannot tell whether an
    explanation is true or a multiple-choice key is right. Only numeric keys given
    with an arithmetic expression are recomputed.
-4. **Thin component catalogue.** Two simulations (fraction strip, circuit). Most
-   generated lessons are explanation, prediction and questions.
+4. **Component catalogue expansion.** Three interactive components/simulations (fraction strip, circuit, number line). Most generated lessons are explanation, prediction, number line, and questions.
 5. **Student-facing any-topic entry** exists (`POST /api/v1/open-lessons`, Learn
    box) but is off by default pending a release decision (SPEC G.12, G.13).
 6. **No staff sign-in screen**: the developer preview is reached by signing in

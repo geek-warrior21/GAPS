@@ -287,4 +287,123 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await page.click("button:has-text('Let\\'s Explore')");
     await expect(stepLabel(page)).toHaveText("STEP 2");
   });
+
+  test("O5: Reusable interactive number-line activity (-3 + 5 and 2 - 6) with button, keyboard, mouse/touch, and zero-crossing persistence", async ({
+    page,
+  }) => {
+    await signIn(page, JOIN_CODE, USERNAME, PIN);
+    await openLearn(page);
+    await startTopic(page, "Moving right from -3", "7");
+
+    await expect(page).toHaveURL(/\/lesson\/open-ses_/);
+    await expect(stepLabel(page)).toHaveText("STEP 1");
+
+    // Advance to Step 2 (Number Line activity)
+    await page.click("button:has-text('Let\\'s Explore')");
+    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await expect(page.getByRole("heading", { name: "Start at -3, Move 5 Right" })).toBeVisible();
+
+    // Verify initial number line state at -3
+    const positionBadge = page.locator("[data-testid='number-line-current-position']");
+    await expect(positionBadge).toHaveText("-3");
+    const thumb = page.locator("[data-testid='number-line-thumb']");
+    await expect(thumb).toHaveText("-3");
+
+    const stepRightBtn = page.locator("[data-testid='number-line-step-right']");
+    const stepLeftBtn = page.locator("[data-testid='number-line-step-left']");
+    const resetBtn = page.locator("[data-testid='number-line-reset']");
+
+    // Left movement is disabled when allowedMovement is "right_only"
+    await expect(stepLeftBtn).toBeDisabled();
+    await expect(stepRightBtn).toBeEnabled();
+
+    // Step 3 units right: -3 -> -2 -> -1 -> 0
+    await stepRightBtn.click();
+    await expect(positionBadge).toHaveText("-2");
+    await stepRightBtn.click();
+    await expect(positionBadge).toHaveText("-1");
+    await stepRightBtn.click();
+    await expect(positionBadge).toHaveText("0");
+
+    // Zero-crossing / At Zero banner appears
+    const zeroBanner = page.locator("[data-testid='number-line-zero-banner']");
+    await expect(zeroBanner).toBeVisible();
+    await expect(zeroBanner).toContainText("At Zero (0)!");
+
+    // Test keyboard movement: focus container and press ArrowRight twice -> +1, +2
+    const slider = page.locator("[role='slider'][aria-label='Interactive Number Line']");
+    await slider.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(positionBadge).toHaveText("+1");
+    await page.keyboard.press("ArrowRight");
+    await expect(positionBadge).toHaveText("+2");
+    await expect(zeroBanner).toContainText("Crossed 0 into positive integers!");
+
+    // Test reset button
+    await resetBtn.click();
+    await expect(positionBadge).toHaveText("-3");
+
+    // Move back to +2 using 5 clicks
+    for (let i = 0; i < 5; i++) {
+      await stepRightBtn.click();
+    }
+    await expect(positionBadge).toHaveText("+2");
+
+    // Reload page before submitting to verify persistence of Step 2
+    await page.reload();
+    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await expect(page.getByRole("heading", { name: "Start at -3, Move 5 Right" })).toBeVisible();
+
+    // Use "Use 2" quick fill button (or move and fill)
+    for (let i = 0; i < 5; i++) {
+      await page.locator("[data-testid='number-line-step-right']").click();
+    }
+    await page.locator("[data-testid='number-line-use-position-button']").click();
+    await expect(page.locator("[data-testid='number-line-answer-input']")).toHaveValue("2");
+
+    // Submit answer
+    await page.click("button:has-text('Submit Answer')");
+    await expect(page.getByText("Correct Response!")).toBeVisible();
+    await expect(
+      page.getByText("reaches 0, and moving 2 more units right lands on +2"),
+    ).toBeVisible();
+
+    // Continue to Step 3
+    await page.click("[data-testid='check-continue-button']");
+    await expect(stepLabel(page)).toHaveText("STEP 3");
+
+    // Now test second number line example (2 - 6 = -4, moving left)
+    await openLearn(page);
+    await startTopic(page, "Subtracting on a number line", "7");
+
+    await expect(page).toHaveURL(/\/lesson\/open-ses_/);
+    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await page.click("button:has-text('Let\\'s Explore')");
+
+    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await expect(page.getByRole("heading", { name: "Start at 2, Move 6 Left" })).toBeVisible();
+
+    const pos2Badge = page.locator("[data-testid='number-line-current-position']");
+    await expect(pos2Badge).toHaveText("+2");
+
+    const leftBtn2 = page.locator("[data-testid='number-line-step-left']");
+    const rightBtn2 = page.locator("[data-testid='number-line-step-right']");
+    await expect(rightBtn2).toBeDisabled(); // left_only movement
+    await expect(leftBtn2).toBeEnabled();
+
+    // Step 6 units left: 2 -> 1 -> 0 -> -1 -> -2 -> -3 -> -4
+    for (let i = 0; i < 6; i++) {
+      await leftBtn2.click();
+    }
+    await expect(pos2Badge).toHaveText("-4");
+    await expect(page.locator("[data-testid='number-line-zero-banner']")).toContainText(
+      "Crossed 0 into negative integers!",
+    );
+
+    const input2 = page.locator("[data-testid='number-line-answer-input']");
+    await input2.fill("-4");
+    await page.click("button:has-text('Submit Answer')");
+    await expect(page.getByText("Correct Response!")).toBeVisible();
+    await expect(page.getByText("lands on -4")).toBeVisible();
+  });
 });
