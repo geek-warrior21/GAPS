@@ -10,15 +10,16 @@
   - Reusable interactive Sorting activity component (`SortingWidget.tsx`) and activity type (`"sorting"`) for Class 6–8 science and maths.
   - Placed into shared activity catalogue, contracts (`SortingActivityConfigSchema`, `SortingGroup`, `SortingItem`), planner validation, engine prompt source pack, state machine grading, and lesson player renderer.
   - Server-defined parameter bounds (2–5 groups, 2–12 items, unique IDs, complete mappings, non-empty explanation) preventing model code generation.
-  - Accessible interaction model supporting mouse clicks, touch taps (min 44x44px touch targets), and keyboard navigation (numbers 1–5 assign to groups, Enter/Space selects, Backspace/Delete removes).
+  - Accessible interaction model supporting mouse clicks, touch taps (min 44x44px touch targets), and keyboard navigation (focusable item cards with `tabIndex={0}`, number keys 1–5 assign to groups, Enter/Space selects, Backspace/Delete removes from group, and quick-move buttons on placed items for easy reconsideration).
   - Server-side grading with answer key redaction (`correctMapping: {}`, `explanation: ""`, `serverGraded: true`) ensuring zero client leaks prior to resolution.
-  - Targeted reconsideration feedback upon misclassification, integrated retry flow ("Let me try again" / "Show me another way"), and reload persistence.
-  - Complete mock-backed Class 6 science demonstrations:
-    1. States of Matter: sort ice, liquid water, and water vapour into solid, liquid, and gas, connecting all three as water in different states.
-    2. Conductors and Insulators: sort copper wire, iron nail, rubber eraser, and plastic ruler without any new pages or topic-specific engine branches.
+  - Targeted reconsideration feedback upon misclassification, integrated retry flow ("Let me try again" / "Show me another way"), and reload persistence (persisting in-progress and post-miss item placements across page refresh via `sessionStorage`).
+  - Complete mock-backed demonstrations:
+    1. States of Matter (Class 6 Science): sort ice, liquid water, and water vapour into solid, liquid, and gas, connecting all three as water in different states with distinct particle behaviours.
+    2. Integers Classification (Class 6/7 Maths): sort `+7`, `-4`, `0`, `+15`, `-9` into positive integers, zero (0), and negative integers, emphasizing zero as the neutral boundary on the integer number line.
+    3. Conductors and Insulators (Class 6 Science): sort copper wire, iron nail, rubber eraser, and plastic ruler without any new pages or topic-specific engine branches.
   - UI Polish Elements 1, 2, and 3 preserved.
 - **Verification (2026-11-19, isolated local DB `gaps_gem_open_topic`, `LLM_PROVIDER=disabled`):**
-  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **54 test files / 463 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
+  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **54 test files / 464 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
   - No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`

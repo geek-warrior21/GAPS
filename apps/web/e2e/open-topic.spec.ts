@@ -407,7 +407,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await expect(page.getByText("lands on -4")).toBeVisible();
   });
 
-  test("O6: Interactive sorting activity (states of matter: ice, water, steam; and conductors vs insulators) with reconsideration feedback and retry", async ({
+  test("O6: Interactive sorting activity (states of matter: ice, water, steam; and integers: positive, zero, negative) with keyboard access, refresh persistence, and reconsideration", async ({
     page,
   }) => {
     await signIn(page, JOIN_CODE, USERNAME, PIN);
@@ -428,21 +428,31 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     const submitBtn = page.locator("[data-testid='sorting-submit-button']");
     await expect(submitBtn).toBeDisabled();
 
-    // 1. Deliberately misplace Ice into Liquid using quick pill button
-    await page.locator("[data-testid='sorting-place-ice-liquid']").click();
+    // 1. Keyboard placement: focus Liquid Water in tray and press '2' (Liquid)
+    const liquidWaterItem = page.locator("[data-testid='sorting-item-liquid_water']");
+    await liquidWaterItem.focus();
+    await page.keyboard.press("2");
     await expect(placedCount).toHaveText("1 / 3 items placed");
 
-    // 2. Place Liquid Water into Liquid using selection + group container click
-    await page.locator("[data-testid='sorting-item-liquid_water'] button").first().click();
-    await page.locator("[data-testid='sorting-group-liquid']").click();
+    // 2. Mouse/touch placement: use quick pill to place Water Vapour into Gas
+    await page.locator("[data-testid='sorting-place-water_vapour-gas']").click();
     await expect(placedCount).toHaveText("2 / 3 items placed");
 
-    // 3. Place Water Vapour into Gas using quick pill
-    await page.locator("[data-testid='sorting-place-water_vapour-gas']").click();
+    // 3. Test refresh persistence: reload page and verify placed arrangement is preserved!
+    await page.reload();
+    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(page.getByRole("heading", { name: "Sort the States of Water" })).toBeVisible();
+    await expect(placedCount).toHaveText("2 / 3 items placed");
+    // Verify Liquid Water is in Liquid group and Water Vapour is in Gas group
+    await expect(page.locator("[data-testid='sorting-placed-item-liquid_water']")).toBeVisible();
+    await expect(page.locator("[data-testid='sorting-placed-item-water_vapour']")).toBeVisible();
+
+    // 4. Misplace Ice into Liquid (to test reconsideration feedback)
+    await page.locator("[data-testid='sorting-place-ice-liquid']").click();
     await expect(placedCount).toHaveText("3 / 3 items placed");
     await expect(submitBtn).toBeEnabled();
 
-    // 4. Submit misclassified placement
+    // 5. Submit misclassified placement
     await submitBtn.click();
 
     // Verify targeted reconsidering feedback appears
@@ -453,19 +463,18 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
       page.getByText("Ice has a fixed shape and does not flow like a liquid"),
     ).toBeVisible();
 
-    // 5. Choose "Let me try again"
+    // 6. Choose "Let me try again"
     const tryAgainBtn = page.locator("[data-testid='miss-choice-try-again']");
     await expect(tryAgainBtn).toBeVisible();
     await tryAgainBtn.click();
 
-    // 6. Fix placements on retry:
-    // Place Ice -> Solid, Liquid Water -> Liquid, Water Vapour -> Gas
+    // 7. Reconsider placements: Ice is in Liquid; move Ice directly to Solid using quick-move button on placed item!
+    const placedIce = page.locator("[data-testid='sorting-placed-item-ice']");
+    await expect(placedIce).toBeVisible();
     await page.locator("[data-testid='sorting-place-ice-solid']").click();
-    await page.locator("[data-testid='sorting-place-liquid_water-liquid']").click();
-    await page.locator("[data-testid='sorting-place-water_vapour-gas']").click();
     await expect(placedCount).toHaveText("3 / 3 items placed");
 
-    // 7. Submit correct placements
+    // 8. Submit correct placements
     await submitBtn.click();
 
     // Verify success banner and explanation connecting all three
@@ -474,32 +483,50 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
       page.getByText("All three are water in different states: ice is water as a solid"),
     ).toBeVisible();
 
-    // 8. Continue to Step 2
+    // 9. Continue to Step 2
     await page.locator("[data-testid='check-continue-button']").click();
     await expect(stepLabel(page)).toHaveText("STEP 2");
     await expect(page.getByRole("heading", { name: "State Changes Check" })).toBeVisible();
 
-    // 9. Now demonstrate second sorting configuration (Conductors vs Insulators)
+    // 10. Second configuration: Classifying Integers (Positive, Negative, Zero) through same component
     await openLearn(page);
-    await startTopic(page, "Sorting conductors and insulators", "6");
+    await startTopic(page, "Sorting integers: positive, negative, zero", "6");
 
     await expect(page).toHaveURL(/\/lesson\/open-ses_/);
     await expect(stepLabel(page)).toHaveText("STEP 1");
     await expect(
-      page.getByRole("heading", { name: "Classify Materials: Conductors vs Insulators" }),
+      page.getByRole("heading", { name: "Sort Integers: Positive, Negative, or Zero" }),
     ).toBeVisible();
 
-    // Place copper wire and iron nail in Conductors; rubber eraser and plastic ruler in Insulators
-    await page.locator("[data-testid='sorting-place-copper_wire-conductor']").click();
-    await page.locator("[data-testid='sorting-place-iron_nail-conductor']").click();
-    await page.locator("[data-testid='sorting-place-rubber_eraser-insulator']").click();
-    await page.locator("[data-testid='sorting-place-plastic_ruler-insulator']").click();
+    const intPlacedCount = page.locator("[data-testid='sorting-placed-count']");
+    await expect(intPlacedCount).toHaveText("0 / 5 items placed");
 
+    // Place items into Positive (1), Zero (2), Negative (3) using keyboard and quick buttons
+    // +7 -> Positive
+    await page.locator("[data-testid='sorting-place-num_pos_7-positive']").click();
+    // -4 -> Negative
+    await page.locator("[data-testid='sorting-place-num_neg_4-negative']").click();
+    // 0 -> Zero (using keyboard: focus and press '2')
+    const zeroItem = page.locator("[data-testid='sorting-item-num_zero']");
+    await zeroItem.focus();
+    await page.keyboard.press("2");
+    // +15 -> Positive
+    await page.locator("[data-testid='sorting-place-num_pos_15-positive']").click();
+    // -9 -> Negative
+    await page.locator("[data-testid='sorting-place-num_neg_9-negative']").click();
+
+    await expect(intPlacedCount).toHaveText("5 / 5 items placed");
+
+    // Submit integer sorting
     await page.locator("[data-testid='sorting-submit-button']").click();
+
+    // Verify correct classification and learning goal connection (zero as neutral boundary)
     await expect(page.getByText("Correct Classification!")).toBeVisible();
-    await expect(
-      page.getByText("Metals like copper and iron are electrical conductors"),
-    ).toBeVisible();
-    await expect(page.getByText("Rubber and plastic are electrical insulators")).toBeVisible();
+    await expect(page.getByText("neutral origin separating positive and negative")).toBeVisible();
+
+    // Continue to Step 2
+    await page.locator("[data-testid='check-continue-button']").click();
+    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await expect(page.getByRole("heading", { name: "Properties of Zero Check" })).toBeVisible();
   });
 });

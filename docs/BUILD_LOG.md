@@ -1682,7 +1682,7 @@ deployment is included. The user-facing manual dev server remains stopped.
 ### 2. Checks & Tests
 
 - Added `packages/contracts/src/lesson.test.ts` unit tests for `sorting` activity schema validation and boundary checks.
-- Added `apps/web/server/open-topic-sorting.test.ts` with 10 focused tests:
+- Added `apps/web/server/open-topic-sorting.test.ts` with 11 focused tests:
   1. Unit: validates states of matter sorting configuration.
   2. Unit: rejects sorting with fewer than 2 groups.
   3. Unit: rejects sorting with unmapped items.
@@ -1693,10 +1693,12 @@ deployment is included. The user-facing manual dev server remains stopped.
   8. End-to-end: Class 6 states of matter demonstration with miss, reconsideration, and retry.
   9. Assistance: marks assistance on missed sorting and preserves refresh safety.
   10. Second scenario: Class 6 conductors vs insulators configured purely via data parameters.
+  11. Integers scenario: Class 6/7 positive, zero, and negative integer grouping with neutral boundary explanation and follow-up check.
 - Added Playwright browser test in `apps/web/e2e/open-topic.spec.ts` (`O6`):
   - Starts Class 6 science "Sorting states of matter" lesson.
-  - Interacts with `SortingWidget` using both tap-to-select and quick-assignment pill buttons.
+  - Interacts with `SortingWidget` via keyboard navigation (number keys 1–3 directly assign focused items to groups) and quick-assign buttons.
+  - Verifies reload persistence: page refresh maintains placed item counts and group bucket assignments.
   - Deliberately misplaces ice into liquid to verify server grading and targeted reconsideration feedback ("Ice has a definite shape and doesn't flow — think about which state holds its own shape").
-  - Clicks "Let me try again", resets/places all items correctly, submits, and verifies the full explanation connecting ice, water, and steam as water in different states.
-  - Verifies reload persistence and advances to the second scenario (conductors vs insulators).
-- Full gate execution: `pnpm verify` passed with exit 0 (typecheck 6/6, lint 0 errors, format:check, content:check, db:migrate, db:seed, 54 test files / 463 unit tests, Next.js build, and 67/67 Playwright E2E browser tests).
+  - Clicks "Let me try again", reconsiders placements using quick-move button on placed item card (Ice directly to Solid), submits, and verifies the full explanation connecting ice, water, and steam as water in different states.
+  - Starts second configuration ("Sorting integers: positive, negative, zero"): sorts `+7`, `-4`, `0`, `+15`, `-9` using keyboard (focus 0 and press `2`) and quick buttons, submits, verifies zero-as-neutral-origin explanation, and advances to Step 2.
+- Full gate execution: `pnpm verify` passed with exit 0 (typecheck 6/6, lint 0 errors, format:check, content:check, db:migrate, db:seed, 54 test files / 464 unit tests, Next.js build, and 67/67 Playwright E2E browser tests).

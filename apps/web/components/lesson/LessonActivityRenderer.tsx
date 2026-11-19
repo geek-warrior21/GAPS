@@ -111,7 +111,37 @@ export function LessonActivityRenderer({
   } | null>(null);
 
   // 6. Sorting Activity States
-  const [sortingPlacements, setSortingPlacements] = useState<Record<string, string>>({});
+  const [sortingPlacements, setSortingPlacements] = useState<Record<string, string>>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = sessionStorage.getItem(`gaps_sorting_${activity.id}`);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            return parsed as Record<string, string>;
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return {};
+  });
+
+  const handleSortingPlacementsChange = (newPlacements: Record<string, string>) => {
+    setSortingPlacements(newPlacements);
+    if (typeof window !== "undefined") {
+      try {
+        if (Object.keys(newPlacements).length === 0) {
+          sessionStorage.removeItem(`gaps_sorting_${activity.id}`);
+        } else {
+          sessionStorage.setItem(`gaps_sorting_${activity.id}`, JSON.stringify(newPlacements));
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
 
   // Render Simulation Widget Helper
   const renderSimulation = (sim: SimulationConfig) => {
@@ -1027,7 +1057,7 @@ export function LessonActivityRenderer({
         <SortingWidget
           config={config}
           placements={sortingPlacements}
-          onPlacementsChange={setSortingPlacements}
+          onPlacementsChange={handleSortingPlacementsChange}
           disabled={isAnswered || isSubmitting}
         />
 
@@ -1099,6 +1129,13 @@ export function LessonActivityRenderer({
                   disabled={isSubmitting}
                   data-testid="check-continue-button"
                   onClick={() => {
+                    if (typeof window !== "undefined") {
+                      try {
+                        sessionStorage.removeItem(`gaps_sorting_${activity.id}`);
+                      } catch {
+                        // ignore
+                      }
+                    }
                     if (isServerGraded) onContinue?.();
                     else void onRespond({ mapping: sortingPlacements });
                   }}

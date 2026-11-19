@@ -931,11 +931,137 @@ const CONDUCTORS_AND_INSULATORS_SORTING_SCENARIO: MockDemoScenario = {
   },
 };
 
+const INTEGERS_SORTING_SCENARIO: MockDemoScenario = {
+  id: "integers-sorting",
+  matchesTopic: (lower) =>
+    (lower.includes("integer") &&
+      (lower.includes("sort") ||
+        lower.includes("group") ||
+        lower.includes("classif") ||
+        lower.includes("sign"))) ||
+    lower.includes("positive negative zero") ||
+    lower.includes("positive, negative, zero") ||
+    lower.includes("positive negative and zero") ||
+    lower.includes("sorting integers") ||
+    lower.includes("grouping integers"),
+  matchesTitle: (lower) =>
+    lower.includes("integer") ||
+    lower.includes("positive, negative") ||
+    lower.includes("positive and negative"),
+  buildOpening: () => ({
+    kind: "plan",
+    title: "Classifying Integers: Positive, Negative, and Zero",
+    subject: "maths",
+    learningGoal:
+      "Classify integers into positive numbers, negative numbers, and zero, and understand zero as the neutral boundary on the integer number line.",
+    proposedPrerequisites: ["Whole numbers and basic number line concepts"],
+    suspectedMisconceptions: [
+      "Thinking zero is a positive integer",
+      "Thinking zero is a negative integer because it represents nothing",
+      "Confusing positive and negative signs",
+    ],
+    opening: [
+      {
+        action: "explore",
+        activity: {
+          id: "act_1_integers_sorting",
+          type: "sorting",
+          title: "Sort Integers: Positive, Negative, or Zero",
+          instructions:
+            "Place each number into its correct category: Positive Integers, Zero, or Negative Integers.",
+          config: {
+            type: "sorting",
+            prompt:
+              "Integers can be positive, negative, or zero. Place each number into its correct group.",
+            instruction:
+              "Use touch, mouse, or number keys (1: Positive, 2: Zero, 3: Negative) to sort.",
+            groups: [
+              {
+                id: "positive",
+                label: "Positive Integers",
+                description: "Greater than 0 (to the right on number line)",
+              },
+              {
+                id: "zero",
+                label: "Zero (0)",
+                description: "Neither positive nor negative (the origin)",
+              },
+              {
+                id: "negative",
+                label: "Negative Integers",
+                description: "Less than 0 (to the left on number line)",
+              },
+            ],
+            items: [
+              { id: "num_pos_7", text: "+7", hint: "Greater than 0" },
+              { id: "num_neg_4", text: "-4", hint: "Less than 0" },
+              { id: "num_zero", text: "0", hint: "Center origin" },
+              { id: "num_pos_15", text: "+15", hint: "Greater than 0" },
+              { id: "num_neg_9", text: "-9", hint: "Less than 0" },
+            ],
+            correctMapping: {
+              num_pos_7: "positive",
+              num_neg_4: "negative",
+              num_zero: "zero",
+              num_pos_15: "positive",
+              num_neg_9: "negative",
+            },
+            explanation:
+              "Integers are partitioned into positive numbers (greater than 0), negative numbers (less than 0), and 0 itself. Zero is unique: it is an integer, but it is neither positive nor negative—it serves as the neutral origin separating positive and negative values on the number line.",
+            itemFeedback: {
+              num_zero:
+                "Zero is neither positive nor negative. It is the neutral boundary at 0 on the number line.",
+              num_pos_7: "+7 is greater than zero, making it a positive integer.",
+              num_neg_4:
+                "-4 has a negative sign and is less than zero, making it a negative integer.",
+              num_pos_15: "+15 is greater than zero, making it a positive integer.",
+              num_neg_9: "-9 is less than zero, making it a negative integer.",
+            },
+          },
+        },
+        rationale: "[Mock demo fixture] Opening sorting activity for integers classification.",
+      },
+    ],
+  }),
+  buildNextStep: ({ stepNumber }) => {
+    if (stepNumber === 2) {
+      return {
+        action: "independent_check",
+        activity: {
+          id: "act_2_integers_check",
+          type: "independent_check",
+          title: "Properties of Zero Check",
+          instructions: "Select the correct statement.",
+          config: {
+            type: "independent_check",
+            prompt: "Which statement about zero on the number line is correct?",
+            questionType: "choice",
+            choices: [
+              {
+                id: "a",
+                text: "Zero is an integer that is neither positive nor negative.",
+              },
+              { id: "b", text: "Zero is the smallest positive integer." },
+              { id: "c", text: "Zero is a negative integer because it has no positive value." },
+            ],
+            correctAnswer: "a",
+            explanation:
+              "Zero is an integer, but it is neither positive nor negative. It sits exactly between negative and positive integers on the number line.",
+          },
+        },
+        rationale: "[Mock demo fixture] Follow-up check reinforcing zero's neutral integer status.",
+      };
+    }
+    return null;
+  },
+};
+
 export const MOCK_DEMO_SCENARIOS: readonly MockDemoScenario[] = [
   COLD_GLASS_SCENARIO,
   NEGATIVE_MOVE_SCENARIO,
   SUBTRACTING_INTEGERS_SCENARIO,
   STATES_OF_MATTER_SCENARIO,
+  INTEGERS_SORTING_SCENARIO,
   CONDUCTORS_AND_INSULATORS_SORTING_SCENARIO,
 ];
 

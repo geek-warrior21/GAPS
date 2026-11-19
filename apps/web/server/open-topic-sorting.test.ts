@@ -431,4 +431,93 @@ describe("Sorting Activity: End-to-End Lesson Journeys with Mock Provider", () =
     expect(correctRes.feedback).toContain("Metals like copper and iron are electrical conductors");
     expect(correctRes.feedback).toContain("Rubber and plastic are electrical insulators");
   });
+
+  it("configures and runs integer sorting (Positive, Negative, Zero) through the shared component lifecycle", async () => {
+    const learner = await createTestLearner();
+    const db = getDb();
+    const deps = depsFor(new ScriptedGenerator());
+
+    // 1. Create and start lesson on Classifying Integers
+    const created = await createOpenLesson(
+      learner.studentId,
+      { topic: "sorting integers: positive, negative, zero", level: 6 },
+      db,
+      deps,
+    );
+    expect(created.status).toBe("ready");
+    if (created.status !== "ready") return;
+
+    const started = await startOrResumeOpenLesson(learner.studentId, created.lessonId, db, deps);
+    expect(started.activeActivity?.type).toBe("sorting");
+    expect(started.activeActivity?.title).toBe("Sort Integers: Positive, Negative, or Zero");
+
+    const cfg = started.activeActivity?.config as SortingActivityConfig;
+    expect(cfg.groups).toHaveLength(3);
+    expect(cfg.groups.map((g) => g.id)).toEqual(["positive", "zero", "negative"]);
+    expect(cfg.items).toHaveLength(5);
+
+    // Unresolved key protection: student payload has empty correctMapping and no explanation
+    expect(cfg.correctMapping).toEqual({});
+    expect(cfg.explanation).toBe("");
+    expect(cfg.serverGraded).toBe(true);
+
+    // 2. Submit misplaced attempt: placing 0 into positive integers
+    const missRes = await respondToOpenLesson(
+      learner.studentId,
+      created.lessonId,
+      started.activeActivity!.id,
+      {
+        mapping: {
+          num_pos_7: "positive",
+          num_neg_4: "negative",
+          num_zero: "positive", // Misplaced! 0 is neither positive nor negative
+          num_pos_15: "positive",
+          num_neg_9: "negative",
+        },
+        deferMissAction: true,
+      },
+      db,
+      deps,
+    );
+
+    expect(missRes.isCorrect).toBe(false);
+    expect(missRes.feedback).toContain("Zero is neither positive nor negative");
+    expect(missRes.feedback).toContain("neutral boundary");
+
+    // 3. Reconsider and retry with correct grouping
+    const retryRes = await respondToOpenLesson(
+      learner.studentId,
+      created.lessonId,
+      started.activeActivity!.id,
+      { missChoice: "try_again" },
+      db,
+      deps,
+    );
+    expect(retryRes.activeActivity?.type).toBe("sorting");
+
+    const correctRes = await respondToOpenLesson(
+      learner.studentId,
+      created.lessonId,
+      started.activeActivity!.id,
+      {
+        mapping: {
+          num_pos_7: "positive",
+          num_neg_4: "negative",
+          num_zero: "zero",
+          num_pos_15: "positive",
+          num_neg_9: "negative",
+        },
+      },
+      db,
+      deps,
+    );
+
+    expect(correctRes.isCorrect).toBe(true);
+    expect(correctRes.feedback).toContain("Integers are partitioned into positive numbers");
+    expect(correctRes.feedback).toContain("neutral origin separating positive and negative values");
+
+    // Advances to Step 2: Properties of Zero Check
+    expect(correctRes.activeActivity?.type).toBe("independent_check");
+    expect(correctRes.activeActivity?.title).toBe("Properties of Zero Check");
+  });
 });

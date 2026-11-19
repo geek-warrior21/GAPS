@@ -224,24 +224,22 @@ export function SortingWidget({
                 <div
                   key={item.id}
                   data-testid={`sorting-item-${item.id}`}
-                  className={`group relative p-3 rounded-2xl border transition-all ${
+                  tabIndex={disabled ? -1 : 0}
+                  role="button"
+                  aria-pressed={isSelected}
+                  aria-label={`${item.text}${item.hint ? ` (${item.hint})` : ""}. Press 1 to ${config.groups.length} to place into a group.`}
+                  onKeyDown={(e) => handleKeyDownItem(e, item.id)}
+                  onClick={() => handleItemClick(item.id)}
+                  className={`group relative p-3 rounded-2xl border transition-all cursor-pointer outline-hidden ${
                     isSelected
                       ? "bg-primary/10 border-primary ring-2 ring-primary/40 shadow-xs"
-                      : "bg-surface-2 border-line hover:border-primary/50 hover:bg-surface"
+                      : "bg-surface-2 border-line hover:border-primary/50 hover:bg-surface focus-visible:ring-2 focus-visible:ring-primary"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => handleItemClick(item.id)}
-                      onKeyDown={(e) => handleKeyDownItem(e, item.id)}
-                      className="text-left font-bold text-sm text-ink cursor-pointer focus:outline-hidden min-h-[44px] flex items-center pr-2"
-                      aria-pressed={isSelected}
-                      aria-label={`${item.text}${item.hint ? ` (${item.hint})` : ""}`}
-                    >
-                      <span>{item.text}</span>
-                    </button>
+                    <span className="font-bold text-sm text-ink flex items-center pr-2">
+                      {item.text}
+                    </span>
                     {item.hint && (
                       <span
                         className="text-2xs px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold border border-amber-300/40"
@@ -261,7 +259,10 @@ export function SortingWidget({
                           key={group.id}
                           type="button"
                           data-testid={`sorting-place-${item.id}-${group.id}`}
-                          onClick={() => handlePlaceItem(item.id, group.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handlePlaceItem(item.id, group.id);
+                          }}
                           className="px-2.5 py-1.5 text-2xs font-extrabold rounded-lg bg-surface border border-line hover:bg-primary hover:text-white transition-colors cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center"
                           aria-label={`Place ${item.text} into ${group.label}`}
                           title={`Place into ${group.label} (Press ${gIdx + 1})`}
@@ -334,41 +335,84 @@ export function SortingWidget({
                         : "Drop or assign items here"}
                     </div>
                   ) : (
-                    groupItems.map((item) => (
-                      <div
-                        key={item.id}
-                        data-testid={`sorting-placed-item-${item.id}`}
-                        className="p-3 bg-surface rounded-2xl border border-line shadow-2xs flex items-center justify-between gap-2 group transition-all"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-ink">{item.text}</span>
-                          {item.hint && (
-                            <span className="text-3xs px-1.5 py-0.5 rounded-full bg-surface-2 text-muted font-medium">
-                              {item.hint}
-                            </span>
+                    groupItems.map((item) => {
+                      const isItemSelected = selectedItemId === item.id;
+                      const otherGroups = config.groups.filter((g) => g.id !== group.id);
+                      return (
+                        <div
+                          key={item.id}
+                          tabIndex={disabled ? -1 : 0}
+                          role="button"
+                          aria-label={`${item.text} placed in ${group.label}. Press 1 to ${config.groups.length} to move, or Backspace to remove.`}
+                          aria-pressed={isItemSelected}
+                          data-testid={`sorting-placed-item-${item.id}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleItemClick(item.id);
+                          }}
+                          onKeyDown={(e) => handleKeyDownItem(e, item.id)}
+                          className={`p-3 bg-surface rounded-2xl border transition-all space-y-2 outline-hidden cursor-pointer ${
+                            isItemSelected
+                              ? "ring-2 ring-primary border-primary shadow-xs"
+                              : "border-line shadow-2xs hover:border-primary/50"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-ink">{item.text}</span>
+                              {item.hint && (
+                                <span className="text-3xs px-1.5 py-0.5 rounded-full bg-surface-2 text-muted font-medium">
+                                  {item.hint}
+                                </span>
+                              )}
+                            </div>
+
+                            {!disabled && (
+                              <div className="flex items-center gap-1">
+                                {/* Return item to unplaced pool */}
+                                <button
+                                  type="button"
+                                  data-testid={`sorting-remove-${item.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleUnplaceItem(item.id);
+                                  }}
+                                  className="w-7 h-7 rounded-xl bg-surface-2 hover:bg-rose-500/10 hover:text-rose-600 text-muted border border-line flex items-center justify-center text-xs font-bold transition-colors cursor-pointer"
+                                  aria-label={`Remove ${item.text} from ${group.label}`}
+                                  title="Return to unsorted items (or press Backspace)"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Quick-move buttons to other groups to easily reconsider */}
+                          {!disabled && otherGroups.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-1 border-t border-line/40">
+                              <span className="text-3xs text-muted font-bold self-center mr-0.5">
+                                Move:
+                              </span>
+                              {otherGroups.map((tgtGroup) => (
+                                <button
+                                  key={tgtGroup.id}
+                                  type="button"
+                                  data-testid={`sorting-place-${item.id}-${tgtGroup.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handlePlaceItem(item.id, tgtGroup.id);
+                                  }}
+                                  className="px-2 py-1 text-3xs font-extrabold rounded-lg bg-surface-2 border border-line hover:bg-primary hover:text-white transition-colors cursor-pointer min-h-[28px] flex items-center justify-center"
+                                  aria-label={`Move ${item.text} to ${tgtGroup.label}`}
+                                >
+                                  {tgtGroup.label}
+                                </button>
+                              ))}
+                            </div>
                           )}
                         </div>
-
-                        {!disabled && (
-                          <div className="flex items-center gap-1">
-                            {/* Return item to unplaced pool */}
-                            <button
-                              type="button"
-                              data-testid={`sorting-remove-${item.id}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleUnplaceItem(item.id);
-                              }}
-                              className="w-8 h-8 rounded-xl bg-surface-2 hover:bg-rose-500/10 hover:text-rose-600 text-muted border border-line flex items-center justify-center text-xs font-bold transition-colors cursor-pointer"
-                              aria-label={`Remove ${item.text} from ${group.label}`}
-                              title="Return to unsorted items"
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>
