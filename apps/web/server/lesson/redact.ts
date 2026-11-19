@@ -11,7 +11,9 @@ export function redactActivityForStudent(activity: LessonActivity): LessonActivi
   const config =
     activity.config.type === "independent_check" || activity.config.type === "number_line"
       ? { ...activity.config, correctAnswer: "", explanation: "", serverGraded: true }
-      : activity.config;
+      : activity.config.type === "sorting"
+        ? { ...activity.config, correctMapping: {}, explanation: "", serverGraded: true }
+        : activity.config;
 
   const remediation = activity.remediation
     ? {

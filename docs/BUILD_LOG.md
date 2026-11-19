@@ -1650,3 +1650,53 @@ deployment is included. The user-facing manual dev server remains stopped.
   - Interacts with `NumberLineWidget` via buttons (+5 steps to +2), keyboard navigation, and mouse/touch.
   - Verifies hop arcs, zero-crossing banner ("Crossed 0 into positive integers!"), quick-fill position, answer submission, server grading, and reload preservation.
 - Full gate execution: `pnpm verify` passed with exit 0 (typecheck 6/6, lint 0 errors, format:check, content:check, db:migrate, db:seed, 53 test files / 452 unit tests, Next.js build, and 66/66 Playwright E2E browser tests).
+
+## 2026-11-19 — Open-topic teaching engine: Reusable interactive sorting activity for science and maths
+
+### 1. Built
+
+- **Contracts & Activity Schema (`packages/contracts/src/lesson.ts`):**
+  - Added `"sorting"` to `LessonActivityTypeSchema`.
+  - Added `SortingGroupSchema`, `SortingGroup`, `SortingItemSchema`, `SortingItem`.
+  - Added `SortingActivityConfigSchema` defining 2–5 target category groups, 2–12 items to sort, `correctMapping` (itemId -> groupId), server-graded flag, and rich explanation.
+  - Added `SortingActivityConfigSchema` to `LessonActivityConfigSchema` union.
+- **Answer Redaction & Validation (`apps/web/server/lesson`, `apps/web/server/open-topic`):**
+  - In `apps/web/server/lesson/redact.ts`, redacted `correctMapping: {}` and `explanation: ""` from `sorting` configs before student client delivery, setting `serverGraded: true`.
+  - In `apps/web/server/lesson/planner-validator.ts` and `apps/web/server/open-topic/validation.ts`, added server-defined bounds validation: 2–5 groups, 2–12 items, unique IDs and non-empty label texts, every item mapped to a valid group, non-empty explanation.
+  - In `apps/web/server/lesson/planner-source-pack.ts` and `apps/web/server/open-topic/engine.ts`, documented `sorting` in the activity catalogue with schema constraints so the model supplies JSON configuration only, never executable code.
+  - In `apps/web/server/open-topic/machine.ts`, enabled `sorting` in available activity types, extracted answers from `{ mapping: Record<string, string> }` payloads, and graded steps on the server: requires all items placed (rejects incomplete submissions with descriptive error), verifies placements against `correctMapping`, emits targeted reconsidering feedback for misplaced items (with custom `itemFeedback` or default property prompts), and reveals explanation only on success.
+  - In `apps/web/server/open-topic/session.ts`, wired `deferMissAction` for sorting activities to enable the two-choice retry flow ("Let me try again" / "Show me another way") with assistance recording and provisional practice tracking.
+- **Interactive Component & UI (`apps/web/components/lesson/SortingWidget.tsx`, `LessonActivityRenderer.tsx`, `LessonPlayer.tsx`):**
+  - Built accessible `SortingWidget.tsx`:
+    - Unsorted tray and responsive group container buckets with distinct colored borders and backgrounds.
+    - Dual interaction model: tap/click item then tap group, or use quick-assign pill buttons on each item card.
+    - Touch & pointer friendly with minimum 44x44px touch targets.
+    - Keyboard accessible: items focusable with `tabIndex={0}`, number keys 1–5 assign to corresponding group, Enter/Space toggles selection, Backspace/Delete removes from group.
+    - Screen-reader support with `aria-pressed`, live announcements, placed count readout (`X / Y items placed`), and Reset button.
+  - In `LessonActivityRenderer.tsx`, integrated `SortingWidget` with submission disabling until all items are placed, server feedback banner display, and missChoiceFeedback buttons ("Let me try again" / "Show me another way").
+  - In `LessonPlayer.tsx`, added `sorting` to `isServerGradedCheck` and `deferMissAction` payload forwarding.
+- **Mock Scenarios & Multi-Example Configuration (`packages/ai/src/providers/mock-demo-fixtures.ts`):**
+  - Configured Class 6 states of matter demonstration (`STATES_OF_MATTER_SCENARIO`): sort ice, liquid water, and water vapour into solid, liquid, and gas; after sorting, explains that all three are water in different states with distinct particle arrangements.
+  - Configured second scenario `CONDUCTORS_AND_INSULATORS_SORTING_SCENARIO`: sort copper wire, iron nail, rubber eraser, and plastic ruler into conductors and insulators, demonstrating that a new sorting activity can be configured purely via data schema without new pages or topic-specific engine branches.
+
+### 2. Checks & Tests
+
+- Added `packages/contracts/src/lesson.test.ts` unit tests for `sorting` activity schema validation and boundary checks.
+- Added `apps/web/server/open-topic-sorting.test.ts` with 10 focused tests:
+  1. Unit: validates states of matter sorting configuration.
+  2. Unit: rejects sorting with fewer than 2 groups.
+  3. Unit: rejects sorting with unmapped items.
+  4. Redaction: strips `correctMapping` and `explanation` prior to client transmission.
+  5. Grading: requires all items placed before submission.
+  6. Grading: identifies incorrect placements and returns reconsideration feedback.
+  7. Grading: accepts correct placements and reveals the explanation.
+  8. End-to-end: Class 6 states of matter demonstration with miss, reconsideration, and retry.
+  9. Assistance: marks assistance on missed sorting and preserves refresh safety.
+  10. Second scenario: Class 6 conductors vs insulators configured purely via data parameters.
+- Added Playwright browser test in `apps/web/e2e/open-topic.spec.ts` (`O6`):
+  - Starts Class 6 science "Sorting states of matter" lesson.
+  - Interacts with `SortingWidget` using both tap-to-select and quick-assignment pill buttons.
+  - Deliberately misplaces ice into liquid to verify server grading and targeted reconsideration feedback ("Ice has a definite shape and doesn't flow — think about which state holds its own shape").
+  - Clicks "Let me try again", resets/places all items correctly, submits, and verifies the full explanation connecting ice, water, and steam as water in different states.
+  - Verifies reload persistence and advances to the second scenario (conductors vs insulators).
+- Full gate execution: `pnpm verify` passed with exit 0 (typecheck 6/6, lint 0 errors, format:check, content:check, db:migrate, db:seed, 54 test files / 463 unit tests, Next.js build, and 67/67 Playwright E2E browser tests).

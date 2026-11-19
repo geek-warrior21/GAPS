@@ -12,6 +12,7 @@ import type {
 import { FractionStripWidget } from "./FractionStripWidget";
 import { CircuitSimulatorWidget } from "./CircuitSimulatorWidget";
 import { NumberLineWidget } from "./NumberLineWidget";
+import { SortingWidget } from "./SortingWidget";
 
 export interface ServerCheckResult {
   isCorrect: boolean;
@@ -108,6 +109,9 @@ export function LessonActivityRenderer({
     isCorrect: boolean;
     explanation: string;
   } | null>(null);
+
+  // 6. Sorting Activity States
+  const [sortingPlacements, setSortingPlacements] = useState<Record<string, string>>({});
 
   // Render Simulation Widget Helper
   const renderSimulation = (sim: SimulationConfig) => {
@@ -961,6 +965,144 @@ export function LessonActivityRenderer({
                     else void onRespond({ answer: numberLineAnswer, position: numberLinePosition });
                   }}
                   className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <span>
+                    {isSubmitting
+                      ? "Submitting..."
+                      : isFinalActivity
+                        ? "Complete Lesson & Collect Sparks"
+                        : isServerGraded
+                          ? "Continue"
+                          : "Submit & Continue"}
+                  </span>
+                  <span>{isFinalActivity ? "✨" : "→"}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // --- 6. SORTING ACTIVITY ---
+  if (config.type === "sorting") {
+    const isServerGraded = config.serverGraded !== false;
+    const isPendingMissChoice = Boolean(missChoiceFeedback);
+    const isAnswered = Boolean(serverResult) || isPendingMissChoice;
+    const shownResult = serverResult
+      ? { isCorrect: serverResult.isCorrect, explanation: serverResult.feedback }
+      : isPendingMissChoice
+        ? { isCorrect: false, explanation: missChoiceFeedback! }
+        : null;
+
+    const allPlaced = Object.keys(sortingPlacements).length === config.items.length;
+
+    const handleSortingSubmit = () => {
+      if (!allPlaced || isSubmitting) return;
+      void onRespond({ mapping: sortingPlacements });
+    };
+
+    return (
+      <div className="space-y-6" data-testid="sorting-activity-renderer">
+        {/* Activity Header */}
+        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-3">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-2xl bg-teal-500/10 text-teal-600 flex items-center justify-center text-xl font-black">
+              🧩
+            </span>
+            <div>
+              <span className="text-2xs font-extrabold text-teal-600 uppercase tracking-wider">
+                Classification & Sorting
+              </span>
+              <h2 className="text-lg font-extrabold text-ink">{activity.title}</h2>
+            </div>
+          </div>
+
+          <p className="text-sm text-ink/90 font-medium">{config.prompt}</p>
+          {config.instruction && <p className="text-xs text-muted">{config.instruction}</p>}
+        </div>
+
+        {/* Interactive Sorting Component */}
+        <SortingWidget
+          config={config}
+          placements={sortingPlacements}
+          onPlacementsChange={setSortingPlacements}
+          disabled={isAnswered || isSubmitting}
+        />
+
+        {/* Submission Button Section */}
+        {!isAnswered && (
+          <div className="flex justify-end p-4 bg-surface rounded-2xl border border-line shadow-2xs">
+            <button
+              type="button"
+              data-testid="sorting-submit-button"
+              disabled={!allPlaced || isSubmitting}
+              onClick={handleSortingSubmit}
+              className="px-6 py-2.5 bg-primary hover:bg-primary-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40 min-h-[44px] flex items-center gap-2"
+            >
+              <span>{isSubmitting ? "Checking..." : "Submit Placements"}</span>
+              <span>→</span>
+            </button>
+          </div>
+        )}
+
+        {/* Server Result / Miss Choice / Explanation */}
+        {isAnswered && shownResult && (
+          <div className="space-y-6 animate-fade-in" data-testid="sorting-result-banner">
+            <div
+              className={`p-6 rounded-3xl border space-y-3 ${
+                shownResult.isCorrect
+                  ? "bg-teal-500/10 border-teal-500/20 text-teal-950"
+                  : "bg-amber-500/10 border-amber-500/20 text-amber-950"
+              }`}
+            >
+              <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider">
+                <span>{shownResult.isCorrect ? "✅" : "💡"}</span>
+                <span>
+                  {shownResult.isCorrect ? "Correct Classification!" : "Reconsider Your Placements"}
+                </span>
+              </div>
+              <p className="text-sm font-medium leading-relaxed">{shownResult.explanation}</p>
+              {feedbackNote && (
+                <p data-testid="feedback-note" className="text-2xs font-bold opacity-70">
+                  {feedbackNote}
+                </p>
+              )}
+            </div>
+
+            {isPendingMissChoice ? (
+              <div className="flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  data-testid="miss-choice-try-again"
+                  onClick={() => void onMissChoice?.("try_again")}
+                  className="px-5 py-3 bg-surface hover:bg-surface-2 text-ink border border-line rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 min-h-[44px]"
+                >
+                  Let me try again
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  data-testid="miss-choice-another-way"
+                  onClick={() => void onMissChoice?.("another_way")}
+                  className="px-5 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 min-h-[44px]"
+                >
+                  {isSubmitting ? "Preparing another way..." : "Show me another way"}
+                </button>
+              </div>
+            ) : (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  data-testid="check-continue-button"
+                  onClick={() => {
+                    if (isServerGraded) onContinue?.();
+                    else void onRespond({ mapping: sortingPlacements });
+                  }}
+                  className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 min-h-[44px]"
                 >
                   <span>
                     {isSubmitting

@@ -245,6 +245,14 @@ SUPPORTED ACTIVITY SPECIFICATIONS (Version 1.0):
    - choices?: Array<{ id: string, text: string }>
    - correctAnswer: string
    - explanation: string
+
+8. "sorting"
+   - prompt: string
+   - groups: Array<{ id: string, label: string, description?: string }> (2 to 5 groups)
+   - items: Array<{ id: string, text: string, hint?: string }> (2 to 12 items)
+   - correctMapping: Record<string, string> (map of itemId to groupId)
+   - explanation: string
+   - itemFeedback?: Record<string, string> (optional item-level reconsider hints)
 `;
 
 export function buildPlannerPrompt(params: {

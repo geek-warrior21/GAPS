@@ -39,6 +39,7 @@ export const LessonActivityTypeSchema = z.enum([
   "independent_check",
   "stopping_point",
   "number_line",
+  "sorting",
 ]);
 export type LessonActivityType = z.infer<typeof LessonActivityTypeSchema>;
 
@@ -185,6 +186,35 @@ export const NumberLineActivityConfigSchema = z.object({
 });
 export type NumberLineActivityConfig = z.infer<typeof NumberLineActivityConfigSchema>;
 
+export const SortingGroupSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  description: z.string().optional(),
+});
+export type SortingGroup = z.infer<typeof SortingGroupSchema>;
+
+export const SortingItemSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().min(1),
+  hint: z.string().optional(),
+});
+export type SortingItem = z.infer<typeof SortingItemSchema>;
+
+export const SortingActivityConfigSchema = z.object({
+  type: z.literal("sorting"),
+  prompt: z.string(),
+  instruction: z.string().optional(),
+  groups: z.array(SortingGroupSchema).min(2).max(5),
+  items: z.array(SortingItemSchema).min(2).max(12),
+  /** Map of itemId -> groupId. Blanked/empty on student-facing copies before grading. */
+  correctMapping: z.record(z.string(), z.string()).default({}),
+  explanation: z.string().default(""),
+  /** Optional per-item feedback when misclassified, to help the learner reconsider. */
+  itemFeedback: z.record(z.string(), z.string()).optional(),
+  serverGraded: z.boolean().optional(),
+});
+export type SortingActivityConfig = z.infer<typeof SortingActivityConfigSchema>;
+
 export const LessonActivityConfigSchema = z.discriminatedUnion("type", [
   IntroConfigSchema,
   InteractiveManipulationConfigSchema,
@@ -193,6 +223,7 @@ export const LessonActivityConfigSchema = z.discriminatedUnion("type", [
   IndependentCheckConfigSchema,
   StoppingPointConfigSchema,
   NumberLineActivityConfigSchema,
+  SortingActivityConfigSchema,
 ]);
 export type LessonActivityConfig = z.infer<typeof LessonActivityConfigSchema>;
 

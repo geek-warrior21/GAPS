@@ -362,7 +362,8 @@ export function LessonPlayer({
         const requestPayload =
           isGeneratedPreview &&
           (currentActivity.config.type === "independent_check" ||
-            currentActivity.config.type === "number_line") &&
+            currentActivity.config.type === "number_line" ||
+            currentActivity.config.type === "sorting") &&
           typeof response === "object" &&
           response !== null
             ? { ...(response as Record<string, unknown>), deferMissAction: true }
@@ -419,6 +420,8 @@ export function LessonPlayer({
         (currentActivity.config.type === "independent_check" &&
           currentActivity.config.serverGraded === true) ||
         (currentActivity.config.type === "number_line" &&
+          currentActivity.config.serverGraded !== false) ||
+        (currentActivity.config.type === "sorting" &&
           currentActivity.config.serverGraded !== false);
 
       if (isServerGradedCheck && !isPreview) {

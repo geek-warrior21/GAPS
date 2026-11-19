@@ -198,6 +198,43 @@ export function validateActivityFactualRules(act: LessonActivity): string[] {
     }
   }
 
+  // Validate Sorting Activity Configuration
+  if (act.type === "sorting") {
+    const cfg = act.config as {
+      prompt?: string;
+      groups?: Array<{ id: string; label: string }>;
+      items?: Array<{ id: string; text: string }>;
+      correctMapping?: Record<string, string>;
+      explanation?: string;
+    };
+
+    if (!cfg.prompt || cfg.prompt.trim().length === 0) {
+      issues.push(`Factual Error in activity "${act.id}": sorting must have a non-empty prompt.`);
+    }
+    if (!cfg.groups || cfg.groups.length < 2 || cfg.groups.length > 5) {
+      issues.push(`Factual Error in activity "${act.id}": sorting must have 2 to 5 groups.`);
+    }
+    if (!cfg.items || cfg.items.length < 2 || cfg.items.length > 12) {
+      issues.push(`Factual Error in activity "${act.id}": sorting must have 2 to 12 items.`);
+    }
+    if (cfg.groups && cfg.items && cfg.correctMapping) {
+      const groupIds = new Set(cfg.groups.map((g) => g.id));
+      for (const item of cfg.items) {
+        const target = cfg.correctMapping[item.id];
+        if (!target || !groupIds.has(target)) {
+          issues.push(
+            `Factual Error in activity "${act.id}": item "${item.id}" mapped to invalid group "${String(target)}".`,
+          );
+        }
+      }
+    }
+    if (!cfg.explanation || cfg.explanation.trim().length < 10) {
+      issues.push(
+        `Factual Error in activity "${act.id}": sorting must include a substantive explanation.`,
+      );
+    }
+  }
+
   return issues;
 }
 

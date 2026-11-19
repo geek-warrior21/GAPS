@@ -186,6 +186,8 @@ export function summarizeExplanationsSeen(state: OpenTopicState): string[] {
       );
     } else if (cfg.type === "number_line" && s.outcome) {
       seen.push(`${cfg.prompt}: ${cfg.explanation}`.trim());
+    } else if (cfg.type === "sorting" && s.outcome) {
+      seen.push(`${cfg.prompt}: ${cfg.explanation}`.trim());
     }
   }
   return seen;
@@ -201,17 +203,24 @@ export function summarizeAnotherWayContext(state: OpenTopicState): AnotherWayCon
   if (!last || !last.outcome || last.outcome.isCorrect !== false) return null;
   if (last.missChoice !== "another_way" && last.missChoice !== "try_again") return null;
   const cfg = last.activity.config;
-  if (cfg.type !== "independent_check" && cfg.type !== "number_line") return null;
+  if (cfg.type !== "independent_check" && cfg.type !== "number_line" && cfg.type !== "sorting") {
+    return null;
+  }
 
   const submitted = last.outcome.submittedAnswer;
   const choiceText =
-    cfg.questionType === "choice"
+    cfg.type === "independent_check" && cfg.questionType === "choice"
       ? (cfg.choices ?? []).find((c) => c.id === submitted)?.text
       : undefined;
   const latestMiss = last.priorMisses?.at(-1);
 
   return {
-    questionPrompt: cfg.type === "number_line" ? cfg.question || cfg.prompt : cfg.prompt,
+    questionPrompt:
+      cfg.type === "number_line"
+        ? cfg.question || cfg.prompt
+        : cfg.type === "sorting"
+          ? cfg.prompt
+          : cfg.prompt,
     submittedAnswerText: choiceText ? `${submitted} ("${choiceText}")` : submitted,
     learnerChoiceLabel:
       last.missChoice === "another_way" ? "Show me another way" : "Let me try again",
@@ -287,6 +296,7 @@ export function buildOpenPolicyInput(state: OpenTopicState): TeachingDecisionInp
       "independent_check",
       "stopping_point",
       "number_line",
+      "sorting",
     ],
     remediationCycleCount: state.remediationCycles,
     subject: state.subject,
@@ -528,6 +538,8 @@ function extractAnswer(response: unknown): string {
       value?: unknown;
       position?: unknown;
       currentPosition?: unknown;
+      mapping?: unknown;
+      placements?: unknown;
     };
     if (typeof r.answer === "string") return r.answer;
     if (typeof r.answer === "number") return String(r.answer);
@@ -536,6 +548,10 @@ function extractAnswer(response: unknown): string {
     if (typeof r.value === "number") return String(r.value);
     if (typeof r.position === "number") return String(r.position);
     if (typeof r.currentPosition === "number") return String(r.currentPosition);
+    if (typeof r.mapping === "object" && r.mapping !== null) return JSON.stringify(r.mapping);
+    if (typeof r.placements === "object" && r.placements !== null)
+      return JSON.stringify(r.placements);
+    if (typeof r.answer === "object" && r.answer !== null) return JSON.stringify(r.answer);
   }
   return "";
 }
@@ -590,6 +606,100 @@ export function gradeOpenStep(step: OpenStep, response: unknown): OpenStepOutcom
       feedback: isCorrect
         ? config.explanation
         : "Not yet. Look at where the steps take you on the number line.",
+    };
+  }
+  if (config.type === "sorting") {
+    const submittedMapping: Record<string, string> = {};
+    if (typeof response === "object" && response !== null) {
+      const r = response as Record<string, unknown>;
+      const rawMap = r.mapping ?? r.placements ?? (typeof r.answer === "object" ? r.answer : null);
+      if (rawMap && typeof rawMap === "object") {
+        for (const [k, v] of Object.entries(rawMap as Record<string, unknown>)) {
+          if (typeof v === "string") submittedMapping[k] = v;
+        }
+      } else if (typeof r.answer === "string") {
+        try {
+          const parsed = JSON.parse(r.answer);
+          if (parsed && typeof parsed === "object") {
+            for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+              if (typeof v === "string") submittedMapping[k] = v;
+            }
+          }
+        } catch {
+          // not JSON
+        }
+      }
+    } else if (typeof response === "string") {
+      try {
+        const parsed = JSON.parse(response);
+        if (parsed && typeof parsed === "object") {
+          for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+            if (typeof v === "string") submittedMapping[k] = v;
+          }
+        }
+      } catch {
+        // not JSON
+      }
+    }
+
+    const itemIds = config.items.map((i) => i.id);
+    const groupIds = new Set(config.groups.map((g) => g.id));
+    const unplaced = itemIds.filter(
+      (id) => !submittedMapping[id] || !groupIds.has(submittedMapping[id]),
+    );
+    if (unplaced.length > 0) {
+      throw new OpenResponseError("Please place every item into a group before checking.");
+    }
+
+    const misplacedItems: string[] = [];
+    for (const itemId of itemIds) {
+      const expectedGroup = config.correctMapping[itemId];
+      if (submittedMapping[itemId] !== expectedGroup) {
+        misplacedItems.push(itemId);
+      }
+    }
+
+    const isCorrect = misplacedItems.length === 0;
+
+    let feedback: string;
+    if (isCorrect) {
+      feedback = config.explanation;
+    } else {
+      const specificHints: string[] = [];
+      if (config.itemFeedback) {
+        for (const itemId of misplacedItems) {
+          if (config.itemFeedback[itemId]) {
+            specificHints.push(config.itemFeedback[itemId]);
+          }
+        }
+      }
+      if (specificHints.length > 0) {
+        feedback = `Not yet. ${specificHints[0]}`;
+      } else {
+        const firstMisplacedId = misplacedItems[0];
+        const firstMisplaced = firstMisplacedId
+          ? config.items.find((i) => i.id === firstMisplacedId)
+          : undefined;
+        const placedGroupId = firstMisplacedId ? submittedMapping[firstMisplacedId] : undefined;
+        const placedGroup = placedGroupId
+          ? config.groups.find((g) => g.id === placedGroupId)
+          : undefined;
+        if (firstMisplaced && placedGroup) {
+          feedback = `Not yet. Reconsider ${firstMisplaced.text} in ${placedGroup.label}. Think about its properties.`;
+        } else {
+          feedback = "Not yet. Reconsider which group each item belongs to.";
+        }
+      }
+    }
+
+    return {
+      submittedAnswer: JSON.stringify(submittedMapping).slice(0, 160),
+      isCorrect,
+      suspectedMisconception: isCorrect
+        ? null
+        : (step.decision.suspectedMisconceptions[misplacedItems[0] ?? ""] ?? null),
+      countedAsEvidence: false,
+      feedback,
     };
   }
   if (config.type !== "independent_check") {
@@ -649,9 +759,10 @@ export function recordPendingMiss(
   const steps = [...state.steps];
   const last = steps[steps.length - 1];
   if (!last) return state;
+  const feedback = outcome.feedback || MISS_CHOICE_FEEDBACK;
   const record: OpenMissRecord = {
     submittedAnswer: outcome.submittedAnswer,
-    feedback: MISS_CHOICE_FEEDBACK,
+    feedback,
     at: now.toISOString(),
     // Open-topic miss feedback never reveals the answer key.
     answerRevealed: false,

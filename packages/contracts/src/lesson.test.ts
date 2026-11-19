@@ -418,4 +418,64 @@ describe("Lesson Contracts & Validation", () => {
     const parsed = LessonPlanSchema.safeParse(numberLineLesson);
     expect(parsed.success).toBe(true);
   });
+
+  it("validates a lesson plan with sorting activity", () => {
+    const sortingLesson = {
+      lessonId: "lesson-sci-states-sorting",
+      version: "1.0",
+      subject: "science",
+      level: 6,
+      topicId: "sci-states-of-matter",
+      title: "States of Matter: Solid, Liquid, Gas",
+      description: "Classify substances by state and understand changes of state.",
+      learningObjectives: ["Sort common forms of water into solid, liquid, and gas"],
+      activities: [
+        {
+          id: "act_1_sort",
+          type: "sorting",
+          title: "Sort the States of Water",
+          instructions: "Place each form of water into solid, liquid, or gas.",
+          config: {
+            type: "sorting",
+            prompt: "Sort ice, liquid water, and water vapour into solid, liquid, and gas.",
+            groups: [
+              { id: "solid", label: "Solid", description: "Fixed shape" },
+              { id: "liquid", label: "Liquid", description: "Flows and fills container" },
+              { id: "gas", label: "Gas", description: "Expands to fill any space" },
+            ],
+            items: [
+              { id: "ice", text: "Ice", hint: "Cold and hard" },
+              { id: "liquid_water", text: "Liquid Water" },
+              { id: "water_vapour", text: "Water Vapour" },
+            ],
+            correctMapping: {
+              ice: "solid",
+              liquid_water: "liquid",
+              water_vapour: "gas",
+            },
+            explanation:
+              "All three are water in different states: ice is solid water, liquid water is the liquid state, and water vapour is the gas state.",
+            itemFeedback: {
+              ice: "Ice holds its shape—it is a solid.",
+            },
+          },
+        },
+        {
+          id: "act_2_stopping",
+          type: "stopping_point",
+          title: "Wrap Up",
+          instructions: "Review what you learned",
+          config: {
+            type: "stopping_point",
+            headline: "Three States of Water",
+            body: "Ice, water, and steam are the solid, liquid, and gas forms of the same substance.",
+            recommendation: "Continue to see how temperature changes state.",
+          },
+        },
+      ],
+    };
+
+    const parsed = LessonPlanSchema.safeParse(sortingLesson);
+    expect(parsed.success).toBe(true);
+  });
 });

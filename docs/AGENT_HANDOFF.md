@@ -7,16 +7,18 @@
 - **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
 - **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
 - **Current milestone completed:**
-  - Reusable interactive Number-Line activity component (`NumberLineWidget.tsx`) and activity type (`"number_line"`) for Class 6–8 maths.
-  - Server-defined parameter bounds (`min < max`, `max - min <= 40`, `start` in `[min, max]`, stepSize, allowed directions, exact integer/rational evaluation) preventing model code generation.
-  - SVG and touch/pointer/keyboard-accessible number line with curved hop arcs, directional arrow markers, zero-crossing notifications, and responsive controls (min 44x44px touch targets).
-  - Contextual "Ask a question" flow in open-topic lesson player (`LessonPlayer.tsx`) connected to learning goal, topic, and prior steps seen.
-  - Strict answer protection on unanswered assessments (`assistanceLevel = 1`, `checkAnswerLeak`).
-  - Full refresh persistence, assistance tracking, and client message idempotency.
-  - Complete mock-backed Class 7 maths demonstrations: −3 + 5 landing at +2, and subtracted integers 2 − 6 landing at −4.
+  - Reusable interactive Sorting activity component (`SortingWidget.tsx`) and activity type (`"sorting"`) for Class 6–8 science and maths.
+  - Placed into shared activity catalogue, contracts (`SortingActivityConfigSchema`, `SortingGroup`, `SortingItem`), planner validation, engine prompt source pack, state machine grading, and lesson player renderer.
+  - Server-defined parameter bounds (2–5 groups, 2–12 items, unique IDs, complete mappings, non-empty explanation) preventing model code generation.
+  - Accessible interaction model supporting mouse clicks, touch taps (min 44x44px touch targets), and keyboard navigation (numbers 1–5 assign to groups, Enter/Space selects, Backspace/Delete removes).
+  - Server-side grading with answer key redaction (`correctMapping: {}`, `explanation: ""`, `serverGraded: true`) ensuring zero client leaks prior to resolution.
+  - Targeted reconsideration feedback upon misclassification, integrated retry flow ("Let me try again" / "Show me another way"), and reload persistence.
+  - Complete mock-backed Class 6 science demonstrations:
+    1. States of Matter: sort ice, liquid water, and water vapour into solid, liquid, and gas, connecting all three as water in different states.
+    2. Conductors and Insulators: sort copper wire, iron nail, rubber eraser, and plastic ruler without any new pages or topic-specific engine branches.
   - UI Polish Elements 1, 2, and 3 preserved.
 - **Verification (2026-11-19, isolated local DB `gaps_gem_open_topic`, `LLM_PROVIDER=disabled`):**
-  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **53 test files / 452 unit & integration tests**, Next.js build, and **66/66 Playwright browser tests** (Desktop, Mobile, Dev Server).
+  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **54 test files / 463 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
   - No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`

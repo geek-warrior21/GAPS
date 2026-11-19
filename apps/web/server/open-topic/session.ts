@@ -763,7 +763,7 @@ async function respondToOpenLessonInner(
   if (
     deferMissAction &&
     outcome.isCorrect === false &&
-    step.role === "assessment" &&
+    (step.role === "assessment" || step.activity.config.type === "sorting") &&
     (step.priorMisses?.length ?? 0) === 0
   ) {
     if (step.missPending) {

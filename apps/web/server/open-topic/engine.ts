@@ -144,6 +144,35 @@ Every step is: { "action", "activity": { "id": "x", "type", "title", "instructio
    }
    Limits: min < max, max - min <= 40, start within [min, max].
 
+6. type "sorting" (actions: explore, guided_practice, independent_check).
+   An interactive sorting activity for Class 6–8 science and maths. The learner places items into labelled groups
+   and receives targeted feedback to help them reconsider any misplaced items.
+   The component executes all drag/touch/click placement; the model configures only labels, items and mapping:
+   config: {
+     "type": "sorting",
+     "prompt": "<prompt explaining what to sort, e.g. 'Sort these forms of water into solid, liquid, and gas.'>",
+     "groups": [
+       { "id": "solid", "label": "Solid", "description": "Fixed shape and volume" },
+       { "id": "liquid", "label": "Liquid", "description": "Flows and fills container" },
+       { "id": "gas", "label": "Gas", "description": "Expands to fill any space" }
+     ],
+     "items": [
+       { "id": "ice", "text": "Ice", "hint": "Firm and cold" },
+       { "id": "liquid_water", "text": "Liquid Water" },
+       { "id": "water_vapour", "text": "Water Vapour" }
+     ],
+     "correctMapping": {
+       "ice": "solid",
+       "liquid_water": "liquid",
+       "water_vapour": "gas"
+     },
+     "explanation": "<explanation connecting all groups and items after sorting>",
+     "itemFeedback": {
+       "ice": "<optional reconsidering hint for this item>"
+     }
+   }
+   Limits: 2 to 5 groups, 2 to 12 items, unique ids, all items mapped to valid groups.
+
 RULES
 - If the ideal interaction is not in this catalogue (for example a particle animation or a physical lab),
   use a supported alternative and name what you would have used in "idealInteraction". Never describe or

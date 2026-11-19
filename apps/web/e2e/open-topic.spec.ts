@@ -406,4 +406,100 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await expect(page.getByText("Correct Response!")).toBeVisible();
     await expect(page.getByText("lands on -4")).toBeVisible();
   });
+
+  test("O6: Interactive sorting activity (states of matter: ice, water, steam; and conductors vs insulators) with reconsideration feedback and retry", async ({
+    page,
+  }) => {
+    await signIn(page, JOIN_CODE, USERNAME, PIN);
+    await openLearn(page);
+    await startTopic(page, "Sorting states of matter", "6");
+
+    await expect(page).toHaveURL(/\/lesson\/open-ses_/);
+    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(page.getByRole("heading", { name: "Sort the States of Water" })).toBeVisible();
+
+    const widget = page.locator("[data-testid='sorting-widget']");
+    await expect(widget).toBeVisible();
+
+    // Verify initial state: 0 / 3 items placed
+    const placedCount = page.locator("[data-testid='sorting-placed-count']");
+    await expect(placedCount).toHaveText("0 / 3 items placed");
+
+    const submitBtn = page.locator("[data-testid='sorting-submit-button']");
+    await expect(submitBtn).toBeDisabled();
+
+    // 1. Deliberately misplace Ice into Liquid using quick pill button
+    await page.locator("[data-testid='sorting-place-ice-liquid']").click();
+    await expect(placedCount).toHaveText("1 / 3 items placed");
+
+    // 2. Place Liquid Water into Liquid using selection + group container click
+    await page.locator("[data-testid='sorting-item-liquid_water'] button").first().click();
+    await page.locator("[data-testid='sorting-group-liquid']").click();
+    await expect(placedCount).toHaveText("2 / 3 items placed");
+
+    // 3. Place Water Vapour into Gas using quick pill
+    await page.locator("[data-testid='sorting-place-water_vapour-gas']").click();
+    await expect(placedCount).toHaveText("3 / 3 items placed");
+    await expect(submitBtn).toBeEnabled();
+
+    // 4. Submit misclassified placement
+    await submitBtn.click();
+
+    // Verify targeted reconsidering feedback appears
+    const resultBanner = page.locator("[data-testid='sorting-result-banner']");
+    await expect(resultBanner).toBeVisible();
+    await expect(page.getByText("Reconsider Your Placements")).toBeVisible();
+    await expect(
+      page.getByText("Ice has a fixed shape and does not flow like a liquid"),
+    ).toBeVisible();
+
+    // 5. Choose "Let me try again"
+    const tryAgainBtn = page.locator("[data-testid='miss-choice-try-again']");
+    await expect(tryAgainBtn).toBeVisible();
+    await tryAgainBtn.click();
+
+    // 6. Fix placements on retry:
+    // Place Ice -> Solid, Liquid Water -> Liquid, Water Vapour -> Gas
+    await page.locator("[data-testid='sorting-place-ice-solid']").click();
+    await page.locator("[data-testid='sorting-place-liquid_water-liquid']").click();
+    await page.locator("[data-testid='sorting-place-water_vapour-gas']").click();
+    await expect(placedCount).toHaveText("3 / 3 items placed");
+
+    // 7. Submit correct placements
+    await submitBtn.click();
+
+    // Verify success banner and explanation connecting all three
+    await expect(page.getByText("Correct Classification!")).toBeVisible();
+    await expect(
+      page.getByText("All three are water in different states: ice is water as a solid"),
+    ).toBeVisible();
+
+    // 8. Continue to Step 2
+    await page.locator("[data-testid='check-continue-button']").click();
+    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await expect(page.getByRole("heading", { name: "State Changes Check" })).toBeVisible();
+
+    // 9. Now demonstrate second sorting configuration (Conductors vs Insulators)
+    await openLearn(page);
+    await startTopic(page, "Sorting conductors and insulators", "6");
+
+    await expect(page).toHaveURL(/\/lesson\/open-ses_/);
+    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(
+      page.getByRole("heading", { name: "Classify Materials: Conductors vs Insulators" }),
+    ).toBeVisible();
+
+    // Place copper wire and iron nail in Conductors; rubber eraser and plastic ruler in Insulators
+    await page.locator("[data-testid='sorting-place-copper_wire-conductor']").click();
+    await page.locator("[data-testid='sorting-place-iron_nail-conductor']").click();
+    await page.locator("[data-testid='sorting-place-rubber_eraser-insulator']").click();
+    await page.locator("[data-testid='sorting-place-plastic_ruler-insulator']").click();
+
+    await page.locator("[data-testid='sorting-submit-button']").click();
+    await expect(page.getByText("Correct Classification!")).toBeVisible();
+    await expect(
+      page.getByText("Metals like copper and iron are electrical conductors"),
+    ).toBeVisible();
+    await expect(page.getByText("Rubber and plastic are electrical insulators")).toBeVisible();
+  });
 });

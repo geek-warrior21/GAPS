@@ -701,10 +701,242 @@ const SUBTRACTING_INTEGERS_SCENARIO: MockDemoScenario = {
   },
 };
 
+const STATES_OF_MATTER_SCENARIO: MockDemoScenario = {
+  id: "states-of-matter-sorting",
+  matchesTopic: (lower) =>
+    (lower.includes("sort") &&
+      (lower.includes("state") ||
+        lower.includes("matter") ||
+        lower.includes("water") ||
+        lower.includes("ice"))) ||
+    lower.includes("solid liquid gas") ||
+    lower.includes("solid, liquid, gas") ||
+    lower.includes("states of water") ||
+    lower.includes("three states"),
+  matchesTitle: (lower) =>
+    lower.includes("states of matter: solid") ||
+    lower.includes("sort the states") ||
+    lower.includes("three states") ||
+    lower.includes("states of water"),
+  buildOpening: () => ({
+    kind: "plan",
+    title: "States of Matter: Solid, Liquid, Gas",
+    subject: "science",
+    learningGoal:
+      "Classify common substances into solid, liquid, and gas, and understand that all three are the same substance in different states.",
+    proposedPrerequisites: ["Substances can take different forms depending on temperature"],
+    suspectedMisconceptions: [
+      "Thinking ice, water, and water vapour are completely different substances",
+      "Confusing state changes with chemical reactions",
+    ],
+    opening: [
+      {
+        action: "explore",
+        activity: {
+          id: "act_1_states_sorting",
+          type: "sorting",
+          title: "Sort the States of Water",
+          instructions: "Place ice, liquid water, and water vapour into solid, liquid, or gas.",
+          config: {
+            type: "sorting",
+            prompt:
+              "Water can exist in three different states. Place ice, liquid water, and water vapour into the right group.",
+            instruction: "Tap an item, then choose its group (or use the group buttons).",
+            groups: [
+              { id: "solid", label: "Solid", description: "Holds its own shape" },
+              { id: "liquid", label: "Liquid", description: "Flows and takes container shape" },
+              { id: "gas", label: "Gas", description: "Spreads out to fill any space" },
+            ],
+            items: [
+              { id: "ice", text: "Ice", hint: "Firm and cold" },
+              { id: "liquid_water", text: "Liquid Water", hint: "Flows from a tap" },
+              { id: "water_vapour", text: "Water Vapour", hint: "Invisible moisture in air" },
+            ],
+            correctMapping: {
+              ice: "solid",
+              liquid_water: "liquid",
+              water_vapour: "gas",
+            },
+            explanation:
+              "All three are water in different states: ice is water as a solid, liquid water is its liquid state, and water vapour is water as a gas. Heating or cooling can change water between these states without changing what substance it is.",
+            itemFeedback: {
+              ice: "Ice has a fixed shape and does not flow like a liquid or fill a room like a gas. Reconsider whether it is a solid, liquid, or gas.",
+              liquid_water:
+                "Liquid water flows and takes the shape of whatever container holds it.",
+              water_vapour: "Water vapour expands and fills space like any other gas.",
+            },
+          },
+        },
+        rationale: "[Mock demo fixture] Opening sorting activity for states of matter.",
+      },
+    ],
+  }),
+  buildNextStep: ({ stepNumber }) => {
+    if (stepNumber === 2) {
+      return {
+        action: "independent_check",
+        activity: {
+          id: "act_2_states_check",
+          type: "independent_check",
+          title: "State Changes Check",
+          instructions: "Answer the question to check your understanding.",
+          config: {
+            type: "independent_check",
+            prompt:
+              "When an ice cube melts into liquid water on a warm plate, what actually happened?",
+            questionType: "choice",
+            choices: [
+              {
+                id: "a",
+                text: "The substance changed state from solid to liquid, but it is still water.",
+              },
+              { id: "b", text: "The ice turned into a completely new chemical substance." },
+              { id: "c", text: "The ice was destroyed and new liquid was created." },
+            ],
+            correctAnswer: "a",
+            explanation:
+              "Melting is a change of state. The solid water (ice) absorbs heat and becomes liquid water, but the substance itself remains water.",
+          },
+        },
+        rationale:
+          "[Mock demo fixture] Follow-up check reinforcing that state changes do not alter the substance.",
+        suspectedMisconceptions: {
+          b: "Thinks melting is a chemical change creating a new substance.",
+          c: "Thinks matter is destroyed and created during phase change.",
+        },
+      };
+    }
+    if (stepNumber === 3) {
+      return {
+        action: "demonstrate",
+        activity: {
+          id: "act_3_states_summary",
+          type: "intro",
+          title: "States of Water Summary",
+          instructions: "Key takeaways on the states of matter.",
+          config: {
+            type: "intro",
+            headline: "Water in All Three States",
+            body: "You classified ice as a solid, liquid water as a liquid, and water vapour as a gas. Remember: whether frozen into ice cubes or evaporated as steam, it is always the same water molecules behaving differently as temperature changes.",
+          },
+        },
+        rationale: "[Mock demo fixture] Closing summary of states of matter.",
+      };
+    }
+    return null;
+  },
+};
+
+const CONDUCTORS_AND_INSULATORS_SORTING_SCENARIO: MockDemoScenario = {
+  id: "conductors-insulators-sorting",
+  matchesTopic: (lower) =>
+    lower.includes("conductor") ||
+    lower.includes("insulator") ||
+    lower.includes("sorting materials"),
+  matchesTitle: (lower) => lower.includes("conductor") || lower.includes("insulator"),
+  buildOpening: () => ({
+    kind: "plan",
+    title: "Sorting Conductors and Insulators",
+    subject: "science",
+    learningGoal:
+      "Classify everyday materials into electrical conductors and insulators based on whether they permit electric charges to flow.",
+    proposedPrerequisites: [
+      "An electric circuit needs complete conductive pathways for a bulb to light",
+    ],
+    suspectedMisconceptions: [
+      "Thinking all shiny or hard materials conduct electricity",
+      "Thinking insulators destroy or absorb current",
+    ],
+    opening: [
+      {
+        action: "explore",
+        activity: {
+          id: "act_1_conductors_sorting",
+          type: "sorting",
+          title: "Classify Materials: Conductors vs Insulators",
+          instructions: "Sort each object into Conductors or Insulators.",
+          config: {
+            type: "sorting",
+            prompt:
+              "Sort these everyday materials into electrical conductors (allow electric current to flow) and insulators (block electric current).",
+            instruction: "Place metals and non-metals into the appropriate group.",
+            groups: [
+              {
+                id: "conductor",
+                label: "Conductors",
+                description: "Allow electric current to flow through",
+              },
+              {
+                id: "insulator",
+                label: "Insulators",
+                description: "Do not allow electric current to flow through",
+              },
+            ],
+            items: [
+              { id: "copper_wire", text: "Copper Wire", hint: "Metal wire" },
+              { id: "iron_nail", text: "Iron Nail", hint: "Metal nail" },
+              { id: "rubber_eraser", text: "Rubber Eraser", hint: "Flexible rubber" },
+              { id: "plastic_ruler", text: "Plastic Ruler", hint: "Rigid plastic" },
+            ],
+            correctMapping: {
+              copper_wire: "conductor",
+              iron_nail: "conductor",
+              rubber_eraser: "insulator",
+              plastic_ruler: "insulator",
+            },
+            explanation:
+              "Metals like copper and iron are electrical conductors because electric charges move freely through them. Rubber and plastic are electrical insulators because they resist the flow of electric charges.",
+            itemFeedback: {
+              copper_wire:
+                "Copper is a metal widely used in cables because it allows electric current to flow easily.",
+              rubber_eraser:
+                "Rubber does not conduct electric current, which makes it safe for handles and insulation.",
+            },
+          },
+        },
+        rationale: "[Mock demo fixture] Opening sorting activity for conductors and insulators.",
+      },
+    ],
+  }),
+  buildNextStep: ({ stepNumber }) => {
+    if (stepNumber === 2) {
+      return {
+        action: "independent_check",
+        activity: {
+          id: "act_2_conductors_check",
+          type: "independent_check",
+          title: "Conductor Safety Check",
+          instructions: "Select the correct answer.",
+          config: {
+            type: "independent_check",
+            prompt: "Why are electrical wires covered in plastic coating?",
+            questionType: "choice",
+            choices: [
+              {
+                id: "a",
+                text: "Plastic is an insulator that prevents electric shock when touching the wire.",
+              },
+              { id: "b", text: "Plastic speeds up the electric current inside the metal." },
+              { id: "c", text: "Plastic generates electricity for the wire." },
+            ],
+            correctAnswer: "a",
+            explanation:
+              "Plastic is an electrical insulator. Covering conductive copper wires with plastic protects us from electric shocks because charges cannot travel easily through the plastic.",
+          },
+        },
+        rationale: "[Mock demo fixture] Follow-up check on electrical insulation.",
+      };
+    }
+    return null;
+  },
+};
+
 export const MOCK_DEMO_SCENARIOS: readonly MockDemoScenario[] = [
   COLD_GLASS_SCENARIO,
   NEGATIVE_MOVE_SCENARIO,
   SUBTRACTING_INTEGERS_SCENARIO,
+  STATES_OF_MATTER_SCENARIO,
+  CONDUCTORS_AND_INSULATORS_SORTING_SCENARIO,
 ];
 
 export function findDemoOpeningFixture(topic: string): unknown | null {

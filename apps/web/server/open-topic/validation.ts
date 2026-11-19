@@ -29,9 +29,9 @@ export const GENERATABLE_ACTIONS = [
 const ALLOWED_TYPES: Readonly<Record<string, readonly LessonActivityType[]>> = {
   explain: ["intro"],
   demonstrate: ["intro", "predict_and_observe"],
-  explore: ["interactive_manipulation", "predict_and_observe", "number_line"],
-  guided_practice: ["guided_practice", "number_line"],
-  independent_check: ["independent_check", "number_line"],
+  explore: ["interactive_manipulation", "predict_and_observe", "number_line", "sorting"],
+  guided_practice: ["guided_practice", "number_line", "sorting"],
+  independent_check: ["independent_check", "number_line", "sorting"],
 };
 
 export const GeneratedStepSchema = z.object({
@@ -120,6 +120,10 @@ function collectText(
     for (const choice of c.choices ?? []) out.push({ field: "choice", text: choice.text });
   } else if (c.type === "interactive_manipulation") {
     out.push({ field: "instructions", text: c.simulation.instruction });
+  } else if (c.type === "sorting") {
+    out.push({ field: "prompt", text: c.prompt }, { field: "feedback", text: c.explanation });
+    for (const g of c.groups) out.push({ field: "choice", text: g.label });
+    for (const item of c.items) out.push({ field: "choice", text: item.text });
   }
   return out;
 }
@@ -247,6 +251,30 @@ export function validateGeneratedStep(raw: unknown, ctx: ValidationContext): Ste
             `ANSWER_CHECK_INVALID: ${err instanceof ArithmeticError ? err.message : "not arithmetic"}`,
           );
         }
+      }
+    }
+    if (!config.explanation.trim()) issues.push("EXPLANATION_MISSING");
+  }
+  if (config.type === "sorting") {
+    verification = "model_key";
+    const groupIds = config.groups.map((g) => g.id);
+    if (groupIds.length < 2 || groupIds.length > 5 || new Set(groupIds).size !== groupIds.length) {
+      issues.push("SORTING_GROUPS_INVALID: 2 to 5 groups with unique ids");
+    }
+    const itemIds = config.items.map((i) => i.id);
+    if (itemIds.length < 2 || itemIds.length > 12 || new Set(itemIds).size !== itemIds.length) {
+      issues.push("SORTING_ITEMS_INVALID: 2 to 12 items with unique ids");
+    }
+    const itemTexts = config.items.map((i) => i.text.trim().toLowerCase());
+    if (new Set(itemTexts).size !== itemTexts.length) {
+      issues.push("SORTING_ITEMS_DUPLICATED: item texts must be distinct");
+    }
+    for (const itemId of itemIds) {
+      const targetGroup = config.correctMapping[itemId];
+      if (!targetGroup) {
+        issues.push(`SORTING_MAPPING_MISSING: item ${itemId} has no target group`);
+      } else if (!groupIds.includes(targetGroup)) {
+        issues.push(`SORTING_MAPPING_INVALID: target group ${targetGroup} is not a valid group`);
       }
     }
     if (!config.explanation.trim()) issues.push("EXPLANATION_MISSING");
