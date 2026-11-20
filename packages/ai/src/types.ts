@@ -8,7 +8,13 @@ export type LlmPurpose =
   /** Open-topic teaching: choose a short opening sequence for a learning goal. */
   | "lesson_open"
   /** Open-topic teaching: choose the next step from the learner's responses. */
-  | "lesson_step";
+  | "lesson_step"
+  /** Dynamic curriculum: decompose any topic into concepts and misconceptions. */
+  | "curriculum_decompose"
+  /** Dynamic curriculum: generate interactive assessment items on the fly. */
+  | "curriculum_generate_item"
+  /** Dynamic curriculum: semantically evaluate student reasoning and explanations. */
+  | "curriculum_evaluate_reasoning";
 
 export interface GenerateRequest<T> {
   purpose: LlmPurpose;

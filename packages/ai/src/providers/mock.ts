@@ -101,6 +101,487 @@ function mockPredict(action: string, n: number, topic: string): unknown {
   };
 }
 
+function mockCurriculumDecompose(input: string): unknown {
+  let topic = "States of Matter";
+  try {
+    const jsonMatch = /\{.*"topic".*\}/s.exec(input);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      if (parsed.topic) topic = parsed.topic;
+    }
+  } catch {
+    const topicMatch =
+      /"topic"\s*:\s*"([^"]*)"/i.exec(input) ||
+      /topic:\s*"([^"]*)"/i.exec(input) ||
+      /topic:\s*([^\n\r,]+)/i.exec(input);
+    if (topicMatch?.[1]) topic = topicMatch[1];
+  }
+  topic = topic.trim();
+  const lower = topic.toLowerCase();
+  const isMaths = /number|integer|fraction|ratio|algebra|equation|geometry|\d/.test(lower);
+  const _subject = isMaths ? "maths" : "science";
+
+  if (lower.includes("photosynthesis")) {
+    return {
+      topic: "Photosynthesis",
+      subject: "science",
+      level: 7,
+      title: "Photosynthesis: How Plants Make Food",
+      slug: "photosynthesis-food-making",
+      curiosityQuestion: "Where do trees get the mass to grow from tiny seeds into giant trunks?",
+      learningGoals: [
+        {
+          id: "lg_photo_inputs",
+          goal: "Identify the essential inputs and conditions for photosynthesis",
+          description:
+            "Recognize that plants require sunlight, chlorophyll, water, and carbon dioxide.",
+          order: 1,
+          difficultyTier: "intro",
+        },
+        {
+          id: "lg_photo_products",
+          goal: "Understand the outputs of photosynthesis",
+          description:
+            "Explain that glucose is produced as food and oxygen is released as a byproduct.",
+          order: 2,
+          difficultyTier: "standard",
+        },
+        {
+          id: "lg_photo_experiment",
+          goal: "Analyze starch testing in variegated leaves",
+          description: "Connect iodine test results to areas of chlorophyll exposure.",
+          order: 3,
+          difficultyTier: "challenge",
+        },
+      ],
+      prerequisites: [
+        {
+          id: "prereq_plant_parts",
+          title: "Parts of a plant",
+          reason: "Need to know roots absorb water and leaves capture sunlight",
+        },
+      ],
+      misconceptions: [
+        {
+          id: "mc_soil_eating",
+          tag: "PLANTS_EAT_SOIL",
+          description:
+            "Believing plants take their food directly out of the soil like animals eat.",
+          studentErrorPattern:
+            "Stating that soil is plant food rather than an anchor and mineral/water source.",
+          remediationAdvice:
+            "Emphasize Van Helmont's experiment: soil mass barely changes as a tree grows; carbon comes from the air.",
+        },
+      ],
+      recommendedRepresentations: ["predict_and_observe", "sorting", "intro"],
+    };
+  }
+
+  if (lower.includes("state") || lower.includes("matter")) {
+    return {
+      topic: "States of Matter",
+      subject: "science",
+      level: 6,
+      title: "States of Matter: Solids, Liquids, and Gases",
+      slug: "states-of-matter",
+      curiosityQuestion:
+        "Can ice, liquid water, and steam be the exact same substance in different states?",
+      learningGoals: [
+        {
+          id: "lg_som_classify",
+          goal: "Classify everyday substances into solid, liquid, and gas",
+          description: "Identify states based on shape retention and fluidity.",
+          order: 1,
+          difficultyTier: "intro",
+        },
+        {
+          id: "lg_som_particles",
+          goal: "Understand particle packing in each state",
+          description: "Connect macroscopic properties to particle arrangements and movement.",
+          order: 2,
+          difficultyTier: "standard",
+        },
+        {
+          id: "lg_som_transitions",
+          goal: "Explain heating and cooling transitions",
+          description: "Describe melting, freezing, boiling, and condensation as state changes.",
+          order: 3,
+          difficultyTier: "challenge",
+        },
+      ],
+      prerequisites: [
+        {
+          id: "prereq_physical_properties",
+          title: "Physical properties",
+          reason: "Understanding volume, shape and observable behavior",
+        },
+      ],
+      misconceptions: [
+        {
+          id: "mc_powder_liquid",
+          tag: "POWDER_IS_LIQUID",
+          description:
+            "Thinking powders like salt or flour are liquids because they pour and take container shape.",
+          studentErrorPattern: "Classifying sand or salt as a liquid because it pours.",
+          remediationAdvice:
+            "Direct attention to a single grain: each grain has its own rigid, definite shape.",
+        },
+      ],
+      recommendedRepresentations: ["sorting", "predict_and_observe", "intro"],
+    };
+  }
+
+  if (isMaths) {
+    return {
+      topic,
+      subject: "maths",
+      level: 6,
+      title: `${topic.charAt(0).toUpperCase() + topic.slice(1)} Mastery`,
+      slug: topic.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      curiosityQuestion: `How does ${topic} help us measure and compare real quantities?`,
+      learningGoals: [
+        {
+          id: "lg_math_concept",
+          goal: `Understand the fundamental representation of ${topic}`,
+          description: "Connect visual or spatial models to numerical values.",
+          order: 1,
+          difficultyTier: "intro",
+        },
+        {
+          id: "lg_math_operation",
+          goal: `Perform calculations and comparisons with ${topic}`,
+          description: "Apply standard mathematical operations accurately.",
+          order: 2,
+          difficultyTier: "standard",
+        },
+        {
+          id: "lg_math_application",
+          goal: `Solve contextual word problems using ${topic}`,
+          description: "Translate real-world situations into exact mathematical expressions.",
+          order: 3,
+          difficultyTier: "challenge",
+        },
+      ],
+      prerequisites: [
+        {
+          id: "prereq_basic_arithmetic",
+          title: "Whole number operations",
+          reason: "Foundational arithmetic operations",
+        },
+      ],
+      misconceptions: [
+        {
+          id: "mc_math_symbol",
+          tag: "SYMBOL_CONFUSION",
+          description: "Confusing operation direction or signs.",
+          studentErrorPattern: "Applying addition rules to subtraction or reversing fractions.",
+          remediationAdvice: "Step back to the number line or visual area partition.",
+        },
+      ],
+      recommendedRepresentations: ["number_line", "independent_check", "intro"],
+    };
+  }
+
+  return {
+    topic,
+    subject: "science",
+    level: 6,
+    title: `${topic.charAt(0).toUpperCase() + topic.slice(1)} Investigation`,
+    slug: topic.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    curiosityQuestion: `Why does ${topic} behave the way we observe in everyday life?`,
+    learningGoals: [
+      {
+        id: "lg_sci_observation",
+        goal: `Observe and describe properties of ${topic}`,
+        description: "Identify key observable characteristics and patterns.",
+        order: 1,
+        difficultyTier: "intro",
+      },
+      {
+        id: "lg_sci_classification",
+        goal: `Classify and test behaviors of ${topic}`,
+        description: "Group substances or phenomena by physical rules.",
+        order: 2,
+        difficultyTier: "standard",
+      },
+      {
+        id: "lg_sci_cause_effect",
+        goal: `Explain causal mechanisms in ${topic}`,
+        description: "Articulate cause-and-effect explanations using evidence.",
+        order: 3,
+        difficultyTier: "challenge",
+      },
+    ],
+    prerequisites: [
+      {
+        id: "prereq_observation",
+        title: "Observable physical properties",
+        reason: "Understanding shape, mass and state",
+      },
+    ],
+    misconceptions: [
+      {
+        id: "mc_sci_intuition",
+        tag: "SURFACE_INTUITION",
+        description:
+          "Relying on immediate sensory appearance instead of underlying physical processes.",
+        studentErrorPattern:
+          "Assuming invisible processes (gases, charges) do not exist or have no mass.",
+        remediationAdvice: "Provide concrete visual demonstrations and closed-system evidence.",
+      },
+    ],
+    recommendedRepresentations: ["sorting", "predict_and_observe", "intro"],
+  };
+}
+
+function mockCurriculumGenerateItem(input: string): unknown {
+  const lower = input.toLowerCase();
+  if (lower.includes("number_line") || lower.includes("integer") || lower.includes("negative")) {
+    return {
+      id: "item_dyn_numline_1",
+      learningGoalId: "lg_math_operation",
+      difficulty: 2,
+      activityType: "number_line",
+      title: "Moving Right on the Number Line",
+      prompt: "Start at -3 and move right by 5 steps. Where do you land?",
+      instructions: "Use the step buttons or drag the marker to your answer.",
+      config: {
+        type: "number_line",
+        start: -3,
+        min: -6,
+        max: 6,
+        stepSize: 1,
+        allowedMovement: "both",
+        target: 2,
+        prompt: "Start at -3 on the number line and move right by 5 steps. Where do you land?",
+        questionType: "number",
+        correctAnswer: "2",
+        explanation: "Moving right by 5 steps from -3 crosses zero and lands at +2.",
+      },
+      answerSpec: {
+        kind: "number_line",
+        min: -6,
+        max: 6,
+        start: -3,
+        target: 2,
+        stepSize: 1,
+        allowedMovement: "both",
+      },
+      hintRungs: [
+        "Moving right means adding positive steps.",
+        "From -3, 3 steps right gets you to 0.",
+        "From 0, 2 more steps right lands on +2.",
+      ],
+      workedExample: {
+        scenario: "Starting at -2 and moving right by 4 steps",
+        steps: [
+          "Move 2 steps right from -2 to reach 0.",
+          "Move 2 more steps right from 0 to reach +2.",
+        ],
+        conclusion: "-2 + 4 = +2.",
+      },
+      explanation: "Starting at -3 and moving right by 5 steps crosses zero and ends at +2.",
+    };
+  }
+
+  if (lower.includes("sorting") || lower.includes("state") || lower.includes("matter")) {
+    return {
+      id: "item_dyn_sort_1",
+      learningGoalId: "lg_sci_classification",
+      difficulty: 2,
+      activityType: "sorting",
+      title: "Classify Everyday Substances",
+      prompt: "Sort ice, liquid water, and water vapour into the correct state of matter.",
+      instructions: "Assign each substance to its group.",
+      config: {
+        type: "sorting",
+        prompt: "Sort ice, liquid water, and water vapour into the correct state of matter.",
+        groups: [
+          { id: "solid", label: "Solid" },
+          { id: "liquid", label: "Liquid" },
+          { id: "gas", label: "Gas" },
+        ],
+        items: [
+          { id: "i1", text: "Ice cube" },
+          { id: "i2", text: "Drinking water" },
+          { id: "i3", text: "Steam from a kettle" },
+        ],
+        correctMapping: {
+          i1: "solid",
+          i2: "liquid",
+          i3: "gas",
+        },
+        explanation: "Ice is solid, water is liquid, and water vapour is gas.",
+      },
+      answerSpec: {
+        kind: "sorting",
+        groups: [
+          { id: "solid", label: "Solid" },
+          { id: "liquid", label: "Liquid" },
+          { id: "gas", label: "Gas" },
+        ],
+        items: [
+          {
+            id: "i1",
+            text: "Ice cube",
+            correctGroupId: "solid",
+            feedback: "Ice has a fixed shape.",
+          },
+          {
+            id: "i2",
+            text: "Drinking water",
+            correctGroupId: "liquid",
+            feedback: "Water flows and takes container shape.",
+          },
+          {
+            id: "i3",
+            text: "Steam from a kettle",
+            correctGroupId: "gas",
+            feedback: "Steam spreads to fill any container.",
+          },
+        ],
+      },
+      hintRungs: [
+        "Consider which substance keeps its own rigid shape without a container.",
+        "Liquids flow to take container shape but have fixed volume.",
+        "Ice is solid, water is liquid, and steam is gas.",
+      ],
+      workedExample: {
+        scenario: "Sorting wood, milk, and air",
+        steps: [
+          "Wood holds its own shape anywhere -> Solid.",
+          "Milk flows into the glass -> Liquid.",
+          "Air spreads out invisible throughout the room -> Gas.",
+        ],
+        conclusion: "Solids hold shape; liquids flow; gases expand to fill spaces.",
+      },
+      explanation:
+        "Ice, liquid water, and water vapour are all water in solid, liquid, and gaseous states.",
+    };
+  }
+
+  // Default multiple choice independent check
+  return {
+    id: "item_dyn_choice_1",
+    learningGoalId: "lg_general",
+    difficulty: 2,
+    activityType: "independent_check",
+    title: "Understanding Key Concepts",
+    prompt: "Which statement best describes the primary process taking place?",
+    instructions: "Choose the single correct option.",
+    config: {
+      type: "independent_check",
+      prompt: "Which statement best describes the primary process taking place?",
+      questionType: "choice",
+      choices: [
+        {
+          id: "c1",
+          text: "The primary process transforms inputs into products according to conservation laws.",
+        },
+        { id: "c2", text: "The substance vanishes completely into nothing." },
+        { id: "c3", text: "Only external temperature dictates all chemical identity." },
+      ],
+      correctAnswer: "c1",
+      explanation:
+        "Processes transform substances according to physical and chemical conservation laws.",
+    },
+    answerSpec: {
+      kind: "choice",
+      choices: [
+        {
+          id: "c1",
+          text: "The primary process transforms inputs into products according to conservation laws.",
+        },
+        {
+          id: "c2",
+          text: "The substance vanishes completely into nothing.",
+          misconceptionId: "VANISHING",
+        },
+        { id: "c3", text: "Only external temperature dictates all chemical identity." },
+      ],
+      correctChoiceId: "c1",
+    },
+    hintRungs: [
+      "Think about what happens to the matter involved.",
+      "Matter cannot simply disappear into nothing.",
+      "Look for the option describing conservation of mass and transformation.",
+    ],
+    workedExample: {
+      scenario: "Analyzing conservation in burning wood vs ash and smoke",
+      steps: [
+        "When wood burns, ash forms and gases escape into the air.",
+        "If you capture all the smoke and gases, the total mass equals the original wood plus oxygen.",
+      ],
+      conclusion: "Matter transforms rather than vanishing.",
+    },
+    explanation:
+      "Processes transform substances according to physical and chemical conservation laws.",
+  };
+}
+
+function mockCurriculumEvaluateReasoning(input: string): unknown {
+  const lower = input.toLowerCase();
+  const hasMisconception =
+    lower.includes("leak") ||
+    lower.includes("soil") ||
+    lower.includes("disappear") ||
+    lower.includes("vanish") ||
+    lower.includes("magic");
+
+  if (hasMisconception) {
+    return {
+      isUnderstood: false,
+      confidence: "high",
+      detectedMisconceptionId: "MC_SURFACE_INTUITION",
+      feedback:
+        "Not yet! Notice that the physical barrier is solid and nothing leaks through. Look closer at what invisible components in the surrounding air might be interacting.",
+      keyStrengths: ["Attempted to explain the origin of the observed phenomenon"],
+      missingElements: ["Condensation of invisible vapour from the surrounding atmosphere"],
+      nextRecommendation: "explain_differently",
+    };
+  }
+
+  const isGood =
+    lower.includes("condens") ||
+    lower.includes("vapour") ||
+    lower.includes("cool") ||
+    lower.includes("water vapour") ||
+    lower.includes("cross") ||
+    lower.includes("zero") ||
+    lower.includes("photosynthesis") ||
+    lower.includes("sunlight") ||
+    lower.includes("carbon dioxide") ||
+    lower.includes("particle") ||
+    lower.length > 25;
+
+  if (isGood) {
+    return {
+      isUnderstood: true,
+      confidence: "high",
+      detectedMisconceptionId: null,
+      feedback:
+        "Great observation! You accurately identified the key causal relationship and mechanism at work.",
+      keyStrengths: [
+        "Correctly identified the underlying scientific mechanism",
+        "Connected observations to physical principles",
+      ],
+      missingElements: [],
+      nextRecommendation: "advance",
+    };
+  }
+
+  return {
+    isUnderstood: false,
+    confidence: "medium",
+    detectedMisconceptionId: null,
+    feedback:
+      "Not yet! You are getting close, but think about the invisible matter in the air and how temperature affects it.",
+    keyStrengths: ["Clear focus on the observed effect"],
+    missingElements: ["Specific physical transition mechanism"],
+    nextRecommendation: "try_similar",
+  };
+}
+
 function mockLessonOpening(input: string): unknown {
   const topic = (/wants to learn about: "([^"]*)"/.exec(input)?.[1] ?? "topic").trim();
   const clarified = input.includes("The learner has clarified");
@@ -261,7 +742,13 @@ export class MockProvider implements LLMProvider {
 
     // Default mock response based on purpose
     let candidate: unknown;
-    if (req.purpose === "lesson_open") {
+    if (req.purpose === "curriculum_decompose") {
+      candidate = mockCurriculumDecompose(req.input);
+    } else if (req.purpose === "curriculum_generate_item") {
+      candidate = mockCurriculumGenerateItem(req.input);
+    } else if (req.purpose === "curriculum_evaluate_reasoning") {
+      candidate = mockCurriculumEvaluateReasoning(req.input);
+    } else if (req.purpose === "lesson_open") {
       candidate = mockLessonOpening(req.input);
     } else if (req.purpose === "lesson_step") {
       candidate = mockLessonStep(req.input);

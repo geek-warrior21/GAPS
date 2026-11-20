@@ -1946,3 +1946,65 @@ deployment is included. The user-facing manual dev server remains stopped.
   - Unit & integration tests: 59 test files, 508 tests passed.
   - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
   - `pnpm test:e2e`: 67/67 Playwright browser tests passed (Mobile + Desktop).
+
+## 2026-11-21 — Dynamic Curriculum Understanding Layer for the AI API (Gem)
+
+### 1. Built
+
+- **Contracts & Schemas (`packages/contracts/src/dynamic-curriculum.ts`, `packages/contracts/src/index.ts`):**
+  - Added `TopicDecompositionSchema` and `TopicDecompositionRequestSchema`:
+    - Structured breakdown of any natural-language topic into: `subject` ("maths" | "science"), `level` (Class 6–8), `title`, `slug`, `curiosityQuestion` (intriguing real-world hook), `learningGoals` (ordered, bite-sized goals with difficulty tiers: "intro", "standard", "challenge"), `prerequisites`, `misconceptions` (tag, description, studentErrorPattern, remediationAdvice), and `recommendedRepresentations` (`sorting`, `number_line`, `predict_and_observe`, `interactive_manipulation`, `independent_check`, `intro`).
+  - Added `DynamicItemSpecSchema`, `DynamicItemGenerateRequestSchema`, and `DynamicItemClientViewSchema`:
+    - Replaces manual `packages/content/src/templates/*.ts` authoring with on-the-fly interactive item generation.
+    - Covers activity types: `sorting`, `number_line`, `independent_check`, `predict_and_observe`.
+    - Exact answer specifications: rational expressions (`canonicalNumerator`/`canonicalDenominator`), multiple choice with misconception distractors, categorization groups with per-item feedback, number line boundaries and target steps, and semantic rubrics.
+    - Pedagogical support: 3-rung progressive hint ladder (nudge, strategy, near-complete) and worked examples using parallel scenarios.
+    - Client redaction (`DynamicItemClientViewSchema` & `toClientItemView`): strips answer keys and misconception mappings before browser delivery (`serverGraded: true`, Invariant #8).
+  - Added `ReasoningEvaluationSchema` and `ReasoningEvaluationRequestSchema`:
+    - Evaluates student explanations, predictions, and conceptual reasoning against rubric criteria.
+    - Emits structured diagnostic feedback, identifies strengths, and detects known misconceptions.
+    - Enforces gentle tone ("not yet!", never "wrong", "failed", or "incorrect", Invariant #9).
+- **AI Purpose Extension & Provider Mocks (`packages/ai/src/types.ts`, `packages/ai/src/providers/mock.ts`):**
+  - Extended `LlmPurpose` with `"curriculum_decompose"`, `"curriculum_generate_item"`, and `"curriculum_evaluate_reasoning"`.
+  - Added deterministic, high-fidelity mock fixtures in `MockProvider` supporting photosynthesis, states of matter, negative numbers on a number line, and general science/maths topics, ensuring 100% offline verification with `LLM_PROVIDER=disabled` or `LLM_PROVIDER=mock`.
+- **Dynamic Curriculum Engine Service (`apps/web/server/dynamic-curriculum/`):**
+  - `decomposition.ts`: `decomposeTopic` with PII scrubbing (`scrubPii`), structured pedagogical system prompt, token budgeting, and deterministic fallback.
+  - `item-generator.ts`: `generateDynamicItem` generating complete interactive assessment items on the fly, verifying rational expressions with exact BigInt rational arithmetic (no floating point, no eval, Invariant #2), and redacting client views (`toClientItemView`).
+  - `reasoning-evaluator.ts`: `evaluateStudentReasoning` semantically assessing student explanations against rubrics, detecting misconceptions, sanitizing feedback copy against negative wording, and recommending next pedagogical actions (`advance`, `try_similar`, `explain_differently`, `pause`).
+  - `engine.ts`: `DynamicCurriculumEngine` orchestrating decomposition, item generation, and reasoning evaluation into a unified, reusable service (`createDynamicUnit` creates a complete multi-tier learning progression without any hand-authored template file).
+  - `index.ts`: Public module exports.
+- **Protected API Endpoints (`apps/web/app/api/v1/curriculum/dynamic/`):**
+  - `POST /api/v1/curriculum/dynamic/decompose`: decomposes any topic.
+  - `POST /api/v1/curriculum/dynamic/generate-item`: generates interactive items on demand (redacting answers for students).
+  - `POST /api/v1/curriculum/dynamic/evaluate`: semantically evaluates student explanations.
+  - All routes protected by principal authentication (`requirePrincipal`) and core consent gating (`requireCoreConsent`).
+
+### 2. Checks & Tests
+
+- Added `packages/contracts/src/dynamic-curriculum.test.ts` (6 tests):
+  - Validates full topic decomposition schema, bounds, and level restrictions.
+  - Validates dynamic item specs for sorting, number line, and rational arithmetic.
+  - Validates client view redaction and `serverGraded: true`.
+  - Validates semantic reasoning evaluation schemas.
+- Added `apps/web/server/dynamic-curriculum.test.ts` (11 tests):
+  - Topic decomposition: Photosynthesis (science) and Negative Numbers (maths) with curiosity hooks, learning goals, prerequisites, and misconceptions.
+  - PII scrubbing on input topic text (strips emails and phone numbers).
+  - Deterministic fallback when `LLM_PROVIDER=disabled`.
+  - Dynamic item generation: sorting widget, number line widget, 3-rung hint ladder, and worked examples.
+  - Client view answer redaction (Invariant #8).
+  - Exact BigInt Rational arithmetic verification (Invariant #2: no floating point, no eval).
+  - Reasoning evaluation: accurately evaluates sound explanations and diagnoses misconceptions.
+  - Gentle feedback copy: strictly verifies zero occurrences of "wrong", "failed", or "incorrect" (Invariant #9).
+  - Unified engine: `createDynamicUnit` builds complete multi-step unit on the fly without manual templates.
+- Added `apps/web/server/dynamic-curriculum.routes.test.ts` (5 tests):
+  - Rejects unauthenticated requests with 401 UNAUTHORIZED.
+  - Validates request schema parameters (400 VALIDATION_ERROR).
+  - Decomposes topic successfully for authenticated students.
+  - Generates dynamic item with answer keys redacted for students.
+  - Evaluates student reasoning and returns constructive feedback.
+- Gate verification:
+  - `pnpm typecheck`: 6/6 workspace packages passed cleanly (0 errors).
+  - `pnpm lint`: 0 errors, 0 warnings.
+  - `pnpm format:check`: 100% of codebase matches Prettier code style.
+  - `pnpm content:check`: 42 templates verified across 500 seeds each.
+  - All 22 new tests passed.

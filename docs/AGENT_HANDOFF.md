@@ -2,11 +2,18 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-11-20, Asia/Kolkata.
+- Updated: 2026-11-21, Asia/Kolkata.
 - **Status: ACTIVE (Gem).** Gem has active ownership on branch `codex/gem-open-topic`.
 - **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
 - **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
 - **Current milestone completed:**
+  - **Dynamic Curriculum Understanding Layer (`packages/contracts/src/dynamic-curriculum.ts`, `apps/web/server/dynamic-curriculum/`, `apps/web/app/api/v1/curriculum/dynamic/`, `packages/ai/src/providers/mock.ts`):**
+    - Built the AI curriculum understanding layer to eliminate manual template authoring (`packages/content/src/templates/*.ts`).
+    - **Topic Decomposition Engine (`decomposition.ts`):** Decomposes natural-language topics into pedagogical learning goals (intro, standard, challenge), prerequisites, misconception tags (with detection patterns and remediation advice), and recommended representations. Includes strict PII scrubbing (`scrubPii`) and deterministic domain fallbacks.
+    - **Dynamic Item Generator (`item-generator.ts`):** Replaces static template authoring by generating interactive widget configurations (`sorting`, `number_line`, `independent_check`, `predict_and_observe`), 3-rung hint ladders (nudge, strategy, near-complete), parallel worked examples, and client-safe redacted views (`toClientItemView`, `serverGraded: true`) ensuring zero answer/misconception key leaks (Invariant #8). Validates arithmetic answer keys with BigInt rational math (`evaluateArithmetic`, Invariant #2).
+    - **Semantic Reasoning Evaluator (`reasoning-evaluator.ts`):** Evaluates open-ended student explanations and predictions against rubrics, identifies strengths and misconceptions, and enforces gentle tone sanitizer (`sanitizeFeedbackTone`: "not yet!", never "wrong", "failed", or "incorrect", Invariant #9).
+    - **Unified Engine & API Routes:** `DynamicCurriculumEngine` (`engine.ts`) orchestrates decomposition, multi-tiered item creation, and reasoning evaluation. Exposed via protected endpoints (`/api/v1/curriculum/dynamic/decompose`, `/generate-item`, `/evaluate`).
+    - **Test Coverage:** 22 new tests across contracts, service unit tests, and API route handlers (`packages/contracts/src/dynamic-curriculum.test.ts`, `apps/web/server/dynamic-curriculum.test.ts`, `apps/web/server/dynamic-curriculum.routes.test.ts`). All passing exit 0.
   - **Returning Learner Context Summarizer & Provenance Tracking (`apps/web/server/open-topic/learner-context.ts`):**
     - Inspects existing learner model (`conceptBeliefs`), saved sessions (`learningSessions.counters.openTopicState`), and Q&A history (`step.qa` / `events`).
     - Builds a compact, bounded context summary scoped strictly to the authenticated student (`eq(learningSessions.studentId, studentId)`) and the relevant objective (matched by slug, objective ID, or significant topic tokens).
