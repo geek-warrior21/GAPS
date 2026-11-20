@@ -11,7 +11,7 @@ export interface MockDemoScenario {
   readonly id: string;
   readonly matchesTopic: (lowerTopic: string) => boolean;
   readonly matchesTitle: (lowerTitle: string) => boolean;
-  readonly buildOpening: () => unknown;
+  readonly buildOpening: (input?: string) => unknown;
   readonly buildNextStep: (params: {
     input: string;
     eligible: readonly string[];
@@ -472,64 +472,137 @@ const NEGATIVE_MOVE_SCENARIO: MockDemoScenario = {
     lower.includes("starting at -3") ||
     lower.includes("-3 + 5"),
   matchesTitle: (lower) => lower.includes("moving right from -3"),
-  buildOpening: () => ({
-    kind: "plan",
-    title: "Moving Right from -3",
-    subject: "maths",
-    learningGoal: NEGATIVE_MOVE_LEARNING_GOAL,
-    curiosityQuestion:
-      "Why do we cross zero into positive numbers when adding 5 to -3 on a number line?",
-    proposedPrerequisites: ["Locating negative and positive integers on a number line"],
-    suspectedMisconceptions: [
-      "Adding the two sizes and keeping the minus sign (getting -8 for -3 + 5)",
-    ],
-    opening: [
-      {
-        action: "explain",
-        activity: {
-          id: "x",
-          type: "intro",
-          title: "Moving Right on the Number Line",
-          instructions: "Read this quick introduction, then try the first move.",
-          config: {
+  buildOpening: (input?: string) => {
+    const priorContextSection = input ? (input.split("PRIOR LEARNER CONTEXT")[1] ?? "") : "";
+    const hasReturningZeroContext =
+      priorContextSection.includes("Questions Asked by Learner") &&
+      priorContextSection.toLowerCase().includes("cross zero") &&
+      priorContextSection.includes("Help Requested by Learner");
+
+    if (hasReturningZeroContext) {
+      return {
+        kind: "plan",
+        title: "Moving Right from -3: Crossing Zero",
+        subject: "maths",
+        learningGoal:
+          "Explain why moving right from -3 passes 0 into positive numbers, and use the split-at-zero strategy to find the landing point.",
+        curiosityQuestion: "How does splitting a move at zero help us see why -3 + 5 lands at +2?",
+        proposedPrerequisites: ["Splitting directed moves into parts around zero"],
+        suspectedMisconceptions: [
+          "Adding the two sizes and keeping the minus sign (getting -8 for -3 + 5)",
+        ],
+        opening: [
+          {
+            action: "explain",
+            activity: {
+              id: "x",
+              type: "intro",
+              title: "Crossing Zero on the Number Line",
+              instructions:
+                "Read how splitting the move at zero answers your question, then try a fresh move.",
+              config: {
+                type: "intro",
+                headline: "Zero is the bridge between negative and positive",
+                body: "Welcome back! You previously asked why we cross zero. Think of 0 as ground level: starting at basement -3, it takes 3 steps up just to reach ground level (0). Once you reach 0, you still have 2 of your 5 steps remaining. Those 2 extra steps take you into positive territory (+2). That is why -3 + 5 crosses zero and lands on +2.",
+                hookQuestion:
+                  "Let's apply this split-at-zero strategy to a fresh move across zero.",
+              },
+            },
+            rationale:
+              "[Mock demo fixture] Returning learner previously asked 'Why do we cross zero?' and requested another explanation. Opened with a targeted split-at-zero representation instead of repeating the basic intro.",
+          },
+          {
+            action: "independent_check",
+            activity: {
+              id: "x",
+              type: "number_line",
+              title: "Fresh Move: Start at -4, Move 6 Right",
+              instructions:
+                "Move 6 units to the right from -4 across zero, then answer where you land.",
+              config: {
+                type: "number_line",
+                start: -4,
+                min: -6,
+                max: 6,
+                stepSize: 1,
+                allowedMovement: "right_only",
+                target: 2,
+                prompt:
+                  "Apply your split-at-zero strategy: start at -4 on the number line and move 6 units right. After 4 steps to 0, where do the remaining 2 steps land you?",
+                question: "What number do you land on?",
+                questionType: "number",
+                correctAnswer: "2",
+                explanation:
+                  "Starting at -4, moving 4 units right reaches 0, and moving the remaining 2 units right lands on +2.",
+              },
+            },
+            answerCheck: { expression: "-4 + 6" },
+            rationale:
+              "[Mock demo fixture] Fresh application question (-4 + 6) testing the zero-crossing move for the returning learner.",
+          },
+        ],
+      };
+    }
+
+    return {
+      kind: "plan",
+      title: "Moving Right from -3",
+      subject: "maths",
+      learningGoal: NEGATIVE_MOVE_LEARNING_GOAL,
+      curiosityQuestion:
+        "Why do we cross zero into positive numbers when adding 5 to -3 on a number line?",
+      proposedPrerequisites: ["Locating negative and positive integers on a number line"],
+      suspectedMisconceptions: [
+        "Adding the two sizes and keeping the minus sign (getting -8 for -3 + 5)",
+      ],
+      opening: [
+        {
+          action: "explain",
+          activity: {
+            id: "x",
             type: "intro",
-            headline: "Adding a positive number moves right on the number line",
-            body: "Picture a number line with 0 in the middle, negative numbers to the left, and positive numbers to the right. Whenever you add a positive number, you count that many steps to the right — even when you start on the negative side.",
-            hookQuestion: "Let's try starting at -3 and moving 5 units right.",
+            title: "Moving Right on the Number Line",
+            instructions: "Read this quick introduction, then try the first move.",
+            config: {
+              type: "intro",
+              headline: "Adding a positive number moves right on the number line",
+              body: "Picture a number line with 0 in the middle, negative numbers to the left, and positive numbers to the right. Whenever you add a positive number, you count that many steps to the right — even when you start on the negative side.",
+              hookQuestion: "Let's try starting at -3 and moving 5 units right.",
+            },
           },
+          rationale: "[Mock demo fixture] First explanation before the -3 + 5 practice question.",
         },
-        rationale: "[Mock demo fixture] First explanation before the -3 + 5 practice question.",
-      },
-      {
-        action: "independent_check",
-        activity: {
-          id: "x",
-          type: "number_line",
-          title: "Start at -3, Move 5 Right",
-          instructions: "Move 5 units to the right from -3, then answer where you land.",
-          config: {
+        {
+          action: "independent_check",
+          activity: {
+            id: "x",
             type: "number_line",
-            start: -3,
-            min: -6,
-            max: 6,
-            stepSize: 1,
-            allowedMovement: "right_only",
-            target: 2,
-            prompt:
-              "You start at -3 on a number line and move 5 units to the right. What number do you land on?",
-            question: "What number do you land on?",
-            questionType: "number",
-            correctAnswer: "2",
-            explanation:
-              "Starting at -3, moving 3 units right reaches 0, and moving 2 more units right lands on +2.",
+            title: "Start at -3, Move 5 Right",
+            instructions: "Move 5 units to the right from -3, then answer where you land.",
+            config: {
+              type: "number_line",
+              start: -3,
+              min: -6,
+              max: 6,
+              stepSize: 1,
+              allowedMovement: "right_only",
+              target: 2,
+              prompt:
+                "You start at -3 on a number line and move 5 units to the right. What number do you land on?",
+              question: "What number do you land on?",
+              questionType: "number",
+              correctAnswer: "2",
+              explanation:
+                "Starting at -3, moving 3 units right reaches 0, and moving 2 more units right lands on +2.",
+            },
           },
+          answerCheck: { expression: "-3 + 5" },
+          rationale:
+            "[Mock demo fixture] First practice question (-3 + 5) on the interactive number line.",
         },
-        answerCheck: { expression: "-3 + 5" },
-        rationale:
-          "[Mock demo fixture] First practice question (-3 + 5) on the interactive number line.",
-      },
-    ],
-  }),
+      ],
+    };
+  },
   buildNextStep: ({ input, eligible, probe, stepNumber }) => {
     const lowerHistory = input.toLowerCase();
     const learnerChoice = extractField(input, "Learner choice").toLowerCase();
@@ -1187,10 +1260,10 @@ export const MOCK_DEMO_SCENARIOS: readonly MockDemoScenario[] = [
   CONDUCTORS_AND_INSULATORS_SORTING_SCENARIO,
 ];
 
-export function findDemoOpeningFixture(topic: string): unknown | null {
+export function findDemoOpeningFixture(topic: string, input?: string): unknown | null {
   const lower = topic.trim().toLowerCase();
   const scenario = MOCK_DEMO_SCENARIOS.find((s) => s.matchesTopic(lower));
-  return scenario ? scenario.buildOpening() : null;
+  return scenario ? scenario.buildOpening(input) : null;
 }
 
 export function findDemoNextStepFixture(params: {

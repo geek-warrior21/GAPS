@@ -60,7 +60,7 @@ export function topicTokens(text: string): string[] {
     .map((t) => (t.length > 3 && t.endsWith("s") ? t.slice(0, -1) : t));
 }
 
-function significantTokens(text: string): string[] {
+export function significantTokens(text: string): string[] {
   return topicTokens(text).filter((t) => !STOPWORDS.has(t));
 }
 

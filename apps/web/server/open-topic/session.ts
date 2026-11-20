@@ -36,6 +36,7 @@ import {
   resolveOpenStep,
 } from "./machine";
 import { allowedSimulations, findAuthoredLesson, findSources, sanitizeTopic } from "./topics";
+import { getCompactLearnerContext } from "./learner-context";
 
 /**
  * Open-topic lessons as persisted student sessions.
@@ -321,6 +322,10 @@ export async function createOpenLesson(
     .filter((b) => relatedConcepts.has(b.conceptId))
     .map((b) => `${b.conceptId}: ${b.status}`);
 
+  const priorContext = request.freshStart
+    ? undefined
+    : await getCompactLearnerContext(studentId, topic, sources, db);
+
   const opening = await engine.planOpening({
     topic: sanitizeTopic(request.topic),
     level: request.level,
@@ -328,6 +333,7 @@ export async function createOpenLesson(
     sources,
     allowedSimulations: simulations,
     learnerEvidence,
+    priorContext,
   });
 
   if (opening.kind === "clarify") {
@@ -387,7 +393,12 @@ export async function createOpenLesson(
     await repo.recordDecisionTrace({
       id: generateDomainId("decision"),
       sessionId,
-      context: { topic: state.title, level: state.level, sources: contentStatus.sources },
+      context: {
+        topic: state.title,
+        level: state.level,
+        sources: contentStatus.sources,
+        priorContextPresent: Boolean(priorContext?.hasPriorHistory),
+      },
       result: {
         kind: "opening_plan",
         contentBasis: contentStatus.basis,
@@ -397,6 +408,7 @@ export async function createOpenLesson(
         modelSuspectedMisconceptions: state.modelProposed.misconceptions,
         openingActions: opening.opening.map((s) => s.action),
         model: engine.provider.model,
+        adaptedToPriorContext: Boolean(priorContext?.hasPriorHistory),
       },
       policyVersion: first.decision.policyVersion,
       provider: "llm_suggested",

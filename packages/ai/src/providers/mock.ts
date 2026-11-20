@@ -116,7 +116,7 @@ function mockLessonOpening(input: string): unknown {
   if (/\b(cricket|movie|game|song)\b/.test(lower)) {
     return { kind: "out_of_scope", reason: "Not a school maths or science topic." };
   }
-  const demoOpening = findDemoOpeningFixture(topic);
+  const demoOpening = findDemoOpeningFixture(topic, input);
   if (demoOpening) return demoOpening;
   const title = topic.charAt(0).toUpperCase() + topic.slice(1);
   return {

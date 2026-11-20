@@ -1899,3 +1899,50 @@ deployment is included. The user-facing manual dev server remains stopped.
   - Unit & integration tests: 58 test files, 500 tests passed.
   - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed (0 demo credentials in client bundle).
   - `pnpm test:e2e`: 67/67 Playwright browser tests passed (Mobile + Desktop).
+
+## 2026-11-20 — Returning Learner Context Summarizer, Provenance Tracking, and Adaptive Openings
+
+### 1. Built
+
+- **Compact Learner Context Summarizer (`apps/web/server/open-topic/learner-context.ts`):**
+  - Queries authenticated student's previous open-topic sessions (`learningSessions`), curriculum concept beliefs (`conceptBeliefs`), and Q&A interactions (`step.qa` / `events`).
+  - Scopes context strictly to the authenticated student ID and the relevant objective (matched by exact topic slug, objective ID, or significant topic tokens).
+  - Enforces explicit evidence provenance:
+    - `verified_belief`: Verified curriculum status from unassisted attempts through the belief reducer.
+    - `practice_observation`: Provisional observation from generated open-topic practice, with timestamps and `assistanceStatus: "independent" | "assisted"`. Never promotes curriculum mastery.
+    - `model_hypothesis`: Unverified conjecture proposed by an LLM in prior planning rounds (`observedCount` tracked; single responses explicitly do not establish a misconception).
+  - Gathers stopping point (last activity title, completion count, and paused status), learner questions asked, and help requested ("Show me another way" representation shift, "Let me try again", or tutor assistance).
+  - Formats context into a bounded, anonymized prompt block (`formatLearnerContextForPrompt`) containing zero student IDs, user IDs, usernames, emails, schools, or cohort IDs.
+- **Adaptive Opening Selection & Session Lifecycle (`apps/web/server/open-topic/engine.ts`, `apps/web/server/open-topic/session.ts`):**
+  - `createOpenLesson` queries compact context and passes it to `engine.planOpening({ ..., priorContext })` unless `request.freshStart` is true.
+  - Decision traces record `priorContextPresent` and `adaptedToPriorContext`.
+  - Planner catalogue instructions guide the model:
+    - For returning learners with prior questions or representation shift requests: avoid repeating generic orientation; direct the opening immediately to resolve their question using an intuitive representation or a fresh application question.
+    - For new learners with no history: start with standard orientation and initial exploration.
+  - Preserves delivered activity on resume: `startOrResumeOpenLesson` resumes active sessions directly without re-planning, ensuring refresh persistence across page reloads.
+  - Fresh-start option: `OpenLessonRequest` schema accepts `freshStart: true`, delivering a standard opening without deleting historical sessions, events, or beliefs in PostgreSQL.
+- **Mock Demo Scenarios (`packages/ai/src/providers/mock-demo-fixtures.ts`, `packages/ai/src/providers/mock.ts`):**
+  - Updated `NEGATIVE_MOVE_SCENARIO` on `-3 + 5`:
+    - Returning learner (who previously asked "Why do we cross zero?" and requested another explanation) receives "Moving Right from -3: Crossing Zero", featuring a split-at-zero ground-level bridge explanation and a fresh zero-crossing application question (-4 + 6).
+    - New learner (no history) receives standard "Moving Right from -3" opening with general number line orientation and initial practice question (-3 + 5).
+
+### 2. Checks & Tests
+
+- Added `apps/web/server/open-topic-context.test.ts` (8 tests):
+  1. Returning learner who asked "Why do we cross zero?" and requested another explanation receives targeted zero-crossing opening.
+  2. New learner with no history receives standard foundational opening on the same objective.
+  3. Enforces strict learner isolation: Student A's history never leaks to Student B.
+  4. Preserves provenance: verified beliefs, practice observations, and model hypotheses remain distinct with timestamps and assistance status.
+  5. Supports fresh-start choice without deleting historical evidence.
+  6. Preserves delivered activity when resuming and through page refresh.
+  7. Maintains non-negotiable mastery invariants: generated practice never alters concept beliefs or records curriculum attempts.
+  8. Strictly excludes personal identifiers from planner prompt and compact context.
+- Verified full commit gate: `pnpm verify` passed with exit code 0:
+  - `pnpm typecheck`: 6/6 workspace packages passed.
+  - `pnpm lint`: 0 errors, 0 warnings.
+  - `pnpm format:check`: all files formatted.
+  - `pnpm content:check`: 42 templates verified across 500 seeds each.
+  - `pnpm db:migrate` & `pnpm db:seed`: passed on PostgreSQL 16.
+  - Unit & integration tests: 59 test files, 508 tests passed.
+  - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
+  - `pnpm test:e2e`: 67/67 Playwright browser tests passed (Mobile + Desktop).

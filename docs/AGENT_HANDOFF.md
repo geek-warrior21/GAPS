@@ -7,27 +7,38 @@
 - **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
 - **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
 - **Current milestone completed:**
-  - **Coherent Short Learning Mission Experience:**
-    - Opening: Concrete curiosity question (`curiosityQuestion`) and understandable learning goal (`learningGoal`) surfaced in header mission card (`data-testid="mission-card"`).
-    - Session pacing: Design target pacing indicator `⏱️ ~3–5 min exploration • No timer, learn at your own pace` without countdown pressure or streak loss (SPEC §9).
-    - Dynamic sequence variation: Sequence adapts flexibly based on learner responses and help requests (interaction -> action-tied explanation -> application case or representation shift) without rigid activity ratios or fixed step counts.
-    - Accessibility: Screen-reader labels, full keyboard interaction, and `motion-reduce:animate-none` / `motion-reduce:transition-none` across progress bars, mission cards, and zero-crossing alerts.
-    - Exploration Summary on completion: Screen renders `data-testid="mission-summary-card"` displaying topic, learning goal, list of completed activities (`data-testid="mission-completed-activities"`), clear finish choices (`Finish & Return to Curriculum` and `Explore Another Topic`), and strict non-mastery disclaimer (`data-testid="non-mastery-notice"`) verifying that provisional practice never establishes verified curriculum mastery (SPEC §10 Non-negotiable #3).
-  - **Paired Offline Journeys & Comparative Feedback Inspection:**
-    - Evaluated paired journeys for the same objective across correct answers, incorrect reconsideration, and "Show me another way" representation shifts:
-      1. Science Mission (States of Matter sorting: ice, water, steam): Correct journey reinforces grouping and advances to fresh ice-tray freezing application (pouring liquid water into an ice tray in a freezer); incorrect journey provides action-tied reconsideration feedback; "Show me another way" shifts representation to particle building blocks and a boiling kettle application check. Sublimation is avoided since it has not been taught.
-      2. Maths Mission (Moving right from -3 on a number line): Reuses the exact same session structure; correct journey reinforces zero crossing and advances to fresh integer check; incorrect journey offers directed distance hint; "Show me another way" shifts representation to an elevator/lift analogy.
-    - Non-negotiable verification: Confirmed 0 attempt rows and 0 belief rows created in database from generated open-topic practice.
-  - **Single-Click Preview Access & Production Boundary Hardening:**
-    - Preserved convenient local preview login on `/login` (`data-testid="quick-login-staff-admin"`).
-    - Kept credentials completely out of client bundle: client calls server endpoint `POST /api/v1/auth/demo-admin-login` with zero credentials bundled in client code.
-    - Server-enforced boundary: `/api/v1/auth/demo-admin-login` answers 404 in production and whenever `DEV_TOOLS_ENABLED` is false; the client button is hidden in production.
-    - Guarded `loginStaff`: the seeded demo admin (`admin@demo.gaps`) is strictly forbidden from authenticating in production (`403 DEMO_ADMIN_FORBIDDEN`).
-    - Added 5 focused production-boundary regressions in `apps/web/server/auth.routes.test.ts`.
+  - **Returning Learner Context Summarizer & Provenance Tracking (`apps/web/server/open-topic/learner-context.ts`):**
+    - Inspects existing learner model (`conceptBeliefs`), saved sessions (`learningSessions.counters.openTopicState`), and Q&A history (`step.qa` / `events`).
+    - Builds a compact, bounded context summary scoped strictly to the authenticated student (`eq(learningSessions.studentId, studentId)`) and the relevant objective (matched by slug, objective ID, or significant topic tokens).
+    - Preserves explicit evidence provenance:
+      - `verified_belief`: Verified curriculum status from curriculum attempts via the belief reducer.
+      - `practice_observation`: Provisional observation from generated open-topic practice (with timestamps and `assistanceStatus: "independent" | "assisted"`). Never promotes mastery.
+      - `model_hypothesis`: Unverified conjecture proposed by an LLM in prior planning rounds (`observedCount` tracked; single answers do not establish a misconception).
+    - Contains stopping point, questions asked, and help requested ("Show me another way", "Let me try again", tutor assistance).
+    - Strictly excludes all personal identifiers (zero student IDs, user IDs, usernames, emails, schools, or cohort IDs).
+  - **Adaptive Openings Based on Prior Activity (`apps/web/server/open-topic/engine.ts`, `packages/ai/src/providers/mock-demo-fixtures.ts`):**
+    - Planner receives anonymized `priorContext` via `OpeningRequest` and injects formatted context into the prompt with strict guidelines:
+      - When prior context shows a returning learner who previously asked a question (e.g. "Why do we cross zero?") or requested an alternative explanation ("Show me another way"), the planner avoids generic orientation and directly opens with an intuitive representation answering their question or a fresh application question.
+      - When there is no prior history (a new learner), the planner starts with standard foundational orientation.
+    - Preserves delivered activity on resume: `startOrResumeOpenLesson` resumes in-progress sessions without re-planning, preserving delivered activities and responses across page refresh.
+    - Supports fresh start: `OpenLessonRequest` accepts `freshStart: true`, delivering a standard opening without deleting historical sessions, events, or beliefs from PostgreSQL.
+  - **Mock Demonstrations & Invariants Verified (`apps/web/server/open-topic-context.test.ts`):**
+    - Demonstrated with mocks on `-3 + 5` (`NEGATIVE_MOVE_SCENARIO`):
+      - Returning learner previously asked "Why do we cross zero?" and requested another explanation -> receives "Moving Right from -3: Crossing Zero" opening with split-at-zero ground-level bridge explanation and fresh zero-crossing application question (-4 + 6).
+      - New learner with no history -> receives standard "Moving Right from -3" opening with general number line orientation and initial practice question (-3 + 5).
+    - Verified learner isolation: Student A's history never leaks into Student B's context.
+    - Verified refresh persistence: Resumed and reloaded sessions return the exact same delivered activity.
+    - Verified assistance provenance and non-negotiables #1 & #3: Zero curriculum attempts and zero belief changes produced by open-topic practice.
   - **Checks & Gate Verification:**
-    - Added `apps/web/server/open-topic-mission.test.ts` (5 tests covering science mission, maths mission, paired journeys, and non-mastery invariants).
-    - Added production boundary regressions in `apps/web/server/auth.routes.test.ts` (11 tests passing).
-    - Full `pnpm verify` commit gate passed (exit 0): typecheck (6/6), lint (0 errors), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, 58 test files / 500 tests passed, standalone Next.js build (0 credentials in `.next/static`), and 67/67 Playwright browser tests passed.
+    - Full `pnpm verify` commit gate passed (exit 0):
+      - `pnpm typecheck`: 6/6 workspace packages passed.
+      - `pnpm lint`: 0 errors, 0 warnings.
+      - `pnpm format:check`: all files formatted.
+      - `pnpm content:check`: 42 templates verified across 500 seeds each.
+      - `pnpm db:migrate` & `pnpm db:seed`: passed on PostgreSQL 16.
+      - `pnpm test`: 59 test files, 508 unit & integration tests passed.
+      - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
+      - `pnpm test:e2e`: 67/67 Playwright browser tests passed (Mobile + Desktop).
   - Prior milestones:
     - Diagnosed and resolved "Learning session not found" (404 `SESSION_NOT_FOUND`) and header showing "Sign in" during an active quest.
     - Capability-based activity catalogue guidance and structured specifications in `engine.ts` and `planner-source-pack.ts`.
@@ -35,7 +46,7 @@
     - Reusable interactive Sorting activity component (`SortingWidget.tsx`).
     - UI Polish Elements 1, 2, and 3 preserved.
 - **Verification (2026-11-20, local DB `gaps`, `LLM_PROVIDER=disabled`):**
-  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **58 test files / 500 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
+  - Full `pnpm verify`: **passed** (exit 0) — typecheck (6/6), lint (0 errors, 0 warnings), format:check, content:check (42 templates x 500 seeds), db:migrate, db:seed, **59 test files / 508 unit & integration tests**, Next.js build, and **67/67 Playwright browser tests** (Desktop, Mobile, Dev Server).
   - No push, merge, or deploy.
 - Prior transfer lineage: Gem `e62b296` → Clau `05c1ecc` → `GAPS-clau-001.zip` →
   `GAPS-clau-002.zip` → `GAPS-clau-003-handoff.zip` → `96588f7336310cc0663cb057048f72ce408d1a2e`

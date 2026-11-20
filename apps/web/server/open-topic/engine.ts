@@ -3,6 +3,7 @@ import type { LessonTeachingAction, SourceReference, SubjectId } from "@gaps/con
 import { SubjectIdSchema } from "@gaps/contracts";
 import type { GenerateFailureReason, GenerateRequest, GenerateResult } from "@gaps/ai";
 import type { ObjectiveSourcePack } from "../lesson/planner-source-pack";
+import { type CompactLearnerContext, formatLearnerContextForPrompt } from "./learner-context";
 import {
   type OpenPolicyDecision,
   type OpenTopicState,
@@ -98,6 +99,8 @@ export interface OpeningRequest {
   allowedSimulations: string[];
   /** Verified belief statuses for related curriculum concepts, when any exist. */
   learnerEvidence: string[];
+  /** Compact context summary of the returning learner's previous activity. */
+  priorContext?: CompactLearnerContext;
 }
 
 const ACTIVITY_CATALOGUE = `ACTIVITY CATALOGUE. These are the ONLY components that exist. You fill in their
@@ -203,6 +206,11 @@ SELECTION PRINCIPLES (Capability-Based Matching):
   * Intro cards support direct conceptual grounding, framing, and concise explanations.
 - Selection must consider: current objective, learner response, recent activities, and requested help.
 - Do not repeat an equivalent explanation or question immediately after "Show me another way." Re-wording alone does not address the request. Switch to a DIFFERENT pedagogical representation (e.g. number line for position/change, sorting for classification, prediction puzzle for testing an idea, or a new concrete metaphor).
+- Prior Learner Context:
+  * When PRIOR LEARNER CONTEXT shows a returning learner who previously asked a question (e.g. "Why do we cross zero?") or requested "Show me another way":
+    Do NOT repeat generic orientation or introductory explanations. Direct the opening immediately to resolve their question using an intuitive representation, or open with a fresh application question that builds on their prior exploration.
+  * When PRIOR LEARNER CONTEXT indicates a new learner with no history:
+    Start with standard orientation, concept grounding, or initial exploration.
 - Keep choices strictly within the server's ELIGIBLE_ACTIONS.
 - If the ideal interaction is not in this catalogue (e.g. molecular particle simulator, physical lab), choose a useful supported alternative and specify what was missing in "idealInteraction". Never promise an interaction the component does not have.
 - Always record a short decision reason in "rationale" explaining why this activity capability was selected based on the objective and learner context.
@@ -267,6 +275,8 @@ from the learner's answers, so do not plan them now.
 LEARNER EVIDENCE (verified by the system): ${
     req.learnerEvidence.length > 0 ? req.learnerEvidence.join("; ") : "none for this topic"
   }
+
+${formatLearnerContextForPrompt(req.priorContext)}
 
 ${describeSources(req.sources)}
 

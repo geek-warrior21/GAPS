@@ -408,6 +408,8 @@ export const OpenLessonRequestSchema = z.object({
   level: z.union([z.literal(6), z.literal(7), z.literal(8)]),
   /** The learner's answer to a clarification question, when one was asked. */
   clarification: z.string().trim().min(1).max(120).optional(),
+  /** When true, starts fresh without adapting the opening to prior session history, while preserving history in the DB. */
+  freshStart: z.boolean().optional(),
 });
 export type OpenLessonRequest = z.infer<typeof OpenLessonRequestSchema>;
 
