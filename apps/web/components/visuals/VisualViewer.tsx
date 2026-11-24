@@ -87,19 +87,19 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
             y1={lineY}
             x2={width - paddingX + 15}
             y2={lineY}
-            stroke="#18375A"
+            stroke="var(--ink)"
             strokeWidth="3"
             strokeLinecap="round"
           />
           {/* Left Arrow */}
           <polygon
             points={`${paddingX - 18},${lineY} ${paddingX - 10},${lineY - 4} ${paddingX - 10},${lineY + 4}`}
-            fill="#18375A"
+            fill="var(--ink)"
           />
           {/* Right Arrow */}
           <polygon
             points={`${width - paddingX + 18},${lineY} ${width - paddingX + 10},${lineY - 4} ${width - paddingX + 10},${lineY + 4}`}
-            fill="#18375A"
+            fill="var(--ink)"
           />
 
           {/* Division Ticks */}
@@ -116,7 +116,7 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
                   y1={lineY - tickHeight}
                   x2={x}
                   y2={lineY + tickHeight}
-                  stroke={isInteger ? "#18375A" : "#5B6C80"}
+                  stroke={isInteger ? "var(--ink)" : "var(--muted)"}
                   strokeWidth={isInteger ? "2.5" : "1.5"}
                 />
                 {isInteger && (
@@ -125,7 +125,7 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
                     y={lineY + 28}
                     textAnchor="middle"
                     className="text-xs font-bold tabular-nums"
-                    fill="#152743"
+                    fill="var(--ink)"
                   >
                     {intVal}
                   </text>
@@ -147,7 +147,7 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
                 <path
                   d={`M ${fromX} ${lineY} Q ${midX} ${controlY} ${toX} ${lineY}`}
                   fill="none"
-                  stroke="#285BAD"
+                  stroke="var(--primary)"
                   strokeWidth="2.5"
                   strokeDasharray="4 2"
                 />
@@ -157,7 +157,7 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
                     y={controlY - 4}
                     textAnchor="middle"
                     className="text-xs font-bold"
-                    fill="#285BAD"
+                    fill="var(--primary)"
                   >
                     {jump.label}
                   </text>
@@ -171,14 +171,21 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
             const x = getX(marker.value);
             return (
               <g key={idx}>
-                <circle cx={x} cy={lineY} r="6" fill="#F2A93B" stroke="#152743" strokeWidth="2.5" />
+                <circle
+                  cx={x}
+                  cy={lineY}
+                  r="6"
+                  fill="var(--honey)"
+                  stroke="var(--ink)"
+                  strokeWidth="2.5"
+                />
                 {marker.label && (
                   <text
                     x={x}
                     y={lineY - 14}
                     textAnchor="middle"
                     className="text-xs font-extrabold"
-                    fill="#18375A"
+                    fill="var(--ink)"
                   >
                     {marker.label}
                   </text>

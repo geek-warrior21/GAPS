@@ -226,7 +226,7 @@ export function NumberLineWidget({
               markerHeight="4"
               orient="auto-start-reverse"
             >
-              <path d="M 0 0 L 6 3 L 0 6 z" fill="var(--color-primary, #4f46e5)" />
+              <path d="M 0 0 L 6 3 L 0 6 z" fill="var(--primary)" />
             </marker>
             <marker
               id="arrow-left"
@@ -237,7 +237,7 @@ export function NumberLineWidget({
               markerHeight="4"
               orient="auto"
             >
-              <path d="M 6 0 L 0 3 L 6 6 z" fill="var(--color-primary, #4f46e5)" />
+              <path d="M 6 0 L 0 3 L 6 6 z" fill="var(--primary)" />
             </marker>
           </defs>
 
@@ -258,7 +258,7 @@ export function NumberLineWidget({
                 <path
                   d={pathD}
                   fill="none"
-                  stroke="var(--color-primary, #4f46e5)"
+                  stroke="var(--primary)"
                   strokeWidth="2"
                   strokeDasharray="none"
                   markerEnd={isRight ? "url(#arrow-right)" : "url(#arrow-left)"}

@@ -1,63 +1,250 @@
 @import "tailwindcss";
 
 :root {
-  --ink: #152743;
-  --text: #212e3e;
-  --muted: #5b6c80;
-  --primary: #285bad;
-  --primary-ink: #18375a;
-  --teal: #248c7f;
-  --accent: #f2a93b;
+  /* Ink and text */
+  --ink: #2e2457;
+  --text: #3f3866;
+  --muted: #6e6790;
+  --muted-on-lavender: #5a5285;
+
+  /* Surfaces */
+  --ground: #f8f5ff;
   --surface: #ffffff;
-  --surface-2: #f2f6fb;
-  --line: #d5dfea;
+  --surface-2: #fbf9ff;
+  --line: #e8e1f7;
+  --grid: #eee8fb;
+  --grid-card: #f2edfc;
 
-  --gap-not-assessed: #a9b4c2;
-  --gap-needs-support: #f2a93b;
-  --gap-developing: #8db8f0;
-  --gap-demonstrated: #285bad;
-  --gap-retained: #248c7f;
+  /* Primary (violet) */
+  --primary: #5b4bd8;
+  --primary-deep: #4537b8;
+  --primary-soft: #efebff;
+  --primary-tint: #e2dcff;
+  --lavender: #ede8ff;
+  --lavender-lip: #ddd4ff;
 
-  --radius-card: 16px;
-  --radius-control: 12px;
+  /* Honey (Sparks, quests, rewards; never errors) */
+  --honey: #ffc44d;
+  --honey-soft: #fff1cc;
+  --honey-ink: #7a4e00;
+  --honey-deep: #d9900b;
+  --honey-lip: #ffe0a0;
+
+  /* Peach (needs support, not-yet feedback) */
+  --peach: #f07f5a;
+  --peach-soft: #ffe7de;
+  --peach-ink: #a2401c;
+  --feedback-bg: #fff2e8;
+  --feedback-line: #ffd2bc;
+
+  /* Mint (locked in, comebacks, success) */
+  --mint: #1e9c86;
+  --mint-soft: #dcf5ee;
+  --mint-ink: #0f6b5b;
+  --mint-line: #a8e3d6;
+
+  /* Rose (mascot cheeks, avatar ring, sprinkles only) */
+  --rose: #ff8fb1;
+  --rose-soft: #ffe0ea;
+  --sprinkle-mint: #7fd8c3;
+
+  /* Keypad */
+  --key: #f6f2ff;
+  --key-lip: #e0d8f5;
+  --key-tool: #ece6ff;
+
+  /* Status indicator palette */
+  --status-not-assessed: #a29cbd;
+  --status-developing-stroke: #8e82ee;
+  --status-developing-fill: #b7aef6;
+
+  /* Compatibility aliases for seamless theme migration */
+  --primary-ink: var(--primary-deep);
+  --teal: var(--mint);
+  --teal-ink: var(--mint-ink);
+  --accent: var(--honey);
+  --accent-ink: var(--honey-ink);
+  --gap-not-assessed: var(--status-not-assessed);
+  --gap-needs-support: var(--peach);
+  --gap-developing: var(--status-developing-stroke);
+  --gap-demonstrated: var(--primary);
+  --gap-retained: var(--mint);
+
+  /* Radii scale */
+  --radius-card: 28px;
+  --radius-control: 9999px;
+  --radius-key: 14px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --radius-card: 32px;
+    --radius-key: 18px;
+  }
 }
 
 @theme inline {
   --color-ink: var(--ink);
   --color-text: var(--text);
   --color-muted: var(--muted);
-  --color-primary: var(--primary);
-  --color-primary-ink: var(--primary-ink);
-  --color-teal: var(--teal);
-  --color-accent: var(--accent);
+  --color-muted-on-lavender: var(--muted-on-lavender);
+
+  --color-ground: var(--ground);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-line: var(--line);
-  --font-sans: "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-grid: var(--grid);
+  --color-grid-card: var(--grid-card);
+
+  --color-primary: var(--primary);
+  --color-primary-deep: var(--primary-deep);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-tint: var(--primary-tint);
+  --color-lavender: var(--lavender);
+  --color-lavender-lip: var(--lavender-lip);
+
+  --color-honey: var(--honey);
+  --color-honey-soft: var(--honey-soft);
+  --color-honey-ink: var(--honey-ink);
+  --color-honey-deep: var(--honey-deep);
+  --color-honey-lip: var(--honey-lip);
+
+  --color-peach: var(--peach);
+  --color-peach-soft: var(--peach-soft);
+  --color-peach-ink: var(--peach-ink);
+  --color-feedback-bg: var(--feedback-bg);
+  --color-feedback-line: var(--feedback-line);
+
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-mint-ink: var(--mint-ink);
+  --color-mint-line: var(--mint-line);
+
+  --color-rose: var(--rose);
+  --color-rose-soft: var(--rose-soft);
+  --color-sprinkle-mint: var(--sprinkle-mint);
+
+  --color-key: var(--key);
+  --color-key-lip: var(--key-lip);
+  --color-key-tool: var(--key-tool);
+
+  --color-status-not-assessed: var(--status-not-assessed);
+  --color-status-developing-stroke: var(--status-developing-stroke);
+  --color-status-developing-fill: var(--status-developing-fill);
+
+  --color-primary-ink: var(--primary-ink);
+  --color-teal: var(--teal);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+
+  --font-display: var(--font-display), "Baloo 2", ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-body), "Mukta", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body), "Mukta", ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
   font-size: 17px;
-  background-color: var(--surface-2);
+  background-color: var(--ground);
   color: var(--text);
 }
 
+@media (min-width: 640px) {
+  html {
+    font-size: 16px;
+  }
+}
+
 body {
-  font-family: var(--font-sans);
-  background-color: var(--surface-2);
+  font-family:
+    var(--font-body),
+    "Mukta",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    sans-serif;
+  background-color: var(--ground);
   color: var(--text);
-  line-height: 1.5;
+  line-height: 1.45;
   margin: 0;
   min-height: 100vh;
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* Notebook grid pattern */
+.paper {
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px);
+  background-size: 100% 22px;
+}
+
+.paper-card,
+.bg-surface.paper,
+.paper-on-white {
+  background-image: linear-gradient(var(--grid-card) 1px, transparent 1px);
+  background-size: 100% 20px;
+}
+
+/* Primary 3D button */
+.btn-primary {
+  background-color: var(--primary);
+  color: var(--surface);
+  min-height: 54px;
+  border-radius: 9999px;
+  font-family: var(--font-display), "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  box-shadow:
+    0 4px 0 var(--primary-deep),
+    0 10px 20px rgba(91, 75, 216, 0.25);
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-primary:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 2px 0 var(--primary-deep),
+    0 6px 12px rgba(91, 75, 216, 0.2);
+}
+
+/* Hero & Honey card depth */
+.hero-card {
+  background-color: var(--lavender);
+  box-shadow: 0 6px 0 var(--lavender-lip);
+  border-radius: 28px;
+}
+
+@media (min-width: 640px) {
+  .hero-card {
+    box-shadow: 0 8px 0 var(--lavender-lip);
+    border-radius: 32px;
+  }
+}
+
+.honey-card {
+  background-color: var(--honey-soft);
+  box-shadow: 0 6px 0 var(--honey-lip);
+  border-radius: 28px;
+}
+
+@media (min-width: 640px) {
+  .honey-card {
+    border-radius: 32px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

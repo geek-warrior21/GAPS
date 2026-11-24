@@ -64,7 +64,9 @@ export function HealthStatusCard({ initialHealth }: HealthStatusCardProps) {
       <div aria-live="polite" className="mt-4">
         <div
           className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold ${
-            isHealthy ? "bg-[#e7f5f3] text-[var(--teal)]" : "bg-[#fef4e4] text-[var(--primary-ink)]"
+            isHealthy
+              ? "bg-mint-soft text-[var(--teal)]"
+              : "bg-honey-soft text-[var(--primary-ink)]"
           }`}
         >
           <span

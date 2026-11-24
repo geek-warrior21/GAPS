@@ -38,7 +38,7 @@ export function CircuitSimulatorWidget({
           <div
             className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl transition-all shadow-xs ${
               isCircuitClosed
-                ? "bg-amber-400 text-amber-950 shadow-amber-300/50 shadow-md animate-pulse"
+                ? "bg-honey text-honey-ink shadow-honey/50 shadow-md animate-pulse"
                 : "bg-surface-2 text-muted border border-line"
             }`}
           >
@@ -78,7 +78,7 @@ export function CircuitSimulatorWidget({
       </div>
 
       {/* Visual Circuit Board Diagram */}
-      <div className="relative w-full h-64 bg-slate-900 rounded-3xl p-4 overflow-hidden border-2 border-slate-700 flex items-center justify-center shadow-inner">
+      <div className="relative w-full h-64 bg-ink rounded-3xl p-4 overflow-hidden border-2 border-primary-deep flex items-center justify-center shadow-inner">
         <svg
           viewBox="0 0 500 240"
           className="w-full h-full max-w-lg select-none"
@@ -88,7 +88,7 @@ export function CircuitSimulatorWidget({
           <path
             d="M 120 60 L 380 60 L 380 180 L 120 180 Z"
             fill="none"
-            stroke={isCircuitClosed ? "#fbbf24" : "#64748b"}
+            stroke={isCircuitClosed ? "var(--honey)" : "var(--muted)"}
             strokeWidth="6"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -100,7 +100,7 @@ export function CircuitSimulatorWidget({
             <path
               d="M 120 60 L 380 60 L 380 180 L 120 180 Z"
               fill="none"
-              stroke="#ffffff"
+              stroke="var(--surface)"
               strokeWidth="3"
               strokeDasharray="8 12"
               className="animate-dash"
@@ -123,19 +123,40 @@ export function CircuitSimulatorWidget({
               width="60"
               height="50"
               rx="6"
-              fill="#1e293b"
-              stroke="#94a3b8"
+              fill="var(--ink)"
+              stroke="var(--line)"
               strokeWidth="2"
             />
             {/* Positive terminal */}
-            <rect x="22" y="-8" width="16" height="8" rx="2" fill="#ef4444" />
-            <text x="30" y="16" fill="#ef4444" fontSize="12" fontWeight="bold" textAnchor="middle">
+            <rect x="22" y="-8" width="16" height="8" rx="2" fill="var(--peach)" />
+            <text
+              x="30"
+              y="16"
+              fill="var(--peach)"
+              fontSize="12"
+              fontWeight="bold"
+              textAnchor="middle"
+            >
               +
             </text>
-            <text x="30" y="36" fill="#94a3b8" fontSize="10" fontWeight="bold" textAnchor="middle">
+            <text
+              x="30"
+              y="36"
+              fill="var(--line)"
+              fontSize="10"
+              fontWeight="bold"
+              textAnchor="middle"
+            >
               1.5V
             </text>
-            <text x="30" y="47" fill="#64748b" fontSize="11" fontWeight="bold" textAnchor="middle">
+            <text
+              x="30"
+              y="47"
+              fill="var(--muted)"
+              fontSize="11"
+              fontWeight="bold"
+              textAnchor="middle"
+            >
               −
             </text>
           </g>
@@ -148,7 +169,7 @@ export function CircuitSimulatorWidget({
                 cx="0"
                 cy="0"
                 r="45"
-                fill="#fef08a"
+                fill="var(--honey-soft)"
                 opacity="0.35"
                 className="animate-pulse"
               />
@@ -158,23 +179,23 @@ export function CircuitSimulatorWidget({
               cx="0"
               cy="0"
               r="24"
-              fill={isCircuitClosed ? "#fde047" : "#334155"}
-              stroke="#cbd5e1"
+              fill={isCircuitClosed ? "var(--honey)" : "var(--ink)"}
+              stroke="var(--line)"
               strokeWidth="2.5"
             />
             {/* Filament */}
             <path
               d="M -8 10 L -4 -6 L 0 4 L 4 -6 L 8 10"
               fill="none"
-              stroke={isCircuitClosed ? "#b45309" : "#64748b"}
+              stroke={isCircuitClosed ? "var(--honey-deep)" : "var(--muted)"}
               strokeWidth="2"
             />
             {/* Bulb Base */}
-            <rect x="-10" y="24" width="20" height="10" fill="#94a3b8" rx="2" />
+            <rect x="-10" y="24" width="20" height="10" fill="var(--line)" rx="2" />
             <text
               x="0"
               y="-30"
-              fill={isCircuitClosed ? "#fef08a" : "#94a3b8"}
+              fill={isCircuitClosed ? "var(--honey)" : "var(--muted)"}
               fontSize="11"
               fontWeight="bold"
               textAnchor="middle"
@@ -186,8 +207,8 @@ export function CircuitSimulatorWidget({
           {/* 3. Switch (Top wire: center at 250, 60) */}
           <g transform="translate(220, 60)">
             {/* Contact Terminals */}
-            <circle cx="0" cy="0" r="5" fill="#e2e8f0" stroke="#0f172a" strokeWidth="2" />
-            <circle cx="60" cy="0" r="5" fill="#e2e8f0" stroke="#0f172a" strokeWidth="2" />
+            <circle cx="0" cy="0" r="5" fill="var(--line)" stroke="var(--ink)" strokeWidth="2" />
+            <circle cx="60" cy="0" r="5" fill="var(--line)" stroke="var(--ink)" strokeWidth="2" />
 
             {/* Lever */}
             {switchState === "closed" ? (
@@ -196,7 +217,7 @@ export function CircuitSimulatorWidget({
                 y1="0"
                 x2="60"
                 y2="0"
-                stroke="#38bdf8"
+                stroke="var(--mint)"
                 strokeWidth="5"
                 strokeLinecap="round"
               />
@@ -206,7 +227,7 @@ export function CircuitSimulatorWidget({
                 y1="0"
                 x2="50"
                 y2="-28"
-                stroke="#f87171"
+                stroke="var(--peach)"
                 strokeWidth="5"
                 strokeLinecap="round"
               />
@@ -215,7 +236,7 @@ export function CircuitSimulatorWidget({
             <text
               x="30"
               y="-32"
-              fill={switchState === "closed" ? "#38bdf8" : "#f87171"}
+              fill={switchState === "closed" ? "var(--mint)" : "var(--peach)"}
               fontSize="11"
               fontWeight="bold"
               textAnchor="middle"
@@ -228,19 +249,27 @@ export function CircuitSimulatorWidget({
           {config.conductiveObject !== "none" && (
             <g transform="translate(220, 180)">
               {/* Gap Terminals */}
-              <circle cx="0" cy="0" r="5" fill="#e2e8f0" />
-              <circle cx="60" cy="0" r="5" fill="#e2e8f0" />
+              <circle cx="0" cy="0" r="5" fill="var(--line)" />
+              <circle cx="60" cy="0" r="5" fill="var(--line)" />
 
               {config.conductiveObject === "copper_key" ? (
                 // Copper Key Object
                 <g transform="translate(10, -10)">
-                  <rect x="0" y="5" width="40" height="10" rx="3" fill="#b45309" stroke="#d97706" />
-                  <circle cx="5" cy="10" r="8" fill="#b45309" stroke="#d97706" />
-                  <circle cx="5" cy="10" r="3" fill="#0f172a" />
+                  <rect
+                    x="0"
+                    y="5"
+                    width="40"
+                    height="10"
+                    rx="3"
+                    fill="var(--honey-deep)"
+                    stroke="var(--honey-ink)"
+                  />
+                  <circle cx="5" cy="10" r="8" fill="var(--honey-deep)" stroke="var(--honey-ink)" />
+                  <circle cx="5" cy="10" r="3" fill="var(--ink)" />
                   <text
                     x="20"
                     y="30"
-                    fill="#fde68a"
+                    fill="var(--honey-soft)"
                     fontSize="10"
                     fontWeight="bold"
                     textAnchor="middle"
@@ -251,11 +280,19 @@ export function CircuitSimulatorWidget({
               ) : (
                 // Rubber Eraser Object
                 <g transform="translate(10, -10)">
-                  <rect x="0" y="0" width="40" height="20" rx="4" fill="#ec4899" stroke="#f472b6" />
+                  <rect
+                    x="0"
+                    y="0"
+                    width="40"
+                    height="20"
+                    rx="4"
+                    fill="var(--rose)"
+                    stroke="var(--rose-soft)"
+                  />
                   <text
                     x="20"
                     y="32"
-                    fill="#fbcfe8"
+                    fill="var(--rose-soft)"
                     fontSize="10"
                     fontWeight="bold"
                     textAnchor="middle"

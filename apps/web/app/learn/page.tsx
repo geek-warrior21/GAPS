@@ -12,32 +12,28 @@ import type {
 } from "@gaps/contracts";
 import { Header } from "@/components/common/Header";
 import { OpenTopicCard } from "@/components/learn/OpenTopicCard";
+import { StatusPieIcon, type StatusType } from "@/components/common/StatusPieIcon";
 
-const STATUS_CONFIG: Record<string, { label: string; badgeClass: string; icon: string }> = {
+const STATUS_CONFIG: Record<string, { label: string; badgeClass: string }> = {
   not_assessed: {
     label: "Not explored yet",
     badgeClass: "bg-surface-2 text-muted border-line",
-    icon: "○",
   },
   needs_support: {
     label: "Let's work on this",
-    badgeClass: "bg-amber-100 text-amber-900 border-amber-300",
-    icon: "💡",
+    badgeClass: "bg-peach-soft text-peach-ink border-feedback-line",
   },
   developing: {
     label: "Getting there",
-    badgeClass: "bg-sky-100 text-sky-900 border-sky-300",
-    icon: "📈",
+    badgeClass: "bg-surface-2 text-ink border-line",
   },
   demonstrated: {
     label: "You can do this",
-    badgeClass: "bg-primary/10 text-primary border-primary/30",
-    icon: "✓",
+    badgeClass: "bg-primary-soft text-primary-deep border-primary-tint",
   },
   retained: {
     label: "Locked in",
-    badgeClass: "bg-teal/15 text-teal border-teal/40",
-    icon: "★",
+    badgeClass: "bg-mint-soft text-mint-ink border-mint-line",
   },
 };
 
@@ -403,7 +399,7 @@ export default function LearnPage() {
                               <span
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-2xs font-extrabold border ${statusInfo.badgeClass}`}
                               >
-                                <span>{statusInfo.icon}</span>
+                                <StatusPieIcon status={concept.status as StatusType} size={14} />
                                 <span>{statusInfo.label}</span>
                               </span>
                               <span className="text-2xs font-bold text-muted">

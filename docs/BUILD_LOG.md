@@ -2008,3 +2008,82 @@ deployment is included. The user-facing manual dev server remains stopped.
   - `pnpm format:check`: 100% of codebase matches Prettier code style.
   - `pnpm content:check`: 42 templates verified across 500 seeds each.
   - All 22 new tests passed.
+
+---
+
+## 2026-11-23 — Visual Redesign Foundation & Design System (Gem)
+
+### 1. Built
+
+- **Design System Specification (`docs/DESIGN.md`):**
+  - Canonical design reference covering tokens, typography, shape, depth, status system, copy rules, and glossary.
+  - Documents exact token values across Ink (`--ink`, `--text`, `--muted`, `--muted-on-lavender`), Surfaces (`--ground`, `--surface`, `--surface-2`, `--line`, `--grid`, `--grid-card`), Primary Violet (`--primary`, `--primary-deep`, `--primary-soft`, `--primary-tint`, `--lavender`, `--lavender-lip`), Honey (`--honey`, `--honey-soft`, `--honey-ink`, `--honey-deep`, `--honey-lip`), Peach (`--peach`, `--peach-soft`, `--peach-ink`, `--feedback-bg`, `--feedback-line`), Mint (`--mint`, `--mint-soft`, `--mint-ink`, `--mint-line`), Rose (`--rose`, `--rose-soft`, `--sprinkle-mint`), and Keypad (`--key`, `--key-lip`, `--key-tool`).
+  - Strict copy rules: sentence case, no ALL-CAPS, no arrows (`→`/`←`) in button labels, no emoji, descriptive action labels ("Continue learning", "Start quest", "Check"), gentle feedback ("not yet!", never "wrong", "failed", or "incorrect"), and shielded engine internals.
+  - Complete prototype-to-standardized copy glossary.
+- **Tokens & Global Stylesheet (`apps/web/app/globals.css`):**
+  - Defined all design tokens in `:root` matching exact hex values.
+  - Added backward-compatible aliases (`--primary-ink`, `--teal`, `--accent`, `--gap-*`).
+  - Registered all color tokens and font families into Tailwind v4 `@theme inline`.
+  - Added `.paper` notebook ruled grid background utilities on ground (`var(--grid)`) and cards (`var(--grid-card)`).
+  - Added depth elevation utilities: `.btn-primary` (4px lip, 2px active press), `.hero-card` (6px/8px lavender lip), `.honey-card` (6px honey lip).
+  - Enforced global typography: base 17px mobile / 16px desktop, line-height 1.45, color `var(--text)`, background `var(--ground)`, `tabular-nums` on numbers and fractions.
+- **Typography & Font Loading (`apps/web/app/layout.tsx`):**
+  - Integrated `Baloo_2` (weights 500, 600, 700, 800) as `--font-display` via `next/font/google` with Latin and Devanagari subsets.
+  - Integrated `Mukta` (weights 400, 500, 600, 700) as `--font-body` via `next/font/google` with Latin and Devanagari subsets.
+  - Bound CSS variables to `<html>` and styled `<body>` with `font-body text-text bg-ground antialiased`.
+- **Fraction-Pie Status Icons (`apps/web/components/common/StatusPieIcon.tsx`):**
+  - Created reusable SVG status indicator component replacing legacy GapMap indicators:
+    - `not_assessed`: "Not explored yet" — 1.6px dashed stroke in `var(--status-not-assessed)`.
+    - `needs_support`: "Let's work on this" — white circle, `var(--peach)` stroke, top-right quarter filled.
+    - `developing`: "Getting there" — white circle, `var(--status-developing-stroke)` stroke, right half filled `var(--status-developing-fill)`.
+    - `demonstrated`: "You can do this" — solid `var(--primary)` circle.
+    - `retained`: "Locked in" — solid `var(--mint)` circle with crisp 5-point star.
+  - Exported `STATUS_CONFIG` with standardized student labels and semantic token badge classes.
+- **Elimination of Old Palette & Mappings Across `apps/web/`:**
+  - Removed all raw hex values and legacy color classes across components:
+    - Old `#1d4ed8` / `#2563eb` / `#3b82f6` (blue) -> `var(--primary)` (`#5B4BD8`) / `bg-primary`
+    - Old `#1e40af` / `#1d4ed8` (blue-deep) -> `var(--primary-deep)` (`#4537B8`) / `bg-primary-deep`
+    - Old `#eff6ff` / `#dbeafe` (blue-soft) -> `var(--primary-soft)` (`#EFEBFF`) / `bg-primary-soft`
+    - Old `#0f172a` / `#1e293b` / `#334155` (slate) -> `var(--ink)` (`#2E2457`) / `var(--text)` (`#3F3866`)
+    - Old `#64748b` / `#94a3b8` (slate muted) -> `var(--muted)` (`#6E6790`)
+    - Old `#f59e0b` / `#d97706` (amber) -> `var(--honey)` (`#FFC44D`) / `var(--honey-deep)` (`#D9900B`)
+    - Old `#fef3c7` / `#fffbeb` (amber-soft) -> `var(--honey-soft)` (`#FFF1CC`)
+    - Old `#10b981` / `#059669` (emerald) -> `var(--mint)` (`#1E9C86`) / `var(--mint-ink)` (`#0F6B5B`)
+    - Old `#ecfdf5` / `#d1fae5` (emerald-soft) -> `var(--mint-soft)` (`#DCF5EE`)
+    - Old `#f97316` / `#ea580c` (orange) -> `var(--peach)` (`#F07F5A`) / `var(--peach-ink)` (`#A2401C`)
+    - Old `#ffedd5` / `#fff7ed` (orange-soft) -> `var(--peach-soft)` (`#FFE7DE`) / `var(--feedback-bg)` (`#FFF2E8`)
+    - Old `#f8fafc` (slate-50 ground) -> `var(--ground)` (`#F8F5FF`)
+    - Old `#ffffff` -> `var(--surface)` (`#FFFFFF`)
+    - Old `#e2e8f0` -> `var(--line)` (`#E8E1F7`)
+    - Old `#152743` / `#18375A` / `#285BAD` / `#F2A93B` / `#D5DFEA` / `#F2F6FB` / `#5B6C80` / `#248C7F` -> mapped to semantic tokens (`ink`, `primary`, `honey`, `line`, `ground`, `muted`, `mint`).
+  - Grep check confirms **0 raw hex values** remain anywhere in `apps/web/` outside lines 5–59 of `apps/web/app/globals.css`.
+- **Screenshot Capture Tooling (`apps/web/scripts/capture-exact-viewports.ts`):**
+  - Automated headless Playwright capture script testing standalone server:
+    - Home Desktop: `docs/screenshots/home_desktop_1440x900.png` (1440x900)
+    - Home Mobile: `docs/screenshots/home_mobile_390x844.png` (390x844)
+    - Lesson Player Desktop: `docs/screenshots/lesson_desktop_1440x900.png` (1440x900)
+    - Lesson Player Mobile: `docs/screenshots/lesson_mobile_390x844.png` (390x844)
+  - Synced to artifacts directory for conversation presentation.
+
+### 2. Checks & Tests
+
+- **Static Analysis & Linting:**
+  - `pnpm typecheck`: 6/6 packages passed with 0 errors.
+  - `pnpm lint`: 0 errors, 0 warnings across all packages.
+  - `pnpm format:check`: 100% compliant with Prettier.
+- **Content & Unit Tests:**
+  - `pnpm content:check`: 42 templates verified across 500 seeds each (0 hint leaks, valid acyclic graphs).
+  - `pnpm test`: 62 test files, 530 tests passed in 19.0s.
+- **Next.js Production Build:**
+  - `pnpm build`: Next.js 16.4.6 Turbopack standalone build succeeded.
+- **End-to-End Playwright Suite:**
+  - `pnpm test:e2e`: **67/67 tests passed** across Desktop Chrome, Mobile Chrome (Pixel 7), and Dev Server projects (1.0m duration). Zero test regressions.
+- **Zero Hex Audit:**
+  - `git grep -i -E '(#1d4ed8|#0f172a|#f59e0b|#10b981|#3b82f6|#0284c7|#f97316|#f8fafc)' apps/web/` -> 0 hits.
+  - `git grep -n -E '#[0-9a-fA-F]{3,8}' apps/web/` -> only in `apps/web/app/globals.css` lines 5–59.
+
+### 3. Assumptions & Notes
+
+- **Preservation of Domain & Contracts:** As specified in guardrails, zero changes were made to `packages/domain`, L1/L2/L3 rules, belief reducers, API routes, or Zod contracts.
+- **Gentle Copy Rule:** Maintained "not yet!" feedback across all UI components and tests, preventing any negative or punitive feedback terms ("wrong", "failed", "incorrect").
+- **Font Subsets:** Baloo 2 and Mukta configured with Latin and Devanagari subsets to support full bilingual English/Hindi interface rendering.

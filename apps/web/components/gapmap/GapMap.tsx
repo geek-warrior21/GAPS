@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import type { GapMapConceptNode, GapMapResponse } from "@gaps/contracts";
+import { StatusPieIcon, STATUS_CONFIG } from "@/components/common/StatusPieIcon";
 
 interface GapMapProps {
   data: GapMapResponse;
@@ -13,41 +14,37 @@ export function GapMap({ data, onSelectConcept, className = "" }: GapMapProps) {
   const [selectedNode, setSelectedNode] = useState<GapMapConceptNode | null>(null);
 
   const getStatusBadge = (status: GapMapConceptNode["status"]) => {
+    const config = STATUS_CONFIG[status] ?? STATUS_CONFIG.not_assessed;
     switch (status) {
       case "retained":
         return {
-          color: "bg-teal text-white border-teal shadow-xs",
-          label: "Remembered",
-          icon: "★",
-          bg: "bg-teal/10 text-teal border-teal/30",
+          color: "border-mint",
+          label: config.label,
+          bg: "bg-mint-soft text-mint-ink border-mint-line",
         };
       case "demonstrated":
         return {
-          color: "bg-primary text-white border-primary shadow-xs",
-          label: "You can do this",
-          icon: "●",
-          bg: "bg-primary/10 text-primary border-primary/30",
+          color: "border-primary",
+          label: config.label,
+          bg: "bg-primary-soft text-primary-deep border-primary-tint",
         };
       case "developing":
         return {
-          color: "bg-[#8db8f0] text-ink border-[#6ca0e8]",
-          label: "Getting there",
-          icon: "◑",
-          bg: "bg-blue-50 text-primary border-blue-200",
+          color: "border-status-developing-stroke",
+          label: config.label,
+          bg: "bg-surface-2 text-ink border-line",
         };
       case "needs_support":
         return {
-          color: "bg-accent text-white border-accent shadow-xs",
-          label: "Let's work on this",
-          icon: "▲",
-          bg: "bg-accent/15 text-accent-ink border-accent/40",
+          color: "border-peach",
+          label: config.label,
+          bg: "bg-peach-soft text-peach-ink border-feedback-line",
         };
       case "not_assessed":
       default:
         return {
-          color: "bg-surface-2 text-muted border-line border-dashed",
-          label: "Not explored yet",
-          icon: "○",
+          color: "border-line border-dashed",
+          label: config.label,
           bg: "bg-surface-2 text-muted border-line",
         };
     }
@@ -69,30 +66,24 @@ export function GapMap({ data, onSelectConcept, className = "" }: GapMapProps) {
           </span>
           {(
             [
-              { s: "retained", l: "Remembered", i: "★", c: "bg-teal text-white" },
-              { s: "demonstrated", l: "Demonstrated", i: "●", c: "bg-primary text-white" },
-              { s: "developing", l: "Developing", i: "◑", c: "bg-[#8db8f0] text-ink" },
-              { s: "needs_support", l: "Needs Support", i: "▲", c: "bg-accent text-white" },
-              {
-                s: "not_assessed",
-                l: "Not Explored",
-                i: "○",
-                c: "bg-surface-2 text-muted border-dashed",
-              },
+              { s: "retained" },
+              { s: "demonstrated" },
+              { s: "developing" },
+              { s: "needs_support" },
+              { s: "not_assessed" },
             ] as const
-          ).map((item) => (
-            <div
-              key={item.s}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border border-line bg-surface"
-            >
-              <span
-                className={`w-3.5 h-3.5 rounded-full inline-flex items-center justify-center text-[10px] ${item.c}`}
+          ).map((item) => {
+            const config = STATUS_CONFIG[item.s];
+            return (
+              <div
+                key={item.s}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border border-line bg-surface"
               >
-                {item.i}
-              </span>
-              <span className="text-ink">{item.l}</span>
-            </div>
-          ))}
+                <StatusPieIcon status={item.s} size={16} />
+                <span className="text-ink">{config.label}</span>
+              </div>
+            );
+          })}
         </div>
 
         <div className="text-xs font-bold text-muted tabular-nums">
@@ -139,11 +130,7 @@ export function GapMap({ data, onSelectConcept, className = "" }: GapMapProps) {
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                          <span
-                            className={`w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0 border ${badge.color}`}
-                          >
-                            {badge.icon}
-                          </span>
+                          <StatusPieIcon status={concept.status} size={20} />
                           <div className="truncate">
                             <div className="text-sm font-bold text-ink truncate">
                               {concept.studentTitle}
@@ -173,13 +160,7 @@ export function GapMap({ data, onSelectConcept, className = "" }: GapMapProps) {
           <div className="w-full max-w-lg bg-surface rounded-3xl border border-line shadow-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-start justify-between border-b border-line pb-4">
               <div className="flex items-center gap-3">
-                <span
-                  className={`w-10 h-10 rounded-full inline-flex items-center justify-center text-base font-bold border ${
-                    getStatusBadge(selectedNode.status).color
-                  }`}
-                >
-                  {getStatusBadge(selectedNode.status).icon}
-                </span>
+                <StatusPieIcon status={selectedNode.status} size={32} />
                 <div>
                   <h3 className="font-extrabold text-ink text-xl leading-tight">
                     {selectedNode.studentTitle}

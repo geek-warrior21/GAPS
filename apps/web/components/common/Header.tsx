@@ -95,8 +95,8 @@ export function Header({ displayName, sparksTotal = 0 }: HeaderProps) {
 
         <div className="flex items-center gap-3">
           {displayName && (
-            <div className="flex items-center gap-1.5 px-3.5 min-h-10 rounded-full bg-[#FEF5E7] border border-[#F2A93B]/50 text-ink font-extrabold text-sm shadow-2xs tabular-nums shrink-0">
-              <span className="text-[#F2A93B] text-base leading-none" aria-hidden="true">
+            <div className="flex items-center gap-1.5 px-3.5 min-h-10 rounded-full bg-honey-soft border border-honey/50 text-ink font-extrabold text-sm shadow-2xs tabular-nums shrink-0">
+              <span className="text-honey-deep text-base leading-none" aria-hidden="true">
                 ✦
               </span>
               <span>{sparksTotal} Sparks</span>

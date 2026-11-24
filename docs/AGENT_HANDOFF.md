@@ -2,11 +2,19 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-11-21, Asia/Kolkata.
+- Updated: 2026-11-23, Asia/Kolkata.
 - **Status: ACTIVE (Gem).** Gem has active ownership on branch `codex/gem-open-topic`.
 - **Active owner: Gem** (local Mac workspace `/Users/gyan/Desktop/GAPS-Gem`).
 - **Previous owner: Clau** (released; idle until Gyan explicitly returns ownership).
 - **Current milestone completed:**
+  - **Design System Foundation & Visual Redesign Tokens (`docs/DESIGN.md`, `apps/web/app/globals.css`, `apps/web/app/layout.tsx`, `apps/web/components/common/StatusPieIcon.tsx`):**
+    - Authored canonical design specification `docs/DESIGN.md` defining color tokens, typography, shape/depth rules, fraction-pie status system, gentle copy rules, and prototype-to-standardized copy glossary.
+    - Implemented CSS variables and Tailwind v4 `@theme inline` tokens for Ink, Surfaces, Primary Violet, Honey, Peach, Mint, Rose, and Keypad.
+    - Integrated Google Fonts `Baloo_2` (display) and `Mukta` (body) with Latin and Devanagari subsets.
+    - Replaced all legacy GapMap indicators with fraction-pie SVG icons accompanied by standardized student labels ("Not explored yet", "Let's work on this", "Getting there", "You can do this", "Locked in").
+    - Cleaned out all legacy hex codes and color classes across `apps/web` (0 old hexes outside token declarations in `globals.css`).
+    - Captured exact viewport screenshots at 1440x900 (Desktop) and 390x844 (Mobile) for Home and Lesson Player.
+    - 100% verification gate passed: `pnpm verify` (typecheck, lint, format:check, content:check, db:migrate, db:seed, 62 test files / 530 unit tests, build, 67/67 Playwright e2e tests).
   - **Dynamic Curriculum Understanding Layer (`packages/contracts/src/dynamic-curriculum.ts`, `apps/web/server/dynamic-curriculum/`, `apps/web/app/api/v1/curriculum/dynamic/`, `packages/ai/src/providers/mock.ts`):**
     - Built the AI curriculum understanding layer to eliminate manual template authoring (`packages/content/src/templates/*.ts`).
     - **Topic Decomposition Engine (`decomposition.ts`):** Decomposes natural-language topics into pedagogical learning goals (intro, standard, challenge), prerequisites, misconception tags (with detection patterns and remediation advice), and recommended representations. Includes strict PII scrubbing (`scrubPii`) and deterministic domain fallbacks.

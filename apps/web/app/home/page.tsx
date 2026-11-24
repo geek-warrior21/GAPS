@@ -6,6 +6,7 @@ import type { GapMapResponse, HomeDashboardResponse } from "@gaps/contracts";
 import { Header } from "@/components/common/Header";
 import { QuestCard } from "@/components/quest/QuestCard";
 import { GapMap } from "@/components/gapmap/GapMap";
+import { StatusPieIcon, STATUS_CONFIG } from "@/components/common/StatusPieIcon";
 
 export default function HomePage() {
   const router = useRouter();
@@ -154,16 +155,16 @@ export default function HomePage() {
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Reconnect / Resume Active Session Banner */}
         {homeData.activeSession && (
-          <div className="rounded-2xl bg-gradient-to-r from-[#152743] to-[#1E3A5F] text-white p-5 sm:p-6 shadow-sm border border-[#285BAD]/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="rounded-2xl bg-gradient-to-r from-ink to-primary-deep text-white p-5 sm:p-6 shadow-sm border border-primary/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-start sm:items-center gap-3.5">
               <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-xl shrink-0 shadow-inner">
                 ⚡
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F2A93B]/20 border border-[#F2A93B]/40 text-xs font-extrabold tracking-wider uppercase text-[#F2A93B]">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-honey/20 border border-honey/40 text-xs font-extrabold tracking-wider uppercase text-honey-deep">
                     <span
-                      className="w-1.5 h-1.5 rounded-full bg-[#F2A93B] animate-pulse"
+                      className="w-1.5 h-1.5 rounded-full bg-honey animate-pulse"
                       aria-hidden="true"
                     />
                     Active Session
@@ -172,7 +173,7 @@ export default function HomePage() {
                 <h4 className="text-lg font-extrabold text-white tracking-tight">
                   Session in Progress
                 </h4>
-                <p className="text-sm text-slate-200">
+                <p className="text-sm text-white/80">
                   You have an unfinished {homeData.activeSession.mode} session. Pick up right where
                   you left off!
                 </p>
@@ -189,7 +190,7 @@ export default function HomePage() {
                 }
                 router.push(`/session?sessionId=${active.id}&mode=${active.mode}`);
               }}
-              className="bg-white text-[#152743] hover:bg-[#F2F6FB] font-extrabold text-sm px-5 min-h-11 rounded-xl shadow-xs transition-colors inline-flex items-center justify-center gap-2 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="bg-white text-ink hover:bg-surface-2 font-extrabold text-sm px-5 min-h-11 rounded-xl shadow-xs transition-colors inline-flex items-center justify-center gap-2 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               Resume Session →
             </button>
@@ -268,15 +269,15 @@ export default function HomePage() {
 
         {/* Optional Quick Check & Just Start Onboarding Banner */}
         {homeData.focusConcept.status === "not_assessed" && (
-          <div className="rounded-2xl bg-white border border-[#D5DFEA] shadow-xs p-6 sm:p-7">
+          <div className="rounded-2xl bg-white border border-line shadow-xs p-6 sm:p-7">
             <div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#285BAD]/10 text-[#285BAD] text-xs font-extrabold uppercase tracking-wider mb-2.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-extrabold uppercase tracking-wider mb-2.5">
                 Getting Started
               </span>
-              <h3 className="text-xl sm:text-2xl font-extrabold text-[#152743] tracking-tight">
+              <h3 className="text-xl sm:text-2xl font-extrabold text-ink tracking-tight">
                 Welcome to Gaps! How would you like to begin?
               </h3>
-              <p className="text-sm sm:text-base text-[#5B6C80] mt-1 max-w-2xl">
+              <p className="text-sm sm:text-base text-muted mt-1 max-w-2xl">
                 Choose a quick 5-question check to find your starting point, or jump right into
                 Parts of a whole.
               </p>
@@ -284,54 +285,54 @@ export default function HomePage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
               {/* Option 1: Quick Check */}
-              <div className="flex flex-col justify-between rounded-2xl border-2 border-[#285BAD]/25 bg-gradient-to-b from-[#F2F6FB]/70 to-white p-5 hover:border-[#285BAD]/50 transition-colors">
+              <div className="flex flex-col justify-between rounded-2xl border-2 border-primary/25 bg-gradient-to-b from-surface-2/70 to-white p-5 hover:border-primary/50 transition-colors">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="text-xl" aria-hidden="true">
                         🎯
                       </span>
-                      <h4 className="text-base font-extrabold text-[#152743]">Quick Check</h4>
+                      <h4 className="text-base font-extrabold text-ink">Quick Check</h4>
                     </div>
-                    <span className="text-xs font-bold text-[#285BAD] bg-[#285BAD]/10 px-2.5 py-0.5 rounded-full shrink-0">
+                    <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-full shrink-0">
                       ~3 min · 5 questions
                     </span>
                   </div>
-                  <p className="text-sm text-[#5B6C80] mt-1.5 mb-4">
+                  <p className="text-sm text-muted mt-1.5 mb-4">
                     5 quick questions to find your personalized starting level.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleStartSession(undefined, "quick_check")}
-                  className="self-start min-h-11 px-5 rounded-xl bg-[#285BAD] hover:bg-[#18375A] text-white font-bold text-sm shadow-2xs transition-colors inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="self-start min-h-11 px-5 rounded-xl bg-primary hover:bg-primary-deep text-white font-bold text-sm shadow-2xs transition-colors inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   Start →
                 </button>
               </div>
 
               {/* Option 2: Just Start */}
-              <div className="flex flex-col justify-between rounded-2xl border border-[#D5DFEA] bg-white p-5 hover:border-[#285BAD]/30 transition-colors">
+              <div className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 hover:border-primary/30 transition-colors">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="text-xl" aria-hidden="true">
                         🚀
                       </span>
-                      <h4 className="text-base font-extrabold text-[#152743]">Just Start</h4>
+                      <h4 className="text-base font-extrabold text-ink">Just Start</h4>
                     </div>
-                    <span className="text-xs font-bold text-[#248C7F] bg-[#248C7F]/10 px-2.5 py-0.5 rounded-full shrink-0">
+                    <span className="text-xs font-bold text-mint bg-mint/10 px-2.5 py-0.5 rounded-full shrink-0">
                       Concept 1 · Guided
                     </span>
                   </div>
-                  <p className="text-sm text-[#5B6C80] mt-1.5 mb-4">
+                  <p className="text-sm text-muted mt-1.5 mb-4">
                     Begin right away with concept 1: Parts of a whole.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleStartSession("MATH-FRAC-PART", "learn")}
-                  className="self-start min-h-11 px-5 rounded-xl bg-[#F2F6FB] hover:bg-[#285BAD]/10 text-[#285BAD] border border-[#285BAD]/25 font-bold text-sm transition-colors inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="self-start min-h-11 px-5 rounded-xl bg-surface-2 hover:bg-primary/10 text-primary border border-primary/25 font-bold text-sm transition-colors inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   Begin →
                 </button>
@@ -346,26 +347,20 @@ export default function HomePage() {
             (homeData.focusConcept.title || "").trim().toLowerCase() ===
             (homeData.focusConcept.studentTitle || "").trim().toLowerCase();
 
-          const statusConfig: Record<string, { label: string; icon: string }> = {
-            not_assessed: { label: "Not explored yet", icon: "○" },
-            needs_support: { label: "Let's work on this", icon: "▲" },
-            developing: { label: "Getting there", icon: "•" },
-            demonstrated: { label: "You can do this", icon: "✓" },
-            retained: { label: "Locked in", icon: "★" },
-          };
-
-          const statusInfo = statusConfig[homeData.focusConcept.status] || {
+          const statusInfo = STATUS_CONFIG[
+            homeData.focusConcept.status as keyof typeof STATUS_CONFIG
+          ] || {
             label: homeData.focusConcept.status.replace("_", " "),
-            icon: "•",
+            engineStatus: homeData.focusConcept.status,
           };
 
           return (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
               {/* Continue Learning Target Card */}
-              <div className="rounded-2xl bg-gradient-to-br from-[#285BAD] via-[#224E96] to-[#18375A] text-white p-6 sm:p-7 shadow-sm border border-[#18375A]/40 flex flex-col justify-between">
+              <div className="rounded-2xl bg-gradient-to-br from-primary via-primary-deep to-ink text-white p-6 sm:p-7 shadow-sm border border-ink/40 flex flex-col justify-between">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-blue-100/90 bg-white/10 px-3 py-1 rounded-full">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white/90 bg-white/10 px-3 py-1 rounded-full">
                       Target Skill
                     </span>
                     <span
@@ -373,7 +368,10 @@ export default function HomePage() {
                       data-status={homeData.focusConcept.status}
                       title={`Status: ${homeData.focusConcept.status.replace("_", " ")}`}
                     >
-                      <span aria-hidden="true">{statusInfo.icon}</span>
+                      <StatusPieIcon
+                        status={homeData.focusConcept.status as keyof typeof STATUS_CONFIG}
+                        size={16}
+                      />
                       <span>{statusInfo.label}</span>
                     </span>
                   </div>
@@ -382,7 +380,7 @@ export default function HomePage() {
                     <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
                       {homeData.focusConcept.studentTitle}
                     </h2>
-                    <p className="text-sm sm:text-base text-blue-100 font-medium">
+                    <p className="text-sm sm:text-base text-primary-soft font-medium">
                       {isDuplicateTitle
                         ? "Step-by-step adaptive practice"
                         : `${homeData.focusConcept.title} · Step-by-step adaptive practice`}
@@ -394,7 +392,7 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => handleStartSession(homeData.focusConcept.id, "learn")}
-                    className="w-full min-h-12 px-6 rounded-xl bg-white text-[#152743] hover:bg-[#F2F6FB] font-extrabold text-sm sm:text-base shadow-xs active:scale-98 transition-all inline-flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    className="w-full min-h-12 px-6 rounded-xl bg-white text-ink hover:bg-surface-2 font-extrabold text-sm sm:text-base shadow-xs active:scale-98 transition-all inline-flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     <span>Continue Learning</span>
                     <span aria-hidden="true">→</span>
@@ -409,13 +407,10 @@ export default function HomePage() {
                     className="min-h-11 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold transition-colors flex items-center justify-between gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     <div className="flex items-center gap-2">
-                      <span
-                        className="w-2 h-2 rounded-full bg-[#248C7F] shrink-0"
-                        aria-hidden="true"
-                      />
+                      <span className="w-2 h-2 rounded-full bg-mint shrink-0" aria-hidden="true" />
                       <span>Diagnostic Check (Assess your fractions skills)</span>
                     </div>
-                    <span className="text-blue-100 text-xs shrink-0" aria-hidden="true">
+                    <span className="text-white/80 text-xs shrink-0" aria-hidden="true">
                       →
                     </span>
                   </button>
@@ -426,13 +421,10 @@ export default function HomePage() {
                     className="min-h-11 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold transition-colors flex items-center justify-between gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     <div className="flex items-center gap-2">
-                      <span
-                        className="w-2 h-2 rounded-full bg-[#F2A93B] shrink-0"
-                        aria-hidden="true"
-                      />
+                      <span className="w-2 h-2 rounded-full bg-honey shrink-0" aria-hidden="true" />
                       <span>Daily Practice Sprint</span>
                     </div>
-                    <span className="text-blue-100 text-xs shrink-0" aria-hidden="true">
+                    <span className="text-white/80 text-xs shrink-0" aria-hidden="true">
                       →
                     </span>
                   </button>
