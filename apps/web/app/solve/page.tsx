@@ -113,7 +113,9 @@ export default function SolvePage() {
           <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
             Guided Problem Solving
           </span>
-          <h1 className="text-2xl font-extrabold text-ink tracking-tight">Solve With Me</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+            Solve With Me
+          </h1>
           <p className="text-xs text-muted mt-1 leading-relaxed">
             Stuck on a homework problem? Ask any fraction question and we&apos;ll guide you through
             the reasoning step-by-step using authored visual models.
@@ -144,13 +146,13 @@ export default function SolvePage() {
               type="button"
               disabled={isLoading || !inputText.trim()}
               onClick={() => handleSolve()}
-              className="px-6 py-3 bg-primary hover:bg-primary-ink text-white font-extrabold text-sm rounded-xl transition-colors shadow-xs disabled:opacity-50"
+              className="px-6 py-3 bg-primary hover:bg-primary-deep text-white font-extrabold text-sm rounded-xl transition-colors shadow-xs disabled:opacity-50"
             >
               {isLoading ? "Thinking…" : "Guide Me"}
             </button>
           </div>
 
-          {error && <p className="text-xs font-bold text-red-600">{error}</p>}
+          {error && <p className="text-xs font-bold text-orange-ink">{error}</p>}
 
           {/* Quick Preset Ideas */}
           <div className="space-y-2 pt-2 border-t border-line">
@@ -201,7 +203,7 @@ export default function SolvePage() {
               </div>
             </div>
 
-            <div className="p-5 bg-teal/10 border border-teal/30 rounded-2xl flex flex-wrap items-center justify-between gap-4">
+            <div className="p-5 bg-green-soft border border-green-line rounded-2xl flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h4 className="font-extrabold text-ink text-sm">Ready to practise?</h4>
                 <p className="text-xs text-muted">
@@ -212,7 +214,7 @@ export default function SolvePage() {
               <button
                 type="button"
                 onClick={() => handleTryOneLikeIt(solveResult.conceptId)}
-                className="px-5 py-2.5 bg-teal hover:bg-teal/90 text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
+                className="px-5 py-2.5 bg-green-ink hover:bg-ink text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
               >
                 <span>Try one like it</span>
                 <span>→</span>

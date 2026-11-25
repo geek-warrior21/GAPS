@@ -2087,3 +2087,116 @@ deployment is included. The user-facing manual dev server remains stopped.
 - **Preservation of Domain & Contracts:** As specified in guardrails, zero changes were made to `packages/domain`, L1/L2/L3 rules, belief reducers, API routes, or Zod contracts.
 - **Gentle Copy Rule:** Maintained "not yet!" feedback across all UI components and tests, preventing any negative or punitive feedback terms ("wrong", "failed", "incorrect").
 - **Font Subsets:** Baloo 2 and Mukta configured with Latin and Devanagari subsets to support full bilingual English/Hindi interface rendering.
+
+---
+
+## 2026-11-25 — UI Component Primitives & Dev Component Catalogue (Gem)
+
+### 1. Built
+
+- **Design-System UI Primitive Library (`apps/web/components/ui/` + `index.ts` barrel):**
+  - `Button.tsx`: Variants `primary` (`--primary` bg, Baloo 2 700, 3D `--primary-deep` lip shadow & `:active` press), `secondary` (white bg, 2px `--primary` border), `quiet` (white bg, 2px `--line` border, `--primary-deep` text), and `text` (transparent bg, `--primary` text, min 44px height); sizes `md` (48px) and `lg` (56px); optional `leadingIcon` slot; zero trailing arrows; 3px `--primary-tint` + 2px `--primary` outline-offset focus ring.
+  - `Card.tsx`: Tones `surface` (white, 1px `--line`), `hero` (`hero-card paper` lavender + subtle 22px grid + `--lavender-lip`), `honey` (`honey-card` `--honey-soft` + `--honey-lip`), `feedback` (`--feedback-bg` + 2px `--feedback-line`), and `green` (white + 2px `--mint-line`), using `28px/32px` card radii per `docs/DESIGN.md`.
+  - `StatusIcon.tsx` (+ `StatusChip`): All five fraction-pie SVGs on `viewBox="0 0 18 18"` (`r=7.5` outlined, `r=8.2` solid); `StatusIcon` sets `aria-hidden` when adjacent label text is visible (`StatusChip`) and `role="img"` + `aria-label` when standalone; reused existing `apps/web/components/common/StatusPieIcon.tsx` by re-exporting from `ui/StatusIcon.tsx`.
+  - `Frac.tsx` & `apps/web/components/math/RichTextViewer.tsx`: Stacked fraction component (`n` over rounded 2–3px bar over `d`, Baloo 2 700, vertically centered `inline-flex`, `role="img" aria-label="{n} over {d}"`); updated `RichTextViewer` to render `frac` and `mixed` fractional segments with `<Frac>`.
+  - `SparksStar.tsx` (`SparksStar`, `SparkIcon`, `formatSparksValue`): 5-point `--honey` star with `--honey-deep` 4px round-join stroke (`viewBox="0 0 100 96"`), centered Baloo 2 800 `--ink` value (`26px` default, `21px` for 4 digits, compact `1.2k` format above `9999`), 48px mobile / 54px desktop, `role="img" aria-label="{value} Sparks"`, plus 4-point inline `<SparkIcon viewBox="0 0 16 16" />`.
+  - `Mascot.tsx`: Decorative (`aria-hidden`) 4-point spark character (`viewBox="0 0 80 80"`) in `--honey` + `--ink` with `--rose` cheeks across `happy`, `thinking`, and `cheer` moods.
+  - `Sprinkles.tsx`: Decorative (`aria-hidden`, `pointer-events-none`) SVG overlay with 5 small shapes in `--honey`, `--status-developing-stroke`, `--rose`, and `--sprinkle-mint` reserved for hero, quest, and celebration headers.
+  - `Sheet.tsx`: Accessible modal drawer built on `@radix-ui/react-dialog` rendering a bottom sheet (`28px` top radius, 44x5 grab handle, `--sheet-shadow`) under `768px` and a `420px` right-side panel on `768px+`, with focus trap, Escape dismissal, and a 44×44px close button.
+  - `Avatar.tsx`: 42px circle with `--rose-soft` fill, 2px `--rose` border, and Baloo 2 800 `--ink` single initial.
+- **Dev-Only Component Preview Route (`/dev/ui` — logged as an extra dev-only tool):**
+  - Added `apps/web/app/dev/ui/page.tsx` (`force-dynamic`, returns HTTP 404 via `notFound()` whenever `isProductionRuntime()` / `NODE_ENV === "production"`) and `apps/web/app/dev/ui/DevUiPreviewClient.tsx` displaying all primitive components and variants on one `.paper` page.
+  - Extended `apps/web/scripts/capture-exact-viewports.ts --dev-ui` and captured full-page screenshots `docs/screenshots/dev_ui_1440x900.png` and `docs/screenshots/dev_ui_390x844.png`.
+- **Stylesheet Helpers (`apps/web/app/globals.css`):**
+  - Added token-derived shadow/grid CSS variables (`--primary-shadow`, `--primary-shadow-pressed`, `--sheet-shadow`, `--grid-hero`) and `.hero-card.paper` / `.ui-focus-ring` / `.ui-btn-primary` / `.ui-sheet-panel` helpers with zero raw hex values outside lines 5–59.
+
+### 2. Dependencies Added (Logged Reason per Non-Negotiable #11)
+
+- `@radix-ui/react-dialog` (`apps/web` dependency) & `@axe-core/playwright` (`apps/web` devDependency): Added per explicit engineering approval to implement focus-trapped/Escape-dismissible `Sheet` drawer semantics and automated accessibility auditing (`D8` Playwright check on `/dev/ui` with zero serious/critical axe violations).
+
+### 3. Checks & Tests
+
+- Added `apps/web/components/ui/ui.test.ts` (8 tests): verifies barrel exports, Button variants/sizes/no arrows, Card tones, StatusIcon `viewBox="0 0 18 18"` & Chip `aria-hidden`, Frac & RichTextViewer stacked fractions, SparksStar formatting, Mascot moods, Sprinkles, Avatar, and zero raw hex literals.
+- Updated Playwright checks:
+  - `apps/web/e2e/student-journey.spec.ts` (`S24`): verifies `/dev/ui` returns HTTP 404 in production for anonymous, student, and staff admin callers.
+  - `apps/web/e2e/dev-tools.spec.ts` (`D8`): verifies `/dev/ui` renders all components with zero serious or critical `@axe-core/playwright` violations at 1440×900 and 390×844, plus Sheet Escape/dialog accessibility.
+- Full verification gate executed cleanly via `pnpm verify` after all edits (typecheck, lint, format:check, content:check, db:migrate, db:seed, 63 unit test files / 538 tests, production build, and 68/68 Playwright E2E tests).
+
+### 4. Assumptions & Notes
+
+- **Strict `docs/DESIGN.md` Alignment:** Per engineering decision following Prompt 1's `docs/DESIGN.md`, older draft token names in component specs mapped directly to canonical `docs/DESIGN.md` tokens (`--sky` → `--lavender` + `.paper`, `--green-line` → `--mint-line`, `--tangerine`/`--tangerine-soft` → `--rose`/`--rose-soft`, `--sprinkle-blue` → `--sprinkle-mint`), retaining pill buttons and `28px/32px` card & bottom-sheet radii.
+- **No Engine / API / Contract Changes:** Purely visual UI layer and dev-only preview additions; domain, verifier, belief reducer, and API contracts untouched.
+
+## 2026-11-25 — Design Foundation V2: Four-Colour Palette, Playfair + Noto Sans & Tight Radii (Gem)
+
+### 1. Built
+
+- **`docs/DESIGN.md`:** Rewrote the design specification around the **four-colour** system (**Blue** primary, **Orange** warmth/needs support/not-yet, **Honey** Sparks/rewards, **Parrot Green** success only — zero purple or pink anywhere), **Playfair Display** headings/titles (`600/700/800`, >=18px, `Noto Serif Devanagari` fallback) paired with **Noto Sans** body/controls/chips/all numbers (`400/500/600/700`, `Noto Sans Devanagari` fallback), tight hand-made corner radii (`--radius-lg` `14px/16px`, `--radius-md` `10px`, `--radius-sm` `8px/10px`, `--radius-xs` `6px`; only true circles stay round), `.paper` ruled notebook grid, primary/hero/honey lip depth, and gentle copy rules (`"not yet"`, no `"wrong"`/`"failed"`/`"incorrect"`, no timers/ranks/streak loss).
+- **Tokens & Fonts (`apps/web/app/globals.css`, `apps/web/app/layout.tsx`):**
+  - Replaced CSS custom properties in `:root` and Tailwind v4 `@theme inline` with `--ink` (`#1b2a4a`), `--text` (`#33415c`), `--muted` (`#5f6b85`), `--muted-on-sky` (`#4a5a7a`), `--ground` (`#f4f8ff`), `--surface` (`#ffffff`), `--surface-2` (`#f9fbff`), `--line` (`#dfe7f3`), `--grid` (`#e6eefb`), `--grid-card` (`#edf3fc`), `--primary` (`#2563eb`), `--primary-deep` (`#1a47b8`), `--primary-soft` (`#eaf1ff`), `--primary-tint` (`#d6e4ff`), `--primary-light` (`#93bbf5`), `--primary-mid` (`#5b8fe8`), `--sky` (`#e7f0ff`), `--sky-lip` (`#cfe0ff`), `--honey` (`#ffc44d`), `--honey-soft` (`#fff1cc`), `--honey-ink` (`#7a4e00`), `--honey-deep` (`#d9900b`), `--honey-lip` (`#ffe0a0`), `--orange` (`#f2792b`), `--orange-soft` (`#ffe9d6`), `--orange-ink` (`#a3470f`), `--feedback-bg` (`#fff3e6`), `--feedback-line` (`#ffd3ae`), `--green` (`#34c83e`), `--green-soft` (`#e2f8dd`), `--green-ink` (`#1c6b25`), `--green-line` (`#9be494`), `--tangerine` (`#ff9a4d`), `--tangerine-soft` (`#ffe6d2`), `--sprinkle-blue` (`#5b8fe8`), `--grey-dot` (`#9aa5b8`), `--empty` (`#e8eef7`), `--key` (`#f1f5fc`), `--key-lip` (`#d3ddec`), `--key-tool` (`#e2ecfd`), plus compatibility aliases (`--primary-ink`, `--teal`, `--accent`, `--accent-ink`) pointing strictly to the new tokens.
+  - Loaded `Playfair_Display`, `Noto_Sans`, `Noto_Sans_Devanagari`, and `Noto_Serif_Devanagari` via `next/font/google` in `apps/web/app/layout.tsx` and bound CSS font variables on `<html>`.
+- **UI Primitives Alignment (`apps/web/components/ui/*`, `RichTextViewer.tsx`, `/dev/ui`):**
+  - Updated `Button.tsx` (`--radius-md`, Noto Sans 700, 3D `--primary-deep` bottom lip), `Card.tsx` (`--radius-lg`, `.hero-card` + `.honey-card` with `.paper` grid), `StatusIcon.tsx` (`--grey-dot`, `--orange`, `--primary-mid`/`--primary-light`, `--primary`, `--green`, `--radius-xs`), `Frac.tsx` (Noto Sans 700), `SparksStar.tsx` (Noto Sans 800), `Mascot.tsx` (honey fill + `--tangerine` cheeks), `Sprinkles.tsx` (`--sprinkle-blue`, `--tangerine`, `--honey`, `--primary-light`), `Sheet.tsx` (`--radius-lg` top corners on mobile bottom sheet), `Avatar.tsx` (`--tangerine-soft` + `--tangerine` border, Noto Sans 800), and `ui.test.ts` + `/dev/ui`.
+- **Old-to-New Palette & Radius Mapping Across `apps/web/app/` and `apps/web/components/`:**
+  - Replaced all remaining old hexes/utility classes (`purple-*`, `pink-*`, `rose-*`, `indigo-*`, `emerald-*`, `amber-*`, `slate-*`, `blue-*`, `sky-[0-9]`, `teal-*`, `red-*`, `lavender*`, `peach*`, `mint*`, `accent` where low contrast) and legacy `--radius-card`/`--radius-control` variables across `app/page.tsx`, `app/home/page.tsx`, `app/learn/page.tsx`, `app/login/page.tsx`, `app/play/page.tsx`, `app/gapmap/page.tsx`, `app/solve/page.tsx`, `app/lesson/[lessonId]/page.tsx`, `app/dev/open-topic/OpenTopicPreviewClient.tsx`, `app/dev/lesson-planner/DevLessonPlannerClient.tsx`, `components/HealthStatusCard.tsx`, `components/gapmap/GapMap.tsx`, `components/learn/OpenTopicCard.tsx`, `components/quest/QuestCard.tsx`, `components/visuals/VisualViewer.tsx`, `components/lesson/CircuitSimulatorWidget.tsx`, `components/lesson/FractionStripWidget.tsx`, `components/lesson/NumberLineWidget.tsx`, `components/lesson/SortingWidget.tsx`, `components/lesson/LessonPlayer.tsx`, `components/lesson/LessonActivityRenderer.tsx`, `components/session/SessionPlayer.tsx`, and `components/session/TutorPanel.tsx`:
+    - Primary / developing / navigation (`indigo-*`, `purple-*` badges/targets, `blue-*`, `sky-[0-9]`) → `primary`, `primary-deep`, `primary-soft`, `primary-tint`, `primary-mid`, `primary-light`, `sky`, `sky-lip`.
+    - Sparks / rewards / worked results (`amber` goal/reward pills, `accent` highlights) → `honey`, `honey-soft`, `honey-ink`, `honey-deep`, `honey-lip`.
+    - Needs support / not-yet / warnings / errors / alerts (`peach*`, `amber-*` alerts/remediation/CTAs, `red-*`, `rose-*`) → `orange`, `orange-soft`, `orange-ink`, `feedback-bg`, `feedback-line` (`bg-orange-ink hover:bg-ink text-white` for high-contrast CTAs).
+    - Success / Locked in / completion (`mint*`, `emerald-*`, `teal-*`) → `green`, `green-soft`, `green-ink`, `green-line`.
+    - Card & control radii (`--radius-card`, `--radius-control`) → `--radius-lg`, `--radius-md`.
+
+### 2. Checks & Results
+
+- **Banned token & hex audit (`grep -rnE --exclude-dir=.next` across `apps/web/app` and `apps/web/components`):** Zero `lavender`, `peach`, `mint`, `rose`, `purple`, `pink`, `violet`, `indigo`, `emerald`, `amber`, `slate`, `blue-*`, `gray-*`, `zinc-*`, `stone-*`, `yellow-*`, `sky-[0-9]`, `lime-*`, `cyan-*`, `fuchsia-*`, `red-*`, `orange-[0-9]`, `green-[0-9]`, `--radius-card`, `--radius-control`, `Baloo`, or `Mukta` remaining; only `apps/web/app/globals.css:5-60` contains hex definitions.
+- **Full verification (`pnpm format && pnpm db:migrate && pnpm db:seed && pnpm verify && pnpm test:e2e`) — passed (exit 0):**
+  - `pnpm typecheck`: 6/6 workspace packages passed.
+  - `pnpm lint`: passed with 0 errors, 0 warnings.
+  - `pnpm format:check`: passed.
+  - `pnpm content:check`: passed (42 templates verified × 500 seeds; 0 reviewed lessons, 4 awaiting educator review).
+  - `pnpm db:migrate && pnpm db:seed`: passed cleanly against local PostgreSQL 16 (`gaps-postgres`).
+  - `pnpm test`: **63 test files / 538 unit & integration tests passed**.
+  - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
+  - `pnpm test:e2e`: **68/68 Playwright E2E tests passed** across Desktop Chrome, Mobile Chrome (`390x844` Pixel 7), and Dev Server (`student-journey.spec.ts` incl. `S24` `/dev/ui` 404 in prod, `practice-flow.spec.ts`, `open-topic.spec.ts`, `dev-tools.spec.ts` incl. `D8` `/dev/ui` `@axe-core/playwright` zero serious/critical violations).
+- **Exact viewport screenshots (`docs/screenshots/`):** Captured and visually inspected `home_desktop_1440x900.png`, `home_mobile_390x844.png`, `lesson_desktop_1440x900.png`, `lesson_mobile_390x844.png`, `dev_ui_1440x900.png`, and `dev_ui_390x844.png` showing Playfair Display headings, Noto Sans UI/numbers, `.paper` grid, tight corners, and pure four-colour tokens.
+
+### 3. Assumptions & Follow-ups
+
+- **Compat aliases retained cleanly in `globals.css`:** `--primary-ink`, `--teal`, `--accent`, and `--accent-ink` remain aliased directly to `--primary-deep`, `--green-ink`, `--honey`, and `--honey-ink` so all remaining utility references resolve strictly inside the four-colour palette.
+- **Screen-level layout redesign deferred to Prompt 3+:** Individual screen layouts (`/home`, `/learn`, `/play`, `/gapmap`, `/solve`, `/login`, `LessonPlayer`, `SessionPlayer`) remain intact so all existing Playwright journeys pass unchanged; adopting `components/ui/*` composition on each screen happens in subsequent prompts.
+
+## 2026-11-25 — Design Fixes for Prompts 0 and 1A (Gem)
+
+### 1. Built & Fixed
+
+- **Compatibility Alias Removal (`apps/web/app/globals.css` + all UI call sites):**
+  - Migrated every reference to `--primary-ink` / `primary-ink` → `primary-deep`, `--teal` / `teal` → `green-ink` (`green` / `green-soft` / `green-line` where surface/gradient), and `--accent` / `accent` / `--accent-ink` / `accent-ink` → `honey` / `honey-lip` / `honey-ink` across `app/page.tsx`, `app/home/page.tsx`, `app/learn/page.tsx`, `app/play/page.tsx`, `app/login/page.tsx`, `app/session/page.tsx`, `app/solve/page.tsx`, `components/common/Header.tsx`, `components/learn/OpenTopicCard.tsx`, `components/gapmap/GapMap.tsx`, `components/quest/QuestCard.tsx`, `components/visuals/VisualViewer.tsx`, `components/math/AnswerPad.tsx`, `components/lesson/LessonPlayer.tsx`, `components/lesson/LessonActivityRenderer.tsx`, `components/lesson/NumberLineWidget.tsx`, `components/lesson/CircuitSimulatorWidget.tsx`, and `components/session/SessionPlayer.tsx` (also fixing one missed `text-teal-600` in `LessonPlayer.tsx:801`).
+  - Deleted `--primary-ink`, `--teal`, `--teal-ink`, `--accent`, and `--accent-ink` from `:root` and `--color-primary-ink`, `--color-teal`, `--color-accent`, `--color-accent-ink` from `@theme inline` in `apps/web/app/globals.css`. Zero compatibility aliases retain any old colour name.
+- **Font Loading Optimisation (`apps/web/app/layout.tsx`):**
+  - Set `display: "swap"` and `preload: true` explicitly on `Playfair_Display` and `Noto_Sans` (`latin` subset), and set `preload: false` with `subsets: ["devanagari"]` on `Noto_Sans_Devanagari` and `Noto_Serif_Devanagari` so Devanagari webfonts download on demand only when Devanagari script appears.
+  - Measured against production standalone server (`http://localhost:3197`, cold Chromium context):
+    - **`/home`:** Preloaded fonts dropped from 4 files (**321,828 bytes** incl. 247,512 B Devanagari) to 2 files (**74,316 bytes**: `35,856` B `Noto Sans` + `38,460` B `Playfair Display`, **-76.9%**); First-load CSS `88,875 B → 87,834 B` (`-1,041 B`); First-load JS `598,164 B → 598,627 B` (`+463 B`); inserting Devanagari text (`"भिन्न"`) dynamically fetches `99,252 B` `.woff2` on demand.
+    - **`/lesson/lesson-maths-frac-part-1`:** Preloaded fonts `321,828 B → 74,316 B` (**-76.9%**); First-load CSS `88,875 B → 87,834 B` (`-1,041 B`); First-load JS `589,901 B → 590,170 B` (`+269 B`).
+- **Font Roles Audit (`Playfair Display` vs `Noto Sans` + `tabular-nums`):**
+  - Defined `--font-display` and `--font-body` in `:root` (not solely `@theme inline`) so SVG `<text>` (`SparksStar.tsx`) and `.btn-primary` (`globals.css`) resolve `"Noto Sans"` directly instead of falling through an undefined custom property. Added explicit `font-body tabular-nums` to `SparksStar.tsx`.
+  - Moved fractions, target ratios, math expressions, number-line ticks/thumb, and keypad keys off `font-mono` / implicit sans onto `font-body tabular-nums`: `components/lesson/FractionStripWidget.tsx`, `components/visuals/VisualViewer.tsx`, `components/math/RichTextViewer.tsx`, `components/math/AnswerPad.tsx`, and `components/lesson/NumberLineWidget.tsx`.
+  - Applied `font-display font-bold` (`>= 18px`) strictly to wordmark (`Header.tsx` `"Gaps"`), screen titles (`/home`, `/learn`, `/play`, `/gapmap`, `/solve`, `/login`, `LessonPlayer`), hero/card/section titles (`Home`, `QuestCard`, `OpenTopicCard`, `LessonActivityRenderer`, `DevUiPreviewClient`, `Sheet` dialog title), celebration headings (`LessonPlayer`, `SessionPlayer`), and boss names (`/play` bumped to `18px`).
+- **Prompt 1A Completion & Test Hardening (`ui.test.ts`, `dev-tools.spec.ts`):**
+  - Verified all 10 primitives (`Button`, `Card`, `StatusIcon`/`StatusChip`, `Frac`, `SparksStar`/`SparkIcon`, `Mascot`, `Sprinkles`, `Sheet`, `Avatar`, `index.ts` + `/dev/ui`). Fixed `SparksStar` `:root` `--font-body` resolution, extended `D8` in `apps/web/e2e/dev-tools.spec.ts` to assert `< 768px` (`390x844` full-width bottom sheet) vs `>= 768px` (`1440x900` `420px` right panel) geometry, and extended `apps/web/components/ui/ui.test.ts` to enforce zero removed compatibility aliases and explicit font preload settings.
+
+### 2. WCAG 2.1 Contrast Ratios Measured (`apps/web/app/globals.css`)
+
+All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no token required darkening:
+
+- White (`#FFFFFF`) on `--primary` (`#2563EB`): **5.17:1**
+- `--text` (`#33415C`) on `--ground` (`#F4F8FF`): **9.61:1**
+- `--muted` (`#5F6B85`) on `--ground` (`#F4F8FF`): **5.02:1**
+- `--muted-on-sky` (`#4A5A7A`) on `--sky` (`#E7F0FF`): **6.03:1**
+- `--honey-ink` (`#7A4E00`) on `--honey-soft` (`#FFF1CC`): **6.41:1**
+- `--orange-ink` (`#A3470F`) on `--orange-soft` (`#FFE9D6`): **5.16:1**
+- `--green-ink` (`#1C6B25`) on `--green-soft` (`#E2F8DD`): **5.88:1**
+
+### 3. Checks & Results
+
+- Verified zero remaining alias tokens (`--primary-ink`, `--teal`, `--teal-ink`, `--accent`, `--accent-ink`) or unintended `font-mono` uses in student components.
+- Ran `pnpm format && pnpm db:migrate && pnpm db:seed && pnpm verify && pnpm test:e2e`: all checks passed (`typecheck` 6/6, `lint`, `format:check`, `content:check` 42 templates × 500 seeds, **63 unit test files / 538 tests**, production build, and **68/68 Playwright E2E tests** incl. updated `D8` responsive `Sheet` bounds).
+- Captured and inspected refreshed screenshots at `1440x900` and `390x844` for `/dev/ui`, `/home`, and `/lesson/lesson-maths-frac-part-1` in `docs/screenshots/`.

@@ -2,26 +2,28 @@
 
 :root {
   /* Ink and text */
-  --ink: #2e2457;
-  --text: #3f3866;
-  --muted: #6e6790;
-  --muted-on-lavender: #5a5285;
+  --ink: #1b2a4a;
+  --text: #33415c;
+  --muted: #5f6b85;
+  --muted-on-sky: #4a5a7a;
 
   /* Surfaces */
-  --ground: #f8f5ff;
+  --ground: #f4f8ff;
   --surface: #ffffff;
-  --surface-2: #fbf9ff;
-  --line: #e8e1f7;
-  --grid: #eee8fb;
-  --grid-card: #f2edfc;
+  --surface-2: #f9fbff;
+  --line: #dfe7f3;
+  --grid: #e6eefb;
+  --grid-card: #edf3fc;
 
-  /* Primary (violet) */
-  --primary: #5b4bd8;
-  --primary-deep: #4537b8;
-  --primary-soft: #efebff;
-  --primary-tint: #e2dcff;
-  --lavender: #ede8ff;
-  --lavender-lip: #ddd4ff;
+  /* Primary (blue) */
+  --primary: #2563eb;
+  --primary-deep: #1a47b8;
+  --primary-soft: #eaf1ff;
+  --primary-tint: #d6e4ff;
+  --primary-light: #93bbf5;
+  --primary-mid: #5b8fe8;
+  --sky: #e7f0ff;
+  --sky-lip: #cfe0ff;
 
   /* Honey (Sparks, quests, rewards; never errors) */
   --honey: #ffc44d;
@@ -30,56 +32,65 @@
   --honey-deep: #d9900b;
   --honey-lip: #ffe0a0;
 
-  /* Peach (needs support, not-yet feedback) */
-  --peach: #f07f5a;
-  --peach-soft: #ffe7de;
-  --peach-ink: #a2401c;
-  --feedback-bg: #fff2e8;
-  --feedback-line: #ffd2bc;
+  /* Orange (needs support, not-yet feedback) */
+  --orange: #f2792b;
+  --orange-soft: #ffe9d6;
+  --orange-ink: #a3470f;
+  --feedback-bg: #fff3e6;
+  --feedback-line: #ffd3ae;
 
-  /* Mint (locked in, comebacks, success) */
-  --mint: #1e9c86;
-  --mint-soft: #dcf5ee;
-  --mint-ink: #0f6b5b;
-  --mint-line: #a8e3d6;
+  /* Parrot green (success only: correct answers, Got it, Locked in, comebacks, Beaten, circuit closed) */
+  --green: #34c83e;
+  --green-soft: #e2f8dd;
+  --green-ink: #1c6b25;
+  --green-line: #9be494;
 
-  /* Rose (mascot cheeks, avatar ring, sprinkles only) */
-  --rose: #ff8fb1;
-  --rose-soft: #ffe0ea;
-  --sprinkle-mint: #7fd8c3;
+  /* Tangerine & sprinkles (mascot cheeks, avatar ring, sprinkles only) */
+  --tangerine: #ff9a4d;
+  --tangerine-soft: #ffe6d2;
+  --sprinkle-blue: #5b8fe8;
+
+  /* Greys */
+  --grey-dot: #9aa5b8;
+  --empty: #e8eef7;
 
   /* Keypad */
-  --key: #f6f2ff;
-  --key-lip: #e0d8f5;
-  --key-tool: #ece6ff;
+  --key: #f1f5fc;
+  --key-lip: #d3ddec;
+  --key-tool: #e2ecfd;
 
-  /* Status indicator palette */
-  --status-not-assessed: #a29cbd;
-  --status-developing-stroke: #8e82ee;
-  --status-developing-fill: #b7aef6;
-
-  /* Compatibility aliases for seamless theme migration */
-  --primary-ink: var(--primary-deep);
-  --teal: var(--mint);
-  --teal-ink: var(--mint-ink);
-  --accent: var(--honey);
-  --accent-ink: var(--honey-ink);
-  --gap-not-assessed: var(--status-not-assessed);
-  --gap-needs-support: var(--peach);
-  --gap-developing: var(--status-developing-stroke);
+  /* Status role tokens */
+  --gap-not-assessed: var(--grey-dot);
+  --gap-needs-support: var(--orange);
+  --gap-developing: var(--primary-mid);
   --gap-demonstrated: var(--primary);
-  --gap-retained: var(--mint);
+  --gap-retained: var(--green);
 
-  /* Radii scale */
-  --radius-card: 28px;
-  --radius-control: 9999px;
-  --radius-key: 14px;
+  /* Font stacks resolved in :root for SVG/CSS consumers as well as Tailwind @theme */
+  --font-display:
+    var(--font-playfair), "Playfair Display", var(--font-noto-serif-devanagari),
+    "Noto Serif Devanagari", Georgia, serif;
+  --font-body:
+    var(--font-noto-sans), "Noto Sans", var(--font-noto-sans-devanagari), "Noto Sans Devanagari",
+    ui-sans-serif, system-ui, sans-serif;
+
+  /* Token-derived overlays and shadows */
+  --primary-shadow: rgba(37, 99, 235, 0.25);
+  --primary-shadow-pressed: rgba(37, 99, 235, 0.2);
+  --sheet-shadow: rgba(27, 42, 74, 0.16);
+  --grid-hero: rgba(37, 99, 235, 0.07);
+
+  /* Radii scale (tight hand-made corners; never full pills for buttons/cards) */
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
 }
 
 @media (min-width: 640px) {
   :root {
-    --radius-card: 32px;
-    --radius-key: 18px;
+    --radius-lg: 16px;
+    --radius-sm: 10px;
   }
 }
 
@@ -87,7 +98,7 @@
   --color-ink: var(--ink);
   --color-text: var(--text);
   --color-muted: var(--muted);
-  --color-muted-on-lavender: var(--muted-on-lavender);
+  --color-muted-on-sky: var(--muted-on-sky);
 
   --color-ground: var(--ground);
   --color-surface: var(--surface);
@@ -100,8 +111,10 @@
   --color-primary-deep: var(--primary-deep);
   --color-primary-soft: var(--primary-soft);
   --color-primary-tint: var(--primary-tint);
-  --color-lavender: var(--lavender);
-  --color-lavender-lip: var(--lavender-lip);
+  --color-primary-light: var(--primary-light);
+  --color-primary-mid: var(--primary-mid);
+  --color-sky: var(--sky);
+  --color-sky-lip: var(--sky-lip);
 
   --color-honey: var(--honey);
   --color-honey-soft: var(--honey-soft);
@@ -109,37 +122,42 @@
   --color-honey-deep: var(--honey-deep);
   --color-honey-lip: var(--honey-lip);
 
-  --color-peach: var(--peach);
-  --color-peach-soft: var(--peach-soft);
-  --color-peach-ink: var(--peach-ink);
+  --color-orange: var(--orange);
+  --color-orange-soft: var(--orange-soft);
+  --color-orange-ink: var(--orange-ink);
   --color-feedback-bg: var(--feedback-bg);
   --color-feedback-line: var(--feedback-line);
 
-  --color-mint: var(--mint);
-  --color-mint-soft: var(--mint-soft);
-  --color-mint-ink: var(--mint-ink);
-  --color-mint-line: var(--mint-line);
+  --color-green: var(--green);
+  --color-green-soft: var(--green-soft);
+  --color-green-ink: var(--green-ink);
+  --color-green-line: var(--green-line);
 
-  --color-rose: var(--rose);
-  --color-rose-soft: var(--rose-soft);
-  --color-sprinkle-mint: var(--sprinkle-mint);
+  --color-tangerine: var(--tangerine);
+  --color-tangerine-soft: var(--tangerine-soft);
+  --color-sprinkle-blue: var(--sprinkle-blue);
+
+  --color-grey-dot: var(--grey-dot);
+  --color-empty: var(--empty);
 
   --color-key: var(--key);
   --color-key-lip: var(--key-lip);
   --color-key-tool: var(--key-tool);
 
-  --color-status-not-assessed: var(--status-not-assessed);
-  --color-status-developing-stroke: var(--status-developing-stroke);
-  --color-status-developing-fill: var(--status-developing-fill);
+  --radius-lg: var(--radius-lg);
+  --radius-md: var(--radius-md);
+  --radius-sm: var(--radius-sm);
+  --radius-xs: var(--radius-xs);
 
-  --color-primary-ink: var(--primary-ink);
-  --color-teal: var(--teal);
-  --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-
-  --font-display: var(--font-display), "Baloo 2", ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--font-body), "Mukta", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-body), "Mukta", ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    var(--font-playfair), "Playfair Display", var(--font-noto-serif-devanagari),
+    "Noto Serif Devanagari", Georgia, serif;
+  --font-body:
+    var(--font-noto-sans), "Noto Sans", var(--font-noto-sans-devanagari), "Noto Sans Devanagari",
+    ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    var(--font-noto-sans), "Noto Sans", var(--font-noto-sans-devanagari), "Noto Sans Devanagari",
+    ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
@@ -156,8 +174,10 @@ html {
 
 body {
   font-family:
-    var(--font-body),
-    "Mukta",
+    var(--font-noto-sans),
+    "Noto Sans",
+    var(--font-noto-sans-devanagari),
+    "Noto Sans Devanagari",
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -194,18 +214,68 @@ body {
   background-size: 100% 20px;
 }
 
+.hero-card.paper,
+.paper-hero {
+  background-image: linear-gradient(var(--grid-hero) 1px, transparent 1px);
+  background-size: 100% 22px;
+}
+
+/* Focus & Shadow helpers referencing DESIGN.md tokens */
+.ui-focus-ring:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--primary-tint);
+}
+
+.ui-btn-primary {
+  box-shadow:
+    0 4px 0 var(--primary-deep),
+    0 10px 20px var(--primary-shadow);
+}
+
+.ui-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.03);
+}
+
+.ui-btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 2px 0 var(--primary-deep),
+    0 6px 12px var(--primary-shadow-pressed);
+}
+
+.ui-btn-primary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 3px var(--primary-tint),
+    0 4px 0 var(--primary-deep),
+    0 10px 20px var(--primary-shadow);
+}
+
+.ui-sheet-panel {
+  box-shadow: 0 -10px 30px var(--sheet-shadow);
+}
+
+@media (min-width: 768px) {
+  .ui-sheet-panel {
+    box-shadow: -10px 0 30px var(--sheet-shadow);
+  }
+}
+
 /* Primary 3D button */
 .btn-primary {
   background-color: var(--primary);
   color: var(--surface);
   min-height: 54px;
-  border-radius: 9999px;
-  font-family: var(--font-display), "Baloo 2", sans-serif;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
   font-weight: 700;
   font-size: 18px;
+  font-variant-numeric: tabular-nums;
   box-shadow:
     0 4px 0 var(--primary-deep),
-    0 10px 20px rgba(91, 75, 216, 0.25);
+    0 10px 20px var(--primary-shadow);
   transition:
     transform 0.1s ease,
     box-shadow 0.1s ease;
@@ -218,33 +288,26 @@ body {
   transform: translateY(2px);
   box-shadow:
     0 2px 0 var(--primary-deep),
-    0 6px 12px rgba(91, 75, 216, 0.2);
+    0 6px 12px var(--primary-shadow-pressed);
 }
 
 /* Hero & Honey card depth */
 .hero-card {
-  background-color: var(--lavender);
-  box-shadow: 0 6px 0 var(--lavender-lip);
-  border-radius: 28px;
+  background-color: var(--sky);
+  box-shadow: 0 6px 0 var(--sky-lip);
+  border-radius: var(--radius-lg);
 }
 
 @media (min-width: 640px) {
   .hero-card {
-    box-shadow: 0 8px 0 var(--lavender-lip);
-    border-radius: 32px;
+    box-shadow: 0 8px 0 var(--sky-lip);
   }
 }
 
 .honey-card {
   background-color: var(--honey-soft);
   box-shadow: 0 6px 0 var(--honey-lip);
-  border-radius: 28px;
-}
-
-@media (min-width: 640px) {
-  .honey-card {
-    border-radius: 32px;
-  }
+  border-radius: var(--radius-lg);
 }
 
 @media (prefers-reduced-motion: reduce) {

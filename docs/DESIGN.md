@@ -6,203 +6,216 @@ This document defines the visual foundation for the Gaps student application acr
 
 ## 1. Tokens & Color Palette
 
-All colors are exposed as CSS custom properties on `:root` and registered in Tailwind CSS (via `@theme inline` in Tailwind v4). Components must reference these design tokens (or corresponding Tailwind utility classes) and must never use raw hex values.
+The palette uses four core colours: **blue** (primary), **orange** (warmth, needs support, not-yet), **yellow** (honey for Sparks and rewards), and **bright parrot green** (success only: correct answers, Locked in, comebacks, circuit closed). **No purple or pink anywhere.**
+
+All colors are exposed as CSS custom properties on `:root` and registered in Tailwind CSS v4 via `@theme inline`. Components must reference these design tokens (or corresponding Tailwind utility classes) and must never use raw hex values.
 
 ### Ink & Text
 
-| Token                 | Value     | Role / Usage                                                            |
-| --------------------- | --------- | ----------------------------------------------------------------------- |
-| `--ink`               | `#2E2457` | Headings, strongest text, primary emphasis                              |
-| `--text`              | `#3F3866` | Body text, labels, general reading                                      |
-| `--muted`             | `#6E6790` | Secondary text, captions, metadata; passes 4.5:1 contrast on `--ground` |
-| `--muted-on-lavender` | `#5A5285` | Subdued secondary text placed over lavender surfaces                    |
+| Token            | Value     | Role / Usage                                                         |
+| ---------------- | --------- | -------------------------------------------------------------------- |
+| `--ink`          | `#1B2A4A` | Headings, strongest text, mascot outlines, Sparks star text          |
+| `--text`         | `#33415C` | Body copy, general reading, labels                                   |
+| `--muted`        | `#5F6B85` | Secondary text, captions, metadata (passes 4.5:1 contrast on ground) |
+| `--muted-on-sky` | `#4A5A7A` | Subdued secondary text over sky hero surfaces                        |
 
 ### Surfaces & Grounds
 
 | Token         | Value     | Role / Usage                                       |
 | ------------- | --------- | -------------------------------------------------- |
-| `--ground`    | `#F8F5FF` | Default page background                            |
+| `--ground`    | `#F4F8FF` | Default page background                            |
 | `--surface`   | `#FFFFFF` | Primary cards, modals, sheets                      |
-| `--surface-2` | `#FBF9FF` | Inset areas, secondary wells, inactive containers  |
-| `--line`      | `#E8E1F7` | Card borders, dividers, subtle separators          |
-| `--grid`      | `#EEE8FB` | Notebook grid pattern lines on ground surfaces     |
-| `--grid-card` | `#F2EDFC` | Notebook grid pattern lines on white card surfaces |
+| `--surface-2` | `#F9FBFF` | Inset areas, secondary wells, inactive containers  |
+| `--line`      | `#DFE7F3` | Card borders, dividers, subtle separators          |
+| `--grid`      | `#E6EEFB` | Notebook grid pattern lines on ground surfaces     |
+| `--grid-card` | `#EDF3FC` | Notebook grid pattern lines on white card surfaces |
 
-### Primary (Violet)
+### Primary (Blue)
 
-| Token            | Value     | Role / Usage                                                  |
-| ---------------- | --------- | ------------------------------------------------------------- |
-| `--primary`      | `#5B4BD8` | Primary action buttons, links, active tabs, focus ring        |
-| `--primary-deep` | `#4537B8` | Primary button lip shadow, pressed state, text on soft violet |
-| `--primary-soft` | `#EFEBFF` | Active tab background, subtle chips, highlights               |
-| `--primary-tint` | `#E2DCFF` | Focus halo, soft outline accents                              |
-| `--lavender`     | `#EDE8FF` | Hero card background, special callout containers              |
-| `--lavender-lip` | `#DDD4FF` | Hero card bottom depth lip shadow                             |
+| Token             | Value     | Role / Usage                                                     |
+| ----------------- | --------- | ---------------------------------------------------------------- |
+| `--primary`       | `#2563EB` | Buttons, links, focus ring, active tab, "You can do this" status |
+| `--primary-deep`  | `#1A47B8` | Button lip shadow, pressed state, text on soft blue              |
+| `--primary-soft`  | `#EAF1FF` | Active tab background, quiet chips, soft highlights              |
+| `--primary-tint`  | `#D6E4FF` | Focus halo, soft accent border                                   |
+| `--primary-light` | `#93BBF5` | "Getting there" pie fill, second quantity in picture models      |
+| `--primary-mid`   | `#5B8FE8` | "Getting there" pie stroke, decorative sprinkles                 |
+| `--sky`           | `#E7F0FF` | Hero card surface background                                     |
+| `--sky-lip`       | `#CFE0FF` | Hero card bottom depth lip shadow                                |
 
 ### Honey (Sparks, Quests, Rewards)
 
-_Rule: Honey is reserved for sparks, quests, and rewards. It is never used for error states._
+_Rule: Honey is reserved for Sparks, quests, and rewards. Never use it for error states._
 
 | Token          | Value     | Role / Usage                                          |
 | -------------- | --------- | ----------------------------------------------------- |
-| `--honey`      | `#FFC44D` | Sparks counter, quest accents, celebratory highlights |
+| `--honey`      | `#FFC44D` | Sparks star fill, quest accents, celebratory sparkles |
 | `--honey-soft` | `#FFF1CC` | Honey card background, reward chip surface            |
 | `--honey-ink`  | `#7A4E00` | High-contrast text on honey backgrounds               |
-| `--honey-deep` | `#D9900B` | Honey button lip shadow, deep coin accents            |
+| `--honey-deep` | `#D9900B` | Sparks star stroke, deep gold accents                 |
 | `--honey-lip`  | `#FFE0A0` | Honey card bottom depth lip shadow                    |
 
-### Peach (Needs Support & Not-Yet Feedback)
+### Orange (Needs Support, Not-Yet Feedback)
 
-| Token             | Value     | Role / Usage                                          |
-| ----------------- | --------- | ----------------------------------------------------- |
-| `--peach`         | `#F07F5A` | Needs-support status icon, formative feedback accents |
-| `--peach-soft`    | `#FFE7DE` | Feedback card accents, gentle tint                    |
-| `--peach-ink`     | `#A2401C` | High-contrast feedback heading and callout text       |
-| `--feedback-bg`   | `#FFF2E8` | Background for not-yet explanation boxes              |
-| `--feedback-line` | `#FFD2BC` | Border for not-yet explanation boxes                  |
+| Token             | Value     | Role / Usage                                       |
+| ----------------- | --------- | -------------------------------------------------- |
+| `--orange`        | `#F2792B` | "Let's work on this" status pie, warm emphasis     |
+| `--orange-soft`   | `#FFE9D6` | Gentle orange badge/well background                |
+| `--orange-ink`    | `#A3470F` | High-contrast text on orange / feedback containers |
+| `--feedback-bg`   | `#FFF3E6` | Background for not-yet feedback containers         |
+| `--feedback-line` | `#FFD3AE` | Border for not-yet feedback containers             |
 
-### Mint (Locked In, Comebacks, Success)
+### Parrot Green (Success Only)
 
-| Token         | Value     | Role / Usage                                            |
-| ------------- | --------- | ------------------------------------------------------- |
-| `--mint`      | `#1E9C86` | Locked-in status, comeback badges, success confirmation |
-| `--mint-soft` | `#DCF5EE` | Success card background, verified pill background       |
-| `--mint-ink`  | `#0F6B5B` | High-contrast text on mint surfaces                     |
-| `--mint-line` | `#A8E3D6` | Border for success containers                           |
+_Success states only: correct answers, "Got it", "Locked in", comebacks, "Beaten", circuit closed._
 
-### Rose (Cheeks, Avatars, Accents)
+| Token          | Value     | Role / Usage                                                  |
+| -------------- | --------- | ------------------------------------------------------------- |
+| `--green`      | `#34C83E` | Icons, dots, solid "Locked in" fill (never used as body text) |
+| `--green-soft` | `#E2F8DD` | Success badge and celebration banner backgrounds              |
+| `--green-ink`  | `#1C6B25` | High-contrast text on `--green-soft` or white surfaces        |
+| `--green-line` | `#9BE494` | Success container borders and circuit connectors              |
 
-| Token             | Value     | Role / Usage                                      |
-| ----------------- | --------- | ------------------------------------------------- |
-| `--rose`          | `#FF8FB1` | Mascot cheeks, avatar rings, decorative sprinkles |
-| `--rose-soft`     | `#FFE0EA` | Soft avatar background                            |
-| `--sprinkle-mint` | `#7FD8C3` | Decorative confetti and sprinkles only            |
+### Tangerine (Mascot Cheeks, Avatar Ring, Sprinkles Only)
+
+| Token              | Value     | Role / Usage                            |
+| ------------------ | --------- | --------------------------------------- |
+| `--tangerine`      | `#FF9A4D` | Mascot cheeks, avatar border, sprinkles |
+| `--tangerine-soft` | `#FFE6D2` | Avatar background fill                  |
+| `--sprinkle-blue`  | `#5B8FE8` | Decorative blue sprinkle dots           |
+
+### Greys
+
+| Token        | Value     | Role / Usage                                        |
+| ------------ | --------- | --------------------------------------------------- |
+| `--grey-dot` | `#9AA5B8` | "Not explored yet" dashed ring, locked item icons   |
+| `--empty`    | `#E8EEF7` | Empty fraction bar segments, idle calendar day dots |
 
 ### Keypad
 
 | Token        | Value     | Role / Usage                                    |
 | ------------ | --------- | ----------------------------------------------- |
-| `--key`      | `#F6F2FF` | Math keypad key face                            |
-| `--key-lip`  | `#E0D8F5` | Math keypad key bottom lip shadow               |
-| `--key-tool` | `#ECE6FF` | Keypad utility/tool key face (backspace, clear) |
+| `--key`      | `#F1F5FC` | Math keypad key face                            |
+| `--key-lip`  | `#D3DDEC` | Math keypad key bottom lip shadow               |
+| `--key-tool` | `#E2ECFD` | Keypad utility/tool key face (backspace, clear) |
 
 ---
 
 ## 2. Typography
 
-Gaps uses two complementary font families loaded via `next/font/google` (self-hosted at build time), with full Devanagari support for English and Hindi interfaces:
+Gaps uses **Playfair Display** for display titles and **Noto Sans** for all body copy, controls, and numerals, loaded at build time via `next/font/google` with Devanagari fallback stacks:
 
-1. **Baloo 2** (`--font-display`): Weights `500`, `600`, `700`, `800`.
-   - Used for screen titles, hero titles, section headings, buttons, numbers, fractions, and keypad keys.
-2. **Mukta** (`--font-body`): Weights `400`, `500`, `600`, `700`.
-   - Used for body text, explanatory paragraphs, labels, inputs, and feedback messages.
+1. **Playfair Display** (`--font-display`, weights `600`, `700`, `800`):
+   - Used for the wordmark, screen titles, card titles, hero titles, celebration headings, and boss names.
+   - **Headings only:** never use for numbers, buttons, or anything under `18px`.
+   - Fallback stack includes `Noto Serif Devanagari` for Hindi headings.
+2. **Noto Sans** (`--font-body`, weights `400`, `500`, `600`, `700`):
+   - Used for body text, labels, inputs, buttons, chips, and **all numbers** (fractions, keypad keys, answer preview, Sparks star value, counts, initials, dates).
+   - Fallback stack includes `Noto Sans Devanagari` for Hindi body copy.
+
+> **Prompt Mapping Rule:** Wherever later specifications mention `"Baloo 2"`, apply **Playfair Display** (`--font-display`) for titles/headings and **Noto Sans 700** (`--font-body font-bold`) for buttons, numbers, fractions, keypad keys, or initials. Wherever `"Mukta"` is named, apply **Noto Sans** (`--font-body`).
 
 ### Global Body Configuration
 
-- **Base font size**: `17px` on mobile (<640px) / `16px` on desktop (≥640px).
+- **Base font size**: `17px` on mobile (`<640px`) / `16px` on desktop (`>=640px`).
 - **Line height**: `1.45`.
-- **Text color**: `var(--text)` (`#3F3866`).
-- **Page background**: `var(--ground)` (`#F8F5FF`).
-- **Tabular numerals**: Numbers, scores, counters, fraction numerators and denominators must use `font-variant-numeric: tabular-nums` (`tabular-nums` in Tailwind).
+- **Text color**: `var(--text)` (`#33415C`).
+- **Page background**: `var(--ground)` (`#F4F8FF`).
+- **Tabular numerals**: `font-variant-numeric: tabular-nums` (`tabular-nums`) on numbers, scores, counters, fractions, and dates.
 
 ### Type Scale
 
-| Level                | Font    | Size (Mobile / Desktop)   | Line Height | Weight                          |
-| -------------------- | ------- | ------------------------- | ----------- | ------------------------------- |
-| **Hero Title**       | Baloo 2 | 28px / 44px               | 1.05        | 700–800                         |
-| **Screen Title**     | Baloo 2 | 28px / 36px               | 1.1         | 700                             |
-| **Section Title**    | Baloo 2 | 20–22px / 28px            | 1.2         | 700                             |
-| **Buttons**          | Baloo 2 | 17–20px                   | 1.0         | 700                             |
-| **Body**             | Mukta   | 17px / 16px               | 1.45        | 400 (regular) or 600 (semibold) |
-| **Small / Captions** | Mukta   | 14–15px                   | 1.4         | 500 or 600                      |
-| **Minimum**          | Mukta   | 13px (strict lower bound) | 1.3         | 600                             |
+| Level                | Font             | Size (Mobile / Desktop)   | Line Height | Weight                          |
+| -------------------- | ---------------- | ------------------------- | ----------- | ------------------------------- |
+| **Hero Title**       | Playfair Display | 28px / 44px               | 1.05        | 700–800                         |
+| **Screen Title**     | Playfair Display | 28px / 36px               | 1.1         | 700                             |
+| **Section Title**    | Playfair Display | 20–22px / 28px            | 1.2         | 700                             |
+| **Buttons**          | Noto Sans        | 17–20px                   | 1.0         | 700                             |
+| **Body**             | Noto Sans        | 17px / 16px               | 1.45        | 400 (regular) or 600 (semibold) |
+| **Small / Captions** | Noto Sans        | 14–15px                   | 1.4         | 500 or 600                      |
+| **Minimum**          | Noto Sans        | 13px (strict lower bound) | 1.3         | 600                             |
 
 ---
 
 ## 3. Shape, Depth, Spacing & Grid
 
-### Corner Radius
+### Tight Corner Radius Scale
 
-- **Cards & Primary Panels**: `28px` on mobile / `32px` on desktop.
-- **Bottom Sheets**: `28px` on top corners (`rounded-t-[28px]`).
-- **Keypad Keys**: `14px` on mobile / `18px` on desktop.
-- **Buttons & Chips**: Fully rounded pill (`rounded-full`).
+Corners stay tight so surfaces feel hand-crafted, not bubbly. **Never make a button or card a full pill.** Only true circles stay round (`rounded-full`): avatars, status pies, day dots, and progress dots.
+
+| Token         | Value (Mobile / Desktop) | Role / Usage                                                  |
+| ------------- | ------------------------ | ------------------------------------------------------------- |
+| `--radius-lg` | `14px` / `16px` desktop  | Cards, hero panels, sheet top corners                         |
+| `--radius-md` | `10px`                   | Buttons, inputs, navigation items, icon buttons, inset panels |
+| `--radius-sm` | `8px` / `10px` desktop   | Keypad keys, quest slot pills                                 |
+| `--radius-xs` | `6px`                    | Status chips, small badges, fraction bar ends                 |
 
 ### Depth & Elevation
 
 - **Primary Button**:
-  - Background: `var(--primary)` (`#5B4BD8`), text white.
-  - Height: `54px–58px`.
-  - Shape: Pill (`rounded-full`).
-  - Depth: `box-shadow: 0 4px 0 var(--primary-deep), 0 10px 20px rgba(91,75,216,0.25)`.
+  - Background: `var(--primary)` (`#2563EB`), white `Noto Sans 700` text.
+  - Height: `54px–58px` (compact variant `md`: `48px`, `lg`: `56px`).
+  - Radius: `var(--radius-md)` (`10px`).
+  - Depth: `box-shadow: 0 4px 0 var(--primary-deep), 0 10px 20px rgba(37,99,235,0.25)`.
   - Pressed (`:active`): `transform: translateY(2px)`, lip shrinks to `0 2px 0 var(--primary-deep)`.
 - **Hero Card Lip**:
-  - Background: `var(--lavender)`.
-  - Depth: `box-shadow: 0 6px 0 var(--lavender-lip)` (mobile) / `0 8px 0 var(--lavender-lip)` (desktop).
+  - Background: `var(--sky)` (`#E7F0FF`) with subtle `.paper` notebook grid.
+  - Depth: `box-shadow: 0 6px 0 var(--sky-lip)` (`8px` on desktop).
 - **Honey Card Lip**:
-  - Background: `var(--honey-soft)`.
+  - Background: `var(--honey-soft)` (`#FFF1CC`).
   - Depth: `box-shadow: 0 6px 0 var(--honey-lip)`.
 - **White Cards**:
-  - Background: `var(--surface)`.
+  - Background: `var(--surface)` (`#FFFFFF`).
   - Border: `1px solid var(--line)`.
-  - No blurry or muddy grey drop shadows.
+  - No blurry grey drop shadows.
 
 ### Spacing & Layout
 
 - **Scale**: Multiples of `4px` (`4`, `8`, `12`, `16`, `20`, `24`, `32`, `40`, `48px`).
 - **Screen Padding**: `16px` on mobile / `24px` on desktop.
-- **Max Content Width**: `1200px` centered (`max-w-6xl mx-auto`).
+- **Max Content Width**: `1200px` centered (`max-w-[1200px] mx-auto`).
 
 ### Notebook Grid (`.paper`)
 
-- A subtle ruled notebook background pattern providing warmth and structure.
-- Utility class `.paper`:
-  - On `--ground`: 1px line using `var(--grid)` every `22px`.
-  - On white `--surface`: 1px line using `var(--grid-card)` every `20px`.
+- Ruled 1px horizontal notebook grid providing warmth and graph-paper structure:
+  - On `--ground`: 1px lines using `var(--grid)` every `22px`.
+  - On `--surface`: 1px lines using `var(--grid-card)` every `20px`.
+  - On `--sky` hero cards: subtle lines every `22px` using `rgba(37, 99, 235, 0.07)`.
 
 ---
 
 ## 4. Status System
 
-The status system replaces all legacy GapMap indicators. Each status is rendered as a clean fraction-pie SVG icon (18–24px) and **always appears alongside its student-facing text label**, never indicated by colour alone.
+Replaces all legacy GapMap indicators. Every status is rendered as a small fraction-pie SVG (`18–24px`) and **always appears alongside its text label**, never indicated by colour alone.
 
-| Engine Status   | Student Label          | Icon Specification                                                              |
-| --------------- | ---------------------- | ------------------------------------------------------------------------------- |
-| `not_assessed`  | **Not explored yet**   | Empty circle, `1.6px` dashed stroke in `#A29CBD` (`--status-not-assessed`)      |
-| `needs_support` | **Let's work on this** | White circle, `--peach` stroke (`#F07F5A`), top-right quarter filled `--peach`  |
-| `developing`    | **Getting there**      | White circle, `#8E82EE` stroke, right half filled with `#B7AEF6`                |
-| `demonstrated`  | **You can do this**    | Solid `--primary` (`#5B4BD8`) circle                                            |
-| `retained`      | **Locked in**          | Solid `--mint` (`#1E9C86`) circle with a crisp white 5-point star in the center |
+| Engine Status   | Student Label          | Icon Specification                                                                  |
+| --------------- | ---------------------- | ----------------------------------------------------------------------------------- |
+| `not_assessed`  | **Not explored yet**   | Empty circle, `1.6px` dashed stroke in `var(--grey-dot)` (`#9AA5B8`)                |
+| `needs_support` | **Let's work on this** | White circle, `var(--orange)` stroke, top-right quarter filled `var(--orange)`      |
+| `developing`    | **Getting there**      | White circle, `var(--primary-mid)` stroke, right half filled `var(--primary-light)` |
+| `demonstrated`  | **You can do this**    | Solid `var(--primary)` (`#2563EB`) circle                                           |
+| `retained`      | **Locked in**          | Solid `var(--green)` (`#34C83E`) circle with a crisp white 5-point star             |
 
 ---
 
 ## 5. Copy & Tone Rules
 
 1. **Sentence Case Everywhere**:
-   - Use sentence case for headings, section titles, card labels, and buttons.
-   - Do not use ALL-CAPS labels, tags, or eyebrows.
-2. **No Directional Arrows in Button Labels**:
-   - Buttons must not contain arrows like `→` or `←`.
-3. **No Emoji in the Student UI**:
-   - Icons must be clean SVGs or text glyphs; never use system emoji.
+   - Sentence case for headings, labels, eyebrows, and buttons. No ALL-CAPS labels or eyebrows.
+2. **No Arrows in Button Text**:
+   - Never use directional arrows (`→` or `←`) in button labels.
+3. **No Emoji in the UI**:
+   - Use crisp SVGs or clean text; never system emoji.
 4. **Descriptive Action Buttons**:
-   - Buttons state explicitly what action occurs when tapped:
-     - `"Continue learning"` (not "Next" or "Go")
-     - `"Start quest"`
-     - `"Check"` (not "Check Answer")
-     - `"Try again"`
-     - `"Practice this"`
-5. **Gentle, Constructive Student Feedback**:
-   - Student copy says **"not yet"**, never "wrong", "failed", or "incorrect".
-   - No timers, countdowns, ranks, leaderboards, or streak-loss warnings.
+   - `"Continue learning"`, `"Start quest"`, `"Check"`, `"Try again"`, `"Practice this"`.
+5. **Gentle, Constructive Feedback**:
+   - Copy says **"not yet"**, never `"wrong"`, `"failed"`, or `"incorrect"`. No timers, ranks, or streak-loss copy.
 6. **Shield Engine Internals**:
-   - Never surface internal engine concepts to students: reason codes, policy versions, `kind`, `reliability`, `evidence`, `belief`, `theta`, `variance`.
+   - Never show reason codes, policy versions, `"kind"`, `"reliability"`, `"evidence"`, `"belief"` to students.
 
 ---
 
 ## 6. Copy Glossary
-
-All legacy prototype copy must be mapped to the standardized student-facing copy according to this table:
 
 | Old Prototype Copy                                  | New Standardized Copy                                                 |
 | --------------------------------------------------- | --------------------------------------------------------------------- |

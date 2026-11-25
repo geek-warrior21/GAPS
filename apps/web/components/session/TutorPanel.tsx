@@ -161,7 +161,7 @@ export function TutorPanel({ sessionId, isOpen, onToggle, lastOutcome }: TutorPa
                 onClick={() =>
                   sendTutorMessage("Why was my answer not yet correct?", "why_incorrect")
                 }
-                className="px-3 py-1.5 bg-accent/20 hover:bg-accent/30 disabled:opacity-50 border border-accent/40 rounded-xl text-xs font-bold text-ink flex items-center gap-1 shadow-2xs transition-all"
+                className="px-3 py-1.5 bg-honey-soft hover:bg-honey-lip disabled:opacity-50 border border-honey-lip rounded-xl text-xs font-bold text-ink flex items-center gap-1 shadow-2xs transition-all"
                 data-testid="tutor-quick-why"
               >
                 <span>❓</span> Why was I not yet?
@@ -246,7 +246,7 @@ export function TutorPanel({ sessionId, isOpen, onToggle, lastOutcome }: TutorPa
           </div>
 
           {error && (
-            <div className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl border border-red-200">
+            <div className="text-xs text-orange-ink bg-feedback-bg p-2.5 rounded-xl border border-feedback-line">
               {error}
             </div>
           )}

@@ -42,7 +42,7 @@ export function HealthStatusCard({ initialHealth }: HealthStatusCardProps) {
   return (
     <section
       aria-labelledby="health-heading"
-      className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs"
+      className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -55,7 +55,7 @@ export function HealthStatusCard({ initialHealth }: HealthStatusCardProps) {
           type="button"
           onClick={() => void refreshHealth()}
           disabled={loading}
-          className="min-h-[44px] min-w-[44px] cursor-pointer rounded-[var(--radius-control)] bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[var(--primary-ink)] disabled:cursor-wait disabled:opacity-70"
+          className="min-h-[44px] min-w-[44px] cursor-pointer rounded-[var(--radius-md)] bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[var(--primary-deep)] disabled:cursor-wait disabled:opacity-70"
         >
           {loading ? messages.health.checking : messages.health.refreshButton}
         </button>
@@ -64,22 +64,18 @@ export function HealthStatusCard({ initialHealth }: HealthStatusCardProps) {
       <div aria-live="polite" className="mt-4">
         <div
           className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold ${
-            isHealthy
-              ? "bg-mint-soft text-[var(--teal)]"
-              : "bg-honey-soft text-[var(--primary-ink)]"
+            isHealthy ? "bg-green-soft text-green-ink" : "bg-honey-soft text-honey-ink"
           }`}
         >
           <span
             aria-hidden="true"
-            className={`h-2.5 w-2.5 rounded-full ${
-              isHealthy ? "bg-[var(--teal)]" : "bg-[var(--accent)]"
-            }`}
+            className={`h-2.5 w-2.5 rounded-full ${isHealthy ? "bg-green" : "bg-honey-deep"}`}
           />
           <span>{statusText}</span>
         </div>
 
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-2)] p-3">
+          <div className="rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-2)] p-3">
             <dt className="text-xs font-bold text-[var(--muted)]">
               {messages.health.fields.status}
             </dt>
@@ -87,19 +83,19 @@ export function HealthStatusCard({ initialHealth }: HealthStatusCardProps) {
               {health.status}
             </dd>
           </div>
-          <div className="rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-2)] p-3">
+          <div className="rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-2)] p-3">
             <dt className="text-xs font-bold text-[var(--muted)]">{messages.health.fields.db}</dt>
             <dd className="tabular-nums mt-1 text-base font-extrabold text-[var(--ink)]">
               {health.db}
             </dd>
           </div>
-          <div className="rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-2)] p-3">
+          <div className="rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-2)] p-3">
             <dt className="text-xs font-bold text-[var(--muted)]">{messages.health.fields.llm}</dt>
             <dd className="tabular-nums mt-1 text-base font-extrabold text-[var(--ink)]">
               {health.llm}
             </dd>
           </div>
-          <div className="rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-2)] p-3">
+          <div className="rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-2)] p-3">
             <dt className="text-xs font-bold text-[var(--muted)]">
               {messages.health.fields.version}
             </dt>

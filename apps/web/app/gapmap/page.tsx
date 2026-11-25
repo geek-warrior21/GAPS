@@ -73,7 +73,9 @@ export default function GapMapPage() {
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-6">
         <div>
-          <h1 className="text-2xl font-extrabold text-ink tracking-tight">GapMap</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+            GapMap
+          </h1>
           <p className="text-xs text-muted mt-1">
             Visual map of all 14 fractions skills. Tap any concept to see mastery evidence or start
             practice.
@@ -81,7 +83,7 @@ export default function GapMapPage() {
         </div>
 
         {error && (
-          <div className="bg-amber/10 border border-amber/30 text-ink rounded-2xl p-4 text-sm font-semibold">
+          <div className="bg-feedback-bg border border-feedback-line text-orange-ink rounded-2xl p-4 text-sm font-semibold">
             {error}
           </div>
         )}

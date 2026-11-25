@@ -168,7 +168,7 @@ export function NumberLineWidget({
             <span
               data-testid="number-line-movement-delta"
               className={`font-extrabold ${
-                delta > 0 ? "text-teal-600" : delta < 0 ? "text-amber-600" : "text-ink"
+                delta > 0 ? "text-green-ink" : delta < 0 ? "text-orange-ink" : "text-ink"
               }`}
             >
               {delta > 0 ? `+${delta} right` : delta < 0 ? `${delta} left` : "0 steps"}
@@ -183,8 +183,8 @@ export function NumberLineWidget({
           </div>
 
           {target !== undefined && (
-            <div className="px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-900 flex items-center gap-1.5">
-              <span className="text-purple-700 font-medium">Target:</span>
+            <div className="px-3 py-1.5 rounded-xl bg-sky border border-sky-lip text-ink flex items-center gap-1.5">
+              <span className="text-muted-on-sky font-medium">Target:</span>
               <span className="font-extrabold">{target > 0 ? `+${target}` : target}</span>
             </div>
           )}
@@ -194,7 +194,7 @@ export function NumberLineWidget({
         {crossedZero && (
           <div
             data-testid="number-line-zero-banner"
-            className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-950 text-xs font-extrabold flex items-center gap-1.5 animate-fade-in motion-reduce:animate-none"
+            className="px-3 py-1 rounded-xl bg-honey-soft border border-honey-lip text-honey-ink text-xs font-extrabold flex items-center gap-1.5 animate-fade-in motion-reduce:animate-none"
           >
             <span>⭐</span>
             <span>
@@ -310,7 +310,7 @@ export function NumberLineWidget({
                   }}
                   data-testid={`number-line-tick-${val}`}
                   aria-label={`Tick ${val}`}
-                  className={`mt-2 min-w-[32px] min-h-[36px] flex items-center justify-center text-xs font-bold rounded-lg transition-transform cursor-pointer disabled:cursor-not-allowed ${
+                  className={`mt-2 min-w-[32px] min-h-[36px] flex items-center justify-center font-body text-xs font-bold tabular-nums rounded-lg transition-transform cursor-pointer disabled:cursor-not-allowed ${
                     isZero
                       ? "text-primary font-black scale-110"
                       : isStart
@@ -330,7 +330,7 @@ export function NumberLineWidget({
 
                 {/* Target Flag */}
                 {isTarget && (
-                  <div className="absolute -bottom-7 -translate-x-1/2 left-1/2 px-1.5 py-0.5 rounded-md bg-purple-500/20 text-purple-800 text-3xs font-extrabold uppercase tracking-wider whitespace-nowrap">
+                  <div className="absolute -bottom-7 -translate-x-1/2 left-1/2 px-1.5 py-0.5 rounded-md bg-primary-soft text-primary-deep border border-primary-tint text-3xs font-extrabold uppercase tracking-wider whitespace-nowrap">
                     Target
                   </div>
                 )}
@@ -342,7 +342,7 @@ export function NumberLineWidget({
           <div
             data-testid="number-line-thumb"
             style={{ left: `${getPercent(currentPosition)}%` }}
-            className="absolute -translate-x-1/2 w-8 h-8 rounded-full bg-primary text-white border-2 border-surface shadow-md flex items-center justify-center font-black text-xs transition-all pointer-events-none z-10 scale-110 ring-4 ring-primary/25"
+            className="absolute -translate-x-1/2 w-8 h-8 rounded-full bg-primary text-white border-2 border-surface shadow-md flex items-center justify-center font-body font-bold text-xs tabular-nums transition-all pointer-events-none z-10 scale-110 ring-4 ring-primary/25"
           >
             {currentPosition}
           </div>
@@ -370,7 +370,7 @@ export function NumberLineWidget({
             disabled={!canMoveRight}
             onClick={handleStepRight}
             aria-label="Move right on the number line"
-            className="min-h-[44px] min-w-[44px] px-4 py-2.5 bg-primary hover:bg-primary-ink text-white rounded-2xl text-xs sm:text-sm font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            className="min-h-[44px] min-w-[44px] px-4 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-2xl text-xs sm:text-sm font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
           >
             <span>Move Right ({stepSize})</span>
             <span>→</span>

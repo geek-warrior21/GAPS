@@ -21,7 +21,7 @@ const STATUS_CONFIG: Record<string, { label: string; badgeClass: string }> = {
   },
   needs_support: {
     label: "Let's work on this",
-    badgeClass: "bg-peach-soft text-peach-ink border-feedback-line",
+    badgeClass: "bg-orange-soft text-orange-ink border-feedback-line",
   },
   developing: {
     label: "Getting there",
@@ -33,7 +33,7 @@ const STATUS_CONFIG: Record<string, { label: string; badgeClass: string }> = {
   },
   retained: {
     label: "Locked in",
-    badgeClass: "bg-mint-soft text-mint-ink border-mint-line",
+    badgeClass: "bg-green-soft text-green-ink border-green-line",
   },
 };
 
@@ -207,7 +207,7 @@ export default function LearnPage() {
         {/* Top Header & Subject Switcher */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
           <div>
-            <h1 className="text-2xl font-extrabold text-ink tracking-tight">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
               Fractions Curriculum & Lessons
             </h1>
             <p className="text-xs text-muted mt-1">
@@ -255,20 +255,20 @@ export default function LearnPage() {
             data-testid="next-action-card"
             className={`p-6 rounded-3xl border-2 shadow-xs space-y-4 animate-fade-in ${
               nextAction.actionType === "revisit_unresolved"
-                ? "bg-amber-500/10 border-amber-500/30 text-amber-950"
+                ? "bg-honey-soft border-honey-lip text-ink"
                 : nextAction.actionType === "fresh_check"
-                  ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-950"
-                  : "bg-teal-500/10 border-teal-500/30 text-teal-950"
+                  ? "bg-primary-soft border-primary-tint text-ink"
+                  : "bg-green-soft border-green-line text-green-ink"
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span
                 className={`px-3 py-1 rounded-full text-2xs font-extrabold uppercase tracking-wider ${
                   nextAction.actionType === "revisit_unresolved"
-                    ? "bg-amber-600 text-white"
+                    ? "bg-orange-ink text-white"
                     : nextAction.actionType === "fresh_check"
-                      ? "bg-indigo-600 text-white"
-                      : "bg-teal-600 text-white"
+                      ? "bg-primary text-white"
+                      : "bg-green-ink text-white"
                 }`}
               >
                 {nextAction.actionType === "revisit_unresolved"
@@ -283,7 +283,9 @@ export default function LearnPage() {
             </div>
 
             <div className="space-y-1">
-              <h2 className="text-lg sm:text-xl font-extrabold text-ink">{nextAction.title}</h2>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-ink">
+                {nextAction.title}
+              </h2>
               <p className="text-xs sm:text-sm font-medium leading-relaxed opacity-90">
                 {nextAction.description}
               </p>
@@ -295,10 +297,10 @@ export default function LearnPage() {
                 data-testid="next-action-button"
                 className={`px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2 ${
                   nextAction.actionType === "revisit_unresolved"
-                    ? "bg-amber-600 hover:bg-amber-700 text-white"
+                    ? "bg-orange-ink hover:bg-ink text-white"
                     : nextAction.actionType === "fresh_check"
-                      ? "bg-indigo-600 hover:bg-indigo-700 text-white"
-                      : "bg-teal-600 hover:bg-teal-700 text-white"
+                      ? "bg-primary hover:bg-primary-deep text-white"
+                      : "bg-green-ink hover:bg-ink text-white"
                 }`}
               >
                 <span>{nextAction.ctaLabel}</span>
@@ -319,14 +321,14 @@ export default function LearnPage() {
                 <span className="px-3 py-1 bg-primary text-white rounded-full text-2xs font-extrabold uppercase tracking-wider">
                   Interactive Teaching Slice
                 </span>
-                <span className="flex items-center gap-1 text-amber-900 bg-amber-500/10 px-3 py-1 rounded-full text-xs font-black border border-amber-500/20">
+                <span className="flex items-center gap-1 text-honey-ink bg-honey-soft px-3 py-1 rounded-full text-xs font-black border border-honey-lip">
                   <span>✨</span>
                   <span>+15 Sparks</span>
                 </span>
               </div>
 
               <div className="space-y-1">
-                <h2 className="text-xl font-extrabold text-ink">
+                <h2 className="font-display text-xl font-bold text-ink">
                   Fractions: Fair Shares & Parts of a Whole
                 </h2>
                 <p className="text-xs sm:text-sm text-muted font-medium leading-relaxed">
@@ -359,7 +361,7 @@ export default function LearnPage() {
                   topic={topicById("maths-frac-part")}
                   testId="start-maths-lesson-button"
                   icon="→"
-                  className="px-6 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2"
+                  className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2"
                 />
               </div>
             </div>
@@ -419,7 +421,7 @@ export default function LearnPage() {
                             <button
                               type="button"
                               onClick={() => handleStartConcept(concept.id)}
-                              className="w-full py-2 bg-primary hover:bg-primary-ink text-white rounded-xl text-xs font-bold transition-colors shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
+                              className="w-full py-2 bg-primary hover:bg-primary-deep text-white rounded-xl text-xs font-bold transition-colors shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               <span>
                                 {concept.status === "not_assessed"
@@ -446,20 +448,20 @@ export default function LearnPage() {
             <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center text-xl font-black">
+                  <span className="w-10 h-10 rounded-2xl bg-orange-soft text-orange-ink flex items-center justify-center text-xl font-black">
                     💡
                   </span>
                   <div>
-                    <span className="text-2xs font-extrabold text-amber-600 uppercase tracking-wider">
+                    <span className="text-2xs font-extrabold text-orange-ink uppercase tracking-wider">
                       Electricity & Circuits • Topic 1
                     </span>
-                    <h2 className="text-xl font-extrabold text-ink">
+                    <h2 className="font-display text-xl font-bold text-ink">
                       Electric Current & Simple Circuits
                     </h2>
                   </div>
                 </div>
 
-                <span className="flex items-center gap-1 text-amber-900 bg-amber-500/10 px-3 py-1 rounded-full text-xs font-black border border-amber-500/20">
+                <span className="flex items-center gap-1 text-honey-ink bg-honey-soft px-3 py-1 rounded-full text-xs font-black border border-honey-lip">
                   <span>✨</span>
                   <span>+15 Sparks</span>
                 </span>
@@ -494,7 +496,7 @@ export default function LearnPage() {
                   topic={topicById("sci-elec-circuits")}
                   testId="start-circuits-lesson-button"
                   icon="⚡"
-                  className="px-6 py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2"
+                  className="px-6 py-3 bg-orange-ink hover:bg-ink text-white rounded-2xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2"
                 />
               </div>
             </div>
@@ -503,20 +505,20 @@ export default function LearnPage() {
             <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-2xl bg-teal-500/10 text-teal-600 flex items-center justify-center text-xl font-black">
+                  <span className="w-10 h-10 rounded-2xl bg-green-soft text-green-ink flex items-center justify-center text-xl font-black">
                     🧲
                   </span>
                   <div>
-                    <span className="text-2xs font-extrabold text-teal-600 uppercase tracking-wider">
+                    <span className="text-2xs font-extrabold text-green-ink uppercase tracking-wider">
                       Materials & Conduction • Topic 2
                     </span>
-                    <h2 className="text-xl font-extrabold text-ink">
+                    <h2 className="font-display text-xl font-bold text-ink">
                       Conductors & Insulators: Testing Materials
                     </h2>
                   </div>
                 </div>
 
-                <span className="flex items-center gap-1 text-amber-900 bg-amber-500/10 px-3 py-1 rounded-full text-xs font-black border border-amber-500/20">
+                <span className="flex items-center gap-1 text-honey-ink bg-honey-soft px-3 py-1 rounded-full text-xs font-black border border-honey-lip">
                   <span>✨</span>
                   <span>+15 Sparks</span>
                 </span>
@@ -532,7 +534,7 @@ export default function LearnPage() {
                   topic={topicById("sci-elec-conductors")}
                   testId="start-conductors-lesson-button"
                   icon="→"
-                  className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-2xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2"
+                  className="px-6 py-3 bg-green-ink hover:bg-ink text-white rounded-2xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2"
                 />
               </div>
             </div>

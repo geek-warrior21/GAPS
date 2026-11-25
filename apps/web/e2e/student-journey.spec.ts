@@ -1301,7 +1301,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     ];
 
     const expectNoDevTools = async (who: string) => {
-      for (const devPage of ["/dev/open-topic", "/dev/lesson-planner"]) {
+      for (const devPage of ["/dev/open-topic", "/dev/lesson-planner", "/dev/ui"]) {
         const pageRes = await page.goto(devPage);
         expect(pageRes?.status(), `${who}: ${devPage}`).toBe(404);
       }

@@ -68,8 +68,8 @@ export function CircuitSimulatorWidget({
           <span
             className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
               isCircuitClosed
-                ? "bg-teal/15 text-teal border-teal/40"
-                : "bg-amber-100 text-amber-900 border-amber-300"
+                ? "bg-green-soft text-green-ink border-green-line"
+                : "bg-honey-soft text-honey-ink border-honey-lip"
             }`}
           >
             {isCircuitClosed ? "⚡ Current ON" : "⏸ Current OFF"}
@@ -128,11 +128,11 @@ export function CircuitSimulatorWidget({
               strokeWidth="2"
             />
             {/* Positive terminal */}
-            <rect x="22" y="-8" width="16" height="8" rx="2" fill="var(--peach)" />
+            <rect x="22" y="-8" width="16" height="8" rx="2" fill="var(--orange)" />
             <text
               x="30"
               y="16"
-              fill="var(--peach)"
+              fill="var(--orange)"
               fontSize="12"
               fontWeight="bold"
               textAnchor="middle"
@@ -217,7 +217,7 @@ export function CircuitSimulatorWidget({
                 y1="0"
                 x2="60"
                 y2="0"
-                stroke="var(--mint)"
+                stroke="var(--green)"
                 strokeWidth="5"
                 strokeLinecap="round"
               />
@@ -227,7 +227,7 @@ export function CircuitSimulatorWidget({
                 y1="0"
                 x2="50"
                 y2="-28"
-                stroke="var(--peach)"
+                stroke="var(--orange)"
                 strokeWidth="5"
                 strokeLinecap="round"
               />
@@ -236,7 +236,7 @@ export function CircuitSimulatorWidget({
             <text
               x="30"
               y="-32"
-              fill={switchState === "closed" ? "var(--mint)" : "var(--peach)"}
+              fill={switchState === "closed" ? "var(--green)" : "var(--orange)"}
               fontSize="11"
               fontWeight="bold"
               textAnchor="middle"
@@ -286,13 +286,13 @@ export function CircuitSimulatorWidget({
                     width="40"
                     height="20"
                     rx="4"
-                    fill="var(--rose)"
-                    stroke="var(--rose-soft)"
+                    fill="var(--orange)"
+                    stroke="var(--orange-soft)"
                   />
                   <text
                     x="20"
                     y="32"
-                    fill="var(--rose-soft)"
+                    fill="var(--orange-soft)"
                     fontSize="10"
                     fontWeight="bold"
                     textAnchor="middle"
@@ -326,7 +326,7 @@ export function CircuitSimulatorWidget({
                 onClick={onToggleSwitch}
                 className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs transition-all shadow-xs flex items-center gap-2 ${
                   switchState === "open"
-                    ? "bg-primary text-white hover:bg-primary-ink"
+                    ? "bg-primary text-white hover:bg-primary-deep"
                     : "bg-surface-2 text-ink border border-line hover:bg-surface"
                 }`}
               >

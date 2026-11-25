@@ -76,7 +76,7 @@ export default function LessonPage() {
     return (
       <div className="min-h-screen bg-surface-2 flex items-center justify-center p-4">
         <div className="max-w-md w-full p-6 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-red-500/10 text-red-600 flex items-center justify-center text-xl mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-orange-soft text-orange-ink flex items-center justify-center text-xl mx-auto">
             ⚠️
           </div>
           <h2 className="text-lg font-extrabold text-ink">Lesson Could Not Load</h2>

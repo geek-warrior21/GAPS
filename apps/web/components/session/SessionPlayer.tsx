@@ -285,12 +285,12 @@ export function SessionPlayer({
   if (sessionCompleted) {
     return (
       <div className="max-w-md mx-auto p-8 bg-surface rounded-3xl border border-line shadow-lg text-center space-y-6">
-        <div className="w-16 h-16 bg-teal/15 text-teal text-3xl rounded-full flex items-center justify-center mx-auto shadow-xs">
+        <div className="w-16 h-16 bg-green-soft text-green-ink text-3xl rounded-full flex items-center justify-center mx-auto shadow-xs">
           ✦
         </div>
 
         <div>
-          <h2 className="text-2xl font-extrabold text-ink">Brilliant effort!</h2>
+          <h2 className="font-display text-2xl font-bold text-ink">Brilliant effort!</h2>
           <p className="text-muted text-sm mt-1">
             You completed your learning session and mastered real maths skills.
           </p>
@@ -303,7 +303,7 @@ export function SessionPlayer({
           </div>
           <div className="w-px h-8 bg-line" />
           <div>
-            <div className="text-2xl font-extrabold text-accent">+{sparksEarned}</div>
+            <div className="text-2xl font-extrabold text-honey-deep">+{sparksEarned}</div>
             <div className="text-xs font-bold text-muted">Sparks earned</div>
           </div>
         </div>
@@ -312,7 +312,7 @@ export function SessionPlayer({
           <button
             type="button"
             onClick={onSessionComplete || onExit}
-            className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-base hover:bg-primary-ink transition-colors shadow-xs"
+            className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-base hover:bg-primary-deep transition-colors shadow-xs"
           >
             Return to Dashboard →
           </button>
@@ -334,7 +334,7 @@ export function SessionPlayer({
         <div className="p-6 bg-surface rounded-3xl border border-line shadow-sm space-y-6">
           <div className="flex items-center justify-between pb-3 border-b border-line">
             <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-full bg-accent/15 text-accent flex items-center justify-center font-bold text-sm">
+              <span className="w-8 h-8 rounded-full bg-honey-soft text-honey-ink flex items-center justify-center font-bold text-sm">
                 💡
               </span>
               <div>
@@ -368,7 +368,7 @@ export function SessionPlayer({
           </div>
 
           {feedback && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-800 rounded-xl text-sm font-semibold">
+            <div className="p-3 bg-feedback-bg border border-feedback-line text-orange-ink rounded-xl text-sm font-semibold">
               {feedback}
             </div>
           )}
@@ -378,7 +378,7 @@ export function SessionPlayer({
               type="button"
               disabled={isAdvancing}
               onClick={handleAdvance}
-              className="w-full py-4 bg-primary text-white font-extrabold rounded-2xl hover:bg-primary-ink active:scale-98 transition-all shadow-xs flex items-center justify-center gap-2"
+              className="w-full py-4 bg-primary text-white font-extrabold rounded-2xl hover:bg-primary-deep active:scale-98 transition-all shadow-xs flex items-center justify-center gap-2"
             >
               <span>{isAdvancing ? "Loading question…" : "I understand! Try a question →"}</span>
             </button>
@@ -394,7 +394,7 @@ export function SessionPlayer({
         <div className="p-6 bg-surface rounded-3xl border border-line shadow-sm space-y-6">
           <div className="flex items-center justify-between pb-3 border-b border-line">
             <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-full bg-teal/15 text-teal flex items-center justify-center font-bold text-sm">
+              <span className="w-8 h-8 rounded-full bg-green-soft text-green-ink flex items-center justify-center font-bold text-sm">
                 📝
               </span>
               <div>
@@ -426,13 +426,13 @@ export function SessionPlayer({
             ))}
           </div>
 
-          <div className="p-3 bg-accent/10 border border-accent/30 rounded-xl text-ink text-sm font-bold flex items-center gap-2">
+          <div className="p-3 bg-honey-soft border border-honey-lip rounded-xl text-ink text-sm font-bold flex items-center gap-2">
             <span>Result:</span>
             <RichTextViewer segments={currentStep.result} />
           </div>
 
           {feedback && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-800 rounded-xl text-sm font-semibold">
+            <div className="p-3 bg-feedback-bg border border-feedback-line text-orange-ink rounded-xl text-sm font-semibold">
               {feedback}
             </div>
           )}
@@ -442,7 +442,7 @@ export function SessionPlayer({
               type="button"
               disabled={isAdvancing}
               onClick={handleAdvance}
-              className="w-full py-4 bg-primary text-white font-extrabold rounded-2xl hover:bg-primary-ink active:scale-98 transition-all shadow-xs flex items-center justify-center gap-2"
+              className="w-full py-4 bg-primary text-white font-extrabold rounded-2xl hover:bg-primary-deep active:scale-98 transition-all shadow-xs flex items-center justify-center gap-2"
             >
               <span>{isAdvancing ? "Loading question…" : "Now try one yourself →"}</span>
             </button>
@@ -456,12 +456,12 @@ export function SessionPlayer({
     const summary = currentStep.summary;
     return (
       <div className="max-w-md mx-auto p-8 bg-surface rounded-3xl border border-line shadow-lg text-center space-y-6">
-        <div className="w-16 h-16 bg-teal/15 text-teal text-3xl rounded-full flex items-center justify-center mx-auto shadow-xs">
+        <div className="w-16 h-16 bg-green-soft text-green-ink text-3xl rounded-full flex items-center justify-center mx-auto shadow-xs">
           ✦
         </div>
 
         <div className="space-y-1">
-          <h2 className="text-2xl font-extrabold text-ink">Session Complete!</h2>
+          <h2 className="font-display text-2xl font-bold text-ink">Session Complete!</h2>
           <p className="text-xs text-muted leading-relaxed font-medium">{summary.note}</p>
         </div>
 
@@ -472,7 +472,7 @@ export function SessionPlayer({
           </div>
           <div className="w-px h-8 bg-line" />
           <div>
-            <div className="text-2xl font-extrabold text-accent">+{summary.sparksEarned}</div>
+            <div className="text-2xl font-extrabold text-honey-deep">+{summary.sparksEarned}</div>
             <div className="text-xs font-bold text-muted">Sparks earned</div>
           </div>
         </div>
@@ -481,7 +481,7 @@ export function SessionPlayer({
           <button
             type="button"
             onClick={onSessionComplete || onExit}
-            className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-base hover:bg-primary-ink transition-colors shadow-xs"
+            className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-base hover:bg-primary-deep transition-colors shadow-xs"
           >
             Return to Dashboard →
           </button>
@@ -527,7 +527,7 @@ export function SessionPlayer({
                   isCurrent
                     ? "bg-primary scale-125 ring-2 ring-primary/30"
                     : isDone
-                      ? "bg-teal"
+                      ? "bg-green"
                       : "bg-line"
                 }`}
                 title={`Step ${stepNum}`}
@@ -557,8 +557,8 @@ export function SessionPlayer({
         <div
           className={`p-4 rounded-2xl border flex items-start gap-3 transition-all ${
             lastOutcome === "correct"
-              ? "bg-teal/10 border-teal/40 text-teal-900"
-              : "bg-accent/15 border-accent/40 text-ink"
+              ? "bg-green-soft border-green-line text-green-ink"
+              : "bg-feedback-bg border-feedback-line text-ink"
           }`}
         >
           <span className="text-xl">{lastOutcome === "correct" ? "🎉" : "💡"}</span>
@@ -568,14 +568,14 @@ export function SessionPlayer({
 
       {/* Session Unavailable Recovery Card */}
       {sessionUnavailable && (
-        <div className="p-5 bg-amber-50 border border-amber-200 rounded-2xl space-y-3 text-center sm:text-left">
+        <div className="p-5 bg-feedback-bg border border-feedback-line rounded-2xl space-y-3 text-center sm:text-left">
           <div className="flex items-start gap-3">
             <span className="text-2xl shrink-0" aria-hidden="true">
               ⚠️
             </span>
             <div className="space-y-1 flex-1">
-              <h4 className="text-base font-extrabold text-amber-950">Session Unavailable</h4>
-              <p className="text-sm font-semibold text-amber-900 leading-relaxed">
+              <h4 className="text-base font-extrabold text-ink">Session Unavailable</h4>
+              <p className="text-sm font-semibold text-orange-ink leading-relaxed">
                 This learning session is no longer active or could not be found. Return to your
                 dashboard to start a fresh quest or practice session.
               </p>
@@ -585,7 +585,7 @@ export function SessionPlayer({
             <button
               type="button"
               onClick={onExit || (() => router.push("/home"))}
-              className="px-5 py-3 bg-primary text-white font-extrabold rounded-xl text-sm shadow-xs hover:bg-primary-ink transition-colors flex items-center justify-center gap-2"
+              className="px-5 py-3 bg-primary text-white font-extrabold rounded-xl text-sm shadow-xs hover:bg-primary-deep transition-colors flex items-center justify-center gap-2"
             >
               Return to Learning →
             </button>

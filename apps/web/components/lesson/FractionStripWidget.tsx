@@ -86,9 +86,9 @@ export function FractionStripWidget({
         </div>
 
         {config.targetFraction && (
-          <div className="px-4 py-2 rounded-2xl bg-amber/10 border border-amber/30 text-amber-900 flex items-center gap-2">
+          <div className="px-4 py-2 rounded-2xl bg-honey-soft border border-honey-lip text-honey-ink flex items-center gap-2">
             <span className="text-xs font-bold">Goal:</span>
-            <span className="font-extrabold text-sm font-mono">
+            <span className="font-body font-bold text-sm tabular-nums">
               {config.targetFraction.n}/{config.targetFraction.d}
             </span>
           </div>

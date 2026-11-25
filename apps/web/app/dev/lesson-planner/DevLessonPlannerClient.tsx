@@ -260,7 +260,7 @@ export function DevLessonPlannerClient() {
             </Link>
             <div>
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-700 border border-purple-500/20 text-2xs font-black uppercase tracking-wider">
+                <span className="px-2.5 py-0.5 rounded-full bg-primary-soft text-primary-deep border border-primary-tint text-2xs font-black uppercase tracking-wider">
                   Developer Mode
                 </span>
                 <span className="text-2xs font-extrabold text-muted">
@@ -404,7 +404,7 @@ export function DevLessonPlannerClient() {
               </div>
 
               {error && (
-                <div className="p-4 bg-red-50 text-red-900 border border-red-200 rounded-2xl text-xs font-bold">
+                <div className="p-4 bg-feedback-bg text-orange-ink border border-feedback-line rounded-2xl text-xs font-bold">
                   {error}
                 </div>
               )}
@@ -417,13 +417,13 @@ export function DevLessonPlannerClient() {
                 className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in"
               >
                 {/* Column A: Struggling Learner */}
-                <div className="p-6 bg-surface rounded-3xl border-2 border-amber-300 shadow-xs space-y-4">
+                <div className="p-6 bg-surface rounded-3xl border-2 border-orange shadow-xs space-y-4">
                   <div className="border-b border-line pb-3">
                     <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-2xs font-black uppercase tracking-wider">
+                      <span className="px-2.5 py-1 rounded-full bg-orange-soft text-orange-ink border border-feedback-line text-2xs font-black uppercase tracking-wider">
                         Learner A: Struggling
                       </span>
-                      <span className="text-2xs font-extrabold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                      <span className="text-2xs font-extrabold text-orange-ink bg-feedback-bg px-2.5 py-1 rounded-lg border border-feedback-line">
                         Status: {comparisonResult.traces.struggling.finalStatus}
                       </span>
                     </div>
@@ -443,7 +443,7 @@ export function DevLessonPlannerClient() {
                       <div
                         key={dec.stepIndex}
                         data-testid={`trace-struggling-step-${dec.stepIndex}`}
-                        className="p-4 rounded-2xl border border-line bg-surface-2/60 space-y-2 hover:border-amber-400 transition-colors"
+                        className="p-4 rounded-2xl border border-line bg-surface-2/60 space-y-2 hover:border-orange transition-colors"
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-2xs font-black text-muted uppercase">
@@ -452,11 +452,11 @@ export function DevLessonPlannerClient() {
                           <span
                             className={`px-2 py-0.5 rounded-full text-2xs font-black uppercase tracking-wider ${
                               dec.action === "pause"
-                                ? "bg-red-100 text-red-900 border border-red-300"
+                                ? "bg-feedback-bg text-orange-ink border border-feedback-line"
                                 : dec.action === "explain"
-                                  ? "bg-purple-100 text-purple-900 border border-purple-300"
+                                  ? "bg-honey-soft text-honey-ink border border-honey-lip"
                                   : dec.action === "explore"
-                                    ? "bg-blue-100 text-blue-900 border border-blue-300"
+                                    ? "bg-sky text-primary-deep border border-sky-lip"
                                     : "bg-surface text-ink border border-line"
                             }`}
                           >
@@ -489,13 +489,13 @@ export function DevLessonPlannerClient() {
                         <TraceEvidence dec={dec} />
 
                         {dec.inferredMisconception && (
-                          <div className="text-2xs font-bold text-amber-900 bg-amber-50 px-2 py-1 rounded-lg border border-amber-200">
+                          <div className="text-2xs font-bold text-orange-ink bg-feedback-bg px-2 py-1 rounded-lg border border-feedback-line">
                             Misconception Detected: {dec.inferredMisconception}
                           </div>
                         )}
 
                         {dec.isAmbiguous && (
-                          <div className="text-2xs font-bold text-sky-900 bg-sky-50 px-2 py-1 rounded-lg border border-sky-200">
+                          <div className="text-2xs font-bold text-primary-deep bg-sky px-2 py-1 rounded-lg border border-sky-lip">
                             🔍 Ambiguous Error → Diagnostic Probe Activated
                           </div>
                         )}
@@ -506,7 +506,7 @@ export function DevLessonPlannerClient() {
                               type="button"
                               data-testid={`preview-activity-struggling-${dec.stepIndex}`}
                               onClick={() => setSelectedPreviewActivity(dec.activity!)}
-                              className="px-2.5 py-1 text-2xs font-extrabold rounded-lg bg-surface border border-line hover:border-amber-400 text-ink cursor-pointer transition-colors"
+                              className="px-2.5 py-1 text-2xs font-extrabold rounded-lg bg-surface border border-line hover:border-orange text-ink cursor-pointer transition-colors"
                             >
                               👁️ Preview Activity
                             </button>
@@ -518,13 +518,13 @@ export function DevLessonPlannerClient() {
                 </div>
 
                 {/* Column B: Succeeding Learner */}
-                <div className="p-6 bg-surface rounded-3xl border-2 border-teal-300 shadow-xs space-y-4">
+                <div className="p-6 bg-surface rounded-3xl border-2 border-green-line shadow-xs space-y-4">
                   <div className="border-b border-line pb-3">
                     <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-1 rounded-full bg-teal-100 text-teal-900 border border-teal-300 text-2xs font-black uppercase tracking-wider">
+                      <span className="px-2.5 py-1 rounded-full bg-green-soft text-green-ink border border-green-line text-2xs font-black uppercase tracking-wider">
                         Learner B: Succeeding Independently
                       </span>
-                      <span className="text-2xs font-extrabold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200">
+                      <span className="text-2xs font-extrabold text-green-ink bg-green-soft px-2.5 py-1 rounded-lg border border-green-line">
                         Status: {comparisonResult.traces.succeeding.finalStatus}
                       </span>
                     </div>
@@ -543,7 +543,7 @@ export function DevLessonPlannerClient() {
                       <div
                         key={dec.stepIndex}
                         data-testid={`trace-succeeding-step-${dec.stepIndex}`}
-                        className="p-4 rounded-2xl border border-line bg-surface-2/60 space-y-2 hover:border-teal-400 transition-colors"
+                        className="p-4 rounded-2xl border border-line bg-surface-2/60 space-y-2 hover:border-green transition-colors"
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-2xs font-black text-muted uppercase">
@@ -552,10 +552,10 @@ export function DevLessonPlannerClient() {
                           <span
                             className={`px-2 py-0.5 rounded-full text-2xs font-black uppercase tracking-wider ${
                               dec.action === "advance"
-                                ? "bg-teal-100 text-teal-900 border border-teal-300"
+                                ? "bg-green-soft text-green-ink border border-green-line"
                                 : dec.action === "independent_check"
-                                  ? "bg-sky-100 text-sky-900 border border-sky-300"
-                                  : "bg-blue-100 text-blue-900 border border-blue-300"
+                                  ? "bg-sky text-primary-deep border border-sky-lip"
+                                  : "bg-primary-soft text-primary-deep border border-primary-tint"
                             }`}
                           >
                             Action: {dec.action}
@@ -575,7 +575,7 @@ export function DevLessonPlannerClient() {
                               key={act}
                               className={`px-1.5 py-0.5 rounded-md font-mono text-3xs ${
                                 act === dec.action
-                                  ? "bg-teal-600 text-white font-extrabold"
+                                  ? "bg-green-ink text-white font-extrabold"
                                   : "bg-surface text-muted border border-line"
                               }`}
                             >
@@ -586,7 +586,7 @@ export function DevLessonPlannerClient() {
 
                         <TraceEvidence dec={dec} />
 
-                        <div className="text-2xs font-bold text-teal-800 bg-teal-50 px-2 py-1 rounded-lg border border-teal-200">
+                        <div className="text-2xs font-bold text-green-ink bg-green-soft px-2 py-1 rounded-lg border border-green-line">
                           🎯 Target: {dec.assessmentTarget}
                         </div>
 
@@ -596,7 +596,7 @@ export function DevLessonPlannerClient() {
                               type="button"
                               data-testid={`preview-activity-succeeding-${dec.stepIndex}`}
                               onClick={() => setSelectedPreviewActivity(dec.activity!)}
-                              className="px-2.5 py-1 text-2xs font-extrabold rounded-lg bg-surface border border-line hover:border-teal-400 text-ink cursor-pointer transition-colors"
+                              className="px-2.5 py-1 text-2xs font-extrabold rounded-lg bg-surface border border-line hover:border-green text-ink cursor-pointer transition-colors"
                             >
                               👁️ Preview Activity
                             </button>
@@ -694,7 +694,7 @@ export function DevLessonPlannerClient() {
                       onClick={() => setProfileType("new_learner")}
                       className={`py-2 px-1 text-center rounded-xl text-2xs font-extrabold border transition-colors ${
                         profileType === "new_learner"
-                          ? "bg-teal-600 text-white border-teal-600"
+                          ? "bg-green-ink text-white border-green-ink"
                           : "bg-surface-2 text-muted border-line hover:text-ink"
                       }`}
                     >
@@ -706,7 +706,7 @@ export function DevLessonPlannerClient() {
                       onClick={() => setProfileType("struggling")}
                       className={`py-2 px-1 text-center rounded-xl text-2xs font-extrabold border transition-colors ${
                         profileType === "struggling"
-                          ? "bg-amber-600 text-white border-amber-600"
+                          ? "bg-orange-ink text-white border-orange-ink"
                           : "bg-surface-2 text-muted border-line hover:text-ink"
                       }`}
                     >
@@ -718,7 +718,7 @@ export function DevLessonPlannerClient() {
                       onClick={() => setProfileType("ready_for_challenge")}
                       className={`py-2 px-1 text-center rounded-xl text-2xs font-extrabold border transition-colors ${
                         profileType === "ready_for_challenge"
-                          ? "bg-purple-600 text-white border-purple-600"
+                          ? "bg-primary text-white border-primary"
                           : "bg-surface-2 text-muted border-line hover:text-ink"
                       }`}
                     >
@@ -730,7 +730,7 @@ export function DevLessonPlannerClient() {
                     <div className="pt-2">
                       <label
                         htmlFor="misconception-select"
-                        className="block text-2xs font-bold text-amber-900 mb-1"
+                        className="block text-2xs font-bold text-orange-ink mb-1"
                       >
                         Named Misconception:
                       </label>
@@ -739,7 +739,7 @@ export function DevLessonPlannerClient() {
                         data-testid="select-misconception"
                         value={selectedMisconception}
                         onChange={(e) => setSelectedMisconception(e.target.value)}
-                        className="w-full py-1.5 px-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-2xs font-bold text-amber-950 cursor-pointer"
+                        className="w-full py-1.5 px-2 bg-orange-soft border border-feedback-line rounded-lg text-2xs font-bold text-ink cursor-pointer"
                       >
                         {currentObjective.misconceptions.map((m) => (
                           <option key={m.id} value={m.id}>
@@ -778,7 +778,7 @@ export function DevLessonPlannerClient() {
               </div>
 
               {error && (
-                <div className="p-4 bg-red-50 text-red-900 border border-red-200 rounded-2xl text-xs font-bold">
+                <div className="p-4 bg-feedback-bg text-orange-ink border border-feedback-line rounded-2xl text-xs font-bold">
                   {error}
                 </div>
               )}
@@ -811,8 +811,8 @@ export function DevLessonPlannerClient() {
                       data-testid="badge-source-type"
                       className={`px-3 py-1 rounded-full text-2xs font-black uppercase tracking-wider ${
                         generationResult.isFallback
-                          ? "bg-amber-100 text-amber-900 border border-amber-300"
-                          : "bg-emerald-100 text-emerald-900 border border-emerald-300"
+                          ? "bg-honey-soft text-honey-ink border border-honey-lip"
+                          : "bg-green-soft text-green-ink border border-green-line"
                       }`}
                     >
                       {generationResult.isFallback
@@ -833,8 +833,8 @@ export function DevLessonPlannerClient() {
                     data-testid="val-schema-card"
                     className={`p-4 rounded-2xl border ${
                       generationResult.metadata.validation.schemaValid
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                        : "bg-red-50 border-red-200 text-red-900"
+                        ? "bg-green-soft border-green-line text-green-ink"
+                        : "bg-feedback-bg border-feedback-line text-orange-ink"
                     }`}
                   >
                     <div className="text-2xs font-black uppercase tracking-wider">
@@ -854,8 +854,8 @@ export function DevLessonPlannerClient() {
                     data-testid="val-factual-card"
                     className={`p-4 rounded-2xl border ${
                       generationResult.metadata.validation.factualValid
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                        : "bg-red-50 border-red-200 text-red-900"
+                        ? "bg-green-soft border-green-line text-green-ink"
+                        : "bg-feedback-bg border-feedback-line text-orange-ink"
                     }`}
                   >
                     <div className="text-2xs font-black uppercase tracking-wider">
@@ -875,8 +875,8 @@ export function DevLessonPlannerClient() {
                     data-testid="val-pedagogical-card"
                     className={`p-4 rounded-2xl border ${
                       generationResult.metadata.validation.pedagogicalMatch
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                        : "bg-red-50 border-red-200 text-red-900"
+                        ? "bg-green-soft border-green-line text-green-ink"
+                        : "bg-feedback-bg border-feedback-line text-orange-ink"
                     }`}
                   >
                     <div className="text-2xs font-black uppercase tracking-wider">
@@ -922,7 +922,7 @@ export function DevLessonPlannerClient() {
                   <button
                     type="button"
                     onClick={() => setSelectedPreviewActivity(null)}
-                    className="text-2xs font-bold text-red-700 bg-red-50 hover:bg-red-100 px-3 py-1 rounded-full border border-red-200 cursor-pointer transition-colors"
+                    className="text-2xs font-bold text-orange-ink bg-feedback-bg hover:bg-orange-soft px-3 py-1 rounded-full border border-feedback-line cursor-pointer transition-colors"
                   >
                     ✕ Close Step Preview
                   </button>

@@ -21,12 +21,12 @@ export function QuestCard({ quest, onStartQuest, className = "" }: QuestCardProp
         <div className="flex items-center gap-2">
           <span className="text-xl">🗺️</span>
           <div>
-            <h3 className="font-extrabold text-ink text-lg leading-tight">Daily Quest</h3>
+            <h3 className="font-display font-bold text-ink text-lg leading-tight">Daily Quest</h3>
             <p className="text-xs text-muted">Complete 3 daily steps for bonus sparks</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent font-extrabold text-xs">
+        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-honey-soft border border-honey-lip text-honey-ink font-extrabold text-xs">
           <span>✦</span>
           <span>+10 Sparks</span>
         </div>
@@ -40,7 +40,7 @@ export function QuestCard({ quest, onStartQuest, className = "" }: QuestCardProp
               key={slot.slotId}
               className={`p-3 rounded-xl border flex items-center justify-between transition-colors ${
                 slot.completed
-                  ? "bg-teal/5 border-teal/30 text-ink"
+                  ? "bg-green-soft/60 border-green-line text-ink"
                   : "bg-surface-2 border-line text-ink"
               }`}
             >
@@ -48,7 +48,7 @@ export function QuestCard({ quest, onStartQuest, className = "" }: QuestCardProp
                 <div
                   className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
                     slot.completed
-                      ? "bg-teal text-white shadow-xs"
+                      ? "bg-green text-white shadow-xs"
                       : "bg-surface border-2 border-line text-muted"
                   }`}
                 >
@@ -61,7 +61,7 @@ export function QuestCard({ quest, onStartQuest, className = "" }: QuestCardProp
               </div>
 
               {slot.completed ? (
-                <span className="text-xs font-bold text-teal px-2 py-0.5 rounded bg-teal/10">
+                <span className="text-xs font-bold text-green-ink px-2 py-0.5 rounded bg-green-soft border border-green-line">
                   Done
                 </span>
               ) : (
@@ -84,14 +84,14 @@ export function QuestCard({ quest, onStartQuest, className = "" }: QuestCardProp
           <button
             type="button"
             onClick={onStartQuest}
-            className="px-4 py-2 bg-primary text-white text-sm font-bold rounded-xl hover:bg-primary-ink active:scale-95 transition-all shadow-xs"
+            className="px-4 py-2 bg-primary text-white text-sm font-bold rounded-xl hover:bg-primary-deep active:scale-95 transition-all shadow-xs"
           >
             Start Quest →
           </button>
         )}
 
         {isCompleted && (
-          <div className="text-xs font-extrabold text-teal flex items-center gap-1">
+          <div className="text-xs font-extrabold text-green-ink flex items-center gap-1">
             <span>🎉 Quest Complete!</span>
           </div>
         )}

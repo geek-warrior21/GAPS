@@ -200,7 +200,7 @@ export function LessonActivityRenderer({
               <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
                 Concept Introduction
               </span>
-              <h2 className="text-xl font-extrabold text-ink">{config.headline}</h2>
+              <h2 className="font-display text-xl font-bold text-ink">{config.headline}</h2>
             </div>
           </div>
 
@@ -209,12 +209,12 @@ export function LessonActivityRenderer({
           </div>
 
           {config.hookQuestion && (
-            <div className="p-5 bg-amber-500/10 border border-amber-500/20 rounded-2xl space-y-2">
-              <div className="flex items-center gap-2 text-amber-900 font-extrabold text-xs">
+            <div className="p-5 bg-honey-soft border border-honey-lip rounded-2xl space-y-2">
+              <div className="flex items-center gap-2 text-honey-ink font-extrabold text-xs">
                 <span>🤔</span>
                 <span className="uppercase tracking-wider">Think About This</span>
               </div>
-              <p className="text-sm font-bold text-amber-950">{config.hookQuestion}</p>
+              <p className="text-sm font-bold text-ink">{config.hookQuestion}</p>
             </div>
           )}
 
@@ -223,7 +223,7 @@ export function LessonActivityRenderer({
               type="button"
               disabled={isSubmitting}
               onClick={() => onRespond({ acknowledged: true })}
-              className="px-6 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <span>
                 {isSubmitting ? "Saving..." : isFinalActivity ? "Finish Lesson" : "Let's Explore"}
@@ -242,14 +242,14 @@ export function LessonActivityRenderer({
       <div className="space-y-6">
         <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-sky-500/10 text-sky-600 flex items-center justify-center text-xl font-black">
+            <span className="w-10 h-10 rounded-2xl bg-sky text-primary flex items-center justify-center text-xl font-black">
               🔬
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-sky-600 uppercase tracking-wider">
+              <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
                 Interactive Exploration
               </span>
-              <h2 className="text-lg font-extrabold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
@@ -272,7 +272,7 @@ export function LessonActivityRenderer({
                 onRespond({ switchState: circuitSwitch, wireConnected: circuitWire });
               }
             }}
-            className="px-6 py-2.5 bg-primary hover:bg-primary-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <span>{isSubmitting ? "Saving..." : "Next Step"}</span>
             <span>→</span>
@@ -289,14 +289,14 @@ export function LessonActivityRenderer({
       <div className="space-y-6">
         <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-5">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center text-xl font-black">
+            <span className="w-10 h-10 rounded-2xl bg-honey-soft text-honey-ink flex items-center justify-center text-xl font-black">
               🔮
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-amber-600 uppercase tracking-wider">
+              <span className="text-2xs font-extrabold text-honey-ink uppercase tracking-wider">
                 Predict & Observe
               </span>
-              <h2 className="text-lg font-extrabold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
@@ -340,7 +340,7 @@ export function LessonActivityRenderer({
                 type="button"
                 disabled={!selectedPrediction}
                 onClick={() => setHasRevealedPrediction(true)}
-                className="px-6 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                className="px-6 py-2.5 bg-orange-ink hover:bg-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-40"
               >
                 <span>Test Prediction & Observe</span>
                 <span>⚡</span>
@@ -352,15 +352,15 @@ export function LessonActivityRenderer({
         {/* Revealed Observation & Simulation */}
         {hasRevealedPrediction && (
           <div className="space-y-6 animate-fade-in">
-            <div className="p-6 bg-teal-500/10 border border-teal-500/20 rounded-3xl space-y-3">
-              <div className="flex items-center gap-2 text-teal-800 font-black text-xs uppercase tracking-wider">
+            <div className="p-6 bg-green-soft border border-green-line rounded-3xl space-y-3">
+              <div className="flex items-center gap-2 text-green-ink font-black text-xs uppercase tracking-wider">
                 <span>👁️</span>
                 <span>Observation & Why It Happens</span>
               </div>
               {chosenOption && (
                 <p
                   data-testid="prediction-chosen-recap"
-                  className="text-xs font-bold text-teal-900/80 bg-white/60 rounded-xl px-3 py-2 border border-teal-500/20"
+                  className="text-xs font-bold text-ink bg-surface rounded-xl px-3 py-2 border border-green-line"
                 >
                   Your prediction: {chosenOption.text}
                 </p>
@@ -368,15 +368,15 @@ export function LessonActivityRenderer({
               {chosenOption?.revealNote && (
                 <p
                   data-testid="prediction-reveal-note"
-                  className="text-sm font-bold text-teal-950 leading-relaxed"
+                  className="text-sm font-bold text-ink leading-relaxed"
                 >
                   {chosenOption.revealNote}
                 </p>
               )}
-              <p className="text-sm font-bold text-teal-950">
+              <p className="text-sm font-bold text-ink">
                 {config.observationReveal.expectedObservation}
               </p>
-              <p className="text-xs font-medium text-teal-900 leading-relaxed">
+              <p className="text-xs font-medium text-green-ink leading-relaxed">
                 {config.observationReveal.explanation}
               </p>
             </div>
@@ -400,7 +400,7 @@ export function LessonActivityRenderer({
                     verified: true,
                   })
                 }
-                className="px-6 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <span>{isSubmitting ? "Submitting..." : "Continue to Next Activity"}</span>
                 <span>→</span>
@@ -444,14 +444,14 @@ export function LessonActivityRenderer({
       <div className="space-y-6">
         <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-xl font-black">
+            <span className="w-10 h-10 rounded-2xl bg-primary-soft text-primary flex items-center justify-center text-xl font-black">
               🎯
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-indigo-600 uppercase tracking-wider">
+              <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
                 Guided Challenge
               </span>
-              <h2 className="text-lg font-extrabold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
@@ -466,8 +466,8 @@ export function LessonActivityRenderer({
           <div
             className={`p-5 rounded-2xl border transition-all ${
               guidedFeedback.type === "success"
-                ? "bg-teal-500/10 border-teal-500/20 text-teal-950"
-                : "bg-amber-500/10 border-amber-500/20 text-amber-950"
+                ? "bg-green-soft border-green-line text-green-ink"
+                : "bg-feedback-bg border-feedback-line text-orange-ink"
             }`}
           >
             <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider mb-1">
@@ -491,7 +491,7 @@ export function LessonActivityRenderer({
             <button
               type="button"
               onClick={handleCheckGuided}
-              className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
             >
               Check Solution
             </button>
@@ -508,7 +508,7 @@ export function LessonActivityRenderer({
                 }
                 onRespond({ value: submittedVal });
               }}
-              className="px-6 py-2.5 bg-primary hover:bg-primary-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <span>{isSubmitting ? "Proceeding..." : "Continue"}</span>
               <span>→</span>
@@ -556,14 +556,14 @@ export function LessonActivityRenderer({
       <div className="space-y-6">
         <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-5">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-teal-500/10 text-teal-600 flex items-center justify-center text-xl font-black">
+            <span className="w-10 h-10 rounded-2xl bg-green-soft text-green-ink flex items-center justify-center text-xl font-black">
               ✍️
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-teal-600 uppercase tracking-wider">
+              <span className="text-2xs font-extrabold text-green-ink uppercase tracking-wider">
                 Independent Check
               </span>
-              <h2 className="text-lg font-extrabold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
@@ -622,7 +622,7 @@ export function LessonActivityRenderer({
                 type="button"
                 disabled={!independentAnswer.trim() || isSubmitting}
                 onClick={handleCheckSubmit}
-                className="px-6 py-2.5 bg-primary hover:bg-primary-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40"
+                className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40"
               >
                 {isSubmitting ? "Checking..." : "Submit Answer"}
               </button>
@@ -635,8 +635,8 @@ export function LessonActivityRenderer({
             <div
               className={`p-6 rounded-3xl border space-y-3 ${
                 shownResult.isCorrect
-                  ? "bg-teal-500/10 border-teal-500/20 text-teal-950"
-                  : "bg-amber-500/10 border-amber-500/20 text-amber-950"
+                  ? "bg-green-soft border-green-line text-green-ink"
+                  : "bg-feedback-bg border-feedback-line text-orange-ink"
               }`}
             >
               <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider">
@@ -669,7 +669,7 @@ export function LessonActivityRenderer({
                   disabled={isSubmitting}
                   data-testid="miss-choice-another-way"
                   onClick={() => void onMissChoice?.("another_way")}
-                  className="px-5 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-5 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? "Preparing another way..." : "Show me another way"}
                 </button>
@@ -684,7 +684,7 @@ export function LessonActivityRenderer({
                     if (isServerGraded) onContinue?.();
                     else void onRespond({ answer: independentAnswer });
                   }}
-                  className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-6 py-3 bg-green-ink hover:bg-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <span>
                     {isSubmitting
@@ -711,14 +711,14 @@ export function LessonActivityRenderer({
       <div className="space-y-6">
         <div className="p-8 bg-surface rounded-3xl border border-line shadow-xs space-y-6">
           <div className="flex items-center gap-3">
-            <span className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-700 flex items-center justify-center text-2xl font-black">
+            <span className="w-12 h-12 rounded-2xl bg-orange-soft text-orange-ink flex items-center justify-center text-2xl font-black">
               🛑
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-amber-700 uppercase tracking-wider">
+              <span className="text-2xs font-extrabold text-orange-ink uppercase tracking-wider">
                 Support & Reflection
               </span>
-              <h2 className="text-xl font-extrabold text-ink">{config.headline}</h2>
+              <h2 className="font-display text-xl font-bold text-ink">{config.headline}</h2>
             </div>
           </div>
 
@@ -727,8 +727,8 @@ export function LessonActivityRenderer({
           </div>
 
           {config.keyTakeaways && config.keyTakeaways.length > 0 && (
-            <div className="p-5 bg-teal-500/10 border border-teal-500/20 rounded-2xl space-y-3">
-              <div className="flex items-center gap-2 text-teal-800 font-black text-xs uppercase tracking-wider">
+            <div className="p-5 bg-green-soft border border-green-line rounded-2xl space-y-3">
+              <div className="flex items-center gap-2 text-green-ink font-black text-xs uppercase tracking-wider">
                 <span>💡</span>
                 <span>Key Takeaways</span>
               </div>
@@ -736,9 +736,9 @@ export function LessonActivityRenderer({
                 {config.keyTakeaways.map((takeaway, idx) => (
                   <li
                     key={idx}
-                    className="text-xs sm:text-sm font-bold text-teal-950 flex items-start gap-2"
+                    className="text-xs sm:text-sm font-bold text-ink flex items-start gap-2"
                   >
-                    <span className="text-teal-600 font-black">•</span>
+                    <span className="text-green-ink font-black">•</span>
                     <span>{takeaway}</span>
                   </li>
                 ))}
@@ -760,7 +760,7 @@ export function LessonActivityRenderer({
                 disabled={isSubmitting}
                 data-testid="finish-for-today-button"
                 onClick={() => onRespond({ acknowledged: true })}
-                className="w-full sm:w-auto px-6 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isSubmitting ? "Saving..." : "Finish for Today"}
               </button>
@@ -779,7 +779,7 @@ export function LessonActivityRenderer({
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => onRespond({ acknowledged: true })}
-                  className="w-full sm:w-auto px-6 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-auto px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <span>{isSubmitting ? "Proceeding..." : "Acknowledge & Continue"}</span>
                   <span>→</span>
@@ -831,14 +831,14 @@ export function LessonActivityRenderer({
       <div className="space-y-6">
         <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-xl font-black">
+            <span className="w-10 h-10 rounded-2xl bg-primary-soft text-primary flex items-center justify-center text-xl font-black">
               📏
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-indigo-600 uppercase tracking-wider">
+              <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
                 Number Line Exploration
               </span>
-              <h2 className="text-lg font-extrabold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
@@ -931,7 +931,7 @@ export function LessonActivityRenderer({
                 data-testid="number-line-submit"
                 disabled={!numberLineAnswer.trim() || isSubmitting}
                 onClick={handleNumberLineSubmit}
-                className="px-6 py-2.5 bg-primary hover:bg-primary-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40"
+                className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40"
               >
                 {isSubmitting ? "Checking..." : "Submit Answer"}
               </button>
@@ -945,8 +945,8 @@ export function LessonActivityRenderer({
             <div
               className={`p-6 rounded-3xl border space-y-3 ${
                 shownResult.isCorrect
-                  ? "bg-teal-500/10 border-teal-500/20 text-teal-950"
-                  : "bg-amber-500/10 border-amber-500/20 text-amber-950"
+                  ? "bg-green-soft border-green-line text-green-ink"
+                  : "bg-feedback-bg border-feedback-line text-orange-ink"
               }`}
             >
               <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider">
@@ -979,7 +979,7 @@ export function LessonActivityRenderer({
                   disabled={isSubmitting}
                   data-testid="miss-choice-another-way"
                   onClick={() => void onMissChoice?.("another_way")}
-                  className="px-5 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-5 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? "Preparing another way..." : "Show me another way"}
                 </button>
@@ -994,7 +994,7 @@ export function LessonActivityRenderer({
                     if (isServerGraded) onContinue?.();
                     else void onRespond({ answer: numberLineAnswer, position: numberLinePosition });
                   }}
-                  className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-6 py-3 bg-green-ink hover:bg-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <span>
                     {isSubmitting
@@ -1038,14 +1038,14 @@ export function LessonActivityRenderer({
         {/* Activity Header */}
         <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-3">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-teal-500/10 text-teal-600 flex items-center justify-center text-xl font-black">
+            <span className="w-10 h-10 rounded-2xl bg-green-soft text-green-ink flex items-center justify-center text-xl font-black">
               🧩
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-teal-600 uppercase tracking-wider">
+              <span className="text-2xs font-extrabold text-green-ink uppercase tracking-wider">
                 Classification & Sorting
               </span>
-              <h2 className="text-lg font-extrabold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
@@ -1069,7 +1069,7 @@ export function LessonActivityRenderer({
               data-testid="sorting-submit-button"
               disabled={!allPlaced || isSubmitting}
               onClick={handleSortingSubmit}
-              className="px-6 py-2.5 bg-primary hover:bg-primary-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40 min-h-[44px] flex items-center gap-2"
+              className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40 min-h-[44px] flex items-center gap-2"
             >
               <span>{isSubmitting ? "Checking..." : "Submit Placements"}</span>
               <span>→</span>
@@ -1083,8 +1083,8 @@ export function LessonActivityRenderer({
             <div
               className={`p-6 rounded-3xl border space-y-3 ${
                 shownResult.isCorrect
-                  ? "bg-teal-500/10 border-teal-500/20 text-teal-950"
-                  : "bg-amber-500/10 border-amber-500/20 text-amber-950"
+                  ? "bg-green-soft border-green-line text-green-ink"
+                  : "bg-feedback-bg border-feedback-line text-orange-ink"
               }`}
             >
               <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider">
@@ -1117,7 +1117,7 @@ export function LessonActivityRenderer({
                   disabled={isSubmitting}
                   data-testid="miss-choice-another-way"
                   onClick={() => void onMissChoice?.("another_way")}
-                  className="px-5 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 min-h-[44px]"
+                  className="px-5 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 min-h-[44px]"
                 >
                   {isSubmitting ? "Preparing another way..." : "Show me another way"}
                 </button>
@@ -1139,7 +1139,7 @@ export function LessonActivityRenderer({
                     if (isServerGraded) onContinue?.();
                     else void onRespond({ mapping: sortingPlacements });
                   }}
-                  className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 min-h-[44px]"
+                  className="px-6 py-3 bg-green-ink hover:bg-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 min-h-[44px]"
                 >
                   <span>
                     {isSubmitting

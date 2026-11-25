@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { RichTextDto } from "@gaps/contracts";
+import { Frac } from "@/components/ui/Frac";
 
 interface RichTextViewerProps {
   segments: RichTextDto;
@@ -19,7 +20,7 @@ export function RichTextViewer({ segments, className = "", size = "md" }: RichTe
 
   return (
     <span
-      className={`inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-1 font-medium ${textSize} ${className}`}
+      className={`inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 font-medium ${textSize} ${className}`}
     >
       {segments.map((seg, idx) => {
         if (seg.t === "text") {
@@ -31,33 +32,17 @@ export function RichTextViewer({ segments, className = "", size = "md" }: RichTe
         }
 
         if (seg.t === "frac") {
-          return (
-            <span
-              key={idx}
-              className="inline-flex flex-col items-center justify-center align-middle mx-1 px-1 py-0.5 rounded bg-surface/80 border border-line text-ink tabular-nums text-center"
-              style={{ verticalAlign: "middle" }}
-            >
-              <span className="border-b border-ink/40 w-full px-1 text-sm font-bold leading-tight">
-                {seg.n}
-              </span>
-              <span className="w-full px-1 text-sm font-bold leading-tight">{seg.d}</span>
-            </span>
-          );
+          return <Frac key={idx} n={seg.n} d={seg.d} size={size} />;
         }
 
         if (seg.t === "mixed") {
           return (
             <span
               key={idx}
-              className="inline-flex items-center gap-1 align-middle mx-1 tabular-nums"
+              className="inline-flex items-center gap-0.5 align-middle mx-1 tabular-nums"
             >
-              <span className="font-bold text-lg text-ink">{seg.w}</span>
-              <span className="inline-flex flex-col items-center justify-center px-1 py-0.5 rounded bg-surface/80 border border-line text-ink text-center">
-                <span className="border-b border-ink/40 w-full px-1 text-xs font-bold leading-tight">
-                  {seg.n}
-                </span>
-                <span className="w-full px-1 text-xs font-bold leading-tight">{seg.d}</span>
-              </span>
+              <span className="font-body font-bold text-ink leading-none">{seg.w}</span>
+              <Frac n={seg.n} d={seg.d} size={size === "lg" ? "md" : "sm"} />
             </span>
           );
         }
@@ -66,7 +51,7 @@ export function RichTextViewer({ segments, className = "", size = "md" }: RichTe
           return (
             <span
               key={idx}
-              className="font-mono font-semibold text-primary-ink px-1 rounded bg-surface border border-line"
+              className="font-body tabular-nums font-semibold text-primary-deep px-1 rounded-[var(--radius-xs)] bg-surface border border-line"
             >
               {seg.v}
             </span>
@@ -77,7 +62,7 @@ export function RichTextViewer({ segments, className = "", size = "md" }: RichTe
           return (
             <span
               key={idx}
-              className="inline-block w-12 h-6 border-b-2 border-primary border-dashed bg-surface/50 rounded-sm mx-1"
+              className="inline-block w-12 h-6 border-b-2 border-primary border-dashed bg-surface/50 rounded-[var(--radius-xs)] mx-1"
               aria-label="blank space"
             />
           );

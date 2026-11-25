@@ -140,7 +140,7 @@ export function OpenTopicPreviewClient({ initialLessonId }: { initialLessonId: s
     <div className="min-h-screen bg-surface-2">
       <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
         <header className="space-y-2">
-          <span className="px-2.5 py-1 rounded-full bg-purple-600 text-white text-2xs font-black uppercase tracking-wider">
+          <span className="px-2.5 py-1 rounded-full bg-primary text-white text-2xs font-black uppercase tracking-wider">
             Developer preview
           </span>
           <h1 className="text-2xl font-extrabold text-ink">Open-topic teaching</h1>
@@ -155,8 +155,8 @@ export function OpenTopicPreviewClient({ initialLessonId }: { initialLessonId: s
           data-testid="provider-readiness"
           className={`p-4 rounded-2xl border text-sm font-bold ${
             readiness?.ready && !readiness.isMock
-              ? "bg-teal-500/10 border-teal-500/30 text-teal-950"
-              : "bg-amber-500/10 border-amber-500/30 text-amber-950"
+              ? "bg-green-soft border-green-line text-green-ink"
+              : "bg-honey-soft border-honey-lip text-honey-ink"
           }`}
         >
           {!readiness
@@ -269,7 +269,7 @@ export function OpenTopicPreviewClient({ initialLessonId }: { initialLessonId: s
               data-testid="autoplay-succeeding"
               disabled={busy !== null}
               onClick={() => void autoplay("succeeding")}
-              className="px-4 py-2 bg-teal-600 text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-40"
+              className="px-4 py-2 bg-green-ink text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-40"
             >
               {busy === "succeeding" ? "Playing…" : "Auto-play succeeding learner"}
             </button>
@@ -278,7 +278,7 @@ export function OpenTopicPreviewClient({ initialLessonId }: { initialLessonId: s
               data-testid="autoplay-struggling"
               disabled={busy !== null}
               onClick={() => void autoplay("struggling")}
-              className="px-4 py-2 bg-amber-600 text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-40"
+              className="px-4 py-2 bg-orange text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-40"
             >
               {busy === "struggling" ? "Playing…" : "Auto-play struggling learner"}
             </button>
@@ -356,7 +356,7 @@ export function OpenTopicPreviewClient({ initialLessonId }: { initialLessonId: s
                     </dd>
                   </div>
                   {trace.awaitingNextStep && (
-                    <div className="font-extrabold text-amber-900">
+                    <div className="font-extrabold text-orange-ink">
                       Waiting: the next step could not be prepared. Use Try again in the player.
                     </div>
                   )}
@@ -389,7 +389,7 @@ export function OpenTopicPreviewClient({ initialLessonId }: { initialLessonId: s
                         <div className="text-muted">Model rationale: {step.modelRationale}</div>
                       )}
                       {step.predictionChoice && (
-                        <div className="font-bold text-amber-900">
+                        <div className="font-bold text-orange-ink">
                           Prediction clue: &ldquo;{step.predictionChoice}&rdquo; (teaching clue
                           only, never a misconception or mastery evidence)
                         </div>

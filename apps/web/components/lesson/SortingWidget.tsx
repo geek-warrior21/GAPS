@@ -12,39 +12,39 @@ export interface SortingWidgetProps {
 
 const GROUP_COLORS = [
   {
-    border: "border-sky-300 dark:border-sky-700",
-    bg: "bg-sky-50/60 dark:bg-sky-950/20",
-    headerBg: "bg-sky-100/80 dark:bg-sky-900/40",
-    badge: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-300/60",
-    activeRing: "ring-2 ring-sky-500",
+    border: "border-primary-mid",
+    bg: "bg-primary-soft/60",
+    headerBg: "bg-sky",
+    badge: "bg-primary-soft text-primary-deep border-primary-tint",
+    activeRing: "ring-2 ring-primary",
   },
   {
-    border: "border-emerald-300 dark:border-emerald-700",
-    bg: "bg-emerald-50/60 dark:bg-emerald-950/20",
-    headerBg: "bg-emerald-100/80 dark:bg-emerald-900/40",
-    badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300/60",
-    activeRing: "ring-2 ring-emerald-500",
+    border: "border-green-line",
+    bg: "bg-green-soft/60",
+    headerBg: "bg-green-soft",
+    badge: "bg-green-soft text-green-ink border-green-line",
+    activeRing: "ring-2 ring-green",
   },
   {
-    border: "border-purple-300 dark:border-purple-700",
-    bg: "bg-purple-50/60 dark:bg-purple-950/20",
-    headerBg: "bg-purple-100/80 dark:bg-purple-900/40",
-    badge: "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-300/60",
-    activeRing: "ring-2 ring-purple-500",
+    border: "border-honey-lip",
+    bg: "bg-honey-soft/60",
+    headerBg: "bg-honey-soft",
+    badge: "bg-honey-soft text-honey-ink border-honey-lip",
+    activeRing: "ring-2 ring-honey-deep",
   },
   {
-    border: "border-amber-300 dark:border-amber-700",
-    bg: "bg-amber-50/60 dark:bg-amber-950/20",
-    headerBg: "bg-amber-100/80 dark:bg-amber-900/40",
-    badge: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300/60",
-    activeRing: "ring-2 ring-amber-500",
+    border: "border-feedback-line",
+    bg: "bg-orange-soft/60",
+    headerBg: "bg-orange-soft",
+    badge: "bg-orange-soft text-orange-ink border-feedback-line",
+    activeRing: "ring-2 ring-orange",
   },
   {
-    border: "border-rose-300 dark:border-rose-700",
-    bg: "bg-rose-50/60 dark:bg-rose-950/20",
-    headerBg: "bg-rose-100/80 dark:bg-rose-900/40",
-    badge: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-300/60",
-    activeRing: "ring-2 ring-rose-500",
+    border: "border-primary-light",
+    bg: "bg-surface-2",
+    headerBg: "bg-primary-soft",
+    badge: "bg-primary-soft text-ink border-line",
+    activeRing: "ring-2 ring-primary-mid",
   },
 ];
 
@@ -173,7 +173,7 @@ export function SortingWidget({
               Sorting Progress:{" "}
               <span
                 data-testid="sorting-placed-count"
-                className={`font-black ${isComplete ? "text-teal-600" : "text-primary"}`}
+                className={`font-black ${isComplete ? "text-green-ink" : "text-primary"}`}
               >
                 {placedCount} / {config.items.length} items placed
               </span>
@@ -242,7 +242,7 @@ export function SortingWidget({
                     </span>
                     {item.hint && (
                       <span
-                        className="text-2xs px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold border border-amber-300/40"
+                        className="text-2xs px-2 py-0.5 rounded-full bg-honey-soft text-honey-ink font-semibold border border-honey-lip"
                         title={item.hint}
                       >
                         {item.hint}
@@ -377,7 +377,7 @@ export function SortingWidget({
                                     e.stopPropagation();
                                     handleUnplaceItem(item.id);
                                   }}
-                                  className="w-7 h-7 rounded-xl bg-surface-2 hover:bg-rose-500/10 hover:text-rose-600 text-muted border border-line flex items-center justify-center text-xs font-bold transition-colors cursor-pointer"
+                                  className="w-7 h-7 rounded-xl bg-surface-2 hover:bg-orange-soft hover:text-orange-ink text-muted border border-line flex items-center justify-center text-xs font-bold transition-colors cursor-pointer"
                                   aria-label={`Remove ${item.text} from ${group.label}`}
                                   title="Return to unsorted items (or press Backspace)"
                                 >

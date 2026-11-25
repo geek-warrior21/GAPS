@@ -105,7 +105,7 @@ export default function HomePage() {
         <main className="flex-1 flex items-center justify-center p-4">
           <div className="max-w-md w-full p-8 bg-surface rounded-3xl border border-line shadow-sm text-center space-y-5">
             <span className="text-4xl">📋</span>
-            <h2 className="text-2xl font-extrabold text-ink">Parent Consent Needed</h2>
+            <h2 className="font-display text-2xl font-bold text-ink">Parent Consent Needed</h2>
             <p className="text-sm text-text leading-relaxed">
               Your teacher is still setting things up for your class. Ask them about returning your
               Gaps parent consent form so you can start learning!
@@ -199,15 +199,15 @@ export default function HomePage() {
 
         {/* Comeback Card Celebration Banner */}
         {homeData.recentComebackCard && (
-          <div className="p-5 bg-gradient-to-r from-accent/15 via-primary/10 to-teal/15 border border-accent/40 rounded-3xl space-y-3 shadow-xs">
+          <div className="p-5 bg-gradient-to-r from-honey/15 via-primary/10 to-green/15 border border-honey-lip rounded-3xl space-y-3 shadow-xs">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="text-3xl">🎉</span>
                 <div>
-                  <span className="text-2xs font-extrabold text-accent-ink uppercase tracking-wider">
+                  <span className="text-2xs font-extrabold text-honey-ink uppercase tracking-wider">
                     Comeback Card Unlocked!
                   </span>
-                  <h3 className="font-extrabold text-ink text-base">
+                  <h3 className="font-display font-bold text-ink text-[18px] leading-snug">
                     {homeData.recentComebackCard.message.headline}
                   </h3>
                 </div>
@@ -234,7 +234,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => handleDismissComebackCard(homeData.recentComebackCard!.id)}
-                className="px-4 py-1.5 bg-primary text-white text-xs font-bold rounded-xl shadow-2xs hover:bg-primary-ink"
+                className="px-4 py-1.5 bg-primary text-white text-xs font-bold rounded-xl shadow-2xs hover:bg-primary-deep"
               >
                 Celebrate!
               </button>
@@ -244,7 +244,7 @@ export default function HomePage() {
 
         {/* Retention / Warmup Review Due Banner */}
         {homeData.dueReviews.length > 0 && (
-          <div className="p-4 bg-teal/10 border border-teal/40 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="p-4 bg-green-soft border border-green-line rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-xs">
             <div className="flex items-center gap-3">
               <span className="text-2xl">⏰</span>
               <div>
@@ -260,7 +260,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => handleStartSession(homeData.dueReviews[0]?.conceptId, "review")}
-              className="px-4 py-2 bg-teal hover:bg-teal/90 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
+              className="px-4 py-2 bg-green-ink hover:bg-green-ink/90 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
             >
               Start Review Now →
             </button>
@@ -321,7 +321,7 @@ export default function HomePage() {
                       </span>
                       <h4 className="text-base font-extrabold text-ink">Just Start</h4>
                     </div>
-                    <span className="text-xs font-bold text-mint bg-mint/10 px-2.5 py-0.5 rounded-full shrink-0">
+                    <span className="text-xs font-bold text-green-ink bg-green-soft border border-green-line px-2.5 py-0.5 rounded-full shrink-0">
                       Concept 1 · Guided
                     </span>
                   </div>
@@ -377,7 +377,7 @@ export default function HomePage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
+                    <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight leading-tight">
                       {homeData.focusConcept.studentTitle}
                     </h2>
                     <p className="text-sm sm:text-base text-primary-soft font-medium">
@@ -407,7 +407,7 @@ export default function HomePage() {
                     className="min-h-11 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold transition-colors flex items-center justify-between gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-mint shrink-0" aria-hidden="true" />
+                      <span className="w-2 h-2 rounded-full bg-green shrink-0" aria-hidden="true" />
                       <span>Diagnostic Check (Assess your fractions skills)</span>
                     </div>
                     <span className="text-white/80 text-xs shrink-0" aria-hidden="true">
@@ -444,7 +444,9 @@ export default function HomePage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-extrabold text-ink tracking-tight">GapMap</h2>
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight">
+                GapMap
+              </h2>
               <p className="text-xs text-muted">
                 Your visual progress across all 14 fractions concepts. Tap any skill to view mastery
                 evidence.

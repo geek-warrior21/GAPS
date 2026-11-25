@@ -211,7 +211,7 @@ function SessionContent() {
               <button
                 type="button"
                 onClick={() => router.push("/home")}
-                className="w-full py-2.5 bg-primary hover:bg-primary-ink text-white font-bold rounded-xl text-sm transition-colors shadow-xs"
+                className="w-full py-2.5 bg-primary hover:bg-primary-deep text-white font-bold rounded-xl text-sm transition-colors shadow-xs"
               >
                 Return to Dashboard
               </button>

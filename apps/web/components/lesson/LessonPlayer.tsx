@@ -463,9 +463,9 @@ export function LessonPlayer({
         {isGeneratedPreview && (
           <div
             data-testid="generated-preview-banner"
-            className="max-w-4xl mx-auto mb-3 px-3 py-2 rounded-xl border border-purple-500/30 bg-purple-500/10 text-purple-950 text-2xs sm:text-xs font-bold flex flex-wrap items-center gap-x-2 gap-y-1"
+            className="max-w-4xl mx-auto mb-3 px-3 py-2 rounded-xl border border-primary-light bg-primary-soft text-ink text-2xs sm:text-xs font-bold flex flex-wrap items-center gap-x-2 gap-y-1"
           >
-            <span className="px-2 py-0.5 rounded-full bg-purple-600 text-white font-black uppercase tracking-wider text-2xs">
+            <span className="px-2 py-0.5 rounded-full bg-primary text-white font-black uppercase tracking-wider text-2xs">
               {messages.openTopic.previewBadge}
             </span>
             <span className="font-medium">{messages.openTopic.previewNote}</span>
@@ -493,7 +493,7 @@ export function LessonPlayer({
                   {lesson.level}
                 </span>
               </div>
-              <h1 className="text-base sm:text-lg font-extrabold text-ink leading-tight">
+              <h1 className="font-display text-[18px] sm:text-[22px] font-bold text-ink leading-tight">
                 {lesson.title}
               </h1>
             </div>
@@ -501,12 +501,12 @@ export function LessonPlayer({
 
           <div className="flex items-center gap-3">
             {sessionData.activeBranch ? (
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-500/10 text-amber-900 border border-amber-500/20 rounded-full text-xs font-black">
+              <div className="flex items-center gap-1.5 px-3 py-1 bg-orange-soft text-orange-ink border border-feedback-line rounded-full text-xs font-black">
                 <span>🎯</span>
                 <span>Adaptive Support</span>
               </div>
             ) : isPracticeOnly ? null : (
-              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-amber-500/10 text-amber-900 border border-amber-500/20 rounded-full text-xs font-black">
+              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-honey-soft text-honey-ink border border-honey-lip rounded-full text-xs font-black">
                 <span>✨</span>
                 <span>+15 Sparks</span>
               </div>
@@ -526,7 +526,7 @@ export function LessonPlayer({
               </span>
             )}
             {sessionData.activeBranch ? (
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-900 font-black text-2xs uppercase">
+              <span className="px-2 py-0.5 rounded-full bg-orange-soft text-orange-ink border border-feedback-line font-black text-2xs uppercase">
                 Remediation: {sessionData.activeBranch.stage.replace("_", " ")}
               </span>
             ) : (
@@ -561,12 +561,12 @@ export function LessonPlayer({
       {/* Main Container */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 space-y-6">
         {errorMessage && (
-          <div className="p-4 bg-red-500/10 border border-red-500/20 text-red-900 rounded-2xl text-xs font-bold flex items-center justify-between">
+          <div className="p-4 bg-feedback-bg border border-feedback-line text-orange-ink rounded-2xl text-xs font-bold flex items-center justify-between">
             <span>{errorMessage}</span>
             <button
               type="button"
               onClick={() => setErrorMessage(null)}
-              className="text-red-700 hover:text-red-950 font-black cursor-pointer"
+              className="text-orange-ink hover:text-ink font-black cursor-pointer"
             >
               ✕
             </button>
@@ -599,7 +599,7 @@ export function LessonPlayer({
             </p>
             {curiosityQuestion && (
               <div className="pt-2 border-t border-line/60 flex items-start gap-2 text-xs">
-                <span className="text-amber-600 font-extrabold shrink-0" aria-hidden="true">
+                <span className="text-orange-ink font-extrabold shrink-0" aria-hidden="true">
                   ❓ Curiosity Question:
                 </span>
                 <span className="text-xs font-semibold text-ink" data-testid="curiosity-question">
@@ -612,7 +612,7 @@ export function LessonPlayer({
 
         {/* Adaptive Remediation Indicator */}
         {sessionData.activeBranch && (
-          <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center justify-between text-amber-900 animate-fade-in motion-reduce:animate-none">
+          <div className="p-4 bg-feedback-bg border border-feedback-line rounded-2xl flex items-center justify-between text-orange-ink animate-fade-in motion-reduce:animate-none">
             <div className="flex items-center gap-2">
               <span className="text-base">💡</span>
               <span className="text-xs font-extrabold">
@@ -620,7 +620,7 @@ export function LessonPlayer({
                 check
               </span>
             </div>
-            <span className="text-2xs font-black uppercase tracking-wider bg-amber-200/80 px-2.5 py-1 rounded-lg">
+            <span className="text-2xs font-black uppercase tracking-wider bg-orange-soft border border-feedback-line px-2.5 py-1 rounded-lg">
               Step: {sessionData.activeBranch.stage.replace("_", " ")}
             </span>
           </div>
@@ -632,13 +632,15 @@ export function LessonPlayer({
             data-testid="lesson-ended"
             className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-6 animate-fade-in motion-reduce:animate-none"
           >
-            <h2 className="text-2xl font-extrabold text-ink">{messages.openTopic.endedHeading}</h2>
+            <h2 className="font-display text-2xl font-bold text-ink">
+              {messages.openTopic.endedHeading}
+            </h2>
             <p className="text-sm text-muted font-medium max-w-lg mx-auto">
               {messages.openTopic.endedBody}
             </p>
             <Link
               href={exitHref}
-              className="inline-block px-8 py-3.5 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors"
+              className="inline-block px-8 py-3.5 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors"
             >
               {messages.openTopic.endedAction}
             </Link>
@@ -648,15 +650,17 @@ export function LessonPlayer({
             data-testid="practice-complete"
             className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-6 animate-fade-in motion-reduce:animate-none"
           >
-            <div className="w-16 h-16 mx-auto rounded-3xl bg-teal-500/10 text-teal-600 flex items-center justify-center text-3xl shadow-inner">
+            <div className="w-16 h-16 mx-auto rounded-3xl bg-green-soft text-green-ink flex items-center justify-center text-3xl shadow-inner">
               ✨
             </div>
 
             <div className="space-y-2 max-w-lg mx-auto">
-              <span className="text-2xs font-black uppercase tracking-wider text-teal-700">
+              <span className="text-2xs font-black uppercase tracking-wider text-green-ink">
                 Mission Complete
               </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-ink">Exploration Summary</h2>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+                Exploration Summary
+              </h2>
               <p className="text-sm text-muted font-medium">
                 Here is what you investigated and practised during this session:
               </p>
@@ -689,7 +693,7 @@ export function LessonPlayer({
                         key={act.id}
                         className="text-xs font-semibold text-ink flex items-start gap-2"
                       >
-                        <span className="text-teal-600 font-black">✓</span>
+                        <span className="text-green-ink font-black">✓</span>
                         <span>{act.title}</span>
                       </li>
                     ))}
@@ -699,9 +703,9 @@ export function LessonPlayer({
               {/* Strict Non-Mastery Disclaimer */}
               <div
                 data-testid="non-mastery-notice"
-                className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-2xs text-amber-950 font-medium leading-relaxed"
+                className="p-3 bg-honey-soft border border-honey-lip rounded-xl text-2xs text-ink font-medium leading-relaxed"
               >
-                <div className="font-extrabold text-amber-900 flex items-center gap-1.5 mb-1">
+                <div className="font-extrabold text-honey-ink flex items-center gap-1.5 mb-1">
                   <span>ℹ️</span>
                   <span>Open-Topic Practice Only</span>
                 </div>
@@ -719,7 +723,7 @@ export function LessonPlayer({
                 type="button"
                 data-testid="finish-mission-btn"
                 onClick={() => router.push(exitHref)}
-                className="px-6 py-3 bg-primary hover:bg-primary-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
               >
                 Finish & Return to Curriculum
               </button>
@@ -756,7 +760,7 @@ export function LessonPlayer({
                 disabled={isSubmitting}
                 data-testid="retry-next-step-button"
                 onClick={handleRetryNextStep}
-                className="px-6 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold cursor-pointer disabled:opacity-50"
+                className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold cursor-pointer disabled:opacity-50"
               >
                 {isSubmitting ? messages.openTopic.starting : messages.openTopic.waitingRetry}
               </button>
@@ -764,28 +768,30 @@ export function LessonPlayer({
           </div>
         ) : isCompleted ? (
           <div className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-8 animate-fade-in motion-reduce:animate-none">
-            <div className="w-20 h-20 mx-auto rounded-3xl bg-teal-500/10 text-teal-600 flex items-center justify-center text-4xl shadow-inner">
+            <div className="w-20 h-20 mx-auto rounded-3xl bg-green-soft text-green-ink flex items-center justify-center text-4xl shadow-inner">
               🎉
             </div>
 
             <div className="space-y-2 max-w-lg mx-auto">
-              <span className="text-xs font-black uppercase tracking-wider text-teal-700">
+              <span className="text-xs font-black uppercase tracking-wider text-green-ink">
                 Lesson Concluded
               </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-ink">Outstanding Effort!</h2>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+                Outstanding Effort!
+              </h2>
               <p className="text-sm text-muted font-medium">
                 You worked through the concepts, investigated the model hands-on, and verified your
                 understanding.
               </p>
             </div>
 
-            <div className="p-6 bg-amber-500/10 border border-amber-500/20 rounded-2xl max-w-md mx-auto flex items-center justify-center gap-3">
+            <div className="p-6 bg-honey-soft border border-honey-lip rounded-2xl max-w-md mx-auto flex items-center justify-center gap-3">
               <span className="text-3xl">✨</span>
               <div className="text-left">
-                <div className="text-sm font-extrabold text-amber-950">
+                <div className="text-sm font-extrabold text-ink">
                   +15 Sparks Added to Your Ledger
                 </div>
-                <div className="text-xs font-medium text-amber-900">
+                <div className="text-xs font-medium text-honey-ink">
                   Evidence of independent participation recorded.
                 </div>
               </div>
@@ -798,7 +804,7 @@ export function LessonPlayer({
               <ul className="space-y-2">
                 {lesson.learningObjectives.map((obj, i) => (
                   <li key={i} className="text-xs font-bold text-ink flex items-start gap-2">
-                    <span className="text-teal-600 font-black">✓</span>
+                    <span className="text-green-ink font-black">✓</span>
                     <span>{obj}</span>
                   </li>
                 ))}
@@ -809,7 +815,7 @@ export function LessonPlayer({
               <button
                 type="button"
                 onClick={() => router.push(exitHref)}
-                className="px-8 py-3.5 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                className="px-8 py-3.5 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
               >
                 Return to Curriculum
               </button>
@@ -883,14 +889,14 @@ export function LessonPlayer({
               {askError && (
                 <div
                   data-testid="ask-error-message"
-                  className="p-3 bg-red-500/10 border border-red-500/20 text-red-900 rounded-xl text-xs font-bold flex items-center justify-between"
+                  className="p-3 bg-feedback-bg border border-feedback-line text-orange-ink rounded-xl text-xs font-bold flex items-center justify-between"
                 >
                   <span>{askError}</span>
                   <button
                     type="button"
                     data-testid="ask-retry-button"
                     onClick={handleRetryAsk}
-                    className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-2xs font-extrabold cursor-pointer"
+                    className="px-3 py-1 bg-orange hover:bg-orange-ink text-white rounded-lg text-2xs font-extrabold cursor-pointer"
                   >
                     Retry
                   </button>

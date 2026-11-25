@@ -38,12 +38,14 @@ export function Header({ displayName, sparksTotal = 0 }: HeaderProps) {
         <div className="flex items-center gap-6">
           <Link
             href="/home"
-            className="flex items-center gap-2.5 font-extrabold text-xl text-primary-ink shrink-0 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-xl"
+            className="flex items-center gap-2.5 font-extrabold text-xl text-primary-deep shrink-0 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-xl"
           >
-            <span className="w-9 h-9 rounded-xl bg-primary text-white font-extrabold flex items-center justify-center text-lg shadow-xs group-hover:scale-105 transition-transform">
+            <span className="w-9 h-9 rounded-xl bg-primary text-white font-body font-bold flex items-center justify-center text-lg shadow-xs group-hover:scale-105 transition-transform">
               G
             </span>
-            <span className="tracking-tight text-lg font-extrabold text-ink">Gaps</span>
+            <span className="font-display font-bold tracking-tight text-[22px] leading-none text-ink">
+              Gaps
+            </span>
           </Link>
 
           {/* Desktop Navigation */}
@@ -132,7 +134,7 @@ export function Header({ displayName, sparksTotal = 0 }: HeaderProps) {
           ) : (
             <Link
               href="/login"
-              className="min-h-11 px-4 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary-ink transition-all shadow-xs flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary shrink-0"
+              className="min-h-11 px-4 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary-deep transition-all shadow-xs flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary shrink-0"
             >
               Sign in
             </Link>

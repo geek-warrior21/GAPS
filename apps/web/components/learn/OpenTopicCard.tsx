@@ -64,7 +64,7 @@ export function OpenTopicCard() {
       className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4"
     >
       <div className="space-y-1">
-        <h2 className="text-lg font-extrabold text-ink">{t.heading}</h2>
+        <h2 className="font-display text-lg font-bold text-ink">{t.heading}</h2>
         <p className="text-xs sm:text-sm text-muted font-medium">{t.description}</p>
       </div>
 
@@ -114,7 +114,7 @@ export function OpenTopicCard() {
           type="submit"
           data-testid="open-topic-start"
           disabled={isStarting || topic.trim().length < 2}
-          className="px-6 py-3 bg-primary hover:bg-primary-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40"
+          className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40"
         >
           {isStarting ? t.starting : t.start}
         </button>
@@ -149,7 +149,7 @@ export function OpenTopicCard() {
         <div
           data-testid="open-topic-message"
           role="status"
-          className="p-4 bg-amber-500/10 border border-amber-500/20 text-amber-950 rounded-2xl text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-3"
+          className="p-4 bg-feedback-bg border border-feedback-line text-orange-ink rounded-2xl text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-3"
         >
           <span>{message.text}</span>
           {message.retryable && (
@@ -157,7 +157,7 @@ export function OpenTopicCard() {
               type="button"
               disabled={isStarting}
               onClick={() => void start()}
-              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 bg-orange hover:bg-orange-ink text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
             >
               {t.retry}
             </button>

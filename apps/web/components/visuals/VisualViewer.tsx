@@ -26,7 +26,7 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
               {bar.label && (
                 <div className="text-xs font-semibold text-muted flex justify-between">
                   <span>{bar.label}</span>
-                  <span className="tabular-nums font-mono text-primary font-bold">
+                  <span className="font-body tabular-nums text-primary font-bold">
                     {isUnknown ? `?/${parts}` : `${shaded}/${parts}`}
                   </span>
                 </div>
@@ -34,7 +34,7 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
               <div
                 data-unknown={isUnknown ? "true" : undefined}
                 className={`flex w-full h-10 border-2 rounded-xl overflow-hidden bg-surface-2 shadow-inner ${
-                  isUnknown ? "border-dashed border-primary/70" : "border-primary-ink/70"
+                  isUnknown ? "border-dashed border-primary/70" : "border-primary-deep/70"
                 }`}
               >
                 {Array.from({ length: parts }).map((_, partIdx) => {
@@ -42,7 +42,7 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
                   return (
                     <div
                       key={partIdx}
-                      className={`flex-1 border-r border-primary-ink/40 last:border-r-0 transition-colors duration-200 flex items-center justify-center text-xs font-bold ${
+                      className={`flex-1 border-r border-primary-deep/40 last:border-r-0 transition-colors duration-200 flex items-center justify-center font-body text-xs font-bold tabular-nums ${
                         isShaded ? "bg-primary text-white shadow-sm" : "bg-surface text-muted/60"
                       }`}
                     >
@@ -205,7 +205,7 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
         className={`p-4 bg-surface rounded-2xl border border-line shadow-sm max-w-sm mx-auto ${className}`}
       >
         <div
-          className="grid gap-0.5 border-2 border-primary-ink/70 rounded-xl overflow-hidden bg-primary-ink/20"
+          className="grid gap-0.5 border-2 border-primary-deep/70 rounded-xl overflow-hidden bg-primary-deep/20"
           style={{
             gridTemplateRows: `repeat(${rows}, minmax(28px, 1fr))`,
             gridTemplateColumns: `repeat(${cols}, minmax(28px, 1fr))`,
@@ -223,9 +223,9 @@ export function VisualViewer({ visual, className = "" }: VisualViewerProps) {
                   key={`${r}-${c}`}
                   className={`flex items-center justify-center border border-line transition-colors ${
                     isOverlap
-                      ? "bg-teal text-white font-bold"
+                      ? "bg-green-ink text-white font-bold"
                       : isSingleShaded
-                        ? "bg-primary/40 text-primary-ink"
+                        ? "bg-primary/40 text-primary-deep"
                         : "bg-surface"
                   }`}
                 />

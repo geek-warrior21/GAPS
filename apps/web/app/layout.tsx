@@ -1,21 +1,44 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Baloo_2, Mukta } from "next/font/google";
+import {
+  Noto_Sans,
+  Noto_Sans_Devanagari,
+  Noto_Serif_Devanagari,
+  Playfair_Display,
+} from "next/font/google";
 import "./globals.css";
 import messages from "@/messages/en.json";
 
-const baloo2 = Baloo_2({
-  subsets: ["latin", "devanagari"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-display",
+const playfairDisplay = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-playfair",
   display: "swap",
+  preload: true,
 });
 
-const mukta = Mukta({
-  subsets: ["latin", "devanagari"],
+const notoSans = Noto_Sans({
+  subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-body",
+  variable: "--font-noto-sans",
   display: "swap",
+  preload: true,
+});
+
+const notoSansDevanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-noto-sans-devanagari",
+  display: "swap",
+  preload: false,
+});
+
+const notoSerifDevanagari = Noto_Serif_Devanagari({
+  subsets: ["devanagari"],
+  weight: ["600", "700", "800"],
+  variable: "--font-noto-serif-devanagari",
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -25,7 +48,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className={`${baloo2.variable} ${mukta.variable}`}>
+    <html
+      lang="en"
+      className={`${playfairDisplay.variable} ${notoSans.variable} ${notoSansDevanagari.variable} ${notoSerifDevanagari.variable}`}
+    >
       <body className="antialiased font-body text-text bg-ground min-h-screen selection:bg-primary-soft selection:text-primary-deep">
         {children}
       </body>

@@ -162,7 +162,7 @@ export function AnswerPad({
           type="button"
           disabled={disabled || isSubmitting || value.length === 0}
           onClick={onSubmit}
-          className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-lg hover:bg-primary-ink transition-colors disabled:opacity-50 shadow-sm"
+          className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-lg hover:bg-primary-deep transition-colors disabled:opacity-50 shadow-sm"
         >
           {isSubmitting ? "Checking…" : "Check Answer"}
         </button>
@@ -208,7 +208,7 @@ export function AnswerPad({
           type="button"
           disabled={disabled || isSubmitting || value.length === 0}
           onClick={onSubmit}
-          className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-lg hover:bg-primary-ink transition-colors disabled:opacity-50 shadow-sm mt-4"
+          className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-lg hover:bg-primary-deep transition-colors disabled:opacity-50 shadow-sm mt-4"
         >
           {isSubmitting ? "Checking…" : "Check Answer"}
         </button>
@@ -230,7 +230,7 @@ export function AnswerPad({
       const [w, frac] = mixedParts;
       const [n, d] = (frac ?? "").split("/");
       return (
-        <span className="inline-flex items-center gap-2 font-bold text-2xl text-ink tabular-nums">
+        <span className="inline-flex items-center gap-2 font-body font-bold text-2xl text-ink tabular-nums">
           <span>{w}</span>
           <span className="inline-flex flex-col items-center justify-center text-lg leading-tight border-b-2 border-ink">
             <span>{n}</span>
@@ -244,7 +244,7 @@ export function AnswerPad({
     if (value.includes("/")) {
       const [n, d] = value.split("/");
       return (
-        <span className="inline-flex flex-col items-center justify-center text-xl font-bold text-ink tabular-nums leading-tight">
+        <span className="inline-flex flex-col items-center justify-center font-body text-xl font-bold text-ink tabular-nums leading-tight">
           <span className="border-b border-ink/70 px-2">{n || "·"}</span>
           <span className="px-2">{d || "·"}</span>
         </span>
@@ -252,7 +252,7 @@ export function AnswerPad({
     }
 
     // Normal integer or decimal
-    return <span className="font-bold text-2xl text-ink tabular-nums">{value}</span>;
+    return <span className="font-body font-bold text-2xl text-ink tabular-nums">{value}</span>;
   };
 
   return (
@@ -317,7 +317,7 @@ export function AnswerPad({
             type="button"
             disabled={disabled || isSubmitting}
             onClick={() => handleDigit(String(digit))}
-            className="h-12 rounded-xl bg-surface hover:bg-primary/5 active:bg-primary/10 border border-line shadow-xs font-extrabold text-xl text-ink tabular-nums transition-transform active:scale-95"
+            className="h-12 rounded-xl bg-surface hover:bg-primary/5 active:bg-primary/10 border border-line shadow-xs font-body font-bold text-xl text-ink tabular-nums transition-transform active:scale-95"
           >
             {digit}
           </button>
@@ -334,7 +334,7 @@ export function AnswerPad({
               if (!value.endsWith("/")) onChange(value + "/");
             }
           }}
-          className="h-12 rounded-xl bg-surface hover:bg-primary/5 active:bg-primary/10 border border-line shadow-xs font-extrabold text-xl text-primary transition-transform active:scale-95"
+          className="h-12 rounded-xl bg-surface hover:bg-primary/5 active:bg-primary/10 border border-line shadow-xs font-body font-bold text-xl text-primary tabular-nums transition-transform active:scale-95"
         >
           {inputSpec.kind === "decimal" ? "." : "/"}
         </button>
@@ -344,7 +344,7 @@ export function AnswerPad({
           type="button"
           disabled={disabled || isSubmitting}
           onClick={() => handleDigit("0")}
-          className="h-12 rounded-xl bg-surface hover:bg-primary/5 active:bg-primary/10 border border-line shadow-xs font-extrabold text-xl text-ink tabular-nums transition-transform active:scale-95"
+          className="h-12 rounded-xl bg-surface hover:bg-primary/5 active:bg-primary/10 border border-line shadow-xs font-body font-bold text-xl text-ink tabular-nums transition-transform active:scale-95"
         >
           0
         </button>
@@ -373,7 +373,7 @@ export function AnswerPad({
         type="button"
         disabled={disabled || isSubmitting || value.trim().length === 0}
         onClick={onSubmit}
-        className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-lg hover:bg-primary-ink active:scale-98 transition-all disabled:opacity-40 shadow-sm"
+        className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-lg hover:bg-primary-deep active:scale-98 transition-all disabled:opacity-40 shadow-sm"
       >
         {isSubmitting ? "Checking…" : "Check Answer"}
       </button>

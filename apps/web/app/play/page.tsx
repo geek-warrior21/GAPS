@@ -81,14 +81,16 @@ export default function PlayPage() {
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-8">
         <div>
-          <h1 className="text-2xl font-extrabold text-ink tracking-tight">Play & Challenges</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+            Play & Challenges
+          </h1>
           <p className="text-xs text-muted mt-1">
             Complete daily quests, battle chapter bosses, and earn Sparks!
           </p>
         </div>
 
         {error && (
-          <div className="bg-amber/10 border border-amber/30 text-ink rounded-2xl p-4 text-sm font-semibold">
+          <div className="bg-feedback-bg border border-feedback-line text-orange-ink rounded-2xl p-4 text-sm font-semibold">
             {error}
           </div>
         )}
@@ -96,7 +98,7 @@ export default function PlayPage() {
         {/* Daily Quest Section */}
         {homeData && (
           <div className="space-y-3">
-            <h2 className="text-lg font-extrabold text-ink">Daily Challenge</h2>
+            <h2 className="font-display text-lg font-bold text-ink">Daily Challenge</h2>
             <div className="max-w-xl">
               <QuestCard quest={homeData.dailyQuest} onStartQuest={handleStartQuest} />
             </div>
@@ -106,7 +108,7 @@ export default function PlayPage() {
         {/* Chapter Boss Battles Section */}
         <div className="space-y-4">
           <div>
-            <h2 className="text-lg font-extrabold text-ink">Chapter Boss Battles</h2>
+            <h2 className="font-display text-lg font-bold text-ink">Chapter Boss Battles</h2>
             <p className="text-xs text-muted">
               8 intense questions with no hints. Answer at least 6 correctly to defeat the boss and
               earn +40 Sparks!
@@ -123,7 +125,7 @@ export default function PlayPage() {
                   key={boss.chapterId}
                   className={`p-6 rounded-3xl border flex flex-col justify-between gap-5 transition-all shadow-xs ${
                     isDefeated
-                      ? "bg-teal/5 border-teal/30"
+                      ? "bg-green-soft/40 border-green-line"
                       : isLocked
                         ? "bg-surface-2/60 border-line opacity-85"
                         : "bg-surface border-line hover:border-primary/40 hover:shadow-sm"
@@ -137,17 +139,19 @@ export default function PlayPage() {
                       <span
                         className={`text-2xs font-extrabold px-2.5 py-0.5 rounded-full border ${
                           isDefeated
-                            ? "bg-teal/20 text-teal border-teal/40"
+                            ? "bg-green-soft text-green-ink border-green-line"
                             : isLocked
                               ? "bg-surface text-muted border-line"
-                              : "bg-amber-100 text-amber-900 border-amber-300"
+                              : "bg-honey-soft text-honey-ink border-honey-lip"
                         }`}
                       >
                         {isDefeated ? "★ Defeated" : isLocked ? "🔒 Locked" : "⚔ Ready"}
                       </span>
                     </div>
 
-                    <h3 className="font-extrabold text-ink text-base">{boss.name}</h3>
+                    <h3 className="font-display font-bold text-ink text-[18px] leading-snug">
+                      {boss.name}
+                    </h3>
                     <p className="text-xs text-muted leading-relaxed font-medium">
                       {boss.unlockRule}
                     </p>
@@ -191,8 +195,8 @@ export default function PlayPage() {
                         isLocked
                           ? "bg-line text-muted cursor-not-allowed"
                           : isDefeated
-                            ? "bg-teal text-white hover:bg-teal/90"
-                            : "bg-primary text-white hover:bg-primary-ink active:scale-98"
+                            ? "bg-green-ink text-white hover:bg-green-ink/90"
+                            : "bg-primary text-white hover:bg-primary-deep active:scale-98"
                       }`}
                     >
                       <span>

@@ -18,9 +18,9 @@ export function GapMap({ data, onSelectConcept, className = "" }: GapMapProps) {
     switch (status) {
       case "retained":
         return {
-          color: "border-mint",
+          color: "border-green-line",
           label: config.label,
-          bg: "bg-mint-soft text-mint-ink border-mint-line",
+          bg: "bg-green-soft text-green-ink border-green-line",
         };
       case "demonstrated":
         return {
@@ -30,15 +30,15 @@ export function GapMap({ data, onSelectConcept, className = "" }: GapMapProps) {
         };
       case "developing":
         return {
-          color: "border-status-developing-stroke",
+          color: "border-primary-mid",
           label: config.label,
           bg: "bg-surface-2 text-ink border-line",
         };
       case "needs_support":
         return {
-          color: "border-peach",
+          color: "border-orange",
           label: config.label,
-          bg: "bg-peach-soft text-peach-ink border-feedback-line",
+          bg: "bg-orange-soft text-orange-ink border-feedback-line",
         };
       case "not_assessed":
       default:
@@ -87,7 +87,7 @@ export function GapMap({ data, onSelectConcept, className = "" }: GapMapProps) {
         </div>
 
         <div className="text-xs font-bold text-muted tabular-nums">
-          <span className="text-teal font-extrabold">
+          <span className="text-green-ink font-extrabold">
             {data.summary.demonstratedCount + data.summary.retainedCount}
           </span>{" "}
           of <span className="text-ink">{data.summary.totalConcepts}</span> skills demonstrated
@@ -251,7 +251,7 @@ export function GapMap({ data, onSelectConcept, className = "" }: GapMapProps) {
                     setSelectedNode(null);
                     onSelectConcept(id);
                   }}
-                  className="flex-1 py-3 bg-primary hover:bg-primary-ink text-white font-bold rounded-xl text-sm shadow-xs transition-colors"
+                  className="flex-1 py-3 bg-primary hover:bg-primary-deep text-white font-bold rounded-xl text-sm shadow-xs transition-colors"
                 >
                   Practise this skill →
                 </button>

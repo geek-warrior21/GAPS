@@ -101,14 +101,14 @@ export default function LoginPage() {
         <div className="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center text-2xl font-extrabold mx-auto shadow-sm">
           G
         </div>
-        <h1 className="text-3xl font-extrabold text-ink tracking-tight">Sign in to Gaps</h1>
+        <h1 className="font-display text-3xl font-bold text-ink tracking-tight">Sign in to Gaps</h1>
         <p className="text-sm text-muted">Adaptive maths learning for Class 6–8 students</p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-surface py-8 px-6 shadow-sm rounded-3xl border border-line sm:px-10 space-y-6">
           {error && (
-            <div className="p-4 bg-accent/15 border border-accent/40 rounded-2xl text-ink text-sm font-bold flex items-start gap-2.5">
+            <div className="p-4 bg-feedback-bg border border-feedback-line rounded-2xl text-ink text-sm font-bold flex items-start gap-2.5">
               <span>⚠️</span>
               <div className="flex-1">{error}</div>
             </div>
@@ -196,7 +196,7 @@ export default function LoginPage() {
                   handleLogin();
                 }}
                 disabled={isLoading || !joinCode || !username || pin.length !== 6}
-                className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-base hover:bg-primary-ink active:scale-98 transition-all disabled:opacity-50 shadow-sm"
+                className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-base hover:bg-primary-deep active:scale-98 transition-all disabled:opacity-50 shadow-sm"
               >
                 {isLoading ? "Signing in…" : "Sign In →"}
               </button>
@@ -215,7 +215,7 @@ export default function LoginPage() {
                 className="p-2.5 bg-surface-2 hover:bg-line border border-line rounded-xl text-left transition-colors"
               >
                 <div className="text-xs font-bold text-ink">Meera (Active)</div>
-                <div className="text-[11px] text-teal font-semibold">Ready to learn</div>
+                <div className="text-[11px] text-green-ink font-semibold">Ready to learn</div>
               </button>
 
               <button
@@ -224,25 +224,23 @@ export default function LoginPage() {
                 className="p-2.5 bg-surface-2 hover:bg-line border border-line rounded-xl text-left transition-colors"
               >
                 <div className="text-xs font-bold text-ink">Kabir (Pending)</div>
-                <div className="text-[11px] text-accent font-semibold">Consent check</div>
+                <div className="text-[11px] text-honey-ink font-semibold">Consent check</div>
               </button>
 
               {demoAdminAvailable && (
                 <button
                   type="button"
                   onClick={handleStaffAdminLogin}
-                  className="col-span-2 p-2.5 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 rounded-xl text-left transition-colors flex items-center justify-between"
+                  className="col-span-2 p-2.5 bg-primary-soft hover:bg-primary-tint border border-primary-light rounded-xl text-left transition-colors flex items-center justify-between"
                   data-testid="quick-login-staff-admin"
                 >
                   <div>
-                    <div className="text-xs font-bold text-purple-950">
-                      Staff Admin (Dev Preview)
-                    </div>
-                    <div className="text-[11px] text-purple-800 font-semibold">
+                    <div className="text-xs font-bold text-ink">Staff Admin (Dev Preview)</div>
+                    <div className="text-[11px] text-primary-deep font-semibold">
                       Sign in & open /dev/open-topic
                     </div>
                   </div>
-                  <span className="text-2xs font-extrabold uppercase bg-purple-600 text-white px-2 py-0.5 rounded-full">
+                  <span className="text-2xs font-extrabold uppercase bg-primary text-white px-2 py-0.5 rounded-full">
                     Preview
                   </span>
                 </button>

@@ -13,11 +13,11 @@ const ARTIFACT_OUT_DIR =
 fs.mkdirSync(REPO_OUT_DIR, { recursive: true });
 fs.mkdirSync(ARTIFACT_OUT_DIR, { recursive: true });
 
-async function saveScreenshot(page: Page, filename: string, caption: string) {
+async function saveScreenshot(page: Page, filename: string, caption: string, fullPage = false) {
   const repoPath = path.join(REPO_OUT_DIR, filename);
   const artifactPath = path.join(ARTIFACT_OUT_DIR, filename);
 
-  await page.screenshot({ path: repoPath, fullPage: false });
+  await page.screenshot({ path: repoPath, fullPage });
   fs.copyFileSync(repoPath, artifactPath);
   console.log(`✓ Saved [${filename}]: ${caption}`);
 }
@@ -45,7 +45,70 @@ async function waitForServer(url: string, timeoutMs = 20000): Promise<void> {
   throw new Error(`Server at ${url} did not become ready within ${timeoutMs}ms`);
 }
 
+async function captureDevUi() {
+  const devPort = 3198;
+  const devUrl = `http://localhost:${devPort}`;
+  console.log(`Starting Next dev server on port ${devPort} for /dev/ui captures...`);
+  const devProcess: ChildProcess = spawn(
+    "pnpm",
+    ["exec", "next", "dev", "--port", String(devPort)],
+    {
+      cwd: path.resolve(process.cwd(), "apps/web"),
+      env: {
+        ...process.env,
+        NEXT_DIST_DIR: ".next/capture-dev",
+      },
+      stdio: "inherit",
+    },
+  );
+
+  try {
+    await waitForServer(`${devUrl}/api/v1/health`, 90000);
+    const browser: Browser = await chromium.launch({ headless: true });
+    try {
+      const desktopContext = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: 2,
+      });
+      const desktopPage = await desktopContext.newPage();
+      await desktopPage.goto(`${devUrl}/dev/ui`, { waitUntil: "networkidle", timeout: 90000 });
+      await desktopPage.waitForTimeout(800);
+      await saveScreenshot(
+        desktopPage,
+        "dev_ui_1440x900.png",
+        "UI Component Catalogue (/dev/ui Desktop 1440px)",
+        true,
+      );
+
+      const mobileContext = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        isMobile: true,
+        hasTouch: true,
+      });
+      const mobilePage = await mobileContext.newPage();
+      await mobilePage.goto(`${devUrl}/dev/ui`, { waitUntil: "networkidle", timeout: 90000 });
+      await mobilePage.waitForTimeout(800);
+      await saveScreenshot(
+        mobilePage,
+        "dev_ui_390x844.png",
+        "UI Component Catalogue (/dev/ui Mobile 390px)",
+        true,
+      );
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    devProcess.kill("SIGTERM");
+  }
+}
+
 async function main() {
+  if (process.argv.includes("--dev-ui")) {
+    await captureDevUi();
+    return;
+  }
+
   console.log(`Starting standalone server on port ${PORT}...`);
   const serverProcess: ChildProcess = spawn("node", [".next/standalone/apps/web/server.js"], {
     cwd: path.resolve(process.cwd(), "apps/web"),

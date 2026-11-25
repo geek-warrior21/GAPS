@@ -12,9 +12,9 @@ export default async function HomePage() {
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
-      <header className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs">
+      <header className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center rounded-full bg-primary-soft px-3 py-1 text-xs font-extrabold text-[var(--primary-ink)]">
+          <span className="inline-flex items-center rounded-full bg-primary-soft px-3 py-1 text-xs font-extrabold text-primary-deep">
             {messages.phaseBanner.badge}
           </span>
           <span className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3 py-1 text-xs font-bold text-[var(--muted)]">
@@ -33,7 +33,7 @@ export default async function HomePage() {
         <div className="mt-5 flex flex-wrap gap-3">
           <a
             href="/login"
-            className="px-5 py-3 rounded-xl bg-primary text-white font-extrabold text-sm hover:bg-primary-ink active:scale-98 transition-all shadow-sm"
+            className="px-5 py-3 rounded-xl bg-primary text-white font-extrabold text-sm hover:bg-primary-deep active:scale-98 transition-all shadow-sm"
           >
             Launch Student Portal (Login) →
           </a>
@@ -50,7 +50,7 @@ export default async function HomePage() {
 
       <section
         aria-labelledby="tokens-heading"
-        className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs"
+        className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs"
       >
         <h2 id="tokens-heading" className="text-lg font-extrabold text-[var(--ink)]">
           {messages.tokens.title}
@@ -62,7 +62,7 @@ export default async function HomePage() {
             return (
               <li
                 key={state.key}
-                className="flex items-start gap-3 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-2)] p-3"
+                className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-2)] p-3"
               >
                 <span
                   aria-hidden="true"
@@ -82,7 +82,7 @@ export default async function HomePage() {
 
       <section
         aria-labelledby="guardrails-heading"
-        className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs"
+        className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs"
       >
         <h2 id="guardrails-heading" className="text-lg font-extrabold text-[var(--ink)]">
           {messages.guardrails.title}
