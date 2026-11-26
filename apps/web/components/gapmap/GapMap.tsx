@@ -1,8 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GapMapConceptNode, GapMapResponse } from "@gaps/contracts";
-import { StatusPieIcon, STATUS_CONFIG } from "@/components/common/StatusPieIcon";
+import { Mascot } from "@/components/ui/Mascot";
+import { Sheet } from "@/components/ui/Sheet";
+import { STATUS_LABELS, StatusIcon } from "@/components/ui/StatusIcon";
+import { type ConceptEvidencePayload } from "./gapmap-helpers";
+import {
+  ConceptGraphElement,
+  GapMapLegendRow,
+  WhyStatusElement,
+  WhyStatusFooterButton,
+} from "./gapmap-registry";
 
 interface GapMapProps {
   data: GapMapResponse;
@@ -10,256 +19,225 @@ interface GapMapProps {
   className?: string;
 }
 
-export function GapMap({ data, onSelectConcept, className = "" }: GapMapProps) {
-  const [selectedNode, setSelectedNode] = useState<GapMapConceptNode | null>(null);
+function useConceptEvidence(conceptId: string | null) {
+  const [cache, setCache] = useState<Record<string, ConceptEvidencePayload>>({});
+  const [settledIds, setSettledIds] = useState<Record<string, true>>({});
 
-  const getStatusBadge = (status: GapMapConceptNode["status"]) => {
-    const config = STATUS_CONFIG[status] ?? STATUS_CONFIG.not_assessed;
-    switch (status) {
-      case "retained":
-        return {
-          color: "border-green-line",
-          label: config.label,
-          bg: "bg-green-soft text-green-ink border-green-line",
-        };
-      case "demonstrated":
-        return {
-          color: "border-primary",
-          label: config.label,
-          bg: "bg-primary-soft text-primary-deep border-primary-tint",
-        };
-      case "developing":
-        return {
-          color: "border-primary-mid",
-          label: config.label,
-          bg: "bg-surface-2 text-ink border-line",
-        };
-      case "needs_support":
-        return {
-          color: "border-orange",
-          label: config.label,
-          bg: "bg-orange-soft text-orange-ink border-feedback-line",
-        };
-      case "not_assessed":
-      default:
-        return {
-          color: "border-line border-dashed",
-          label: config.label,
-          bg: "bg-surface-2 text-muted border-line",
-        };
+  useEffect(() => {
+    if (!conceptId || cache[conceptId] || settledIds[conceptId]) return;
+    let active = true;
+
+    fetch(`/api/v1/gapmap/${encodeURIComponent(conceptId)}/evidence`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: ConceptEvidencePayload | null) => {
+        if (active && payload) {
+          setCache((prev) => ({ ...prev, [conceptId]: payload }));
+        }
+      })
+      .catch(() => {
+        // Fallback smoothly to summary node status/reliability when offline
+      })
+      .finally(() => {
+        if (active) {
+          setSettledIds((prev) => (prev[conceptId] ? prev : { ...prev, [conceptId]: true }));
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [conceptId, cache, settledIds]);
+
+  return {
+    evidence: conceptId ? (cache[conceptId] ?? null) : null,
+    isLoadingEvidence: Boolean(conceptId && !cache[conceptId] && !settledIds[conceptId]),
+  };
+}
+
+/**
+ * Interactive GapMap screen element hosting the 5-status legend, optional all-grey
+ * onboarding prompt, responsive `map.concept_graph`, and Radix `Sheet` details.
+ */
+export function GapMap({ data, onSelectConcept, className = "" }: GapMapProps) {
+  const [selectedConceptId, setSelectedConceptId] = useState<string | null>(null);
+  const nodeButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const restoreFocusTargetRef = useRef<string | null>(null);
+
+  const setNodeButtonRef = useCallback((key: string, el: HTMLButtonElement | null) => {
+    if (el) {
+      nodeButtonRefs.current.set(key, el);
+    } else {
+      nodeButtonRefs.current.delete(key);
+    }
+  }, []);
+
+  const selectedNode = useMemo(
+    () => data.concepts.find((c) => c.id === selectedConceptId) ?? null,
+    [data.concepts, selectedConceptId],
+  );
+
+  const { evidence, isLoadingEvidence } = useConceptEvidence(selectedNode?.id ?? null);
+
+  const isAllGrey = useMemo(
+    () => data.concepts.length > 0 && data.concepts.every((c) => c.status === "not_assessed"),
+    [data.concepts],
+  );
+
+  const handleOpenNode = (concept: GapMapConceptNode) => {
+    restoreFocusTargetRef.current = concept.id;
+    setSelectedConceptId(concept.id);
+  };
+
+  const handleSwitchInSheet = (nextConceptId: string) => {
+    restoreFocusTargetRef.current = nextConceptId;
+    setSelectedConceptId(nextConceptId);
+  };
+
+  const handleCloseAutoFocus = (event: Event) => {
+    const targetId = restoreFocusTargetRef.current;
+    if (!targetId) return;
+    const isDesktop =
+      typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches;
+    const preferredKey = `${isDesktop ? "desktop" : "mobile"}:${targetId}`;
+    const btn = nodeButtonRefs.current.get(preferredKey);
+    if (btn) {
+      event.preventDefault();
+      btn.focus();
+      requestAnimationFrame(() => btn.focus());
     }
   };
 
-  const getChapterConcepts = (chapterId: string) => {
-    return data.concepts
-      .filter((c) => c.chapterId === chapterId)
-      .sort((a, b) => a.topoOrder - b.topoOrder);
+  return (
+    <div className={`space-y-4 ${className}`}>
+      {isAllGrey ? (
+        <div
+          className="rounded-[var(--radius-lg)] bg-sky border border-sky-lip/80 px-4 py-3.5 flex items-center gap-3.5"
+          data-testid="gapmap-all-grey-banner"
+        >
+          <Mascot mood="happy" size={44} />
+          <p className="font-body text-[15px] font-semibold text-ink">
+            Every dot is a place to explore. Start anywhere!
+          </p>
+        </div>
+      ) : null}
+
+      <GapMapLegendRow />
+
+      <ConceptGraphElement
+        data={data}
+        selectedConceptId={selectedNode?.id ?? null}
+        onSelectConcept={handleOpenNode}
+        setNodeButtonRef={setNodeButtonRef}
+      />
+
+      <ConceptEvidenceModal
+        concept={selectedNode}
+        concepts={data.concepts}
+        evidenceOverride={evidence}
+        isLoadingOverride={isLoadingEvidence}
+        onClose={() => setSelectedConceptId(null)}
+        onSelectConcept={onSelectConcept}
+        onSwitchConceptId={handleSwitchInSheet}
+        onCloseAutoFocus={handleCloseAutoFocus}
+      />
+    </div>
+  );
+}
+
+export interface ConceptEvidenceModalProps {
+  concept: GapMapConceptNode | null;
+  concepts: GapMapConceptNode[];
+  onClose: () => void;
+  onSelectConcept?: (conceptId: string) => void;
+  onSwitchConceptId?: (conceptId: string) => void;
+  onCloseAutoFocus?: (event: Event) => void;
+  evidenceOverride?: ConceptEvidencePayload | null;
+  isLoadingOverride?: boolean;
+}
+
+/**
+ * Shared accessible Sheet used by both GapMap and Desktop Home GapMap preview,
+ * powered by registered element `map.why_status`. Keeps Dialog.Root mounted so
+ * Radix runs `onCloseAutoFocus` and restores focus back cleanly on Escape.
+ */
+export function ConceptEvidenceModal({
+  concept,
+  concepts,
+  onClose,
+  onSelectConcept,
+  onSwitchConceptId,
+  onCloseAutoFocus,
+  evidenceOverride,
+  isLoadingOverride,
+}: ConceptEvidenceModalProps) {
+  const [switchedNode, setSwitchedNode] = useState<{
+    baseId: string;
+    node: GapMapConceptNode;
+  } | null>(null);
+
+  const activeConcept =
+    concept && onSwitchConceptId
+      ? concept
+      : concept && switchedNode?.baseId === concept.id
+        ? switchedNode.node
+        : concept;
+  const { evidence: fetchedEvidence, isLoadingEvidence: fetchedLoading } = useConceptEvidence(
+    evidenceOverride !== undefined || !activeConcept ? null : activeConcept.id,
+  );
+
+  const evidence = evidenceOverride !== undefined ? evidenceOverride : fetchedEvidence;
+  const isLoading = isLoadingOverride !== undefined ? isLoadingOverride : fetchedLoading;
+  const effectiveStatus = evidence?.status ?? activeConcept?.status ?? "not_assessed";
+  const statusLabel = STATUS_LABELS[effectiveStatus] ?? STATUS_LABELS.not_assessed;
+
+  const handleSelectConceptId = (nextId: string) => {
+    if (!activeConcept) return;
+    if (onSwitchConceptId) {
+      onSwitchConceptId(nextId);
+      return;
+    }
+    const nextNode = concepts.find((c) => c.id === nextId);
+    if (nextNode) setSwitchedNode({ baseId: activeConcept.id, node: nextNode });
   };
 
   return (
-    <div className={`space-y-6 ${className}`}>
-      {/* Legend & Stats Banner */}
-      <div className="p-4 bg-surface rounded-2xl border border-line shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-extrabold text-ink uppercase tracking-wider mr-1">
-            Status:
-          </span>
-          {(
-            [
-              { s: "retained" },
-              { s: "demonstrated" },
-              { s: "developing" },
-              { s: "needs_support" },
-              { s: "not_assessed" },
-            ] as const
-          ).map((item) => {
-            const config = STATUS_CONFIG[item.s];
-            return (
-              <div
-                key={item.s}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border border-line bg-surface"
-              >
-                <StatusPieIcon status={item.s} size={16} />
-                <span className="text-ink">{config.label}</span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="text-xs font-bold text-muted tabular-nums">
-          <span className="text-green-ink font-extrabold">
-            {data.summary.demonstratedCount + data.summary.retainedCount}
-          </span>{" "}
-          of <span className="text-ink">{data.summary.totalConcepts}</span> skills demonstrated
-        </div>
-      </div>
-
-      {/* Chapters Grid Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {data.chapters.map((chapter) => {
-          const concepts = getChapterConcepts(chapter.id);
-          return (
-            <div
-              key={chapter.id}
-              className="p-5 bg-surface rounded-2xl border border-line shadow-xs space-y-4 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between border-b border-line pb-3 mb-3">
-                  <h4 className="font-extrabold text-ink text-base">
-                    Chapter {chapter.strand.toUpperCase()}: {chapter.title}
-                  </h4>
-                  <span className="text-xs font-bold text-muted px-2 py-0.5 rounded-full bg-surface-2 border border-line">
-                    {concepts.length} skills
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {concepts.map((concept) => {
-                    const badge = getStatusBadge(concept.status);
-                    const isSelected = selectedNode?.id === concept.id;
-
-                    return (
-                      <button
-                        key={concept.id}
-                        type="button"
-                        onClick={() => setSelectedNode(concept)}
-                        className={`w-full p-3 rounded-xl border text-left flex items-center justify-between transition-all ${
-                          isSelected
-                            ? "border-primary bg-primary/10 shadow-sm ring-2 ring-primary/20"
-                            : "border-line bg-surface-2 hover:bg-surface hover:border-primary/40"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                          <StatusPieIcon status={concept.status} size={20} />
-                          <div className="truncate">
-                            <div className="text-sm font-bold text-ink truncate">
-                              {concept.studentTitle}
-                            </div>
-                            <div className="text-[11px] text-muted truncate">{concept.title}</div>
-                          </div>
-                        </div>
-
-                        <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 border ${badge.bg}`}
-                        >
-                          {badge.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Concept Evidence Modal / Drawer */}
-      {selectedNode && (
-        <div className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-surface rounded-3xl border border-line shadow-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-start justify-between border-b border-line pb-4">
-              <div className="flex items-center gap-3">
-                <StatusPieIcon status={selectedNode.status} size={32} />
-                <div>
-                  <h3 className="font-extrabold text-ink text-xl leading-tight">
-                    {selectedNode.studentTitle}
-                  </h3>
-                  <p className="text-xs text-muted font-medium mt-0.5">
-                    {selectedNode.title} · {selectedNode.id}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedNode(null)}
-                className="w-8 h-8 rounded-full bg-surface-2 hover:bg-line text-muted hover:text-ink flex items-center justify-center font-bold text-lg"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Description */}
-            <p className="text-sm text-text leading-relaxed">{selectedNode.description}</p>
-
-            {/* Evidence & Mastery Status */}
-            <div className="p-4 bg-surface-2 rounded-2xl border border-line space-y-2">
-              <div className="text-xs font-extrabold text-ink uppercase tracking-wider">
-                Why this status?
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted">Mastery state:</span>
-                <span
-                  className={`font-bold px-2.5 py-0.5 rounded-full text-xs border ${
-                    getStatusBadge(selectedNode.status).bg
-                  }`}
-                >
-                  {getStatusBadge(selectedNode.status).label}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted">Independent practice attempts:</span>
-                <span className="font-bold text-ink tabular-nums">
-                  {selectedNode.independentCorrectN} correct of {selectedNode.independentN} total
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted">Measurement reliability:</span>
-                <span className="font-bold text-ink capitalize">{selectedNode.reliability}</span>
-              </div>
-            </div>
-
-            {/* Prerequisites */}
-            {selectedNode.prereqIds.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="text-xs font-extrabold text-ink uppercase tracking-wider">
-                  Prerequisites
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedNode.prereqIds.map((pId) => {
-                    const prereqNode = data.concepts.find((c) => c.id === pId);
-                    return (
-                      <span
-                        key={pId}
-                        className="px-2.5 py-1 rounded-xl bg-surface border border-line text-xs font-bold text-ink flex items-center gap-1.5"
-                      >
-                        <span className="text-primary font-bold">↳</span>
-                        <span>{prereqNode?.studentTitle ?? pId}</span>
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Actions */}
-            <div className="flex gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setSelectedNode(null)}
-                className="flex-1 py-3 bg-surface-2 hover:bg-line text-ink font-bold rounded-xl text-sm transition-colors"
-              >
-                Close
-              </button>
-
-              {onSelectConcept && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = selectedNode.id;
-                    setSelectedNode(null);
-                    onSelectConcept(id);
-                  }}
-                  className="flex-1 py-3 bg-primary hover:bg-primary-deep text-white font-bold rounded-xl text-sm shadow-xs transition-colors"
-                >
-                  Practise this skill →
-                </button>
-              )}
-            </div>
+    <Sheet
+      open={Boolean(activeConcept)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={activeConcept?.studentTitle ?? ""}
+      headerMeta={
+        activeConcept ? (
+          <div className="inline-flex items-center gap-2 font-body text-[14px] font-semibold text-text">
+            <StatusIcon status={effectiveStatus} size={18} aria-hidden />
+            <span>{statusLabel}</span>
           </div>
-        </div>
-      )}
-    </div>
+        ) : undefined
+      }
+      footer={
+        activeConcept && onSelectConcept ? (
+          <WhyStatusFooterButton
+            status={effectiveStatus}
+            onClick={() => {
+              const id = activeConcept.id;
+              onClose();
+              onSelectConcept(id);
+            }}
+          />
+        ) : undefined
+      }
+      onCloseAutoFocus={onCloseAutoFocus}
+    >
+      {activeConcept ? (
+        <WhyStatusElement
+          concept={activeConcept}
+          allConcepts={concepts}
+          evidence={evidence}
+          isLoadingEvidence={isLoading}
+          onSelectConceptId={handleSelectConceptId}
+        />
+      ) : null}
+    </Sheet>
   );
 }

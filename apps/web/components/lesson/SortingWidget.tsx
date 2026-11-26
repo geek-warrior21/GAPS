@@ -3,6 +3,65 @@
 import React, { useState, useCallback } from "react";
 import type { SortingActivityConfig } from "@gaps/contracts";
 
+function TrayIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </svg>
+  );
+}
+
+function SortingResetIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
+
+function RemoveXIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
 export interface SortingWidgetProps {
   config: SortingActivityConfig;
   placements: Record<string, string>;
@@ -163,24 +222,24 @@ export function SortingWidget({
       </div>
 
       {/* Progress & Quick Actions Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-surface rounded-2xl border border-line shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-surface rounded-[var(--radius-lg)] border border-line">
         <div className="flex items-center gap-3">
-          <span className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-sm font-black">
-            📦
+          <span className="w-8 h-8 rounded-[var(--radius-sm)] bg-primary-soft text-primary flex items-center justify-center">
+            <TrayIcon />
           </span>
           <div>
-            <div className="text-xs font-bold text-ink">
-              Sorting Progress:{" "}
+            <div className="font-body text-[14px] font-semibold text-ink tabular-nums">
+              Sorted items:{" "}
               <span
                 data-testid="sorting-placed-count"
-                className={`font-black ${isComplete ? "text-green-ink" : "text-primary"}`}
+                className={`font-bold ${isComplete ? "text-green-ink" : "text-primary"}`}
               >
                 {placedCount} / {config.items.length} items placed
               </span>
             </div>
-            <p className="text-2xs text-muted">
+            <p className="font-body text-[13px] text-muted">
               {isComplete
-                ? "All items placed! Check your sorting below."
+                ? "All items placed. Check your groups below."
                 : selectedItemId
                   ? "Tap any group to place the selected item."
                   : "Tap an item, then choose its group."}
@@ -193,11 +252,11 @@ export function SortingWidget({
             type="button"
             data-testid="sorting-reset-button"
             onClick={handleResetAll}
-            className="px-3 py-1.5 rounded-xl border border-line bg-surface hover:bg-surface-2 text-ink text-xs font-bold transition-colors cursor-pointer min-h-[44px] flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-[var(--radius-md)] border border-line bg-surface hover:bg-surface-2 text-ink font-body text-[13px] font-bold transition-colors cursor-pointer min-h-[44px] flex items-center gap-1.5 ui-focus-ring"
             aria-label="Reset all placed items"
           >
-            <span>↺</span>
-            <span>Reset All</span>
+            <SortingResetIcon />
+            <span>Reset all</span>
           </button>
         )}
       </div>
@@ -205,15 +264,15 @@ export function SortingWidget({
       {/* Unsorted Items Tray */}
       {unplacedItems.length > 0 && (
         <div
-          className="p-5 bg-surface rounded-3xl border border-line shadow-xs space-y-3"
+          className="p-5 bg-surface rounded-[28px] border border-line space-y-3"
           data-testid="sorting-unsorted-tray"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-muted">
-              Items to Sort ({unplacedItems.length} remaining)
+            <h3 className="font-body text-[14px] font-semibold text-muted tabular-nums">
+              Items to sort ({unplacedItems.length} left)
             </h3>
-            <span className="text-2xs text-muted hidden sm:inline">
-              Tip: Click an item to select, or click a group button directly
+            <span className="font-body text-[13px] text-muted hidden sm:inline">
+              Select an item or pick a group directly
             </span>
           </div>
 
@@ -230,7 +289,7 @@ export function SortingWidget({
                   aria-label={`${item.text}${item.hint ? ` (${item.hint})` : ""}. Press 1 to ${config.groups.length} to place into a group.`}
                   onKeyDown={(e) => handleKeyDownItem(e, item.id)}
                   onClick={() => handleItemClick(item.id)}
-                  className={`group relative p-3 rounded-2xl border transition-all cursor-pointer outline-hidden ${
+                  className={`group relative p-3 rounded-2xl border transition-all cursor-pointer ui-focus-ring ${
                     isSelected
                       ? "bg-primary/10 border-primary ring-2 ring-primary/40 shadow-xs"
                       : "bg-surface-2 border-line hover:border-primary/50 hover:bg-surface focus-visible:ring-2 focus-visible:ring-primary"
@@ -263,7 +322,7 @@ export function SortingWidget({
                             e.stopPropagation();
                             handlePlaceItem(item.id, group.id);
                           }}
-                          className="px-2.5 py-1.5 text-2xs font-extrabold rounded-lg bg-surface border border-line hover:bg-primary hover:text-white transition-colors cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center"
+                          className="px-3 py-2 text-2xs font-extrabold rounded-lg bg-surface border border-line hover:bg-primary hover:text-white transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center ui-focus-ring"
                           aria-label={`Place ${item.text} into ${group.label}`}
                           title={`Place into ${group.label} (Press ${gIdx + 1})`}
                         >
@@ -351,7 +410,7 @@ export function SortingWidget({
                             handleItemClick(item.id);
                           }}
                           onKeyDown={(e) => handleKeyDownItem(e, item.id)}
-                          className={`p-3 bg-surface rounded-2xl border transition-all space-y-2 outline-hidden cursor-pointer ${
+                          className={`p-3 bg-surface rounded-2xl border transition-all space-y-2 cursor-pointer ui-focus-ring ${
                             isItemSelected
                               ? "ring-2 ring-primary border-primary shadow-xs"
                               : "border-line shadow-2xs hover:border-primary/50"
@@ -377,11 +436,11 @@ export function SortingWidget({
                                     e.stopPropagation();
                                     handleUnplaceItem(item.id);
                                   }}
-                                  className="w-7 h-7 rounded-xl bg-surface-2 hover:bg-orange-soft hover:text-orange-ink text-muted border border-line flex items-center justify-center text-xs font-bold transition-colors cursor-pointer"
+                                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[var(--radius-sm)] bg-surface-2 hover:bg-orange-soft hover:text-orange-ink text-muted border border-line flex items-center justify-center transition-colors cursor-pointer ui-focus-ring"
                                   aria-label={`Remove ${item.text} from ${group.label}`}
-                                  title="Return to unsorted items (or press Backspace)"
+                                  title="Return to unsorted items"
                                 >
-                                  ✕
+                                  <RemoveXIcon />
                                 </button>
                               </div>
                             )}
@@ -402,7 +461,7 @@ export function SortingWidget({
                                     e.stopPropagation();
                                     handlePlaceItem(item.id, tgtGroup.id);
                                   }}
-                                  className="px-2 py-1 text-3xs font-extrabold rounded-lg bg-surface-2 border border-line hover:bg-primary hover:text-white transition-colors cursor-pointer min-h-[28px] flex items-center justify-center"
+                                  className="px-3 py-2 text-3xs font-extrabold rounded-lg bg-surface-2 border border-line hover:bg-primary hover:text-white transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center ui-focus-ring"
                                   aria-label={`Move ${item.text} to ${tgtGroup.label}`}
                                 >
                                   {tgtGroup.label}
@@ -426,10 +485,9 @@ export function SortingWidget({
                     e.stopPropagation();
                     handlePlaceItem(selectedItemId, group.id);
                   }}
-                  className="mt-4 w-full py-2.5 px-3 rounded-xl bg-surface hover:bg-primary hover:text-white text-ink border border-line text-xs font-extrabold transition-colors cursor-pointer min-h-[44px] flex items-center justify-center gap-1.5"
+                  className="mt-4 w-full py-2.5 px-3 rounded-[var(--radius-md)] bg-surface hover:bg-primary hover:text-white text-ink border border-line font-body text-[13px] font-bold transition-colors cursor-pointer min-h-[44px] flex items-center justify-center gap-1.5 ui-focus-ring"
                 >
-                  <span>+</span>
-                  <span>Place Selected Here</span>
+                  <span>Place selected here</span>
                 </button>
               )}
             </div>

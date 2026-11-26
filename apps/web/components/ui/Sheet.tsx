@@ -8,7 +8,10 @@ export interface SheetProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
+  headerMeta?: React.ReactNode;
+  footer?: React.ReactNode;
   trigger?: React.ReactNode;
+  onCloseAutoFocus?: (event: Event) => void;
   children: React.ReactNode;
   className?: string;
 }
@@ -22,7 +25,10 @@ export function Sheet({
   onOpenChange,
   title,
   description,
+  headerMeta,
+  footer,
   trigger,
+  onCloseAutoFocus,
   children,
   className = "",
 }: SheetProps) {
@@ -32,6 +38,7 @@ export function Sheet({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] transition-opacity" />
         <Dialog.Content
+          onCloseAutoFocus={onCloseAutoFocus}
           className={`fixed z-50 bg-surface text-text flex flex-col outline-none ui-sheet-panel inset-x-0 bottom-0 max-h-[85vh] rounded-t-[var(--radius-lg)] border-t border-line md:inset-y-0 md:right-0 md:left-auto md:bottom-0 md:w-[420px] md:max-w-[420px] md:max-h-none md:h-full md:rounded-t-none md:rounded-l-[var(--radius-lg)] md:border-t-0 md:border-l ${className}`}
         >
           {/* Mobile grab handle */}
@@ -42,10 +49,11 @@ export function Sheet({
 
           {/* Header */}
           <div className="flex items-start justify-between gap-3 px-5 pt-3 pb-4 border-b border-line shrink-0 sm:px-6 md:pt-5">
-            <div className="space-y-1">
-              <Dialog.Title className="font-display font-bold text-[22px] leading-tight text-ink">
+            <div className="space-y-1.5 min-w-0">
+              <Dialog.Title className="font-display font-bold text-[24px] leading-tight text-ink">
                 {title}
               </Dialog.Title>
+              {headerMeta ? <div>{headerMeta}</div> : null}
               {description ? (
                 <Dialog.Description className="text-[15px] text-muted leading-snug">
                   {description}
@@ -75,6 +83,13 @@ export function Sheet({
 
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">{children}</div>
+
+          {/* Optional Sticky Footer */}
+          {footer ? (
+            <div className="shrink-0 border-t border-line bg-surface px-5 py-4 sm:px-6">
+              {footer}
+            </div>
+          ) : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

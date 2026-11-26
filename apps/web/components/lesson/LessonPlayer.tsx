@@ -12,6 +12,64 @@ import type {
 } from "@gaps/contracts";
 import { LessonActivityRenderer } from "./LessonActivityRenderer";
 import messages from "@/messages/en.json";
+import { Mascot } from "@/components/ui/Mascot";
+import { SparkIcon } from "@/components/ui/SparksStar";
+
+function LessonBackIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m15 18-6-6 6-6" />
+    </svg>
+  );
+}
+
+function LessonCloseIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+function LessonCheckIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
 
 interface LessonPlayerProps {
   initialData: LessonSessionResponse;
@@ -285,7 +343,7 @@ export function LessonPlayer({
       if (!res.ok) {
         const errorJson = await res.json().catch(() => ({}));
         throw new Error(
-          errorJson.error?.message || "Failed to save your choice. Please try again.",
+          errorJson.error?.message || "Could not save your choice. Please try again.",
         );
       }
 
@@ -298,7 +356,7 @@ export function LessonPlayer({
       }
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Something went wrong. Please try again.",
+        err instanceof Error ? err.message : "That didn't go through. Please try again.",
       );
     } finally {
       submittingRef.current = false;
@@ -413,7 +471,9 @@ export function LessonPlayer({
             }));
             return;
           }
-          throw new Error(errorJson.error?.message || "Failed to submit activity response");
+          throw new Error(
+            errorJson.error?.message || "Could not save that step. Please try again.",
+          );
         }
 
         result = await res.json();
@@ -448,7 +508,7 @@ export function LessonPlayer({
       }
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Something went wrong. Please try again.",
+        err instanceof Error ? err.message : "That didn't go through. Please try again.",
       );
     } finally {
       submittingRef.current = false;
@@ -457,19 +517,19 @@ export function LessonPlayer({
   };
 
   return (
-    <div className="min-h-screen bg-surface-2 flex flex-col">
+    <div className="min-h-screen bg-ground paper flex flex-col">
       {/* Top Navigation & Status Bar */}
       <header className="bg-surface border-b border-line px-4 sm:px-8 py-4 sticky top-0 z-20">
         {isGeneratedPreview && (
           <div
             data-testid="generated-preview-banner"
-            className="max-w-4xl mx-auto mb-3 px-3 py-2 rounded-xl border border-primary-light bg-primary-soft text-ink text-2xs sm:text-xs font-bold flex flex-wrap items-center gap-x-2 gap-y-1"
+            className="max-w-4xl mx-auto mb-3 px-3 py-2 rounded-[var(--radius-sm)] border border-primary-light bg-primary-soft text-ink font-body text-[13px] font-semibold flex flex-wrap items-center gap-x-2 gap-y-1"
           >
-            <span className="px-2 py-0.5 rounded-full bg-primary text-white font-black uppercase tracking-wider text-2xs">
+            <span className="px-2.5 py-0.5 rounded-full bg-primary text-white font-body font-bold text-[12px]">
               {messages.openTopic.previewBadge}
             </span>
             <span className="font-medium">{messages.openTopic.previewNote}</span>
-            <span className="font-medium opacity-80" data-testid="generated-preview-sources">
+            <span className="font-medium text-muted" data-testid="generated-preview-sources">
               {contentStatus && contentStatus.sources.length > 0
                 ? `${messages.openTopic.previewSources} ${contentStatus.sources.map((src) => src.title).join("; ")}`
                 : messages.openTopic.previewNoSources}
@@ -477,37 +537,35 @@ export function LessonPlayer({
           </div>
         )}
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
             <Link
               href={exitHref}
-              className="px-3 py-1.5 rounded-xl border border-line bg-surface-2 hover:bg-surface text-ink text-xs font-bold transition-colors flex items-center gap-1.5"
+              className="min-h-[44px] px-3.5 py-2 rounded-[var(--radius-sm)] border-2 border-line bg-surface hover:bg-surface-2 text-ink font-body text-[14px] font-bold transition-colors flex items-center gap-1.5"
             >
-              <span>←</span>
+              <LessonBackIcon />
               <span>Back to Learn</span>
             </Link>
 
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-2xs font-extrabold uppercase tracking-wider text-primary">
-                  {lesson.subject === "maths" ? "📐 Mathematics" : "⚡ Science"} • Class{" "}
-                  {lesson.level}
+                <span className="font-body text-[13px] font-semibold text-primary">
+                  {lesson.subject === "maths" ? "Maths" : "Science"} · Class {lesson.level}
                 </span>
               </div>
-              <h1 className="font-display text-[18px] sm:text-[22px] font-bold text-ink leading-tight">
+              <h1 className="font-display text-[20px] sm:text-[24px] font-bold text-ink leading-[1.2]">
                 {lesson.title}
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             {sessionData.activeBranch ? (
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-orange-soft text-orange-ink border border-feedback-line rounded-full text-xs font-black">
-                <span>🎯</span>
-                <span>Adaptive Support</span>
+              <div className="flex items-center gap-1.5 px-3 py-1 bg-feedback-bg text-orange-ink border border-feedback-line rounded-full font-body text-[13px] font-bold">
+                <span>Extra support</span>
               </div>
             ) : isPracticeOnly ? null : (
-              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-honey-soft text-honey-ink border border-honey-lip rounded-full text-xs font-black">
-                <span>✨</span>
+              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-honey-soft text-honey-ink border border-honey-lip rounded-full font-body text-[13px] font-bold">
+                <SparkIcon size={14} />
                 <span>+15 Sparks</span>
               </div>
             )}
@@ -516,22 +574,22 @@ export function LessonPlayer({
 
         {/* Step Progress Bar */}
         <div className="max-w-4xl mx-auto mt-4 pt-3 border-t border-line flex flex-col gap-2">
-          <div className="flex items-center justify-between text-2xs font-extrabold text-muted">
+          <div className="flex items-center justify-between font-body text-[13px] font-bold text-muted tabular-nums">
             {adaptive ? (
-              <span data-testid="adaptive-step-label">STEP {adaptive.stepNumber}</span>
+              <span data-testid="adaptive-step-label">Step {adaptive.stepNumber}</span>
             ) : (
               <span>
-                ACTIVITY {Math.min(currentActivityIndex + 1, lesson.activities.length)} OF{" "}
+                Activity {Math.min(currentActivityIndex + 1, lesson.activities.length)} of{" "}
                 {lesson.activities.length}
               </span>
             )}
             {sessionData.activeBranch ? (
-              <span className="px-2 py-0.5 rounded-full bg-orange-soft text-orange-ink border border-feedback-line font-black text-2xs uppercase">
-                Remediation: {sessionData.activeBranch.stage.replace("_", " ")}
+              <span className="px-2.5 py-0.5 rounded-full bg-feedback-bg text-orange-ink border border-feedback-line font-bold text-[12px]">
+                Extra step: {sessionData.activeBranch.stage.replace("_", " ")}
               </span>
             ) : (
               <span>
-                {isCompleted ? "COMPLETED" : isAbandoned ? "ENDED" : currentActivity?.title}
+                {isCompleted ? "Completed" : isAbandoned ? "Ended" : currentActivity?.title}
               </span>
             )}
           </div>
@@ -543,8 +601,7 @@ export function LessonPlayer({
 
               let barClass = "bg-line";
               if (isDone) barClass = "bg-primary";
-              else if (isCurrent)
-                barClass = "bg-primary/40 animate-pulse motion-reduce:animate-none";
+              else if (isCurrent) barClass = "bg-honey animate-pulse motion-reduce:animate-none";
 
               return (
                 <div
@@ -559,16 +616,17 @@ export function LessonPlayer({
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 space-y-6">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
         {errorMessage && (
-          <div className="p-4 bg-feedback-bg border border-feedback-line text-orange-ink rounded-2xl text-xs font-bold flex items-center justify-between">
+          <div className="p-4 bg-feedback-bg border border-feedback-line text-orange-ink rounded-[var(--radius-md)] font-body text-[14px] font-semibold flex items-center justify-between gap-3">
             <span>{errorMessage}</span>
             <button
               type="button"
               onClick={() => setErrorMessage(null)}
-              className="text-orange-ink hover:text-ink font-black cursor-pointer"
+              aria-label="Dismiss error"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full text-orange-ink hover:text-ink cursor-pointer ui-focus-ring"
             >
-              ✕
+              <LessonCloseIcon />
             </button>
           </div>
         )}
@@ -577,32 +635,27 @@ export function LessonPlayer({
         {!isCompleted && !isAbandoned && (
           <div
             data-testid="mission-card"
-            className="p-5 bg-surface rounded-3xl border border-line shadow-2xs space-y-3"
+            className="p-5 bg-surface rounded-[var(--radius-lg)] border border-line shadow-[0_2px_0_var(--line)] space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-2xs font-black uppercase tracking-wider text-primary flex items-center gap-1.5">
-                <span>🎯</span>
-                <span>Mission Goal</span>
-              </span>
+              <span className="font-body text-[14px] font-bold text-primary">Lesson goal</span>
               <span
                 data-testid="session-pace-note"
-                className="text-3xs font-bold text-muted bg-surface-2 px-2.5 py-0.5 rounded-full border border-line"
+                className="font-body text-[13px] font-semibold text-muted bg-surface-2 px-3 py-1 rounded-full border border-line"
               >
-                ⏱️ ~3–5 min exploration • No timer, learn at your own pace
+                About 3 to 5 minutes · No rush
               </span>
             </div>
             <p
-              className="text-sm font-extrabold text-ink leading-relaxed"
+              className="font-body text-[15px] font-semibold text-ink leading-[1.45]"
               data-testid="mission-goal"
             >
               {learningGoal}
             </p>
             {curiosityQuestion && (
-              <div className="pt-2 border-t border-line/60 flex items-start gap-2 text-xs">
-                <span className="text-orange-ink font-extrabold shrink-0" aria-hidden="true">
-                  ❓ Curiosity Question:
-                </span>
-                <span className="text-xs font-semibold text-ink" data-testid="curiosity-question">
+              <div className="pt-2.5 border-t border-line flex items-start gap-2 font-body text-[14px]">
+                <span className="text-orange-ink font-bold shrink-0">Question to explore:</span>
+                <span className="font-semibold text-ink" data-testid="curiosity-question">
                   {curiosityQuestion}
                 </span>
               </div>
@@ -610,17 +663,13 @@ export function LessonPlayer({
           </div>
         )}
 
-        {/* Adaptive Remediation Indicator */}
+        {/* Adaptive Extra Support Indicator */}
         {sessionData.activeBranch && (
-          <div className="p-4 bg-feedback-bg border border-feedback-line rounded-2xl flex items-center justify-between text-orange-ink animate-fade-in motion-reduce:animate-none">
-            <div className="flex items-center gap-2">
-              <span className="text-base">💡</span>
-              <span className="text-xs font-extrabold">
-                Targeted remediation active: addressing misconception with hands-on practice & fresh
-                check
-              </span>
-            </div>
-            <span className="text-2xs font-black uppercase tracking-wider bg-orange-soft border border-feedback-line px-2.5 py-1 rounded-lg">
+          <div className="p-4 bg-feedback-bg border border-feedback-line rounded-[var(--radius-md)] flex flex-wrap items-center justify-between gap-2 text-orange-ink animate-fade-in motion-reduce:animate-none">
+            <span className="font-body text-[14px] font-semibold">
+              Let&apos;s take a closer look together with a quick activity and a fresh try.
+            </span>
+            <span className="font-body text-[13px] font-bold bg-surface border border-feedback-line px-2.5 py-1 rounded-full">
               Step: {sessionData.activeBranch.stage.replace("_", " ")}
             </span>
           </div>
@@ -630,17 +679,17 @@ export function LessonPlayer({
         {isAbandoned ? (
           <div
             data-testid="lesson-ended"
-            className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-6 animate-fade-in motion-reduce:animate-none"
+            className="p-8 sm:p-10 bg-surface rounded-[var(--radius-lg)] border border-line shadow-[0_3px_0_var(--line)] text-center space-y-5 animate-fade-in motion-reduce:animate-none"
           >
-            <h2 className="font-display text-2xl font-bold text-ink">
+            <h2 className="font-display text-[24px] font-bold text-ink leading-[1.2]">
               {messages.openTopic.endedHeading}
             </h2>
-            <p className="text-sm text-muted font-medium max-w-lg mx-auto">
+            <p className="font-body text-[15px] text-muted font-medium max-w-lg mx-auto">
               {messages.openTopic.endedBody}
             </p>
             <Link
               href={exitHref}
-              className="inline-block px-8 py-3.5 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors"
+              className="inline-flex min-h-[48px] items-center justify-center px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold shadow-[0_3px_0_var(--primary-deep)] transition-colors ui-focus-ring"
             >
               {messages.openTopic.endedAction}
             </Link>
@@ -648,42 +697,40 @@ export function LessonPlayer({
         ) : isCompleted && isPracticeOnly ? (
           <div
             data-testid="practice-complete"
-            className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-6 animate-fade-in motion-reduce:animate-none"
+            className="p-8 sm:p-10 bg-surface rounded-[var(--radius-lg)] border border-line shadow-[0_3px_0_var(--line)] text-center space-y-6 animate-fade-in motion-reduce:animate-none"
           >
-            <div className="w-16 h-16 mx-auto rounded-3xl bg-green-soft text-green-ink flex items-center justify-center text-3xl shadow-inner">
-              ✨
+            <div className="flex justify-center">
+              <Mascot mood="cheer" size={64} />
             </div>
 
             <div className="space-y-2 max-w-lg mx-auto">
-              <span className="text-2xs font-black uppercase tracking-wider text-green-ink">
-                Mission Complete
+              <span className="font-body text-[14px] font-bold text-green-ink">
+                Lesson complete
               </span>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-                Exploration Summary
+              <h2 className="font-display text-[26px] sm:text-[30px] font-bold text-ink leading-[1.15]">
+                What you explored
               </h2>
-              <p className="text-sm text-muted font-medium">
-                Here is what you investigated and practised during this session:
+              <p className="font-body text-[15px] text-muted font-medium">
+                Here is what you looked at and practised in this lesson:
               </p>
             </div>
 
             {/* Accurate Summary of Explored / Practised Content */}
             <div
               data-testid="mission-summary-card"
-              className="p-6 bg-surface-2/60 border border-line rounded-2xl max-w-lg mx-auto text-left space-y-4"
+              className="p-6 bg-surface-2 border border-line rounded-[var(--radius-md)] max-w-lg mx-auto text-left space-y-4"
             >
               <div>
-                <span className="text-3xs font-black uppercase tracking-wider text-muted">
-                  Topic & Learning Goal
-                </span>
-                <h3 className="text-sm font-extrabold text-ink mt-0.5">{lesson.title}</h3>
-                <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
+                <span className="font-body text-[13px] font-bold text-muted">Topic and goal</span>
+                <h3 className="font-body text-[16px] font-bold text-ink mt-0.5">{lesson.title}</h3>
+                <p className="font-body text-[14px] text-muted font-medium mt-1 leading-[1.45]">
                   {learningGoal}
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-line/60 space-y-2">
-                <span className="text-3xs font-black uppercase tracking-wider text-muted">
-                  Activities Completed ({sessionData.completedActivities.length} steps)
+              <div className="pt-3 border-t border-line space-y-2">
+                <span className="font-body text-[13px] font-bold text-muted">
+                  Activities finished ({sessionData.completedActivities.length} steps)
                 </span>
                 <ul className="space-y-1.5" data-testid="mission-completed-activities">
                   {lesson.activities
@@ -691,9 +738,11 @@ export function LessonPlayer({
                     .map((act) => (
                       <li
                         key={act.id}
-                        className="text-xs font-semibold text-ink flex items-start gap-2"
+                        className="font-body text-[14px] font-semibold text-ink flex items-start gap-2"
                       >
-                        <span className="text-green-ink font-black">✓</span>
+                        <span className="text-green-ink mt-0.5">
+                          <LessonCheckIcon />
+                        </span>
                         <span>{act.title}</span>
                       </li>
                     ))}
@@ -703,17 +752,10 @@ export function LessonPlayer({
               {/* Strict Non-Mastery Disclaimer */}
               <div
                 data-testid="non-mastery-notice"
-                className="p-3 bg-honey-soft border border-honey-lip rounded-xl text-2xs text-ink font-medium leading-relaxed"
+                className="p-3.5 bg-honey-soft border border-honey-lip rounded-[var(--radius-sm)] font-body text-[13px] text-ink font-medium leading-[1.45]"
               >
-                <div className="font-extrabold text-honey-ink flex items-center gap-1.5 mb-1">
-                  <span>ℹ️</span>
-                  <span>Open-Topic Practice Only</span>
-                </div>
-                <span>
-                  {messages.openTopic.completeBody} This session provided hands-on inquiry and
-                  immediate feedback, but practice only never establishes verified curriculum
-                  mastery.
-                </span>
+                <div className="font-bold text-honey-ink mb-1">Practice only</div>
+                <span>{messages.openTopic.completeBody}</span>
               </div>
             </div>
 
@@ -723,9 +765,9 @@ export function LessonPlayer({
                 type="button"
                 data-testid="finish-mission-btn"
                 onClick={() => router.push(exitHref)}
-                className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                className="min-h-[48px] px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold shadow-[0_3px_0_var(--primary-deep)] transition-colors cursor-pointer ui-focus-ring"
               >
-                Finish & Return to Curriculum
+                Back to Learn
               </button>
               <button
                 type="button"
@@ -735,23 +777,27 @@ export function LessonPlayer({
                     window.location.href = exitHref;
                   }
                 }}
-                className="px-6 py-3 bg-surface-2 hover:bg-line text-ink border border-line rounded-xl text-sm font-bold transition-colors cursor-pointer"
+                className="min-h-[48px] px-6 py-3 bg-surface-2 hover:bg-line text-ink border-2 border-line rounded-[var(--radius-md)] font-body text-[15px] font-bold transition-colors cursor-pointer"
               >
-                Explore Another Topic
+                Try another topic
               </button>
             </div>
           </div>
         ) : isAwaitingNextStep && !pendingResult ? (
           <div
             data-testid="awaiting-next-step"
-            className="p-8 bg-surface rounded-3xl border border-line text-center space-y-4"
+            className="p-8 bg-surface rounded-[var(--radius-lg)] border border-line text-center space-y-4"
           >
-            <h2 className="text-lg font-extrabold text-ink">{messages.openTopic.waitingHeading}</h2>
-            <p className="text-sm text-muted font-medium">{messages.openTopic.waitingBody}</p>
+            <h2 className="font-display text-[22px] font-bold text-ink">
+              {messages.openTopic.waitingHeading}
+            </h2>
+            <p className="font-body text-[15px] text-muted font-medium">
+              {messages.openTopic.waitingBody}
+            </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
                 href={exitHref}
-                className="px-6 py-3 bg-surface-2 hover:bg-line text-ink border border-line rounded-2xl text-sm font-bold"
+                className="min-h-[48px] inline-flex items-center px-6 py-3 bg-surface-2 hover:bg-line text-ink border-2 border-line rounded-[var(--radius-md)] font-body text-[15px] font-bold"
               >
                 {messages.openTopic.waitingLater}
               </Link>
@@ -760,64 +806,66 @@ export function LessonPlayer({
                 disabled={isSubmitting}
                 data-testid="retry-next-step-button"
                 onClick={handleRetryNextStep}
-                className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold cursor-pointer disabled:opacity-50"
+                className="min-h-[48px] px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold shadow-[0_3px_0_var(--primary-deep)] cursor-pointer disabled:opacity-50 ui-focus-ring"
               >
                 {isSubmitting ? messages.openTopic.starting : messages.openTopic.waitingRetry}
               </button>
             </div>
           </div>
         ) : isCompleted ? (
-          <div className="p-8 sm:p-12 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-8 animate-fade-in motion-reduce:animate-none">
-            <div className="w-20 h-20 mx-auto rounded-3xl bg-green-soft text-green-ink flex items-center justify-center text-4xl shadow-inner">
-              🎉
+          <div className="p-8 sm:p-10 bg-surface rounded-[var(--radius-lg)] border border-line shadow-[0_3px_0_var(--line)] text-center space-y-6 animate-fade-in motion-reduce:animate-none">
+            <div className="flex justify-center">
+              <Mascot mood="cheer" size={64} />
             </div>
 
             <div className="space-y-2 max-w-lg mx-auto">
-              <span className="text-xs font-black uppercase tracking-wider text-green-ink">
-                Lesson Concluded
+              <span className="font-body text-[14px] font-bold text-green-ink">
+                Lesson complete
               </span>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-                Outstanding Effort!
+              <h2 className="font-display text-[26px] sm:text-[30px] font-bold text-ink leading-[1.15]">
+                Well done!
               </h2>
-              <p className="text-sm text-muted font-medium">
-                You worked through the concepts, investigated the model hands-on, and verified your
-                understanding.
+              <p className="font-body text-[15px] text-muted font-medium">
+                You worked through the ideas step by step and tried things out yourself.
               </p>
             </div>
 
-            <div className="p-6 bg-honey-soft border border-honey-lip rounded-2xl max-w-md mx-auto flex items-center justify-center gap-3">
-              <span className="text-3xl">✨</span>
+            <div className="p-5 bg-honey-soft border border-honey-lip rounded-[var(--radius-md)] max-w-md mx-auto flex items-center justify-center gap-3">
+              <SparkIcon size={24} />
               <div className="text-left">
-                <div className="text-sm font-extrabold text-ink">
-                  +15 Sparks Added to Your Ledger
-                </div>
-                <div className="text-xs font-medium text-honey-ink">
-                  Evidence of independent participation recorded.
+                <div className="font-body text-[15px] font-bold text-ink">+15 Sparks earned</div>
+                <div className="font-body text-[13px] font-medium text-honey-ink">
+                  Added to your Sparks total.
                 </div>
               </div>
             </div>
 
-            <div className="p-6 bg-surface-2/40 border border-line rounded-2xl max-w-lg mx-auto text-left space-y-3">
-              <div className="text-xs font-extrabold text-muted uppercase tracking-wider">
+            <div className="p-6 bg-surface-2 border border-line rounded-[var(--radius-md)] max-w-lg mx-auto text-left space-y-3">
+              <div className="font-body text-[14px] font-bold text-muted">
                 What you learned in this lesson:
               </div>
               <ul className="space-y-2">
                 {lesson.learningObjectives.map((obj, i) => (
-                  <li key={i} className="text-xs font-bold text-ink flex items-start gap-2">
-                    <span className="text-green-ink font-black">✓</span>
+                  <li
+                    key={i}
+                    className="font-body text-[14px] font-semibold text-ink flex items-start gap-2"
+                  >
+                    <span className="text-green-ink mt-0.5">
+                      <LessonCheckIcon />
+                    </span>
                     <span>{obj}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
               <button
                 type="button"
                 onClick={() => router.push(exitHref)}
-                className="px-8 py-3.5 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                className="min-h-[48px] px-8 py-3 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold shadow-[0_3px_0_var(--primary-deep)] transition-colors cursor-pointer ui-focus-ring"
               >
-                Return to Curriculum
+                Back to Learn
               </button>
             </div>
           </div>
@@ -846,16 +894,16 @@ export function LessonPlayer({
             {/* Contextual Ask a Question Card */}
             <div
               data-testid="ask-question-card"
-              className="bg-surface rounded-2xl border border-primary/20 p-4 sm:p-5 shadow-xs space-y-3"
+              className="bg-surface rounded-[var(--radius-md)] border border-line p-4 sm:p-5 shadow-[0_2px_0_var(--line)] space-y-3"
             >
               <div className="flex items-center gap-2 text-ink">
-                <span className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-xs font-black">
+                <span className="w-6 h-6 rounded-full bg-primary-soft text-primary-deep flex items-center justify-center font-body text-[13px] font-bold">
                   ?
                 </span>
-                <span className="text-xs font-extrabold text-ink">
+                <span className="font-body text-[14px] font-bold text-ink">
                   Have a question about this step?
                 </span>
-                <span className="text-3xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/15 text-primary ml-auto">
+                <span className="font-body text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-primary-soft text-primary-deep ml-auto">
                   Ask Gaps
                 </span>
               </div>
@@ -865,16 +913,16 @@ export function LessonPlayer({
                 <div data-testid="qa-thread" className="space-y-2.5 pt-1">
                   {currentStepQAs.map((qa) => (
                     <div key={qa.id} className="space-y-1.5" data-testid="qa-exchange">
-                      <div className="flex items-start gap-2 bg-surface-2 p-2.5 rounded-xl border border-line text-xs">
-                        <span className="font-extrabold text-muted shrink-0">You:</span>
+                      <div className="flex items-start gap-2 bg-surface-2 p-3 rounded-[var(--radius-sm)] border border-line font-body text-[14px]">
+                        <span className="font-bold text-muted shrink-0">You:</span>
                         <span className="font-medium text-ink" data-testid="qa-question">
                           {qa.question}
                         </span>
                       </div>
-                      <div className="flex items-start gap-2 bg-primary/10 p-2.5 rounded-xl border border-primary/20 text-xs">
-                        <span className="font-extrabold text-primary shrink-0">Gaps:</span>
+                      <div className="flex items-start gap-2 bg-primary-soft p-3 rounded-[var(--radius-sm)] border border-primary-light font-body text-[14px]">
+                        <span className="font-bold text-primary-deep shrink-0">Gaps:</span>
                         <span
-                          className="font-medium text-ink leading-relaxed"
+                          className="font-medium text-ink leading-[1.45]"
                           data-testid="qa-answer"
                         >
                           {qa.answer}
@@ -889,14 +937,14 @@ export function LessonPlayer({
               {askError && (
                 <div
                   data-testid="ask-error-message"
-                  className="p-3 bg-feedback-bg border border-feedback-line text-orange-ink rounded-xl text-xs font-bold flex items-center justify-between"
+                  className="p-3 bg-feedback-bg border border-feedback-line text-orange-ink rounded-[var(--radius-sm)] font-body text-[14px] font-semibold flex items-center justify-between"
                 >
                   <span>{askError}</span>
                   <button
                     type="button"
                     data-testid="ask-retry-button"
                     onClick={handleRetryAsk}
-                    className="px-3 py-1 bg-orange hover:bg-orange-ink text-white rounded-lg text-2xs font-extrabold cursor-pointer"
+                    className="min-h-[44px] px-3.5 py-2 bg-orange-ink hover:bg-ink text-white rounded-[var(--radius-sm)] font-body text-[13px] font-bold cursor-pointer ui-focus-ring"
                   >
                     Retry
                   </button>
@@ -913,13 +961,13 @@ export function LessonPlayer({
                   placeholder="Type a short question about what you see here..."
                   disabled={isAsking}
                   maxLength={300}
-                  className="flex-1 min-h-10 px-3.5 py-2 rounded-xl border border-line bg-surface-2 text-xs font-medium text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="flex-1 min-h-[44px] px-3.5 py-2 rounded-[var(--radius-sm)] border-2 border-line bg-surface-2 font-body text-[14px] font-medium text-ink placeholder:text-muted focus:border-primary ui-focus-ring"
                 />
                 <button
                   type="submit"
                   data-testid="ask-question-submit"
                   disabled={isAsking || !questionInput.trim()}
-                  className="min-h-10 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                  className="min-h-[44px] px-4 py-2 rounded-[var(--radius-sm)] bg-primary hover:bg-primary-deep text-white font-body text-[14px] font-bold transition-colors disabled:opacity-50 cursor-pointer shrink-0 ui-focus-ring"
                 >
                   {isAsking ? "Thinking..." : "Ask"}
                 </button>
@@ -927,13 +975,15 @@ export function LessonPlayer({
             </div>
           </div>
         ) : (
-          <div className="p-8 bg-surface rounded-3xl border border-line text-center space-y-4">
-            <p className="text-sm font-bold text-ink">No more activities in this lesson.</p>
+          <div className="p-8 bg-surface rounded-[var(--radius-lg)] border border-line text-center space-y-4">
+            <p className="font-body text-[15px] font-bold text-ink">
+              No more activities in this lesson.
+            </p>
             <Link
               href={exitHref}
-              className="inline-block px-6 py-2.5 bg-primary text-white font-bold rounded-xl text-xs"
+              className="inline-flex min-h-[44px] items-center px-6 py-2.5 bg-primary text-white font-body font-bold rounded-[var(--radius-md)] text-[14px]"
             >
-              Return to Learn
+              Back to Learn
             </Link>
           </div>
         )}

@@ -1167,12 +1167,16 @@ export async function processSessionAttempt(
 
         // Check Comeback Card trigger
         const conceptMeta = CONCEPTS.find((c) => c.id === conceptId);
+        // Derive achievedAt from the stored attempt evidence so Postgres vs Node
+        // clock skew never excludes the triggering attempt in buildComebackCard.
+        const achievedAt =
+          newState.demonstratedAt ?? newState.lastEvidenceAt ?? new Date().toISOString();
         const comebackData = buildComebackCard({
           conceptId,
           studentTitle: conceptMeta?.studentTitle ?? conceptId,
           status: newState.status,
           firstNeedsSupportAt: newState.firstNeedsSupportAt,
-          achievedAt: new Date().toISOString(),
+          achievedAt,
           demonstratedAt: newState.demonstratedAt,
           history: updatedAttempts,
         });

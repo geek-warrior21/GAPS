@@ -1,692 +1,1163 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import {
-  SubmitAttemptResponseSchema,
-  type ItemViewDto,
-  type LearningSessionDto,
-  type RequestHelpResponse,
-  type RichTextDto,
-  type StepDto,
-  type SubmitAttemptRequest,
-  type SubmitAttemptResponse,
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import type {
+  ComebackCardDto,
+  LearningSessionDto,
+  RequestHelpRequest,
+  RequestHelpResponse,
+  RichTextDto,
+  StepDto,
+  SubmitAttemptResponse,
 } from "@gaps/contracts";
-import { RichTextViewer } from "../math/RichTextViewer";
-import { AnswerPad } from "../math/AnswerPad";
-import { VisualViewer } from "../visuals/VisualViewer";
-import { TutorPanel } from "./TutorPanel";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Mascot } from "@/components/ui/Mascot";
+import type { StatusType } from "@/components/ui/StatusIcon";
+import { RichTextViewer } from "@/components/math/RichTextViewer";
+import {
+  didBeliefLightUp,
+  getBossMetaForConcept,
+  getInitialOrderTokens,
+  isItemStep,
+  type HelpRouteKey,
+} from "./item-helpers";
+import { ItemElementRenderer, type ActiveHelpCard, type ItemSlotBlock } from "./item-registry";
+import { SessionElementRenderer, type SummaryChangedSkill } from "./feedback-registry";
 
 interface SessionPlayerProps {
   session: LearningSessionDto;
   initialStep: StepDto;
-  onSparksAwarded?: (sparks: number) => void;
+  initialConceptStatuses?: Record<string, StatusType>;
+  recommendedNextConceptId?: string | null;
+  onSparksAwarded?: (amount: number) => void;
   onSessionComplete?: () => void;
   onExit?: () => void;
+  onPracticeConcept?: (conceptId: string) => void;
+}
+
+const ROUTE_TITLES: Record<HelpRouteKey, string> = {
+  picture: "Another way to see it",
+  everyday: "Another way to see it",
+  steps: "Another way to see it",
+};
+
+interface PendingAttempt {
+  readonly signature: string;
+  readonly clientAttemptId: string;
+  readonly latencyMs: number;
+}
+
+interface NotYetState {
+  readonly misconceptionId: string | null;
+  readonly hintSegments?: RichTextDto;
+  readonly fallbackMessage?: RichTextDto;
+  readonly fallbackText?: string | null;
+  readonly previousAnswer: string;
+  readonly inlineHelpText?: RichTextDto | null;
+}
+
+interface CorrectBannerState {
+  readonly assisted: boolean;
+  readonly sparksAwarded: number;
+  readonly nextStep: StepDto | null;
+  readonly sessionCompleted: boolean;
+}
+
+interface LitUpCelebrationState {
+  readonly conceptId: string;
+  readonly previousStatus: StatusType;
+  readonly newStatus: "demonstrated" | "retained";
+  readonly sparksAwarded: number;
+  readonly comebackCard?: ComebackCardDto | null;
+  readonly queuedNextStep: StepDto | null;
+  readonly sessionCompleted: boolean;
+}
+
+interface EscalateState {
+  readonly queuedNextStep: StepDto;
+}
+
+interface BossResultState {
+  readonly hit: boolean;
+  readonly nextStep: StepDto | null;
+  readonly sessionCompleted: boolean;
 }
 
 export function SessionPlayer({
   session,
   initialStep,
+  initialConceptStatuses,
+  recommendedNextConceptId = null,
   onSparksAwarded,
   onSessionComplete,
   onExit,
+  onPracticeConcept,
 }: SessionPlayerProps) {
-  const router = useRouter();
   const [currentStep, setCurrentStep] = useState<StepDto>(initialStep);
-  const [answerValue, setAnswerValue] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [sessionUnavailable, setSessionUnavailable] = useState(false);
-  const [tryNo, setTryNo] = useState<1 | 2>(1);
-  const [assistanceLevel, setAssistanceLevel] = useState<0 | 1 | 2 | 3>(0);
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [lastOutcome, setLastOutcome] = useState<SubmitAttemptResponse["outcome"] | null>(null);
-  const [sessionCompleted, setSessionCompleted] = useState(false);
-  const [sparksEarned, setSparksEarned] = useState(0);
-  const [isAdvancing, setIsAdvancing] = useState(false);
+  const [seenItemIds, setSeenItemIds] = useState<string[]>(() =>
+    isItemStep(initialStep) ? [initialStep.item.id] : [],
+  );
+  const [rawAnswer, setRawAnswer] = useState<string>(() =>
+    isItemStep(initialStep) && initialStep.item.input.kind === "order"
+      ? getInitialOrderTokens(initialStep.item).join(", ")
+      : "",
+  );
+  const [padResetNonce, setPadResetNonce] = useState<number>(0);
 
-  // Help drawer state
-  const [activeHelp, setActiveHelp] = useState<{
-    kind: "hint" | "explanation" | "worked_example";
-    content: unknown;
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [fallbackFeedback, setFallbackFeedback] = useState<string | null>(null);
+
+  const [assistanceUsed, setAssistanceUsed] = useState<0 | 1 | 2 | 3>(0);
+  const [hintRung, setHintRung] = useState<number>(0);
+  const [activeHelp, setActiveHelp] = useState<ActiveHelpCard | null>(null);
+  const [isLoadingHelp, setIsLoadingHelp] = useState<boolean>(false);
+  const [anotherWayOpen, setAnotherWayOpen] = useState<boolean>(false);
+
+  const [lastAttemptItemId, setLastAttemptItemId] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState<1 | 2>(1);
+  const [pendingAttempt, setPendingAttempt] = useState<PendingAttempt | null>(null);
+
+  // Prompt 13 rich feedback/celebration/escalation states
+  const [notYetState, setNotYetState] = useState<NotYetState | null>(null);
+  const [inlineFormatBanner, setInlineFormatBanner] = useState<"not_simplified" | "clarify" | null>(
+    null,
+  );
+  const [correctBanner, setCorrectBanner] = useState<CorrectBannerState | null>(null);
+  const [litUpCelebration, setLitUpCelebration] = useState<LitUpCelebrationState | null>(null);
+  const [escalateState, setEscalateState] = useState<EscalateState | null>(null);
+  const [localSummaryState, setLocalSummaryState] = useState<{
+    itemsDone: number;
+    sparksEarned: number;
+    note?: string | null;
   } | null>(null);
-  const [isLoadingHelp, setIsLoadingHelp] = useState(false);
-  const [currentRung, setCurrentRung] = useState(0);
-  const [isTutorOpen, setIsTutorOpen] = useState(false);
-  // Retain the pending attempt identity and submitted payload until the
-  // response has been successfully read, validated, and applied (R19).
-  const pendingAttemptRef = useRef<{
-    key: string;
-    payload: SubmitAttemptRequest;
-  } | null>(null);
 
-  const handleAdvance = async () => {
-    if (sessionUnavailable) return;
-    setIsAdvancing(true);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/v1/sessions/${session.id}/advance`, {
-        method: "POST",
-      });
-      if (res.status === 401) {
-        router.push("/login");
-        return;
-      }
-      if (res.status === 404 || res.status === 400) {
-        const err = await res.json().catch(() => ({}));
-        if (
-          res.status === 404 ||
-          err.error?.code === "SESSION_NOT_FOUND" ||
-          err.error?.code === "NOT_FOUND" ||
-          err.error?.code === "SESSION_INACTIVE"
-        ) {
-          setSessionUnavailable(true);
-          setFeedback(
-            err.error?.message ||
-              "This learning session is no longer active or could not be found.",
-          );
-          return;
-        }
-      }
-      if (res.ok) {
-        const data = await res.json();
-        if (data.step) {
-          pendingAttemptRef.current = null;
-          setCurrentStep(data.step);
-        }
-      } else {
-        setFeedback("Failed to load next question. Please try again.");
-      }
-    } catch {
-      setFeedback("Network error. Please check your connection.");
-    } finally {
-      setIsAdvancing(false);
+  // Track server-reported status history & changed skills without inferring mastery on client
+  const [conceptStatuses, setConceptStatuses] = useState<Record<string, StatusType>>(
+    () => initialConceptStatuses ?? {},
+  );
+  const [changedSkills, setChangedSkills] = useState<SummaryChangedSkill[]>([]);
+  const [resolvedCount, setResolvedCount] = useState<number>(0);
+  const [sessionSparksEarned, setSessionSparksEarned] = useState<number>(0);
+  const [bossHits, setBossHits] = useState<number>(0);
+  const [bossResultState, setBossResultState] = useState<BossResultState | null>(null);
+  const [bossExitPromptOpen, setBossExitPromptOpen] = useState<boolean>(false);
+  const [bossAskedLeaveOnce, setBossAskedLeaveOnce] = useState<boolean>(false);
+
+  const itemStartTimeRef = useRef<number | null>(null);
+  const inFlightSubmitRef = useRef<boolean>(false);
+  const correctTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (correctBanner || activeHelp || notYetState || bossResultState || fallbackFeedback) {
+      feedbackScrollRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-  };
+  }, [correctBanner, activeHelp, notYetState, bossResultState, fallbackFeedback]);
 
-  // Extract current item safely
-  const item: ItemViewDto | null =
-    currentStep.kind === "item"
-      ? currentStep.item
-      : currentStep.kind === "feedback_then_retry"
-        ? currentStep.item
-        : null;
-
-  const handleSubmit = async () => {
-    const trimmed = answerValue.trim();
-    if (!item || !trimmed || isSubmitting || sessionUnavailable) return;
-
-    setIsSubmitting(true);
-    setFeedback(null);
-
-    const attemptKey = `${session.id}:${item.id}:${tryNo}:${trimmed}`;
-    if (pendingAttemptRef.current?.key !== attemptKey) {
-      pendingAttemptRef.current = {
-        key: attemptKey,
-        payload: {
-          clientAttemptId: crypto.randomUUID(),
-          itemInstanceId: item.id,
-          rawAnswer: trimmed,
-          assistanceLevel,
-          tryNo,
-          latencyMs: 1500,
-        },
-      };
+  useEffect(() => {
+    if (itemStartTimeRef.current === null) {
+      itemStartTimeRef.current = Date.now();
     }
-    const attemptPayload = pendingAttemptRef.current.payload;
+    return () => {
+      if (correctTimerRef.current) {
+        clearTimeout(correctTimerRef.current);
+      }
+    };
+  }, []);
 
-    try {
-      const res = await fetch(`/api/v1/sessions/${session.id}/attempt`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(attemptPayload),
-      });
+  const isBossMode = session.mode === "boss";
 
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        // Clear pending attempt on 4xx validation/state errors; keep it on 5xx for safe retry.
-        if (res.status >= 400 && res.status < 500) {
-          pendingAttemptRef.current = null;
-        }
+  const clearCorrectTimer = useCallback(() => {
+    if (correctTimerRef.current) {
+      clearTimeout(correctTimerRef.current);
+      correctTimerRef.current = null;
+    }
+  }, []);
 
-        if (res.status === 401) {
-          router.push("/login");
-          return;
-        }
+  const advanceToStep = useCallback(
+    (next: StepDto, options?: { keepRawAnswer?: boolean }) => {
+      clearCorrectTimer();
+      setCurrentStep(next);
+      setErrorMsg(null);
+      setActiveHelp(null);
+      setAnotherWayOpen(false);
+      setPendingAttempt(null);
+      setInlineFormatBanner(null);
+      setCorrectBanner(null);
+      setBossResultState(null);
+      setEscalateState(null);
 
-        if (
-          res.status === 404 ||
-          err.error?.code === "SESSION_NOT_FOUND" ||
-          err.error?.code === "NOT_FOUND" ||
-          err.error?.code === "SESSION_INACTIVE"
-        ) {
-          setSessionUnavailable(true);
-          setFeedback(
-            err.error?.message ||
-              "This learning session is no longer active or could not be found.",
+      if (isItemStep(next)) {
+        const nextItemId = next.item.id;
+        const sameItem = nextItemId === lastAttemptItemId && seenItemIds.includes(nextItemId);
+
+        setSeenItemIds((prev) => (prev.includes(nextItemId) ? prev : [...prev, nextItemId]));
+
+        if (!options?.keepRawAnswer) {
+          setRawAnswer(
+            next.item.input.kind === "order" ? getInitialOrderTokens(next.item).join(", ") : "",
           );
-          setIsSubmitting(false);
-          return;
+          setPadResetNonce((n) => n + 1);
         }
 
-        setFeedback(err.error?.message || "Failed to submit answer. Please try again.");
-        setIsSubmitting(false);
-        return;
-      }
-
-      const rawData: unknown = await res.json();
-      const parsed = SubmitAttemptResponseSchema.safeParse(rawData);
-      if (!parsed.success) {
-        throw new Error("Invalid attempt response payload");
-      }
-      const data: SubmitAttemptResponse = parsed.data;
-
-      setLastOutcome(data.outcome);
-      setFeedback(data.feedback);
-
-      if (data.sparksAwarded > 0) {
-        setSparksEarned((prev) => prev + data.sparksAwarded);
-        onSparksAwarded?.(data.sparksAwarded);
-      }
-
-      if (data.tryAgain) {
-        // R20: unparseable / not_simplified do not consume a try; only a substantive
-        // incorrect first try advances to try 2.
-        if (data.outcome === "incorrect") {
-          setTryNo(2);
-        }
-        if (data.nextStep) {
-          setCurrentStep(data.nextStep);
-        }
-        setAnswerValue("");
-      } else {
-        // Resolved
-        setTryNo(1);
-        setAssistanceLevel(0);
-        setActiveHelp(null);
-        setCurrentRung(0);
-        setAnswerValue("");
-
-        if (data.sessionCompleted || !data.nextStep) {
-          setSessionCompleted(true);
+        if (sameItem && (next.kind === "feedback_then_retry" || next.kind === "clarify")) {
+          if (next.kind === "feedback_then_retry") {
+            setRetryCount(2);
+          }
         } else {
-          setCurrentStep(data.nextStep);
+          setNotYetState(null);
+          setRetryCount(1);
+          setLastAttemptItemId(nextItemId);
+          setAssistanceUsed(0);
+          setHintRung(0);
+          itemStartTimeRef.current = Date.now();
         }
+        setFallbackFeedback(null);
+      } else {
+        setNotYetState(null);
+        setFallbackFeedback(null);
       }
+    },
+    [clearCorrectTimer, lastAttemptItemId, seenItemIds],
+  );
 
-      // Clear pending attempt identity only after the response has been
-      // successfully read, validated, and applied (R19).
-      pendingAttemptRef.current = null;
-    } catch {
-      // Keep pendingAttemptRef and answerValue intact so retrying after a
-      // network or response-read failure reuses the exact same clientAttemptId
-      // and submitted payload (R19).
-      setFeedback("Network error. Please check your connection.");
-    } finally {
-      setIsSubmitting(false);
+  const finalizeAfterResolution = useCallback(
+    (nextStep: StepDto | null, sessionCompleted: boolean, fallbackSummaryNote?: string | null) => {
+      clearCorrectTimer();
+      setCorrectBanner(null);
+      setLitUpCelebration(null);
+      setEscalateState(null);
+      if (nextStep) {
+        advanceToStep(nextStep);
+      } else if (sessionCompleted) {
+        setLocalSummaryState({
+          itemsDone: Math.max(1, resolvedCount),
+          sparksEarned: sessionSparksEarned,
+          note: fallbackSummaryNote,
+        });
+      } else if (onSessionComplete) {
+        onSessionComplete();
+      }
+    },
+    [advanceToStep, clearCorrectTimer, onSessionComplete, resolvedCount, sessionSparksEarned],
+  );
+
+  const handleImmediateExit = useCallback(() => {
+    clearCorrectTimer();
+    if (onExit) {
+      onExit();
+    } else if (onSessionComplete) {
+      onSessionComplete();
     }
+  }, [clearCorrectTimer, onExit, onSessionComplete]);
+
+  const handleExitClick = () => {
+    if (isBossMode && currentStep.kind !== "summary" && !bossAskedLeaveOnce) {
+      setBossAskedLeaveOnce(true);
+      setBossExitPromptOpen(true);
+      return;
+    }
+    handleImmediateExit();
   };
 
-  const handleRequestHelp = async (
-    kind: "hint" | "explanation" | "worked_example",
-    options?: { rung?: 1 | 2 | 3; route?: "picture" | "everyday" | "steps" },
-  ) => {
-    if (!item || isLoadingHelp || sessionUnavailable) return;
+  const handleExit = handleImmediateExit;
 
+  const requestHelp = async (req: RequestHelpRequest, title: string, forNotYet = false) => {
+    if (isBossMode || isLoadingHelp) return;
     setIsLoadingHelp(true);
+    setErrorMsg(null);
     try {
       const res = await fetch(`/api/v1/sessions/${session.id}/help`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind,
-          rung: options?.rung,
-          route: options?.route,
-        }),
+        body: JSON.stringify(req),
       });
-
-      if (res.status === 401) {
-        router.push("/login");
-        return;
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        throw new Error(err.error?.message || "Could not load help right now.");
       }
-
-      if (res.status === 404 || res.status === 400) {
-        const err = await res.json().catch(() => ({}));
-        if (
-          res.status === 404 ||
-          err.error?.code === "SESSION_NOT_FOUND" ||
-          err.error?.code === "NOT_FOUND" ||
-          err.error?.code === "SESSION_INACTIVE"
-        ) {
-          setSessionUnavailable(true);
-          setFeedback(
-            err.error?.message ||
-              "This learning session is no longer active or could not be found.",
-          );
-          return;
-        }
-      }
-
-      if (res.ok) {
-        const data: RequestHelpResponse = await res.json();
-        setActiveHelp({ kind, content: data.content });
-        setAssistanceLevel(
-          (prev) => Math.max(prev, data.assistanceLevel as 0 | 1 | 2 | 3) as 0 | 1 | 2 | 3,
+      const data = (await res.json()) as RequestHelpResponse;
+      if (forNotYet && data.kind === "hint" && Array.isArray(data.content)) {
+        setNotYetState((prev) =>
+          prev
+            ? {
+                ...prev,
+                inlineHelpText: data.content as RichTextDto,
+              }
+            : prev,
         );
-        if (options?.rung) setCurrentRung(options.rung);
+      } else {
+        if (forNotYet) {
+          setNotYetState(null);
+        }
+        setActiveHelp({
+          kind: data.kind,
+          title,
+          content: data.content,
+        });
       }
-    } catch {
-      // Ignore network hiccup on help
+      const clampedLevel = Math.min(3, Math.max(0, data.assistanceLevel)) as 0 | 1 | 2 | 3;
+      setAssistanceUsed((prev) => (clampedLevel > prev ? clampedLevel : prev));
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not load help right now.");
     } finally {
       setIsLoadingHelp(false);
     }
   };
 
-  if (sessionCompleted) {
+  const handleRequestHint = () => {
+    const nextRung = hintRung >= 3 ? 1 : hintRung + 1;
+    setHintRung(nextRung);
+    setAnotherWayOpen(false);
+    void requestHelp({ kind: "hint", rung: nextRung as 1 | 2 | 3 }, `Hint ${nextRung}`);
+  };
+
+  const handleNotYetHintOrExample = () => {
+    if (hintRung >= 3) {
+      void requestHelp({ kind: "worked_example" }, "Here's one worked out", true);
+      return;
+    }
+    const nextRung = hintRung + 1;
+    setHintRung(nextRung);
+    void requestHelp({ kind: "hint", rung: nextRung as 1 | 2 | 3 }, `Hint ${nextRung}`, true);
+  };
+
+  const handleRequestAnotherWay = (route: HelpRouteKey) => {
+    void requestHelp({ kind: "explanation", route }, ROUTE_TITLES[route]);
+  };
+
+  const handleRequestExample = () => {
+    setAnotherWayOpen(false);
+    void requestHelp({ kind: "worked_example" }, "Here's one worked out");
+  };
+
+  const handleContinueAfterSupport = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/v1/sessions/${session.id}/continue`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        throw new Error(err.error?.message || "Could not continue session");
+      }
+      const data = (await res.json()) as {
+        nextStep: StepDto | null;
+        sessionCompleted: boolean;
+      };
+      if (data.nextStep) {
+        advanceToStep(data.nextStep);
+      } else if (data.sessionCompleted) {
+        setLocalSummaryState({
+          itemsDone: Math.max(1, resolvedCount),
+          sparksEarned: sessionSparksEarned,
+        });
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Error advancing step");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSubmitAttempt = async () => {
+    if (!isItemStep(currentStep)) return;
+    const item = currentStep.item;
+    if (
+      !rawAnswer.trim() ||
+      inFlightSubmitRef.current ||
+      isSubmitting ||
+      correctBanner ||
+      bossResultState
+    ) {
+      return;
+    }
+
+    const effectiveTry: 1 | 2 =
+      currentStep.kind === "feedback_then_retry" && lastAttemptItemId === item.id ? 2 : retryCount;
+    const signature = `${item.id}:${effectiveTry}:${rawAnswer.trim()}:${assistanceUsed}`;
+
+    const reusedPending = pendingAttempt && pendingAttempt.signature === signature;
+    const attemptId = reusedPending ? pendingAttempt.clientAttemptId : crypto.randomUUID();
+    const attemptLatencyMs = reusedPending
+      ? pendingAttempt.latencyMs
+      : itemStartTimeRef.current === null
+        ? 0
+        : Math.max(0, Date.now() - itemStartTimeRef.current);
+
+    setPendingAttempt({
+      signature,
+      clientAttemptId: attemptId,
+      latencyMs: attemptLatencyMs,
+    });
+
+    inFlightSubmitRef.current = true;
+    setIsSubmitting(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch(`/api/v1/sessions/${session.id}/attempt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientAttemptId: attemptId,
+          itemInstanceId: item.id,
+          rawAnswer: rawAnswer.trim(),
+          assistanceLevel: assistanceUsed,
+          tryNo: effectiveTry,
+          latencyMs: attemptLatencyMs,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        throw new Error(err.error?.message || "Could not check your answer");
+      }
+
+      const data = (await res.json()) as SubmitAttemptResponse;
+
+      if (data.sparksAwarded > 0) {
+        setSessionSparksEarned((prev) => prev + data.sparksAwarded);
+        if (onSparksAwarded) {
+          onSparksAwarded(data.sparksAwarded);
+        }
+      }
+
+      // Sync belief state from server without inferring mastery locally
+      let litUpTo: "demonstrated" | "retained" | null = null;
+      let prevStatusBeforeAttempt: StatusType = conceptStatuses[item.conceptId] ?? "not_assessed";
+      if (data.belief) {
+        const cid = data.belief.conceptId;
+        prevStatusBeforeAttempt = conceptStatuses[cid] ?? "not_assessed";
+        litUpTo = didBeliefLightUp(prevStatusBeforeAttempt, data.belief);
+        const nextStatus = data.belief.status as StatusType;
+        setConceptStatuses((prev) => ({ ...prev, [cid]: nextStatus }));
+        if (nextStatus !== prevStatusBeforeAttempt) {
+          setChangedSkills((prev) => {
+            const idx = prev.findIndex((s) => s.conceptId === cid);
+            if (idx >= 0) {
+              const copy = [...prev];
+              copy[idx] = { conceptId: cid, status: nextStatus };
+              return copy;
+            }
+            return [...prev, { conceptId: cid, status: nextStatus }];
+          });
+        }
+      }
+
+      setLastAttemptItemId(item.id);
+      setPendingAttempt(null);
+
+      // 1. Format retries (R20: not_simplified / unparseable keep AnswerPad open + previous answer intact)
+      if (data.outcome === "not_simplified") {
+        setInlineFormatBanner("not_simplified");
+        setNotYetState(null);
+        return;
+      }
+      if (data.outcome === "unparseable") {
+        setInlineFormatBanner("clarify");
+        setNotYetState(null);
+        return;
+      }
+
+      setInlineFormatBanner(null);
+
+      // 2. First incorrect try (Not yet) -> collapses pad on mobile, preserves previous answer
+      if (
+        data.outcome === "incorrect" &&
+        data.tryAgain &&
+        data.nextStep?.kind === "feedback_then_retry"
+      ) {
+        setCurrentStep(data.nextStep);
+        setRetryCount(2);
+        setActiveHelp(null);
+        setNotYetState({
+          misconceptionId: data.misconceptionId ?? null,
+          hintSegments: data.nextStep.hint,
+          fallbackMessage: data.nextStep.message,
+          fallbackText: data.feedback,
+          previousAnswer: rawAnswer.trim(),
+        });
+        return;
+      }
+
+      // Item is now resolved
+      setResolvedCount((c) => c + 1);
+      setNotYetState(null);
+
+      // 2b. Boss battle item resolution -> quick inline Hit! / Not yet result + auto-advance
+      if (isBossMode) {
+        const hit = data.outcome === "correct";
+        if (hit) {
+          setBossHits((h) => h + 1);
+        }
+        const queuedNext = data.nextStep ?? null;
+        const completedFlag = data.sessionCompleted;
+        setBossResultState({
+          hit,
+          nextStep: queuedNext,
+          sessionCompleted: completedFlag,
+        });
+        clearCorrectTimer();
+        correctTimerRef.current = setTimeout(() => {
+          setBossResultState(null);
+          if (queuedNext) {
+            advanceToStep(queuedNext);
+          } else if (completedFlag) {
+            setLocalSummaryState(
+              (prev) =>
+                prev ?? {
+                  itemsDone: resolvedCount + 1,
+                  sparksEarned: sessionSparksEarned + data.sparksAwarded,
+                  note: data.feedback,
+                },
+            );
+          }
+        }, 1000);
+        return;
+      }
+
+      // 3. Concept lit up celebration (demonstrated or retained transition from server response)
+      if (litUpTo) {
+        setLitUpCelebration({
+          conceptId: data.belief?.conceptId ?? item.conceptId,
+          previousStatus: prevStatusBeforeAttempt,
+          newStatus: litUpTo,
+          sparksAwarded: data.sparksAwarded,
+          comebackCard: data.comebackCard,
+          queuedNextStep: data.nextStep ?? null,
+          sessionCompleted: data.sessionCompleted,
+        });
+        return;
+      }
+
+      // 4. Correct outcome without new lit-up transition -> green banner + auto-advance 1.2s / Next button
+      if (data.outcome === "correct") {
+        const queuedNext = data.nextStep ?? null;
+        const completedFlag = data.sessionCompleted;
+        const summaryFallbackNote = data.feedback;
+        setCorrectBanner({
+          assisted: assistanceUsed > 0,
+          sparksAwarded: data.sparksAwarded,
+          nextStep: queuedNext,
+          sessionCompleted: completedFlag,
+        });
+        clearCorrectTimer();
+        correctTimerRef.current = setTimeout(() => {
+          setCorrectBanner(null);
+          if (queuedNext) {
+            advanceToStep(queuedNext);
+          } else if (completedFlag) {
+            setLocalSummaryState(
+              (prev) =>
+                prev ?? {
+                  itemsDone: resolvedCount + 1,
+                  sparksEarned: sessionSparksEarned + data.sparksAwarded,
+                  note: summaryFallbackNote,
+                },
+            );
+          } else if (onSessionComplete) {
+            onSessionComplete();
+          }
+        }, 1200);
+        return;
+      }
+
+      // 5. Escalation (REVIEW_PREREQUISITE after repeated difficulty)
+      if (
+        data.teachingAction === "REVIEW_PREREQUISITE" &&
+        data.nextStep &&
+        isItemStep(data.nextStep)
+      ) {
+        setEscalateState({ queuedNextStep: data.nextStep });
+        return;
+      }
+
+      // 6. Regular step transition (next item, explanation, worked_example, or summary)
+      if (data.nextStep) {
+        advanceToStep(data.nextStep);
+      } else if (data.sessionCompleted) {
+        setLocalSummaryState({
+          itemsDone: resolvedCount + 1,
+          sparksEarned: sessionSparksEarned + data.sparksAwarded,
+          note: data.feedback,
+        });
+      } else {
+        setFallbackFeedback(data.feedback);
+      }
+    } catch {
+      setErrorMsg("Network error while checking your answer. Please try again.");
+    } finally {
+      inFlightSubmitRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  // Full-screen Concept lit up celebration
+  if (litUpCelebration) {
+    const queuedNextConcept =
+      litUpCelebration.queuedNextStep && isItemStep(litUpCelebration.queuedNextStep)
+        ? litUpCelebration.queuedNextStep.item.conceptId
+        : recommendedNextConceptId;
+
     return (
-      <div className="max-w-md mx-auto p-8 bg-surface rounded-3xl border border-line shadow-lg text-center space-y-6">
-        <div className="w-16 h-16 bg-green-soft text-green-ink text-3xl rounded-full flex items-center justify-center mx-auto shadow-xs">
-          ✦
-        </div>
+      <SessionElementRenderer
+        block={{
+          id: `lit-up-${litUpCelebration.conceptId}`,
+          type: "celebrate.lit_up",
+          props: {
+            conceptId: litUpCelebration.conceptId,
+            previousStatus: litUpCelebration.previousStatus,
+            newStatus: litUpCelebration.newStatus,
+            sparksAwarded: litUpCelebration.sparksAwarded,
+            comebackCard: litUpCelebration.comebackCard,
+            nextConceptId: queuedNextConcept,
+            nextConceptStatus: queuedNextConcept
+              ? (conceptStatuses[queuedNextConcept] ?? "not_assessed")
+              : "not_assessed",
+            onKeepGoing: () =>
+              finalizeAfterResolution(
+                litUpCelebration.queuedNextStep,
+                litUpCelebration.sessionCompleted,
+              ),
+            onTakeBreak: handleExit,
+          },
+        }}
+      />
+    );
+  }
 
-        <div>
-          <h2 className="font-display text-2xl font-bold text-ink">Brilliant effort!</h2>
-          <p className="text-muted text-sm mt-1">
-            You completed your learning session and mastered real maths skills.
-          </p>
-        </div>
+  // Synthesized or explicit session summary
+  if (localSummaryState || currentStep.kind === "summary") {
+    const itemsDone =
+      currentStep.kind === "summary"
+        ? Math.max(currentStep.summary.itemsAttempted, resolvedCount)
+        : (localSummaryState?.itemsDone ?? Math.max(1, resolvedCount));
+    const sparksEarned =
+      currentStep.kind === "summary"
+        ? Math.max(currentStep.summary.sparksEarned, sessionSparksEarned)
+        : (localSummaryState?.sparksEarned ?? sessionSparksEarned);
+    const summaryChanged =
+      changedSkills.length > 0
+        ? changedSkills
+        : currentStep.kind === "summary"
+          ? currentStep.summary.conceptsUpdated.map((cid) => ({
+              conceptId: cid,
+              status: conceptStatuses[cid] ?? ("developing" as StatusType),
+            }))
+          : [];
+    const summaryNote =
+      currentStep.kind === "summary" ? currentStep.summary.note : localSummaryState?.note;
 
-        <div className="p-4 bg-surface-2 rounded-2xl border border-line flex items-center justify-around tabular-nums">
-          <div>
-            <div className="text-2xl font-extrabold text-ink">5</div>
-            <div className="text-xs font-bold text-muted">Steps completed</div>
-          </div>
-          <div className="w-px h-8 bg-line" />
-          <div>
-            <div className="text-2xl font-extrabold text-honey-deep">+{sparksEarned}</div>
-            <div className="text-xs font-bold text-muted">Sparks earned</div>
-          </div>
-        </div>
+    const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
+      id: "summary-top-bar",
+      type: "item.top_bar",
+      props: {
+        conceptId: session.focusConceptId ?? "MATH-FRAC-PART",
+        mode: session.mode,
+        seenItemCount: Math.max(1, seenItemIds.length),
+        stepSeq: currentStep.kind === "summary" ? currentStep.stepSeq : session.stepSeq,
+        bossHits,
+        onExit: handleExit,
+      },
+    };
 
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={onSessionComplete || onExit}
-            className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-base hover:bg-primary-deep transition-colors shadow-xs"
-          >
-            Return to Dashboard →
-          </button>
+    if (isBossMode && currentStep.kind === "summary") {
+      const bossMeta = getBossMetaForConcept(session.focusConceptId);
+      const defeated = currentStep.summary.note.startsWith("Victory!") || bossHits >= 6;
+      const weakConcepts = currentStep.summary.conceptsUpdated.slice(0, 2).map((cid) => ({
+        conceptId: cid,
+        status: conceptStatuses[cid] ?? ("developing" as StatusType),
+      }));
+
+      return (
+        <div className="min-h-screen bg-ground paper flex flex-col">
+          <main className="flex-1 flex items-center justify-center px-4 py-8">
+            <SessionElementRenderer
+              block={{
+                id: "boss-summary",
+                type: "summary.boss",
+                props: {
+                  chapterId: bossMeta.chapterId,
+                  bossName: bossMeta.name,
+                  defeated,
+                  sparksEarned: Math.max(currentStep.summary.sparksEarned, sessionSparksEarned),
+                  weakConcepts,
+                  onBackToPlay: handleExit,
+                  onPractiseConcept: (cid) => {
+                    if (onPracticeConcept) {
+                      onPracticeConcept(cid);
+                    } else {
+                      handleExit();
+                    }
+                  },
+                },
+              }}
+            />
+          </main>
         </div>
+      );
+    }
+
+    return (
+      <div className="min-h-screen bg-ground paper flex flex-col">
+        <ItemElementRenderer block={topBarBlock} />
+        <main className="flex-1 flex items-center justify-center px-4 py-6">
+          <SessionElementRenderer
+            block={{
+              id: "session-summary",
+              type: "summary.session",
+              props: {
+                itemsDone,
+                changedSkills: summaryChanged,
+                sparksEarned,
+                nextConceptId: recommendedNextConceptId ?? session.focusConceptId,
+                nextConceptStatus: recommendedNextConceptId
+                  ? (conceptStatuses[recommendedNextConceptId] ?? "not_assessed")
+                  : "not_assessed",
+                note: summaryNote,
+                onBackHome: onSessionComplete ?? handleExit,
+              },
+            }}
+          />
+        </main>
       </div>
     );
   }
 
-  if (currentStep.kind === "explanation") {
-    const routeTitles: Record<string, string> = {
-      picture: "Visual Model",
-      steps: "Step-by-step Method",
-      everyday: "Real-world Story",
-      rephrase: "Another Way to Think About It",
+  const activeConceptId = isItemStep(currentStep)
+    ? currentStep.item.conceptId
+    : session.focusConceptId;
+
+  // Escalation (R8) screen
+  if (escalateState) {
+    const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
+      id: "escalate-top-bar",
+      type: "item.top_bar",
+      props: {
+        conceptId: activeConceptId ?? "MATH-FRAC-PART",
+        mode: session.mode,
+        seenItemCount: Math.max(1, seenItemIds.length),
+        stepSeq: isItemStep(currentStep) ? currentStep.stepSeq : session.stepSeq,
+        onExit: handleExit,
+      },
     };
 
     return (
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="p-6 bg-surface rounded-3xl border border-line shadow-sm space-y-6">
-          <div className="flex items-center justify-between pb-3 border-b border-line">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-full bg-honey-soft text-honey-ink flex items-center justify-center font-bold text-sm">
-                💡
-              </span>
-              <div>
-                <h3 className="font-extrabold text-ink text-base">
-                  Let&apos;s look at this together
-                </h3>
-                <span className="text-xs font-bold text-muted uppercase tracking-wider">
-                  {routeTitles[currentStep.route] ?? "Concept Explanation"}
-                </span>
-              </div>
-            </div>
-            {onExit && (
-              <button
-                type="button"
-                onClick={onExit}
-                className="text-muted hover:text-ink text-sm font-bold"
-              >
-                ✕ Exit
-              </button>
-            )}
-          </div>
+      <div className="min-h-screen bg-ground paper flex flex-col">
+        <ItemElementRenderer block={topBarBlock} />
+        <main className="flex-1 flex items-center justify-center px-4 py-6">
+          <SessionElementRenderer
+            block={{
+              id: "escalate-card",
+              type: "feedback.escalate",
+              props: {
+                onTryEasier: () => advanceToStep(escalateState.queuedNextStep),
+                onTakeBreak: handleExit,
+              },
+            }}
+          />
+        </main>
+      </div>
+    );
+  }
 
-          {currentStep.visual && (
-            <div className="p-4 bg-surface-2 rounded-2xl border border-line flex justify-center">
-              <VisualViewer visual={currentStep.visual} />
-            </div>
-          )}
+  // Non-item steps: explanation, worked_example, blocked
+  if (!isItemStep(currentStep)) {
+    const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
+      id: "top-bar",
+      type: "item.top_bar",
+      props: {
+        conceptId: activeConceptId ?? "MATH-FRAC-PART",
+        mode: session.mode,
+        seenItemCount: Math.max(1, seenItemIds.length),
+        stepSeq: currentStep.kind === "blocked" ? session.stepSeq : currentStep.stepSeq,
+        onExit: handleExit,
+      },
+    };
 
-          <div className="p-4 bg-surface-2/60 rounded-2xl text-ink text-base leading-relaxed">
-            <RichTextViewer segments={currentStep.body} />
-          </div>
-
-          {feedback && (
-            <div className="p-3 bg-feedback-bg border border-feedback-line text-orange-ink rounded-xl text-sm font-semibold">
-              {feedback}
-            </div>
-          )}
-
-          <div className="pt-2">
-            <button
-              type="button"
-              disabled={isAdvancing}
-              onClick={handleAdvance}
-              className="w-full py-4 bg-primary text-white font-extrabold rounded-2xl hover:bg-primary-deep active:scale-98 transition-all shadow-xs flex items-center justify-center gap-2"
+    if (currentStep.kind === "blocked") {
+      return (
+        <div className="min-h-screen bg-ground paper flex flex-col">
+          <ItemElementRenderer block={topBarBlock} />
+          <main className="flex-1 flex items-center justify-center px-4 py-8">
+            <Card
+              tone="surface"
+              padding="lg"
+              className="w-full max-w-[460px] text-center space-y-4"
             >
-              <span>{isAdvancing ? "Loading question…" : "I understand! Try a question →"}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (currentStep.kind === "worked_example") {
-    return (
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="p-6 bg-surface rounded-3xl border border-line shadow-sm space-y-6">
-          <div className="flex items-center justify-between pb-3 border-b border-line">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-full bg-green-soft text-green-ink flex items-center justify-center font-bold text-sm">
-                📝
-              </span>
-              <div>
-                <h3 className="font-extrabold text-ink text-base">Worked Example</h3>
-                <span className="text-xs font-bold text-muted uppercase tracking-wider">
-                  Follow along step-by-step
-                </span>
+              <div className="mx-auto w-20 h-20 rounded-full bg-tangerine-soft flex items-center justify-center">
+                <Mascot mood="thinking" size={64} />
               </div>
-            </div>
-            {onExit && (
-              <button
-                type="button"
-                onClick={onExit}
-                className="text-muted hover:text-ink text-sm font-bold"
-              >
-                ✕ Exit
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            {currentStep.steps.map((stepSegments, idx) => (
-              <div key={idx} className="p-3 bg-surface-2 rounded-xl text-ink text-sm flex gap-3">
-                <span className="font-extrabold text-primary">{idx + 1}.</span>
-                <div>
-                  <RichTextViewer segments={stepSegments} />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="p-3 bg-honey-soft border border-honey-lip rounded-xl text-ink text-sm font-bold flex items-center gap-2">
-            <span>Result:</span>
-            <RichTextViewer segments={currentStep.result} />
-          </div>
-
-          {feedback && (
-            <div className="p-3 bg-feedback-bg border border-feedback-line text-orange-ink rounded-xl text-sm font-semibold">
-              {feedback}
-            </div>
-          )}
-
-          <div className="pt-2">
-            <button
-              type="button"
-              disabled={isAdvancing}
-              onClick={handleAdvance}
-              className="w-full py-4 bg-primary text-white font-extrabold rounded-2xl hover:bg-primary-deep active:scale-98 transition-all shadow-xs flex items-center justify-center gap-2"
-            >
-              <span>{isAdvancing ? "Loading question…" : "Now try one yourself →"}</span>
-            </button>
-          </div>
+              <h1 className="font-display font-bold text-[24px] text-ink">
+                Let us try another step first
+              </h1>
+              <p className="font-body text-[16px] text-muted">{currentStep.reason}</p>
+              <Button variant="primary" size="md" onClick={handleExit} className="w-full">
+                Back to Home
+              </Button>
+            </Card>
+          </main>
         </div>
-      </div>
-    );
+      );
+    }
+
+    if (currentStep.kind === "explanation") {
+      return (
+        <div className="min-h-screen bg-ground paper flex flex-col">
+          <ItemElementRenderer block={topBarBlock} />
+          <main className="flex-1 max-w-[720px] w-full mx-auto px-4 py-6 flex flex-col gap-4">
+            <SessionElementRenderer
+              block={{
+                id: `step-exp-${currentStep.stepSeq}`,
+                type: "help.explanation",
+                props: {
+                  title: "Another way to see it",
+                  body: currentStep.body,
+                  visual: currentStep.visual,
+                  ctaLabel: "Try it myself",
+                  loading: isSubmitting,
+                  onAction: () => void handleContinueAfterSupport(),
+                },
+              }}
+            />
+            {errorMsg ? (
+              <Card tone="feedback" padding="md" className="!p-3">
+                <p className="font-body text-[14px] font-semibold text-ink">{errorMsg}</p>
+              </Card>
+            ) : null}
+          </main>
+        </div>
+      );
+    }
+
+    if (currentStep.kind === "worked_example") {
+      return (
+        <div className="min-h-screen bg-ground paper flex flex-col">
+          <ItemElementRenderer block={topBarBlock} />
+          <main className="flex-1 max-w-[720px] w-full mx-auto px-4 py-6 flex flex-col gap-4">
+            <SessionElementRenderer
+              block={{
+                id: `step-we-${currentStep.stepSeq}`,
+                type: "help.worked_example",
+                props: {
+                  title: "Here's one worked out",
+                  steps: currentStep.steps,
+                  result: currentStep.result,
+                  ctaLabel: "Got it",
+                  loading: isSubmitting,
+                  onAction: () => void handleContinueAfterSupport(),
+                },
+              }}
+            />
+            {errorMsg ? (
+              <Card tone="feedback" padding="md" className="!p-3">
+                <p className="font-body text-[14px] font-semibold text-ink">{errorMsg}</p>
+              </Card>
+            ) : null}
+          </main>
+        </div>
+      );
+    }
   }
 
-  if (currentStep.kind === "summary") {
-    const summary = currentStep.summary;
-    return (
-      <div className="max-w-md mx-auto p-8 bg-surface rounded-3xl border border-line shadow-lg text-center space-y-6">
-        <div className="w-16 h-16 bg-green-soft text-green-ink text-3xl rounded-full flex items-center justify-center mx-auto shadow-xs">
-          ✦
-        </div>
+  // Active item step ("item", "feedback_then_retry", "clarify")
+  if (!isItemStep(currentStep)) return null;
 
-        <div className="space-y-1">
-          <h2 className="font-display text-2xl font-bold text-ink">Session Complete!</h2>
-          <p className="text-xs text-muted leading-relaxed font-medium">{summary.note}</p>
-        </div>
+  const { item } = currentStep;
+  const isNotYetCollapsed = Boolean(notYetState);
+  const showClarifyBanner = inlineFormatBanner === "clarify" || currentStep.kind === "clarify";
+  const showNotSimplifiedBanner = inlineFormatBanner === "not_simplified";
 
-        <div className="p-4 bg-surface-2 rounded-2xl border border-line flex items-center justify-around tabular-nums">
-          <div>
-            <div className="text-2xl font-extrabold text-ink">{summary.itemsAttempted}</div>
-            <div className="text-xs font-bold text-muted">Items resolved</div>
-          </div>
-          <div className="w-px h-8 bg-line" />
-          <div>
-            <div className="text-2xl font-extrabold text-honey-deep">+{summary.sparksEarned}</div>
-            <div className="text-xs font-bold text-muted">Sparks earned</div>
-          </div>
-        </div>
+  const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
+    id: `top-${currentStep.stepSeq}`,
+    type: "item.top_bar",
+    props: {
+      conceptId: item.conceptId,
+      mode: session.mode,
+      seenItemCount: seenItemIds.length,
+      stepSeq: currentStep.stepSeq,
+      bossHits,
+      onExit: handleExitClick,
+    },
+  };
 
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={onSessionComplete || onExit}
-            className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-base hover:bg-primary-deep transition-colors shadow-xs"
-          >
-            Return to Dashboard →
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const questionCardBlock: ItemSlotBlock<"item.question_card"> = {
+    id: `question-${item.id}`,
+    type: "item.question_card",
+    props: {
+      item,
+      preShownHint: currentStep.kind === "item" ? currentStep.preShownHint : undefined,
+      compactPromptOnly: isNotYetCollapsed,
+    },
+  };
 
-  if (!item) {
-    return <div className="p-8 text-center text-muted">Loading next question…</div>;
-  }
+  const helpRowBlock: ItemSlotBlock<"item.help_row"> = {
+    id: `help-${item.id}`,
+    type: "item.help_row",
+    props: {
+      hidden: isBossMode || isNotYetCollapsed,
+      loadingHelp: isLoadingHelp,
+      menuOpen: anotherWayOpen,
+      onToggleMenu: () => setAnotherWayOpen((prev) => !prev),
+      onCloseMenu: () => setAnotherWayOpen(false),
+      onRequestHint: handleRequestHint,
+      onRequestAnotherWay: handleRequestAnotherWay,
+      onRequestExample: handleRequestExample,
+      allowAiRephrase: false,
+    },
+  };
+
+  const answerPadBlock: ItemSlotBlock<"item.answer_pad"> = {
+    id: `pad-${item.id}-${padResetNonce}`,
+    type: "item.answer_pad",
+    props: {
+      padKey: `${item.id}:${padResetNonce}`,
+      item,
+      value: rawAnswer,
+      onChange: (val) => {
+        setRawAnswer(val);
+        if (inlineFormatBanner) {
+          setInlineFormatBanner(null);
+        }
+      },
+      onSubmit: () => void handleSubmitAttempt(),
+      disabled: isSubmitting || Boolean(correctBanner || bossResultState),
+      isSubmitting,
+    },
+  };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
-      {/* Top Session Header: Step Dots & Exit */}
-      <div className="flex items-center justify-between pb-2 border-b border-line">
-        <div className="flex items-center gap-3">
-          {onExit && (
-            <button
-              type="button"
-              onClick={onExit}
-              className="text-muted hover:text-ink text-sm font-bold flex items-center gap-1"
-            >
-              ← Exit
-            </button>
-          )}
-          <span className="text-xs font-extrabold text-muted uppercase tracking-wider">
-            {session.mode} session
-          </span>
-        </div>
+    <div className="h-[100dvh] md:h-auto md:min-h-screen bg-ground paper flex flex-col overflow-hidden md:overflow-visible">
+      <ItemElementRenderer block={topBarBlock} />
 
-        <div className="flex items-center gap-2">
-          {Array.from({ length: 5 }).map((_, i) => {
-            const stepNum = i + 1;
-            const currentSeq = "stepSeq" in currentStep ? currentStep.stepSeq : 1;
-            const isCurrent = stepNum === currentSeq;
-            const isDone = stepNum < currentSeq;
-
-            return (
-              <div
-                key={i}
-                className={`w-3 h-3 rounded-full transition-all ${
-                  isCurrent
-                    ? "bg-primary scale-125 ring-2 ring-primary/30"
-                    : isDone
-                      ? "bg-green"
-                      : "bg-line"
-                }`}
-                title={`Step ${stepNum}`}
-              />
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Question Card */}
-      <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
-        {/* Question Prompt */}
-        <div className="text-lg font-bold text-ink leading-relaxed">
-          <RichTextViewer segments={item.prompt} size="lg" />
-        </div>
-
-        {/* Visual Model (Fraction Bar, Number Line, Area Model) */}
-        {item.visual && (
-          <div className="pt-2">
-            <VisualViewer visual={item.visual} />
-          </div>
-        )}
-      </div>
-
-      {/* Feedback Banner (Supportive "not yet", never "wrong" or "failed") */}
-      {feedback && (
-        <div
-          className={`p-4 rounded-2xl border flex items-start gap-3 transition-all ${
-            lastOutcome === "correct"
-              ? "bg-green-soft border-green-line text-green-ink"
-              : "bg-feedback-bg border-feedback-line text-ink"
-          }`}
-        >
-          <span className="text-xl">{lastOutcome === "correct" ? "🎉" : "💡"}</span>
-          <div className="text-sm font-bold flex-1">{feedback}</div>
-        </div>
-      )}
-
-      {/* Session Unavailable Recovery Card */}
-      {sessionUnavailable && (
-        <div className="p-5 bg-feedback-bg border border-feedback-line rounded-2xl space-y-3 text-center sm:text-left">
-          <div className="flex items-start gap-3">
-            <span className="text-2xl shrink-0" aria-hidden="true">
-              ⚠️
-            </span>
-            <div className="space-y-1 flex-1">
-              <h4 className="text-base font-extrabold text-ink">Session Unavailable</h4>
-              <p className="text-sm font-semibold text-orange-ink leading-relaxed">
-                This learning session is no longer active or could not be found. Return to your
-                dashboard to start a fresh quest or practice session.
-              </p>
+      <Dialog.Root open={bossExitPromptOpen} onOpenChange={setBossExitPromptOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] transition-opacity" />
+          <Dialog.Content
+            role="alertdialog"
+            data-testid="boss-exit-confirm"
+            onCloseAutoFocus={(event) => {
+              const exitBtn = document.querySelector<HTMLButtonElement>(
+                "[data-testid='session-exit-btn']",
+              );
+              if (exitBtn) {
+                event.preventDefault();
+                exitBtn.focus();
+                requestAnimationFrame(() => exitBtn.focus());
+              }
+            }}
+            className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-32px)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-lg)] border-2 border-primary-tint bg-surface p-5 sm:p-6 shadow-[0_12px_32px_var(--sheet-shadow)] space-y-4 outline-none"
+          >
+            <div className="space-y-1.5">
+              <Dialog.Title className="font-display text-[22px] font-bold text-ink leading-[1.2]">
+                Leave boss battle?
+              </Dialog.Title>
+              <Dialog.Description className="font-body text-[15px] text-text leading-[1.45]">
+                Leave the battle? Your answers so far still count.
+              </Dialog.Description>
             </div>
-          </div>
-          <div className="pt-1 flex flex-col sm:flex-row gap-2">
-            <button
-              type="button"
-              onClick={onExit || (() => router.push("/home"))}
-              className="px-5 py-3 bg-primary text-white font-extrabold rounded-xl text-sm shadow-xs hover:bg-primary-deep transition-colors flex items-center justify-center gap-2"
-            >
-              Return to Learning →
-            </button>
-          </div>
-        </div>
-      )}
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              <Button variant="quiet" size="md" onClick={() => setBossExitPromptOpen(false)}>
+                Stay
+              </Button>
+              <Button variant="primary" size="md" onClick={handleExit}>
+                Leave battle
+              </Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
-      {/* AI Maths Tutor Panel */}
-      <TutorPanel
-        sessionId={session.id}
-        isOpen={isTutorOpen}
-        onToggle={() => setIsTutorOpen((prev) => !prev)}
-        lastOutcome={lastOutcome}
-      />
+      <div className="flex-1 min-h-0 flex flex-col md:block max-w-[1160px] w-full mx-auto md:px-6 md:pt-4 md:pb-10">
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row md:items-start gap-3 md:gap-6">
+          {/* Left column (mobile scrollable question/feedback region; desktop flex-[999_1_560px]) */}
+          <div className="flex-1 min-h-0 overflow-y-auto md:overflow-visible px-4 md:px-0 pb-3 md:pb-0 md:flex-[999_1_560px] space-y-3 md:space-y-4">
+            <ItemElementRenderer block={questionCardBlock} />
+            <ItemElementRenderer block={helpRowBlock} />
 
-      {/* Help / Teaching Support Drawer */}
-      {activeHelp && (
-        <div className="p-4 bg-primary/5 rounded-2xl border border-primary/20 space-y-2">
-          <div className="flex items-center justify-between text-xs font-bold text-primary">
-            <span>
-              {activeHelp.kind === "hint"
-                ? `Hint Rung ${currentRung}`
-                : activeHelp.kind === "explanation"
-                  ? "Explanation"
-                  : "Worked Example"}
-            </span>
-            <button
-              type="button"
-              onClick={() => setActiveHelp(null)}
-              className="text-muted hover:text-ink"
-            >
-              Close
-            </button>
-          </div>
+            {/* Network or transport error banner */}
+            {errorMsg ? (
+              <Card tone="feedback" padding="md" role="status" aria-live="polite" className="!p-4">
+                <p className="font-body text-[15px] font-semibold text-ink">{errorMsg}</p>
+              </Card>
+            ) : null}
 
-          <div className="text-sm text-ink leading-relaxed font-medium">
-            {Array.isArray(activeHelp.content) ? (
-              <RichTextViewer segments={activeHelp.content as RichTextDto} />
-            ) : typeof activeHelp.content === "object" &&
-              activeHelp.content !== null &&
-              "steps" in activeHelp.content ? (
-              <div className="space-y-1.5">
-                {(activeHelp.content as { steps: RichTextDto[] }).steps.map((st, i) => (
-                  <div key={i} className="flex gap-2">
-                    <span className="font-bold text-primary">{i + 1}.</span>
-                    <RichTextViewer segments={st} />
-                  </div>
-                ))}
+            {notYetState ||
+            correctBanner ||
+            bossResultState ||
+            activeHelp ||
+            (fallbackFeedback && !notYetState && !correctBanner) ? (
+              <div ref={feedbackScrollRef} className="space-y-3 md:space-y-4">
+                {/* State 1: Not yet (collapses pad on mobile) */}
+                {notYetState ? (
+                  <SessionElementRenderer
+                    block={{
+                      id: `not-yet-${currentStep.stepSeq}`,
+                      type: "feedback.not_yet",
+                      props: {
+                        misconceptionId: notYetState.misconceptionId,
+                        hintSegments: notYetState.hintSegments,
+                        fallbackMessage: notYetState.fallbackMessage,
+                        fallbackText: notYetState.fallbackText,
+                        previousAnswer: notYetState.previousAnswer,
+                        hintRungUsed: hintRung,
+                        loadingHelp: isLoadingHelp,
+                        inlineHelpText: notYetState.inlineHelpText,
+                        onTryAgain: () => setNotYetState(null),
+                        onHintOrExample: handleNotYetHintOrExample,
+                      },
+                    }}
+                  />
+                ) : null}
+
+                {/* State 5: Correct banner */}
+                {correctBanner ? (
+                  <SessionElementRenderer
+                    block={{
+                      id: `correct-${currentStep.stepSeq}`,
+                      type: "feedback.correct",
+                      props: {
+                        assisted: correctBanner.assisted,
+                        sparksAwarded: correctBanner.sparksAwarded,
+                        onNext: () =>
+                          finalizeAfterResolution(
+                            correctBanner.nextStep,
+                            correctBanner.sessionCompleted,
+                          ),
+                      },
+                    }}
+                  />
+                ) : null}
+
+                {/* Boss quick inline Hit! / Not yet feedback */}
+                {bossResultState ? (
+                  <SessionElementRenderer
+                    block={{
+                      id: `boss-res-${currentStep.stepSeq}`,
+                      type: "feedback.boss_result",
+                      props: {
+                        hit: bossResultState.hit,
+                        onNext: () => {
+                          const next = bossResultState.nextStep;
+                          const done = bossResultState.sessionCompleted;
+                          setBossResultState(null);
+                          finalizeAfterResolution(next, done);
+                        },
+                      },
+                    }}
+                  />
+                ) : null}
+
+                {/* Inline Hint / Explanation / Worked Example triggered from Help row */}
+                {activeHelp ? (
+                  activeHelp.kind === "worked_example" ? (
+                    <SessionElementRenderer
+                      block={{
+                        id: "inline-worked-example",
+                        type: "help.worked_example",
+                        props: {
+                          title: "Here's one worked out",
+                          steps: (activeHelp.content as { steps?: RichTextDto[] })?.steps ?? [],
+                          result: (activeHelp.content as { result?: RichTextDto })?.result ?? [
+                            { t: "text", v: "Follow each step carefully." },
+                          ],
+                          ctaLabel: "Got it",
+                          onAction: () => setActiveHelp(null),
+                        },
+                      }}
+                    />
+                  ) : activeHelp.kind === "explanation" ? (
+                    <SessionElementRenderer
+                      block={{
+                        id: "inline-explanation",
+                        type: "help.explanation",
+                        props: {
+                          title: "Another way to see it",
+                          body: Array.isArray(activeHelp.content)
+                            ? (activeHelp.content as RichTextDto)
+                            : [{ t: "text", v: "Take another look." }],
+                          ctaLabel: "Try it myself",
+                          onAction: () => setActiveHelp(null),
+                        },
+                      }}
+                    />
+                  ) : (
+                    <Card tone="surface" padding="md" className="!p-4 shadow-[0_2px_0_var(--line)]">
+                      <p className="font-body text-[14px] font-bold text-primary-deep mb-1.5">
+                        {activeHelp.title}
+                      </p>
+                      {Array.isArray(activeHelp.content) ? (
+                        <div className="font-body text-[15px] text-ink leading-[1.45]">
+                          <RichTextViewer segments={activeHelp.content as RichTextDto} />
+                        </div>
+                      ) : null}
+                    </Card>
+                  )
+                ) : null}
+
+                {/* Non-item fallback feedback */}
+                {fallbackFeedback && !notYetState && !correctBanner ? (
+                  <Card
+                    tone="feedback"
+                    padding="md"
+                    role="status"
+                    aria-live="polite"
+                    className="!p-4"
+                  >
+                    <p className="font-body text-[15px] font-semibold text-ink">
+                      {fallbackFeedback}
+                    </p>
+                  </Card>
+                ) : null}
               </div>
-            ) : (
-              <span>{JSON.stringify(activeHelp.content)}</span>
-            )}
+            ) : null}
+          </div>
+
+          {/* Right column / Mobile docked keyboard (collapses on mobile when not_yet active) */}
+          <div
+            className={`shrink-0 w-full md:flex-[1_1_360px] md:max-w-[420px] space-y-2.5 ${
+              isNotYetCollapsed ? "hidden md:block" : ""
+            }`}
+          >
+            {showNotSimplifiedBanner ? (
+              <div className="px-4 md:px-0">
+                <SessionElementRenderer
+                  block={{
+                    id: "banner-not-simplified",
+                    type: "feedback.not_simplified",
+                    props: {},
+                  }}
+                />
+              </div>
+            ) : null}
+
+            {showClarifyBanner ? (
+              <div className="px-4 md:px-0">
+                <SessionElementRenderer
+                  block={{
+                    id: "banner-clarify",
+                    type: "feedback.clarify",
+                    props: {},
+                  }}
+                />
+              </div>
+            ) : null}
+
+            <ItemElementRenderer block={answerPadBlock} />
           </div>
         </div>
-      )}
-
-      {/* Interactive AnswerPad */}
-      <div className="pt-1">
-        <AnswerPad
-          inputSpec={item.input}
-          value={answerValue}
-          onChange={setAnswerValue}
-          onSubmit={handleSubmit}
-          disabled={sessionUnavailable}
-          isSubmitting={isSubmitting}
-        />
-      </div>
-
-      {/* Teaching Support Buttons: Hint Ladder, Worked Example, Explanations */}
-      <div className="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-line">
-        <button
-          type="button"
-          disabled={isLoadingHelp || sessionUnavailable}
-          onClick={() => handleRequestHelp("hint", { rung: ((currentRung % 3) + 1) as 1 | 2 | 3 })}
-          className="px-3.5 py-1.5 bg-surface hover:bg-surface-2 active:bg-line border border-line rounded-xl text-xs font-bold text-primary flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
-        >
-          <span>💡</span>
-          <span>
-            {currentRung === 0 ? "Need a hint?" : `Next hint (${(currentRung % 3) + 1}/3)`}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          disabled={isLoadingHelp || sessionUnavailable}
-          onClick={() => handleRequestHelp("worked_example")}
-          className="px-3.5 py-1.5 bg-surface hover:bg-surface-2 active:bg-line border border-line rounded-xl text-xs font-bold text-primary flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
-        >
-          <span>📖</span>
-          <span>Worked example</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={isLoadingHelp || sessionUnavailable}
-          onClick={() => handleRequestHelp("explanation", { route: "picture" })}
-          className="px-3.5 py-1.5 bg-surface hover:bg-surface-2 active:bg-line border border-line rounded-xl text-xs font-bold text-primary flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
-        >
-          <span>🖼️</span>
-          <span>Explain with pictures</span>
-        </button>
       </div>
     </div>
   );

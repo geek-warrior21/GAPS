@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { HomeDashboardResponse, SolveInitResponse } from "@gaps/contracts";
-import { Header } from "@/components/common/Header";
+import { StudentShell } from "@/components/common/StudentShell";
 import { RichTextViewer } from "@/components/math/RichTextViewer";
 
 const PRESET_PROBLEMS = [
@@ -91,7 +91,7 @@ export default function SolvePage() {
       const data: SolveInitResponse = await res.json();
       setSolveResult(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to solve");
+      setError(err instanceof Error ? err.message : "Could not find a matching topic");
     } finally {
       setIsLoading(false);
     }
@@ -102,35 +102,29 @@ export default function SolvePage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-2 flex flex-col">
-      <Header
-        displayName={homeData?.student.displayName}
-        sparksTotal={homeData?.student.sparksTotal}
-      />
-
+    <StudentShell
+      displayName={homeData?.student.displayName}
+      sparksTotal={homeData?.student.sparksTotal}
+    >
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 space-y-8">
         <div>
-          <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
-            Guided Problem Solving
+          <span className="font-body text-[13px] font-semibold text-primary">
+            Step-by-step guide
           </span>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-            Solve With Me
+          <h1 className="font-display text-[28px] sm:text-[32px] font-bold text-ink leading-[1.15]">
+            Solve with me
           </h1>
-          <p className="text-xs text-muted mt-1 leading-relaxed">
-            Stuck on a homework problem? Ask any fraction question and we&apos;ll guide you through
-            the reasoning step-by-step using authored visual models.
+          <p className="font-body text-[15px] text-muted mt-1 leading-[1.45]">
+            I&apos;ll guide you step by step. You do the working.
           </p>
         </div>
 
         {/* Question Input Card */}
-        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
-          <label
-            htmlFor="solve-input"
-            className="block text-xs font-extrabold text-ink uppercase tracking-wider"
-          >
+        <div className="p-6 bg-surface rounded-[var(--radius-lg)] border border-line shadow-[0_2px_0_var(--line)] space-y-4">
+          <label htmlFor="solve-input" className="block font-body text-[15px] font-bold text-ink">
             Type your maths question or problem
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               id="solve-input"
               type="text"
@@ -140,23 +134,23 @@ export default function SolvePage() {
                 if (e.key === "Enter") handleSolve();
               }}
               placeholder="e.g. How do I add 1/3 and 1/4?"
-              className="flex-1 px-4 py-3 rounded-xl border border-line bg-surface-2 text-sm text-ink placeholder:text-muted focus:outline-hidden focus:border-primary font-medium"
+              className="flex-1 min-w-0 min-h-[46px] px-4 py-3 rounded-[var(--radius-sm)] border-2 border-line bg-surface-2 font-body text-[15px] text-ink placeholder:text-muted focus:border-primary font-medium ui-focus-ring"
             />
             <button
               type="button"
               disabled={isLoading || !inputText.trim()}
               onClick={() => handleSolve()}
-              className="px-6 py-3 bg-primary hover:bg-primary-deep text-white font-extrabold text-sm rounded-xl transition-colors shadow-xs disabled:opacity-50"
+              className="min-h-[46px] px-6 py-3 bg-primary hover:bg-primary-deep text-white font-body font-bold text-[15px] rounded-[var(--radius-md)] shadow-[0_3px_0_var(--primary-deep)] transition-colors disabled:opacity-50 cursor-pointer ui-focus-ring"
             >
-              {isLoading ? "Thinking…" : "Guide Me"}
+              {isLoading ? "Thinking..." : "Help me start"}
             </button>
           </div>
 
-          {error && <p className="text-xs font-bold text-orange-ink">{error}</p>}
+          {error && <p className="font-body text-[14px] font-semibold text-orange-ink">{error}</p>}
 
           {/* Quick Preset Ideas */}
-          <div className="space-y-2 pt-2 border-t border-line">
-            <span className="text-2xs font-extrabold text-muted uppercase tracking-wider">
+          <div className="space-y-2 pt-3 border-t border-line">
+            <span className="font-body text-[13px] font-semibold text-muted">
               Or pick an example to explore:
             </span>
             <div className="flex flex-wrap gap-2">
@@ -168,7 +162,7 @@ export default function SolvePage() {
                     setInputText(preset.text);
                     handleSolve(preset.text, preset.conceptId);
                   }}
-                  className="px-3 py-1.5 rounded-lg border border-line bg-surface-2/60 hover:bg-surface-2 text-2xs font-bold text-ink transition-colors"
+                  className="min-h-[44px] px-3.5 py-2 rounded-[var(--radius-sm)] border border-line bg-surface-2 hover:bg-line font-body text-[13px] font-semibold text-ink transition-colors cursor-pointer ui-focus-ring"
                 >
                   {preset.label}
                 </button>
@@ -179,50 +173,51 @@ export default function SolvePage() {
 
         {/* Guided Solution View */}
         {solveResult && (
-          <div className="p-6 bg-surface rounded-3xl border border-primary/30 shadow-sm space-y-6 animate-in fade-in duration-200">
+          <div className="p-6 bg-surface rounded-[var(--radius-lg)] border border-line shadow-[0_2px_0_var(--line)] space-y-6 animate-in fade-in duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-line">
               <div>
-                <span className="text-xs font-extrabold text-primary uppercase tracking-wider">
+                <span className="font-body text-[13px] font-semibold text-primary">
                   Target Concept
                 </span>
-                <h3 className="text-lg font-extrabold text-ink">{solveResult.conceptTitle}</h3>
+                <h3 className="font-display text-[20px] font-bold text-ink">
+                  {solveResult.conceptTitle}
+                </h3>
               </div>
-              <span className="text-xs font-bold text-muted bg-surface-2 px-3 py-1 rounded-full">
+              <span className="font-body text-[13px] font-semibold text-muted bg-surface-2 px-3 py-1 rounded-full border border-line">
                 Guided walkthrough
               </span>
             </div>
 
-            <div className="p-4 bg-primary/5 border border-primary/20 rounded-2xl space-y-3">
-              <span className="text-xs font-extrabold text-primary uppercase tracking-wider">
+            <div className="p-4 bg-primary-soft border border-primary-light rounded-[var(--radius-md)] space-y-2.5">
+              <span className="font-body text-[14px] font-bold text-primary-deep">
                 Visual Explanation
               </span>
-              <div className="text-sm text-ink leading-relaxed font-medium">
+              <div className="font-body text-[15px] text-ink leading-[1.45] font-medium">
                 {solveResult.initialStep.kind === "explanation" && (
                   <RichTextViewer segments={solveResult.initialStep.body} />
                 )}
               </div>
             </div>
 
-            <div className="p-5 bg-green-soft border border-green-line rounded-2xl flex flex-wrap items-center justify-between gap-4">
+            <div className="p-5 bg-green-soft border border-green-line rounded-[var(--radius-md)] flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h4 className="font-extrabold text-ink text-sm">Ready to practise?</h4>
-                <p className="text-xs text-muted">
-                  Test your understanding with a fresh independent question on this concept.
+                <h4 className="font-body font-bold text-ink text-[15px]">Ready to practise?</h4>
+                <p className="font-body text-[14px] text-muted">
+                  Try a question like this on your own.
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={() => handleTryOneLikeIt(solveResult.conceptId)}
-                className="px-5 py-2.5 bg-green-ink hover:bg-ink text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
+                className="min-h-[44px] px-5 py-2.5 bg-green-ink hover:bg-ink text-white font-body font-bold text-[14px] rounded-[var(--radius-md)] transition-colors cursor-pointer ui-focus-ring"
               >
-                <span>Try one like it</span>
-                <span>→</span>
+                Try one like it
               </button>
             </div>
           </div>
         )}
       </main>
-    </div>
+    </StudentShell>
   );
 }

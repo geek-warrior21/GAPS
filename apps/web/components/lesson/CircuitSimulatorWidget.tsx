@@ -12,6 +12,30 @@ interface CircuitSimulatorWidgetProps {
   readOnly?: boolean;
 }
 
+function BulbStatusIcon({ lit }: { lit: boolean }) {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path
+        d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"
+        fill={lit ? "currentColor" : "none"}
+        fillOpacity={lit ? 0.25 : 0}
+      />
+      <path d="M9 18h6" />
+      <path d="M10 22h4" />
+    </svg>
+  );
+}
+
 export function CircuitSimulatorWidget({
   config,
   switchState,
@@ -31,54 +55,58 @@ export function CircuitSimulatorWidget({
     isObjectConductor;
 
   return (
-    <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-6">
+    <div
+      data-testid="circuit-workbench-widget"
+      className="p-5 md:p-6 bg-surface rounded-[28px] border border-line space-y-5"
+    >
       {/* Top Status Banner */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-line">
         <div className="flex items-center gap-3">
           <div
-            className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl transition-all shadow-xs ${
+            className={`w-12 h-12 rounded-[var(--radius-md)] flex items-center justify-center transition-all motion-reduce:transition-none ${
               isCircuitClosed
-                ? "bg-honey text-honey-ink shadow-honey/50 shadow-md animate-pulse"
+                ? "bg-honey text-honey-ink shadow-[0_0_20px_var(--honey)]"
                 : "bg-surface-2 text-muted border border-line"
             }`}
           >
-            {isCircuitClosed ? "💡" : "⚪"}
+            <BulbStatusIcon lit={isCircuitClosed} />
           </div>
 
           <div>
-            <span className="text-2xs font-extrabold text-muted uppercase tracking-wider">
-              Circuit State
+            <span className="block font-body text-[13px] font-semibold text-muted">
+              Circuit status
             </span>
-            <h4 className="font-extrabold text-ink text-base">
-              {isCircuitClosed ? "Complete Closed Loop" : "Open / Broken Circuit"}
+            <h4 className="font-display font-bold text-ink text-[18px]">
+              {isCircuitClosed ? "Complete closed loop" : "Open circuit"}
             </h4>
-            <p className="text-xs text-muted">
+            <p className="font-body text-[14px] text-muted">
               {isCircuitClosed
-                ? "Continuous conducting path: Electric current is flowing through the bulb!"
+                ? "Complete conducting path: electric current flows through the bulb."
                 : switchState === "open"
-                  ? "Switch is OPEN: Air gap prevents charges from completing the loop."
+                  ? "The switch is open, leaving an air gap that breaks the loop."
                   : config.conductiveObject === "rubber_eraser"
-                    ? "Rubber Eraser is an INSULATOR: Blocks electrical charges."
-                    : "Wire is disconnected: Loop is incomplete."}
+                    ? "The rubber eraser blocks electric current from crossing."
+                    : "Wire is disconnected, so the loop is broken."}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <span
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
+            data-testid="circuit-status-badge"
+            className={`px-3.5 py-1.5 rounded-full font-body text-[13px] font-bold border ${
               isCircuitClosed
                 ? "bg-green-soft text-green-ink border-green-line"
                 : "bg-honey-soft text-honey-ink border-honey-lip"
             }`}
           >
-            {isCircuitClosed ? "⚡ Current ON" : "⏸ Current OFF"}
+            {isCircuitClosed ? "Circuit closed" : "Circuit open"}
           </span>
         </div>
       </div>
 
       {/* Visual Circuit Board Diagram */}
-      <div className="relative w-full h-64 bg-ink rounded-3xl p-4 overflow-hidden border-2 border-primary-deep flex items-center justify-center shadow-inner">
+      <div className="relative w-full h-64 bg-ink rounded-[var(--radius-lg)] p-4 overflow-hidden border-2 border-primary-deep flex items-center justify-center">
         <svg
           viewBox="0 0 500 240"
           className="w-full h-full max-w-lg select-none"
@@ -116,7 +144,6 @@ export function CircuitSimulatorWidget({
 
           {/* 1. Battery (Left side: 120, 120) */}
           <g transform="translate(90, 95)">
-            {/* Battery Body */}
             <rect
               x="0"
               y="0"
@@ -127,7 +154,6 @@ export function CircuitSimulatorWidget({
               stroke="var(--line)"
               strokeWidth="2"
             />
-            {/* Positive terminal */}
             <rect x="22" y="-8" width="16" height="8" rx="2" fill="var(--orange)" />
             <text
               x="30"
@@ -163,7 +189,6 @@ export function CircuitSimulatorWidget({
 
           {/* 2. Bulb (Right side: 380, 120) */}
           <g transform="translate(380, 120)">
-            {/* Ambient Glow Aura when lit */}
             {isCircuitClosed && (
               <circle
                 cx="0"
@@ -171,10 +196,9 @@ export function CircuitSimulatorWidget({
                 r="45"
                 fill="var(--honey-soft)"
                 opacity="0.35"
-                className="animate-pulse"
+                className="animate-pulse motion-reduce:animate-none"
               />
             )}
-            {/* Bulb Glass */}
             <circle
               cx="0"
               cy="0"
@@ -183,14 +207,12 @@ export function CircuitSimulatorWidget({
               stroke="var(--line)"
               strokeWidth="2.5"
             />
-            {/* Filament */}
             <path
               d="M -8 10 L -4 -6 L 0 4 L 4 -6 L 8 10"
               fill="none"
               stroke={isCircuitClosed ? "var(--honey-deep)" : "var(--muted)"}
               strokeWidth="2"
             />
-            {/* Bulb Base */}
             <rect x="-10" y="24" width="20" height="10" fill="var(--line)" rx="2" />
             <text
               x="0"
@@ -200,17 +222,15 @@ export function CircuitSimulatorWidget({
               fontWeight="bold"
               textAnchor="middle"
             >
-              {isCircuitClosed ? "Bulb: GLOWING" : "Bulb: OFF"}
+              {isCircuitClosed ? "Bulb glowing" : "Bulb off"}
             </text>
           </g>
 
           {/* 3. Switch (Top wire: center at 250, 60) */}
           <g transform="translate(220, 60)">
-            {/* Contact Terminals */}
             <circle cx="0" cy="0" r="5" fill="var(--line)" stroke="var(--ink)" strokeWidth="2" />
             <circle cx="60" cy="0" r="5" fill="var(--line)" stroke="var(--ink)" strokeWidth="2" />
 
-            {/* Lever */}
             {switchState === "closed" ? (
               <line
                 x1="0"
@@ -241,19 +261,17 @@ export function CircuitSimulatorWidget({
               fontWeight="bold"
               textAnchor="middle"
             >
-              Switch: {switchState.toUpperCase()}
+              Switch: {switchState}
             </text>
           </g>
 
           {/* 4. Bottom Test Object / Gap (Center at 250, 180) */}
           {config.conductiveObject !== "none" && (
             <g transform="translate(220, 180)">
-              {/* Gap Terminals */}
               <circle cx="0" cy="0" r="5" fill="var(--line)" />
               <circle cx="60" cy="0" r="5" fill="var(--line)" />
 
               {config.conductiveObject === "copper_key" ? (
-                // Copper Key Object
                 <g transform="translate(10, -10)">
                   <rect
                     x="0"
@@ -274,11 +292,10 @@ export function CircuitSimulatorWidget({
                     fontWeight="bold"
                     textAnchor="middle"
                   >
-                    Copper Key (Metal)
+                    Copper key (metal)
                   </text>
                 </g>
               ) : (
-                // Rubber Eraser Object
                 <g transform="translate(10, -10)">
                   <rect
                     x="0"
@@ -297,7 +314,7 @@ export function CircuitSimulatorWidget({
                     fontWeight="bold"
                     textAnchor="middle"
                   >
-                    Rubber Eraser (Insulator)
+                    Rubber eraser (insulator)
                   </text>
                 </g>
               )}
@@ -308,13 +325,13 @@ export function CircuitSimulatorWidget({
 
       {/* Control Buttons */}
       {!readOnly && (
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-line">
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-line">
           <div className="space-y-0.5">
-            <span className="text-2xs font-extrabold text-muted uppercase">
-              Interactive Control
+            <span className="block font-body text-[13px] font-semibold text-muted">
+              Switch and wire controls
             </span>
-            <p className="text-xs text-ink font-semibold">
-              Click the button below or tap the switch to test loop continuity.
+            <p className="font-body text-[14px] text-ink font-medium">
+              Tap the button to test whether the loop is closed or open.
             </p>
           </div>
 
@@ -324,15 +341,13 @@ export function CircuitSimulatorWidget({
                 type="button"
                 data-testid="toggle-circuit-switch"
                 onClick={onToggleSwitch}
-                className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs transition-all shadow-xs flex items-center gap-2 ${
+                className={`min-h-[44px] px-5 py-2 rounded-[var(--radius-md)] font-body font-bold text-[14px] transition-colors flex items-center gap-2 cursor-pointer ui-focus-ring ${
                   switchState === "open"
-                    ? "bg-primary text-white hover:bg-primary-deep"
-                    : "bg-surface-2 text-ink border border-line hover:bg-surface"
+                    ? "bg-primary text-white hover:bg-primary-deep ui-btn-primary"
+                    : "bg-surface text-ink border-2 border-line hover:bg-surface-2"
                 }`}
               >
-                <span>
-                  {switchState === "open" ? "🔌 Close Switch (ON)" : "⚡ Open Switch (OFF)"}
-                </span>
+                <span>{switchState === "open" ? "Close switch" : "Open switch"}</span>
               </button>
             )}
 
@@ -341,9 +356,9 @@ export function CircuitSimulatorWidget({
                 type="button"
                 data-testid="toggle-circuit-wire"
                 onClick={onToggleWire}
-                className="px-4 py-2.5 bg-surface-2 hover:bg-surface text-ink border border-line rounded-2xl font-bold text-xs shadow-xs"
+                className="min-h-[44px] px-4 py-2 bg-surface hover:bg-surface-2 text-ink border-2 border-line rounded-[var(--radius-md)] font-body font-bold text-[14px] cursor-pointer ui-focus-ring"
               >
-                {wireConnected ? "Disconnect Wire" : "Reconnect Wire"}
+                {wireConnected ? "Disconnect wire" : "Reconnect wire"}
               </button>
             )}
           </div>

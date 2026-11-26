@@ -2200,3 +2200,82 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 - Verified zero remaining alias tokens (`--primary-ink`, `--teal`, `--teal-ink`, `--accent`, `--accent-ink`) or unintended `font-mono` uses in student components.
 - Ran `pnpm format && pnpm db:migrate && pnpm db:seed && pnpm verify && pnpm test:e2e`: all checks passed (`typecheck` 6/6, `lint`, `format:check`, `content:check` 42 templates × 500 seeds, **63 unit test files / 538 tests**, production build, and **68/68 Playwright E2E tests** incl. updated `D8` responsive `Sheet` bounds).
 - Captured and inspected refreshed screenshots at `1440x900` and `390x844` for `/dev/ui`, `/home`, and `/lesson/lesson-maths-frac-part-1` in `docs/screenshots/`.
+
+## 2026-11-26 — Student Screens Redesign, Part A/B Polish & Full QA / A11y / Perf Verification (Gem)
+
+### 1. Built & Fixed
+
+- **Student Shell, Registered Screens & Primitives (`Prompts 1B–10`):**
+  - Migrated student navigation chrome (`StudentShell`, `Header`, `Login`, `ConsentPendingScreen`, `/profile`), Home (`card.continue`, `card.quest`, `card.comeback`, `card.gapmap_preview`), GapMap (`map.concept_graph`, `map.why_status`, `status.chip`), Lesson Item Player & Answer/Feedback States (`item.*`, `feedback.*`, `help.*`, `celebrate.lit_up`, `card.comeback`, `summary.*`), Play (`card.quest`, `card.boss`), Learn (`card.chapter`, `card.concept_row`), and Guided Interactive Lesson & Widget Sandboxes (`sandbox.fraction_slicer`, `sandbox.circuit_workbench`, `NumberLineWidget`, `SortingWidget`) onto four-colour tokens, `Playfair Display` headings, `Noto Sans` tabular UI/math typography, `.paper` surfaces, and `components/ui/*` primitives (`Button`, `Card`, `StatusIcon`, `StatusChip`, `Frac`, `SparksStar`, `Mascot`, `Sprinkles`, `Sheet`, `Avatar`).
+  - Kept `ConceptEvidenceModal` (`GapMap.tsx`) and `bossExitPromptOpen` `@radix-ui/react-dialog` (`SessionPlayer.tsx`) mounted with explicit `onCloseAutoFocus` handlers restoring focus directly to the triggering GapMap node button or Exit button on `Escape` / close.
+  - Replaced `transition-all` on `Button.tsx` with `transition-[transform,background-color,border-color,color,box-shadow]` so buttons never interpolate through half-opaque `#89AAF4` when switching from disabled to enabled, and keyed `Header.tsx` `Sign in` vs `Solve` `<Link>` elements separately with `prefetch={false}` (alongside `StudentShell.tsx` nav tabs and dynamic-imported `ConceptEvidenceModal` on `app/home/page.tsx`) to keep every route's cold First-Load JS strictly under `200 KB` gzipped.
+  - Fixed responsive / target / accessibility details uncovered during QA: `viewportFit: "cover"` (`app/layout.tsx`) with `env(safe-area-inset-bottom)` in mobile bottom navigation and docked `AnswerPad`; global `:focus-visible` `3px` `--primary-tint` ring + `2px` `--primary` outline; `tabIndex={0}` + `role="region"` (`py-1.5`) on scrollable `GapMapLegendRow`; `sr-only md:not-sr-only` Home `<h1>`; `>= 44x44px` interactive touch targets across `GapMap`, `FractionStripWidget`, `SortingWidget`, `TutorPanel`, `Header`, `AnswerPad`, and `solve/page.tsx`; `aria-live="polite"` readouts across all `AnswerPad` modes and feedback/summary cards; `prefers-reduced-motion: reduce` zero-animation stylesheet guarantees.
+  - Fixed a Postgres-vs-Node clock-skew race in `apps/web/server/session/engine.ts` (`processSessionAttempt`): derive `buildComebackCard`'s `achievedAt` from `newState.demonstratedAt ?? newState.lastEvidenceAt ?? new Date().toISOString()` so sub-millisecond DB container clock skew never excludes the newly stored demonstration attempt from `evidenceUpToAchieved` (observed via intermittent `ravi-comeback.test.ts` flake), and guarded `apps/web/app/session/page.tsx` with `loadedSessionIdRef` so `window.history.replaceState` after `/api/v1/sessions/start` never triggers a redundant loading flash / refetch while a student begins typing into `AnswerPad`.
+
+- **Part B Copy & Legacy UI Cleanup (`apps/web/messages/en.json` + student components):**
+
+| File                                          | Old string                                                                               | New string                                                                          |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `apps/web/app/page.tsx`                       | `LLM_PROVIDER={healthSnapshot.body.llm}`                                                 | `AI helper: Off` / `{healthSnapshot.body.llm}`                                      |
+| `apps/web/app/page.tsx`                       | `Launch Student Portal (Login) →` / `Open Dashboard →`                                   | `Student sign in` / `Open dashboard`                                                |
+| `apps/web/app/solve/page.tsx`                 | `Guided Problem Solving` / `Solve With Me` / `Guide Me`                                  | `Step-by-step guide` / `Solve with me` / `Help me start`                            |
+| `apps/web/app/solve/page.tsx`                 | `Try one like it →` / `Failed to solve`                                                  | `Try one like it` / `Could not find a matching topic`                               |
+| `apps/web/components/quest/QuestCard.tsx`     | `Start Quest →` / `🎉 Quest Complete!`                                                   | `Start quest` / `Quest done!`                                                       |
+| `apps/web/components/session/TutorPanel.tsx`  | `Guidance Only` / `Hide Tutor ▲` / `Ask Tutor ▼`                                         | Removed badge / `Hide helper` / `Ask for help`                                      |
+| `apps/web/components/session/TutorPanel.tsx`  | Emoji quick buttons (`💡`, `❓`, `🔄`, `🖼️`, `📖`)                                       | Plain text labels + `Why was I not yet?`                                            |
+| `apps/web/components/lesson/LessonPlayer.tsx` | `📐 Mathematics` / `⚡ Science` / `🎯` / `←` / `Failed to...`                            | `Maths` / `Science` / SVG icons / `Could not...` / `That didn't go through.`        |
+| `apps/web/messages/en.json`                   | `Neutral dashed state before evidence exists` / `Teal with a star after 7-day retention` | `Neutral dashed ring before you try this` / `Green with a star once it's locked in` |
+| `apps/web/messages/en.json`                   | `AI defaults to LLM_PROVIDER=disabled and AI_ZDR_CONFIRMED=false`                        | `AI starts turned off with safe local defaults`                                     |
+
+### 2. WCAG 2.1 Contrast Audit (`apps/web/app/globals.css`)
+
+| Foreground on Background                                                                                                   | Ratio                                 | Threshold & Result                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
+| `--ink (#1B2A4A)` on `--ground (#F4F8FF)`                                                                                  | **13.35:1**                           | Pass AA (`>= 4.5:1`)                                                                   |
+| `--ink (#1B2A4A)` on `--surface (#FFFFFF)`                                                                                 | **14.22:1**                           | Pass AA (`>= 4.5:1`)                                                                   |
+| `--ink (#1B2A4A)` on `--surface-2 (#F9FBFF)`                                                                               | **13.73:1**                           | Pass AA (`>= 4.5:1`)                                                                   |
+| `--ink (#1B2A4A)` on `--sky (#E7F0FF)`                                                                                     | **12.40:1**                           | Pass AA (`>= 4.5:1`)                                                                   |
+| `--ink (#1B2A4A)` on `--honey (#FFC44D)`                                                                                   | **8.98:1**                            | Pass AA (`>= 4.5:1`)                                                                   |
+| `--ink (#1B2A4A)` on `--honey-soft (#FFF1CC)`                                                                              | **12.67:1**                           | Pass AA (`>= 4.5:1`)                                                                   |
+| `--ink (#1B2A4A)` on `--feedback-bg (#FFF3E6)`                                                                             | **13.01:1**                           | Pass AA (`>= 4.5:1`)                                                                   |
+| `--text (#33415C)` on `--ground (#F4F8FF)` / `--surface (#FFFFFF)` / `--primary-soft (#EAF1FF)`                            | **9.61:1 / 10.24:1 / 9.03:1**         | Pass AA (`>= 4.5:1`)                                                                   |
+| `--muted (#5F6B85)` on `--ground (#F4F8FF)` / `--surface (#FFFFFF)` / `--surface-2 (#F9FBFF)` / `--primary-soft (#EAF1FF)` | **5.02:1 / 5.35:1 / 5.16:1 / 4.72:1** | Pass AA (`>= 4.5:1`)                                                                   |
+| `--muted-on-sky (#4A5A7A)` on `--sky (#E7F0FF)`                                                                            | **6.03:1**                            | Pass AA (`>= 4.5:1`)                                                                   |
+| `--primary (#2563EB)` on `--surface (#FFFFFF)` / `--primary-soft (#EAF1FF)`                                                | **5.17:1 / 4.56:1**                   | Pass AA (`>= 4.5:1`)                                                                   |
+| `--primary-deep (#1A47B8)` on `--ground` / `--surface` / `--sky`                                                           | **7.48:1 / 7.96:1 / 6.94:1**          | Pass AA (`>= 4.5:1`)                                                                   |
+| `--white (#FFFFFF)` on `--primary (#2563EB)` / `--primary-deep (#1A47B8)`                                                  | **5.17:1 / 7.96:1**                   | Pass AA (`>= 4.5:1`)                                                                   |
+| `--honey-ink (#7A4E00)` on `--honey-soft (#FFF1CC)`                                                                        | **6.41:1**                            | Pass AA (`>= 4.5:1`)                                                                   |
+| `--quest-muted (#5C4A1E)` on `--honey-soft (#FFF1CC)`                                                                      | **7.62:1**                            | Pass AA (`>= 4.5:1`)                                                                   |
+| `--orange-ink (#A3470F)` on `--feedback-bg (#FFF3E6)` / `--orange-soft (#FFE9D6)`                                          | **5.54:1 / 5.16:1**                   | Pass AA (`>= 4.5:1`)                                                                   |
+| `--white (#FFFFFF)` on `--orange-ink (#A3470F)`                                                                            | **6.06:1**                            | Pass AA (replaced `--white` on `--orange` `2.78:1` in `LessonPlayer`, `OpenTopicCard`) |
+| `--green-ink (#1C6B25)` on `--green-soft (#E2F8DD)`                                                                        | **5.88:1**                            | Pass AA (`>= 4.5:1`)                                                                   |
+| `--white (#FFFFFF)` on `--green-ink (#1C6B25)`                                                                             | **6.61:1**                            | Pass AA (replaced `--white` on `--green` `2.22:1` in `QuestCard`, `feedback-registry`) |
+
+### 3. Performance, Bundle Budget & Mobile Lighthouse Audit (Standalone Production Build)
+
+- **Cold First-Load JS (`<= 200 KB` gzip budget) & CLS (`< 0.1`), `next/font` `display: swap` across 65 `@font-face` CSS rules:**
+  - `/login`: `136.3 KB` gzip (`7` chunks), `CLS=0.0000`
+  - `/home`: `182.8 KB` gzip (`11` chunks), `CLS=0.0000`
+  - `/learn`: `145.1 KB` gzip (`7` chunks), `CLS=0.0000`
+  - `/gapmap`: `168.9 KB` gzip (`9` chunks), `CLS=0.0000`
+  - `/play`: `174.0 KB` gzip (`11` chunks), `CLS=0.0000`
+  - `/solve`: `158.3 KB` gzip (`10` chunks), `CLS=0.0000`
+  - `/profile`: `139.7 KB` gzip (`7` chunks), `CLS=0.0000`
+  - `/lesson/lesson-maths-frac-part-1`: `168.4 KB` gzip (`9` chunks), `CLS=0.0000`
+  - `/session?conceptId=MATH-FRAC-PART&mode=learn`: `184.7 KB` gzip (`10` chunks), `CLS=0.0000`
+- **Lighthouse Mobile (`13.6.0`, authenticated session cookie against production standalone server):**
+  - `/lesson/lesson-maths-frac-part-1`: Performance **96**, Accessibility **100**, FCP `0.8 s`, LCP `2.7 s`, TBT `80 ms`, CLS `0`
+  - `/session?conceptId=MATH-FRAC-PART&mode=learn`: Performance **95**, Accessibility **100**, FCP `0.8 s`, LCP `3.0 s`, TBT `50 ms`, CLS `0`
+  - `/home`: Performance **96**, Accessibility **100**, FCP `0.8 s`, LCP `2.7 s`, TBT `50 ms`, CLS `0`
+
+### 4. Checks & Results
+
+- **`apps/web/e2e/qa-audit.spec.ts` (`QA1a`–`QA5` across `Desktop Chrome` and `Mobile Chrome`):**
+  - Zero `@axe-core/playwright` serious or critical violations across Login (empty, PIN half, wrong credentials, locked), Consent pending (Kabir), Home (`asha`, `ravi`, `meera`), Learn (collapsed, expanded, Science), Fraction Slicer, Circuit Workbench, GapMap + open Sheet, Play, Solve guided, Session item, `help.explanation`, `help.worked_example`, `feedback.not_yet` (with & without MC), `feedback.not_simplified`, `feedback.clarify`, `feedback.correct`, `feedback.escalate`, `celebrate.lit_up` (+ `card.comeback`), `summary.session`, Boss item, Boss exit modal, Boss defeated, and Boss retreated.
+  - Verified `>= 44x44px` interactive targets across student routes and widgets, `320px` width zero horizontal overflow, `200%` text zoom zero clipped/lost headings or overflow, `390x844` `Check` button visible without scrolling across all **42/42** seeded templates, `viewport-fit=cover` + `env(safe-area-inset-bottom)` safe-area insets, `:focus-visible` halo rings, GapMap Sheet & Boss exit modal focus trap + return focus, `Frac` `"n over d"` + `aria-live="polite"` + decorative SVG `aria-hidden="true"`, `prefers-reduced-motion: reduce` zero-animation styles, `4x` CDP CPU throttling keypad tap response `< 100ms` (`Fraction Slicer` controls `>= 44px`), and Playwright `toHaveScreenshot` visual regression across `1440x900` and `390x844`.
+- **Full repository gate (`pnpm verify && pnpm content:check && pnpm db:seed`):** `typecheck` (6/6), `lint`, `format:check`, `content:check` (42 templates × 500 seeds), `db:migrate`, `db:seed`, `pnpm test` (**71 test files / 571 tests**), `pnpm build`, and `pnpm test:e2e` (**96 Playwright E2E tests** across 5 specs / 3 projects).
+- **Screenshots (`docs/screenshots/`):** Captured and inspected **70** exact-viewport PNGs (35 Desktop `1440x900` + 35 Mobile `390x844`, covering Login states, Consent pending, Home x3, Learn collapsed/expanded, Fraction Slicer, Circuit Workbench, GapMap states/sheet, Play states, Solve & guided walkthrough, Lesson items, all feedback/help/celebrate/summary states, and Boss item/end states).
+
+### 5. Assumptions & Deferred / Blocked Items
+
+- **Deferred (`Solve With Me` AI Chat Mode):** `/solve` guided mode (`app/solve/page.tsx`) is restyled, token-aligned, and QA-verified; the Prompt 6 AI chat mode (`solve.message`, `solve.confirm`, `solve.composer`, `solve.guided_picker` when AI cohort toggle is enabled) was deferred without modifying backend routes/contracts because `/api/v1/solve/{id}/confirm`, `/messages`, `/follow-up`, server `canReveal`, and AI-allowed `GET /api/v1/me` flag do not exist in the frozen server contract (`initSolveWithMe` only returns `SolveInitResponse`).

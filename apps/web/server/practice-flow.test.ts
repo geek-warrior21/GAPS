@@ -692,8 +692,8 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         }),
       );
       expect(html).toContain('data-unknown="true"');
-      // Only bar1's shaded cells should have the shaded class (bg-primary text-white shadow-sm)
-      const shadedCount = (html.match(/bg-primary text-white shadow-sm/g) ?? []).length;
+      // Only bar1's shaded cells should have data-shaded="true" (bar2 remains unshaded)
+      const shadedCount = (html.match(/data-shaded="true"/g) ?? []).length;
       expect(shadedCount).toBe(bar1!.shaded);
     }
   });

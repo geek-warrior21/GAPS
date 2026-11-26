@@ -2,90 +2,150 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { Avatar } from "@/components/ui/Avatar";
+import { Mascot } from "@/components/ui/Mascot";
+import { SparksStar } from "@/components/ui/SparksStar";
 
-interface HeaderProps {
+export interface HeaderProps {
   displayName?: string;
   sparksTotal?: number;
 }
 
+export const PRIMARY_NAV_ITEMS = [
+  { label: "Home", href: "/home" },
+  { label: "Learn", href: "/learn" },
+  { label: "Play", href: "/play" },
+  { label: "GapMap", href: "/gapmap" },
+] as const;
+
+export function isRouteActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function ChatBubbleIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
+
+/**
+ * Student top bar adhering to docs/DESIGN.md.
+ * Renders a single semantic <header> swapping between the transparent mobile bar (<768px)
+ * and white 1200px-bounded desktop bar (768px+), with Sign out relocated to /profile.
+ */
 export function Header({ displayName, sparksTotal = 0 }: HeaderProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-
-  const handleLogout = async () => {
-    try {
-      await fetch("/api/v1/auth/logout", { method: "POST" });
-    } catch {
-      // Ignore network errors on logout
-    } finally {
-      router.push("/login");
-      router.refresh();
-    }
-  };
-
-  const navLinks = [
-    { label: "Home", href: "/home" },
-    { label: "Learn", href: "/learn" },
-    { label: "Play", href: "/play" },
-    { label: "GapMap", href: "/gapmap" },
-    { label: "Solve With Me", href: "/solve" },
-  ];
+  const pathname = usePathname() || "";
+  const initial = (displayName?.trim().charAt(0) || "G").toUpperCase();
+  const solveActive = isRouteActive(pathname, "/solve");
+  const profileActive = isRouteActive(pathname, "/profile");
 
   return (
-    <header className="bg-white/95 backdrop-blur-sm border-b border-line shadow-xs sticky top-0 z-40 transition-shadow">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 min-h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-6">
+    <header className="bg-transparent md:bg-surface md:border-b md:border-line md:sticky md:top-0 md:z-40">
+      {/* Mobile (<768px): 16px side padding, no background */}
+      <div className="flex md:hidden items-center justify-between gap-3 px-4 pt-3 pb-2">
+        {displayName ? (
+          <>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Link
+                href="/profile"
+                prefetch={false}
+                aria-label={`Profile: ${displayName}`}
+                aria-current={profileActive ? "page" : undefined}
+                className={`min-w-[44px] min-h-[44px] rounded-full inline-flex items-center justify-center shrink-0 ui-focus-ring ${
+                  profileActive ? "ring-2 ring-primary ring-offset-2" : ""
+                }`}
+              >
+                <Avatar initial={initial} />
+              </Link>
+              <span className="font-display font-bold text-[22px] leading-tight text-ink truncate">
+                Hi {displayName}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <SparksStar value={sparksTotal} />
+              <span className="sr-only">Sparks</span>
+              <Link
+                key="mobile-header-solve"
+                href="/solve"
+                prefetch={false}
+                aria-current={solveActive ? "page" : undefined}
+                className={`min-h-[44px] h-11 px-3 rounded-[var(--radius-md)] border-2 inline-flex items-center gap-1.5 font-body font-bold text-[15px] leading-none transition-colors ui-focus-ring shrink-0 ${
+                  solveActive
+                    ? "bg-primary-soft border-primary text-primary-deep"
+                    : "bg-surface border-line text-primary-deep hover:bg-surface-2"
+                }`}
+              >
+                <ChatBubbleIcon />
+                <span>Solve</span>
+              </Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <Link
+              key="mobile-header-logo"
+              href="/home"
+              className="min-w-[44px] min-h-[44px] px-1 inline-flex items-center gap-2 rounded-[var(--radius-md)] ui-focus-ring shrink-0"
+            >
+              <Mascot mood="happy" size={32} />
+              <span className="font-display font-extrabold text-[24px] leading-none text-primary">
+                gaps
+              </span>
+            </Link>
+            <Link
+              key="mobile-header-signin"
+              href="/login"
+              className="min-h-[44px] h-11 px-4 rounded-[var(--radius-md)] text-[15px] font-bold text-white bg-primary hover:bg-primary-deep inline-flex items-center justify-center transition-colors ui-focus-ring shrink-0"
+            >
+              Sign in
+            </Link>
+          </>
+        )}
+      </div>
+
+      {/* Desktop (768px+): white bar, max-width 1200px, 24px padding */}
+      <div className="hidden md:flex max-w-[1200px] w-full mx-auto px-6 py-3 items-center justify-between gap-4">
+        <div className="flex items-center gap-6 min-w-0">
           <Link
             href="/home"
-            className="flex items-center gap-2.5 font-extrabold text-xl text-primary-deep shrink-0 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-xl"
+            className="min-w-[44px] min-h-[44px] px-1 inline-flex items-center gap-2 rounded-[var(--radius-md)] ui-focus-ring shrink-0"
           >
-            <span className="w-9 h-9 rounded-xl bg-primary text-white font-body font-bold flex items-center justify-center text-lg shadow-xs group-hover:scale-105 transition-transform">
-              G
-            </span>
-            <span className="font-display font-bold tracking-tight text-[22px] leading-none text-ink">
-              Gaps
+            <Mascot mood="happy" size={36} />
+            <span className="font-display font-extrabold text-[26px] leading-none text-primary">
+              gaps
             </span>
           </Link>
 
-          {/* Desktop Navigation */}
           {displayName && (
-            <nav
-              className="hidden md:flex items-center gap-1.5 sm:gap-2"
-              aria-label="Main Navigation"
-            >
-              {navLinks.map((item) => {
-                const isActive = pathname === item.href;
-                const isSolve = item.href === "/solve";
-
-                if (isSolve) {
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`min-h-11 px-3.5 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 border ${
-                        isActive
-                          ? "bg-primary text-white border-primary shadow-xs font-extrabold"
-                          : "border-primary/25 bg-surface-2 text-primary hover:bg-primary/10 hover:border-primary/40"
-                      } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
-                    >
-                      <span className="text-xs leading-none" aria-hidden="true">
-                        ✦
-                      </span>
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                }
-
+            <nav aria-label="Main Navigation" className="flex items-center gap-1.5">
+              {PRIMARY_NAV_ITEMS.map((item) => {
+                const isActive = isRouteActive(pathname, item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`min-h-11 px-3.5 py-2 rounded-xl text-sm font-bold transition-colors flex items-center ${
+                    prefetch={false}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`min-h-[44px] h-11 px-4 rounded-[var(--radius-md)] inline-flex items-center justify-center font-body text-[16px] font-semibold leading-none transition-colors ui-focus-ring ${
                       isActive
-                        ? "bg-primary/10 text-primary font-extrabold"
+                        ? "bg-primary-soft text-primary"
                         : "text-muted hover:text-ink hover:bg-surface-2"
-                    } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
+                    }`}
                   >
                     {item.label}
                   </Link>
@@ -95,80 +155,49 @@ export function Header({ displayName, sparksTotal = 0 }: HeaderProps) {
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          {displayName && (
-            <div className="flex items-center gap-1.5 px-3.5 min-h-10 rounded-full bg-honey-soft border border-honey/50 text-ink font-extrabold text-sm shadow-2xs tabular-nums shrink-0">
-              <span className="text-honey-deep text-base leading-none" aria-hidden="true">
-                ✦
-              </span>
-              <span>{sparksTotal} Sparks</span>
-            </div>
-          )}
-
-          {displayName && (
-            <>
-              {/* Desktop student badge */}
-              <div className="text-sm font-bold text-ink hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-xl bg-surface-2 border border-line/60 shrink-0">
-                <span
-                  className="w-7 h-7 rounded-full bg-primary/10 text-primary font-extrabold text-xs flex items-center justify-center shrink-0"
-                  aria-hidden="true"
-                >
-                  {(displayName.charAt(0) || "U").toUpperCase()}
-                </span>
-                <span>{displayName}</span>
-              </div>
-
-              {/* Vertical divider */}
-              <div className="h-6 w-px bg-line hidden sm:block shrink-0" aria-hidden="true" />
-            </>
-          )}
-
+        <div className="flex items-center gap-3 shrink-0">
           {displayName ? (
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="min-h-11 px-3.5 rounded-xl text-sm font-semibold text-muted hover:text-ink hover:bg-surface-2 border border-transparent hover:border-line transition-colors active:scale-98 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary shrink-0"
-            >
-              Sign out
-            </button>
+            <>
+              <Link
+                key="desktop-header-solve"
+                href="/solve"
+                prefetch={false}
+                aria-current={solveActive ? "page" : undefined}
+                className={`min-h-[44px] h-11 px-4 rounded-[var(--radius-md)] border-2 border-primary inline-flex items-center justify-center font-body font-bold text-[15px] leading-none transition-colors ui-focus-ring shrink-0 ${
+                  solveActive
+                    ? "bg-primary-soft text-primary"
+                    : "bg-surface text-primary hover:bg-primary-soft"
+                }`}
+              >
+                Solve with me
+              </Link>
+              <SparksStar value={sparksTotal} />
+              <span className="sr-only">Sparks</span>
+              <Link
+                key="desktop-header-profile"
+                href="/profile"
+                prefetch={false}
+                aria-label={`Profile: ${displayName}`}
+                aria-current={profileActive ? "page" : undefined}
+                className={`min-w-[44px] min-h-[44px] rounded-full inline-flex items-center justify-center transition-all ui-focus-ring shrink-0 ${
+                  profileActive ? "ring-2 ring-primary ring-offset-2" : ""
+                }`}
+              >
+                <Avatar initial={initial} />
+                <span className="sr-only">{displayName}</span>
+              </Link>
+            </>
           ) : (
             <Link
+              key="desktop-header-signin"
               href="/login"
-              className="min-h-11 px-4 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary-deep transition-all shadow-xs flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary shrink-0"
+              className="min-h-[44px] h-11 px-4 rounded-[var(--radius-md)] text-[15px] font-bold text-white bg-primary hover:bg-primary-deep inline-flex items-center justify-center transition-colors ui-focus-ring shrink-0"
             >
               Sign in
             </Link>
           )}
         </div>
       </div>
-
-      {/* Mobile Navigation bar */}
-      {displayName && (
-        <nav
-          aria-label="Mobile Navigation"
-          className="flex md:hidden items-center gap-1.5 border-t border-line/60 px-3 py-2 bg-surface-2/60 overflow-x-auto no-scrollbar scroll-smooth"
-        >
-          {navLinks.map((item) => {
-            const isActive = pathname === item.href;
-            const isSolve = item.href === "/solve";
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`min-h-11 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center justify-center shrink-0 ${
-                  isActive
-                    ? "bg-primary text-white shadow-xs"
-                    : isSolve
-                      ? "border border-primary/25 bg-surface text-primary hover:bg-primary/10"
-                      : "text-muted hover:text-ink hover:bg-surface"
-                } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
     </header>
   );
 }

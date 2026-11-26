@@ -8,6 +8,7 @@ import {
   attempts,
   bossBattles,
   cohorts,
+  comebackCards,
   conceptBeliefs,
   consentRecords,
   events,
@@ -87,16 +88,42 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
   const ananyaId = "stu_01J00000000000000000000004";
   const rohanId = "stu_01J00000000000000000000005";
   const priyaId = "stu_01J00000000000000000000006";
+  const ashaId = "stu_01J00000000000000000000007";
+  const raviId = "stu_01J00000000000000000000008";
   const teacherId = "usr_01J00000000000000000000001";
   const adminId = "usr_01J00000000000000000000002";
 
   // Clean non-seed test evidence for deterministic repeatability
-  const nonSeedStudentIds = [kabirId, aaravId, ananyaId, rohanId, priyaId];
+  const nonSeedStudentIds = [kabirId, aaravId, ananyaId, rohanId, priyaId, ashaId];
+  await db
+    .delete(comebackCards)
+    .where(inArray(comebackCards.studentId, [...nonSeedStudentIds, meeraId, raviId]));
+  await db
+    .delete(bossBattles)
+    .where(inArray(bossBattles.studentId, [...nonSeedStudentIds, raviId]));
+  await db.delete(quests).where(inArray(quests.studentId, [...nonSeedStudentIds, raviId]));
   await db.delete(conceptBeliefs).where(inArray(conceptBeliefs.studentId, nonSeedStudentIds));
   await db.delete(attempts).where(inArray(attempts.studentId, nonSeedStudentIds));
   await db.delete(learningSessions).where(inArray(learningSessions.studentId, nonSeedStudentIds));
   await db.delete(sparksLedger).where(inArray(sparksLedger.studentId, nonSeedStudentIds));
   await db.delete(events).where(inArray(events.studentId, nonSeedStudentIds));
+
+  // Clean non-seed sessions, attempts and extra beliefs for Ravi
+  const raviSeedSessionId = "ses_01J00000000000000000000002";
+  await db
+    .delete(attempts)
+    .where(and(eq(attempts.studentId, raviId), ne(attempts.sessionId, raviSeedSessionId)));
+  await db
+    .delete(learningSessions)
+    .where(and(eq(learningSessions.studentId, raviId), ne(learningSessions.id, raviSeedSessionId)));
+  await db
+    .delete(conceptBeliefs)
+    .where(
+      and(
+        eq(conceptBeliefs.studentId, raviId),
+        ne(conceptBeliefs.conceptId, "MATH-FRAC-ADDUNLIKE"),
+      ),
+    );
 
   // Also clean non-seed sessions, attempts and extra beliefs for Meera
   const meeraSeedSessionId = "ses_01J00000000000000000000001";
@@ -323,6 +350,56 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       },
     });
 
+  // Asha (Cold-start First Visit Learner per SPEC §17)
+  await db
+    .insert(users)
+    .values({
+      id: ashaId,
+      role: "student",
+      orgId,
+      cohortId,
+      displayName: "Asha",
+      username: "asha",
+      pinHash: hashPin("111111"),
+      status: "active",
+      avatar: { color: "saffron", icon: "star" },
+      settings: {},
+    })
+    .onConflictDoUpdate({
+      target: users.id,
+      set: {
+        displayName: "Asha",
+        username: "asha",
+        pinHash: hashPin("111111"),
+        status: "active",
+      },
+    });
+
+  // Ravi (Developing Learner; Comeback Pending After One More Correct per SPEC §17)
+  await db
+    .insert(users)
+    .values({
+      id: raviId,
+      role: "student",
+      orgId,
+      cohortId,
+      displayName: "Ravi",
+      username: "ravi",
+      pinHash: hashPin("222222"),
+      status: "active",
+      avatar: { color: "blue", icon: "rocket" },
+      settings: {},
+    })
+    .onConflictDoUpdate({
+      target: users.id,
+      set: {
+        displayName: "Ravi",
+        username: "ravi",
+        pinHash: hashPin("222222"),
+        status: "active",
+      },
+    });
+
   // 5. Consent Records
   const consentMeeraId = "con_01J00000000000000000000001";
   await db
@@ -389,6 +466,34 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       scope: "core_learning",
       method: "school_paper",
       evidenceRef: "CONSENT-PAPER-PRIYA-2026",
+      recordedBy: teacherId,
+      grantedAt: new Date("2026-10-01T09:00:00.000Z"),
+    })
+    .onConflictDoNothing();
+
+  const consentAshaId = "con_01J00000000000000000000006";
+  await db
+    .insert(consentRecords)
+    .values({
+      id: consentAshaId,
+      studentId: ashaId,
+      scope: "core_learning",
+      method: "school_paper",
+      evidenceRef: "CONSENT-PAPER-ASHA-2026",
+      recordedBy: teacherId,
+      grantedAt: new Date("2026-10-01T09:00:00.000Z"),
+    })
+    .onConflictDoNothing();
+
+  const consentRaviId = "con_01J00000000000000000000007";
+  await db
+    .insert(consentRecords)
+    .values({
+      id: consentRaviId,
+      studentId: raviId,
+      scope: "core_learning",
+      method: "school_paper",
+      evidenceRef: "CONSENT-PAPER-RAVI-2026",
       recordedBy: teacherId,
       grantedAt: new Date("2026-10-01T09:00:00.000Z"),
     })
@@ -497,6 +602,49 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         focusConceptId: "MATH-FRAC-PART",
         startConceptId: "MATH-FRAC-PART",
         sparksTotal: 10,
+      },
+    });
+
+  await db
+    .insert(studentState)
+    .values({
+      studentId: ashaId,
+      stateVersion: 0,
+      focusConceptId: "MATH-FRAC-PART",
+      sparksTotal: 0,
+    })
+    .onConflictDoUpdate({
+      target: studentState.studentId,
+      set: {
+        stateVersion: 0,
+        focusConceptId: "MATH-FRAC-PART",
+        startConceptId: null,
+        quickCheckDoneAt: null,
+        sparksTotal: 0,
+      },
+    });
+
+  const raviSupportDate = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+  const raviRecentDate = new Date(Date.now() - 2 * 60 * 60 * 1000);
+
+  await db
+    .insert(studentState)
+    .values({
+      studentId: raviId,
+      stateVersion: 2,
+      focusConceptId: "MATH-FRAC-ADDUNLIKE",
+      startConceptId: "MATH-FRAC-PART",
+      quickCheckDoneAt: raviSupportDate,
+      sparksTotal: 15,
+    })
+    .onConflictDoUpdate({
+      target: studentState.studentId,
+      set: {
+        stateVersion: 2,
+        focusConceptId: "MATH-FRAC-ADDUNLIKE",
+        startConceptId: "MATH-FRAC-PART",
+        quickCheckDoneAt: raviSupportDate,
+        sparksTotal: 15,
       },
     });
 
@@ -728,6 +876,181 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     })
     .onConflictDoNothing();
 
+  // 10b. Seeded ADDUNLIKE developing evidence for Ravi (2 misses 3d ago -> needs_support; 2 independent correct 2h ago -> developing)
+  await db
+    .insert(learningSessions)
+    .values({
+      id: raviSeedSessionId,
+      studentId: raviId,
+      mode: "learn",
+      focusConceptId: "MATH-FRAC-ADDUNLIKE",
+      status: "completed",
+      stepSeq: 4,
+      counters: { completedSteps: 4 },
+      startedAt: raviSupportDate,
+      endedAt: raviRecentDate,
+    })
+    .onConflictDoNothing();
+
+  const raviItems = [
+    {
+      id: "itm_01J00000000000000000000011",
+      templateId: "MATH-FRAC-ADDUNLIKE/one-multiple",
+      templateVersion: 1,
+      seed: 2001,
+      conceptId: "MATH-FRAC-ADDUNLIKE",
+      prompt: [{ t: "text", v: "1/2 + 1/4 = ?" }],
+      answer: { kind: "rational", value: { n: 3, d: 4 }, form: "simplest" },
+      hints: [[{ t: "text", v: "Rewrite 1/2 as 2/4 first." }]],
+      workedExample: { steps: [], result: [{ t: "text", v: "3/4" }] },
+    },
+    {
+      id: "itm_01J00000000000000000000012",
+      templateId: "MATH-FRAC-ADDUNLIKE/add-two",
+      templateVersion: 1,
+      seed: 2002,
+      conceptId: "MATH-FRAC-ADDUNLIKE",
+      prompt: [{ t: "text", v: "1/3 + 1/4 = ?" }],
+      answer: { kind: "rational", value: { n: 7, d: 12 }, form: "simplest" },
+      hints: [[{ t: "text", v: "Find the common denominator 12." }]],
+      workedExample: { steps: [], result: [{ t: "text", v: "7/12" }] },
+    },
+    {
+      id: "itm_01J00000000000000000000013",
+      templateId: "MATH-FRAC-ADDUNLIKE/one-multiple",
+      templateVersion: 1,
+      seed: 2003,
+      conceptId: "MATH-FRAC-ADDUNLIKE",
+      prompt: [{ t: "text", v: "1/3 + 1/6 = ?" }],
+      answer: { kind: "rational", value: { n: 1, d: 2 }, form: "simplest" },
+      hints: [[{ t: "text", v: "Rewrite 1/3 as 2/6." }]],
+      workedExample: { steps: [], result: [{ t: "text", v: "1/2" }] },
+    },
+    {
+      id: "itm_01J00000000000000000000014",
+      templateId: "MATH-FRAC-ADDUNLIKE/add-two",
+      templateVersion: 1,
+      seed: 2004,
+      conceptId: "MATH-FRAC-ADDUNLIKE",
+      prompt: [{ t: "text", v: "1/2 + 1/3 = ?" }],
+      answer: { kind: "rational", value: { n: 5, d: 6 }, form: "simplest" },
+      hints: [[{ t: "text", v: "Use 6 as the common denominator." }]],
+      workedExample: { steps: [], result: [{ t: "text", v: "5/6" }] },
+    },
+  ];
+  await db.insert(itemInstances).values(raviItems).onConflictDoNothing();
+
+  await db
+    .insert(attempts)
+    .values([
+      {
+        id: "att_01J00000000000000000000011",
+        sessionId: raviSeedSessionId,
+        studentId: raviId,
+        clientAttemptId: "22222222-2222-4222-8222-000000000001",
+        stepSeq: 1,
+        itemInstanceId: raviItems[0]!.id,
+        conceptId: "MATH-FRAC-ADDUNLIKE",
+        rawAnswer: "2/6",
+        parsed: { kind: "rational", n: 2, d: 6 },
+        outcome: "incorrect",
+        assistanceLevel: 0,
+        tryNo: 1,
+        isReview: false,
+        mode: "learn",
+        verifierVersion: "verify-1.0",
+        createdAt: raviSupportDate,
+      },
+      {
+        id: "att_01J00000000000000000000012",
+        sessionId: raviSeedSessionId,
+        studentId: raviId,
+        clientAttemptId: "22222222-2222-4222-8222-000000000002",
+        stepSeq: 2,
+        itemInstanceId: raviItems[1]!.id,
+        conceptId: "MATH-FRAC-ADDUNLIKE",
+        rawAnswer: "2/7",
+        parsed: { kind: "rational", n: 2, d: 7 },
+        outcome: "incorrect",
+        assistanceLevel: 0,
+        tryNo: 1,
+        isReview: false,
+        mode: "learn",
+        verifierVersion: "verify-1.0",
+        createdAt: new Date(raviSupportDate.getTime() + 2 * 60 * 1000),
+      },
+      {
+        id: "att_01J00000000000000000000013",
+        sessionId: raviSeedSessionId,
+        studentId: raviId,
+        clientAttemptId: "22222222-2222-4222-8222-000000000003",
+        stepSeq: 3,
+        itemInstanceId: raviItems[2]!.id,
+        conceptId: "MATH-FRAC-ADDUNLIKE",
+        rawAnswer: "1/2",
+        parsed: { kind: "rational", n: 1, d: 2 },
+        outcome: "correct",
+        assistanceLevel: 0,
+        tryNo: 1,
+        isReview: false,
+        mode: "learn",
+        verifierVersion: "verify-1.0",
+        createdAt: raviRecentDate,
+      },
+      {
+        id: "att_01J00000000000000000000014",
+        sessionId: raviSeedSessionId,
+        studentId: raviId,
+        clientAttemptId: "22222222-2222-4222-8222-000000000004",
+        stepSeq: 4,
+        itemInstanceId: raviItems[3]!.id,
+        conceptId: "MATH-FRAC-ADDUNLIKE",
+        rawAnswer: "5/6",
+        parsed: { kind: "rational", n: 5, d: 6 },
+        outcome: "correct",
+        assistanceLevel: 0,
+        tryNo: 1,
+        isReview: false,
+        mode: "learn",
+        verifierVersion: "verify-1.0",
+        createdAt: new Date(raviRecentDate.getTime() + 2 * 60 * 1000),
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(conceptBeliefs)
+    .values({
+      studentId: raviId,
+      conceptId: "MATH-FRAC-ADDUNLIKE",
+      status: "developing",
+      estimate: "0.5000",
+      reliability: "supported",
+      independentN: 4,
+      independentCorrectN: 2,
+      firstNeedsSupportAt: new Date(raviSupportDate.getTime() + 2 * 60 * 1000),
+      lastEvidenceAt: new Date(raviRecentDate.getTime() + 2 * 60 * 1000),
+      activeMisconceptionIds: [],
+      policyVersion: "rules-1.0",
+      version: 4,
+    })
+    .onConflictDoUpdate({
+      target: [conceptBeliefs.studentId, conceptBeliefs.conceptId],
+      set: {
+        status: "developing",
+        estimate: "0.5000",
+        reliability: "supported",
+        independentN: 4,
+        independentCorrectN: 2,
+        demonstratedAt: null,
+        retainedAt: null,
+        firstNeedsSupportAt: new Date(raviSupportDate.getTime() + 2 * 60 * 1000),
+        lastEvidenceAt: new Date(raviRecentDate.getTime() + 2 * 60 * 1000),
+        activeMisconceptionIds: [],
+        version: 4,
+      },
+    });
+
   // 11. Feature Flags
   await db
     .insert(featureFlags)
@@ -768,7 +1091,7 @@ if (isEntrypoint) {
       process.stdout.write(`✓ Database seeded successfully.\n`);
       process.stdout.write(`  - Demo Cohort: 7A (join code DEMO7A)\n`);
       process.stdout.write(
-        `  - Students: Meera (PIN 333333), Kabir (PIN 444444), Aarav (PIN 121212)\n`,
+        `  - Students: Asha (PIN 111111), Ravi (PIN 222222), Meera (PIN 333333), Kabir (PIN 444444), Aarav (PIN 121212)\n`,
       );
       process.stdout.write(`  - Teacher: teacher@demo.gaps (password TeacherDemo2026!)\n`);
       process.stdout.write(`  - Admin: admin@demo.gaps (password AdminDemo2026!)\n`);

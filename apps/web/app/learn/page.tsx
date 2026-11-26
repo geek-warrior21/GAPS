@@ -10,55 +10,83 @@ import type {
   HomeDashboardResponse,
   RecommendedNextAction,
 } from "@gaps/contracts";
-import { Header } from "@/components/common/Header";
+import { StudentShell } from "@/components/common/StudentShell";
 import { OpenTopicCard } from "@/components/learn/OpenTopicCard";
-import { StatusPieIcon, type StatusType } from "@/components/common/StatusPieIcon";
+import {
+  AtomIcon,
+  HowLessonWorksStrip,
+  LearnElementRenderer,
+  RulerIcon,
+} from "@/components/learn/learn-registry";
+import {
+  LEARN_VISITED_STORAGE_KEY,
+  formatStudentNextActionTitle,
+  getNextActionBadgeCopy,
+  hasMultipleSubjects,
+} from "@/components/learn/learn-helpers";
+import { Card } from "@/components/ui/Card";
+import { SparkIcon, SparksStar } from "@/components/ui/SparksStar";
+import type { StatusType } from "@/components/ui/StatusIcon";
 
-const STATUS_CONFIG: Record<string, { label: string; badgeClass: string }> = {
-  not_assessed: {
-    label: "Not explored yet",
-    badgeClass: "bg-surface-2 text-muted border-line",
-  },
-  needs_support: {
-    label: "Let's work on this",
-    badgeClass: "bg-orange-soft text-orange-ink border-feedback-line",
-  },
-  developing: {
-    label: "Getting there",
-    badgeClass: "bg-surface-2 text-ink border-line",
-  },
-  demonstrated: {
-    label: "You can do this",
-    badgeClass: "bg-primary-soft text-primary-deep border-primary-tint",
-  },
-  retained: {
-    label: "Locked in",
-    badgeClass: "bg-green-soft text-green-ink border-green-line",
-  },
-};
+function BulbBadgeIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+      <path d="M9 18h6" />
+      <path d="M10 22h4" />
+    </svg>
+  );
+}
+
+function MaterialTestIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 2v6" />
+      <path d="M12 16v6" />
+      <rect x="6" y="8" width="12" height="8" rx="2" />
+    </svg>
+  );
+}
 
 /**
- * The single way into a topic's lesson. The server decides which lesson that is:
- * the learner's lesson in progress if there is one, otherwise the topic's
- * primary lesson. A lesson whose content cannot be served here is not offered.
+ * The single entry link into a topic's primary or in-progress lesson.
+ * A lesson whose content is not yet servable hides entry cleanly.
  */
 function LessonEntryButton({
   topic,
   testId,
   className,
-  icon,
 }: {
   topic: CurriculumTopic | undefined;
   testId: string;
   className: string;
-  icon: string;
 }) {
   if (!topic?.entryLessonId) return null;
   if (topic.lessonAvailable === false) {
     return (
       <span
         data-testid={`${testId}-unavailable`}
-        className="px-5 py-3 bg-surface-2 text-muted border border-line rounded-2xl text-xs sm:text-sm font-bold"
+        className="px-4 py-2.5 bg-surface-2 text-muted border border-line rounded-[var(--radius-md)] font-body text-[14px] font-bold"
       >
         This lesson is coming soon
       </span>
@@ -66,8 +94,7 @@ function LessonEntryButton({
   }
   return (
     <Link href={`/lesson/${topic.entryLessonId}`} data-testid={testId} className={className}>
-      <span>{topic.entryIsResume ? "Continue Lesson" : "Start Lesson"}</span>
-      <span>{icon}</span>
+      <span>{topic.entryIsResume ? "Continue lesson" : "Start lesson"}</span>
     </Link>
   );
 }
@@ -79,16 +106,27 @@ export default function LearnPage() {
   const [homeData, setHomeData] = useState<HomeDashboardResponse | null>(null);
   const [nextAction, setNextAction] = useState<RecommendedNextAction | null>(null);
   const [topics, setTopics] = useState<CurriculumTopic[]>([]);
-  // Off unless the server says the any-topic entry is enabled for students here.
   const [openTopicEntry, setOpenTopicEntry] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [howItWorksOpen, setHowItWorksOpen] = useState<boolean>(false);
+  const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>({ A: true });
 
   useEffect(() => {
     async function loadData() {
       setIsLoading(true);
       setError(null);
       try {
+        try {
+          const seen = window.localStorage.getItem(LEARN_VISITED_STORAGE_KEY);
+          if (!seen) {
+            setHowItWorksOpen(true);
+            window.localStorage.setItem(LEARN_VISITED_STORAGE_KEY, "1");
+          }
+        } catch {
+          // ignore localStorage failures
+        }
         const [homeRes, conceptsRes] = await Promise.all([
           fetch("/api/v1/home"),
           fetch("/api/v1/concepts"),
@@ -100,7 +138,7 @@ export default function LearnPage() {
         }
 
         if (!conceptsRes.ok) {
-          throw new Error("Failed to load curriculum");
+          throw new Error("Could not load your lessons just now.");
         }
 
         const conceptsJson: ConceptsResponse = await conceptsRes.json();
@@ -111,13 +149,13 @@ export default function LearnPage() {
           setHomeData(homeJson);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Error loading concepts");
+        setError(err instanceof Error ? err.message : "Could not load your lessons just now.");
       } finally {
         setIsLoading(false);
       }
     }
 
-    loadData();
+    void loadData();
   }, [router]);
 
   useEffect(() => {
@@ -133,11 +171,10 @@ export default function LearnPage() {
         // Lesson entry buttons stay hidden until topics load.
       }
     }
-    fetchTopics();
+    void fetchTopics();
   }, []);
 
   const topicById = (id: string) => topics.find((t) => t.id === id);
-  // A recommendation is not shown when its lesson cannot be served here.
   const nextActionUnavailable =
     nextAction !== null &&
     topics.some((t) => t.entryLessonId === nextAction.lessonId && t.lessonAvailable === false);
@@ -154,19 +191,30 @@ export default function LearnPage() {
         // Ignore background fetch error
       }
     }
-    fetchNextAction();
+    void fetchNextAction();
   }, [selectedSubject]);
 
-  const handleStartConcept = (conceptId: string) => {
-    router.push(`/session?conceptId=${conceptId}&mode=learn`);
+  const handleToggleChapter = (chapterId: string) => {
+    setExpandedChapters((prev) => ({
+      ...prev,
+      [chapterId]: !prev[chapterId],
+    }));
   };
+
+  const handleStartConcept = (conceptId: string, status: StatusType) => {
+    const mode = status === "demonstrated" || status === "retained" ? "review" : "learn";
+    router.push(`/session?conceptId=${conceptId}&mode=${mode}`);
+  };
+
+  const showSubjectToggle = topics.length === 0 || hasMultipleSubjects(topics);
+  const sparksTotal = homeData?.student.sparksTotal ?? 0;
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-surface-2 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-ground paper flex items-center justify-center p-4">
         <div className="text-center space-y-2">
           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-bold text-muted">Loading curriculum…</p>
+          <p className="font-body text-[15px] font-semibold text-muted">Loading your lessons…</p>
         </div>
       </div>
     );
@@ -174,373 +222,270 @@ export default function LearnPage() {
 
   if (error || !conceptsData) {
     return (
-      <div className="min-h-screen bg-surface-2 flex flex-col">
-        <Header
-          displayName={homeData?.student.displayName}
-          sparksTotal={homeData?.student.sparksTotal}
-        />
-
+      <StudentShell displayName={homeData?.student.displayName} sparksTotal={sparksTotal}>
         <main className="flex-1 flex items-center justify-center p-4">
-          <div className="max-w-md w-full p-6 bg-surface rounded-3xl border border-line shadow-sm text-center space-y-4">
-            <p className="text-sm font-bold text-ink">{error || "Could not load curriculum"}</p>
+          <Card tone="surface" padding="lg" className="max-w-md w-full text-center space-y-4">
+            <p className="font-body text-[15px] font-semibold text-ink">
+              {error || "Could not load your lessons just now."}
+            </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-primary text-white font-bold rounded-xl text-sm"
+              className="px-5 py-2.5 bg-primary hover:bg-primary-deep text-white font-body font-bold rounded-[var(--radius-md)] text-[15px] cursor-pointer ui-focus-ring"
             >
-              Retry
+              Try again
             </button>
-          </div>
+          </Card>
         </main>
-      </div>
+      </StudentShell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-surface-2 flex flex-col">
-      <Header
-        displayName={homeData?.student.displayName}
-        sparksTotal={homeData?.student.sparksTotal}
-      />
-
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-8">
-        {/* Top Header & Subject Switcher */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-              Fractions Curriculum & Lessons
-            </h1>
-            <p className="text-xs text-muted mt-1">
-              Class 6 learning paths. Hands-on interactive explorations, simulations, and guided
-              practice.
-            </p>
-          </div>
-
-          {/* Subject Switcher */}
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <div className="flex items-center gap-1.5 p-1 bg-surface rounded-2xl border border-line shadow-2xs">
-              <button
-                type="button"
-                data-testid="tab-subject-maths"
-                onClick={() => setSelectedSubject("maths")}
-                className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-2 ${
-                  selectedSubject === "maths"
-                    ? "bg-primary text-white shadow-xs"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                <span>📐</span>
-                <span>Mathematics</span>
-              </button>
-              <button
-                type="button"
-                data-testid="tab-subject-science"
-                onClick={() => setSelectedSubject("science")}
-                className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-2 ${
-                  selectedSubject === "science"
-                    ? "bg-primary text-white shadow-xs"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                <span>⚡</span>
-                <span>Science</span>
-              </button>
-            </div>
-          </div>
+    <StudentShell displayName={homeData?.student.displayName} sparksTotal={sparksTotal}>
+      <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 md:px-6 py-5 md:py-8 space-y-5">
+        {/* Top Row: "Learn" + SparksStar */}
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display font-bold text-[28px] md:text-[34px] text-ink leading-[1.1]">
+            Learn
+          </h1>
+          <SparksStar value={sparksTotal} />
         </div>
 
-        {/* Recommended Next Action on Return based on persisted evidence */}
-        {nextAction && nextAction.actionType !== "start_objective" && !nextActionUnavailable && (
+        {/* Segmented Maths / Science pill toggle */}
+        {showSubjectToggle ? (
           <div
-            data-testid="next-action-card"
-            className={`p-6 rounded-3xl border-2 shadow-xs space-y-4 animate-fade-in ${
-              nextAction.actionType === "revisit_unresolved"
-                ? "bg-honey-soft border-honey-lip text-ink"
-                : nextAction.actionType === "fresh_check"
-                  ? "bg-primary-soft border-primary-tint text-ink"
-                  : "bg-green-soft border-green-line text-green-ink"
-            }`}
+            role="tablist"
+            aria-label="Choose subject"
+            className="inline-flex items-center gap-1 p-1 rounded-full bg-surface border border-line"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedSubject === "maths"}
+              data-testid="tab-subject-maths"
+              onClick={() => setSelectedSubject("maths")}
+              className={`min-h-[44px] px-4 py-1.5 rounded-full font-body text-[15px] font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ui-focus-ring ${
+                selectedSubject === "maths" ? "bg-primary text-white" : "text-muted hover:text-ink"
+              }`}
+            >
+              <RulerIcon />
+              <span>Maths</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedSubject === "science"}
+              data-testid="tab-subject-science"
+              onClick={() => setSelectedSubject("science")}
+              className={`min-h-[44px] px-4 py-1.5 rounded-full font-body text-[15px] font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ui-focus-ring ${
+                selectedSubject === "science"
+                  ? "bg-primary text-white"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              <AtomIcon />
+              <span>Science</span>
+            </button>
+          </div>
+        ) : null}
+
+        {/* Collapsible "How a lesson works" 4-step strip */}
+        <HowLessonWorksStrip
+          open={howItWorksOpen}
+          onToggle={() => setHowItWorksOpen((prev) => !prev)}
+        />
+
+        {/* Recommended Next Action on Return (clean student copy, zero internal reason codes) */}
+        {nextAction && nextAction.actionType !== "start_objective" && !nextActionUnavailable ? (
+          <Card
+            tone={
+              nextAction.actionType === "revisit_unresolved"
+                ? "feedback"
+                : nextAction.actionType === "fresh_check"
+                  ? "hero"
+                  : "green"
+            }
+            padding="md"
+            data-testid="next-action-card"
+            className="space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span
-                className={`px-3 py-1 rounded-full text-2xs font-extrabold uppercase tracking-wider ${
+                className={`px-3 py-1 rounded-full font-body text-[13px] font-bold ${
                   nextAction.actionType === "revisit_unresolved"
-                    ? "bg-orange-ink text-white"
+                    ? "bg-orange-soft text-orange-ink border border-feedback-line"
                     : nextAction.actionType === "fresh_check"
-                      ? "bg-primary text-white"
-                      : "bg-green-ink text-white"
+                      ? "bg-primary-soft text-primary-deep border border-primary-tint"
+                      : "bg-green-soft text-green-ink border border-green-line"
                 }`}
               >
-                {nextAction.actionType === "revisit_unresolved"
-                  ? "🛑 Action on Return: Revisit Objective"
-                  : nextAction.actionType === "fresh_check"
-                    ? "✍️ Action on Return: Fresh Check"
-                    : "🚀 Next Milestone"}
-              </span>
-              <span className="text-2xs font-bold uppercase tracking-wider opacity-80">
-                Reason: {nextAction.reasonCode}
+                {getNextActionBadgeCopy(nextAction.actionType)}
               </span>
             </div>
 
             <div className="space-y-1">
-              <h2 className="font-display text-lg sm:text-xl font-bold text-ink">
-                {nextAction.title}
+              <h2 className="font-display text-[20px] font-bold text-ink">
+                {formatStudentNextActionTitle(nextAction.title)}
               </h2>
-              <p className="text-xs sm:text-sm font-medium leading-relaxed opacity-90">
+              <p className="font-body text-[15px] text-text leading-[1.45]">
                 {nextAction.description}
               </p>
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="pt-1 flex justify-end">
               <Link
                 href={`/lesson/${nextAction.lessonId}`}
                 data-testid="next-action-button"
-                className={`px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2 ${
-                  nextAction.actionType === "revisit_unresolved"
-                    ? "bg-orange-ink hover:bg-ink text-white"
-                    : nextAction.actionType === "fresh_check"
-                      ? "bg-primary hover:bg-primary-deep text-white"
-                      : "bg-green-ink hover:bg-ink text-white"
-                }`}
+                className="min-h-[44px] px-5 py-2.5 rounded-[var(--radius-md)] bg-primary hover:bg-primary-deep text-white font-body text-[15px] font-bold ui-btn-primary inline-flex items-center justify-center transition-colors ui-focus-ring"
               >
-                <span>{nextAction.ctaLabel}</span>
-                <span>→</span>
+                {nextAction.ctaLabel}
               </Link>
             </div>
-          </div>
-        )}
+          </Card>
+        ) : null}
 
-        {openTopicEntry && <OpenTopicCard />}
+        {openTopicEntry ? <OpenTopicCard /> : null}
 
-        {/* MATHEMATICS VIEW */}
-        {selectedSubject === "maths" && (
-          <div className="space-y-8 animate-fade-in">
-            {/* Featured Dynamic Interactive Lesson */}
-            <div className="p-6 bg-linear-to-br from-primary/10 via-surface to-surface rounded-3xl border-2 border-primary/20 shadow-xs space-y-4">
+        {/* MATHS VIEW */}
+        {selectedSubject === "maths" ? (
+          <div className="space-y-6">
+            {/* Featured Interactive Maths Lesson */}
+            <Card tone="hero" padding="md" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="px-3 py-1 bg-primary text-white rounded-full text-2xs font-extrabold uppercase tracking-wider">
-                  Interactive Teaching Slice
+                <span className="px-3 py-1 rounded-full bg-surface border border-sky-lip font-body text-[13px] font-semibold text-primary-deep">
+                  Interactive lesson
                 </span>
-                <span className="flex items-center gap-1 text-honey-ink bg-honey-soft px-3 py-1 rounded-full text-xs font-black border border-honey-lip">
-                  <span>✨</span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-honey-soft border border-honey-lip font-body text-[13px] font-bold text-honey-ink tabular-nums">
+                  <SparkIcon size={14} />
                   <span>+15 Sparks</span>
                 </span>
               </div>
 
               <div className="space-y-1">
-                <h2 className="font-display text-xl font-bold text-ink">
-                  Fractions: Fair Shares & Parts of a Whole
+                <h2 className="font-display text-[20px] md:text-[22px] font-bold text-ink leading-[1.2]">
+                  Fractions: Fair shares and parts of a whole
                 </h2>
-                <p className="text-xs sm:text-sm text-muted font-medium leading-relaxed">
-                  Manipulate fraction strips, adjust slice counts, predict fair shares, and verify
-                  your understanding through interactive models.
+                <p className="font-body text-[15px] text-muted-on-sky leading-[1.45]">
+                  Slice fraction strips, test your predictions, and check what you know with guided
+                  visuals.
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-2xs font-bold text-muted">
-                <div className="p-2.5 bg-surface-2/60 rounded-xl border border-line">
-                  <span className="block text-ink font-extrabold">Explore</span>
-                  Slice & shade a strip
-                </div>
-                <div className="p-2.5 bg-surface-2/60 rounded-xl border border-line">
-                  <span className="block text-ink font-extrabold">Answer</span>
-                  One question at a time
-                </div>
-                <div className="p-2.5 bg-surface-2/60 rounded-xl border border-line">
-                  <span className="block text-ink font-extrabold">Get the right help</span>
-                  Next step fits your answer
-                </div>
-                <div className="p-2.5 bg-surface-2/60 rounded-xl border border-line">
-                  <span className="block text-ink font-extrabold">Show what you know</span>
-                  On your own, no hints
-                </div>
-              </div>
-
-              <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
+              <div className="pt-1 flex justify-end">
                 <LessonEntryButton
                   topic={topicById("maths-frac-part")}
                   testId="start-maths-lesson-button"
-                  icon="→"
-                  className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2"
+                  className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary inline-flex items-center justify-center transition-colors ui-focus-ring"
                 />
               </div>
-            </div>
+            </Card>
 
-            {/* Existing Chapters & Concepts */}
-            <div className="space-y-6">
-              <h3 className="text-base font-extrabold text-ink">Fractions Practice Chapters</h3>
-              {conceptsData.chapters.map((chapter) => (
-                <section
-                  key={chapter.id}
-                  className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4"
-                >
-                  <div className="flex items-center justify-between pb-3 border-b border-line">
-                    <div>
-                      <span className="text-xs font-extrabold text-primary uppercase tracking-wider">
-                        Chapter {chapter.id}
-                      </span>
-                      <h4 className="text-lg font-extrabold text-ink">{chapter.title}</h4>
-                    </div>
-                    <span className="text-xs font-bold text-muted tabular-nums">
-                      {chapter.concepts.length} concepts
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {chapter.concepts.map((concept) => {
-                      const statusInfo =
-                        STATUS_CONFIG[concept.status] ?? STATUS_CONFIG.not_assessed!;
-
-                      return (
-                        <div
-                          key={concept.id}
-                          className="p-4 rounded-2xl border border-line bg-surface-2/40 hover:bg-surface-2 flex flex-col justify-between gap-3 transition-colors"
-                        >
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-2xs font-extrabold border ${statusInfo.badgeClass}`}
-                              >
-                                <StatusPieIcon status={concept.status as StatusType} size={14} />
-                                <span>{statusInfo.label}</span>
-                              </span>
-                              <span className="text-2xs font-bold text-muted">
-                                #{concept.topoOrder}
-                              </span>
-                            </div>
-
-                            <h5 className="font-extrabold text-ink text-sm leading-snug">
-                              {concept.studentTitle}
-                            </h5>
-                            <p className="text-xs text-muted leading-relaxed line-clamp-2">
-                              {concept.description}
-                            </p>
-                          </div>
-
-                          <div className="pt-1">
-                            <button
-                              type="button"
-                              onClick={() => handleStartConcept(concept.id)}
-                              className="w-full py-2 bg-primary hover:bg-primary-deep text-white rounded-xl text-xs font-bold transition-colors shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                              <span>
-                                {concept.status === "not_assessed"
-                                  ? "Start Learning"
-                                  : "Practise Skill"}
-                              </span>
-                              <span>→</span>
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))}
-            </div>
+            {/* Chapters as collapsible accordions (`card.chapter` + `card.concept_row`) */}
+            <section aria-label="Chapters" className="space-y-4">
+              <h2 className="font-display text-[20px] md:text-[22px] font-bold text-ink">
+                Chapters
+              </h2>
+              <div className="space-y-3">
+                {conceptsData.chapters.map((chapter) => (
+                  <LearnElementRenderer
+                    key={chapter.id}
+                    block={{
+                      id: `chapter-${chapter.id}`,
+                      type: "card.chapter",
+                      props: {
+                        chapter,
+                        expanded: Boolean(expandedChapters[chapter.id]),
+                        onToggle: handleToggleChapter,
+                        onStartConcept: handleStartConcept,
+                      },
+                    }}
+                  />
+                ))}
+              </div>
+            </section>
           </div>
-        )}
+        ) : null}
 
         {/* SCIENCE VIEW */}
-        {selectedSubject === "science" && (
-          <div className="space-y-6 animate-fade-in">
+        {selectedSubject === "science" ? (
+          <div className="space-y-4">
             {/* Science Topic 1: Simple Circuits */}
-            <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
+            <Card tone="surface" padding="md" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-2xl bg-orange-soft text-orange-ink flex items-center justify-center text-xl font-black">
-                    💡
+                  <span className="w-10 h-10 rounded-[var(--radius-md)] bg-honey-soft text-honey-ink flex items-center justify-center shrink-0">
+                    <BulbBadgeIcon />
                   </span>
                   <div>
-                    <span className="text-2xs font-extrabold text-orange-ink uppercase tracking-wider">
-                      Electricity & Circuits • Topic 1
+                    <span className="block font-body text-[13px] font-semibold text-primary-deep">
+                      Electricity and circuits
                     </span>
-                    <h2 className="font-display text-xl font-bold text-ink">
-                      Electric Current & Simple Circuits
+                    <h2 className="font-display text-[20px] font-bold text-ink leading-[1.2]">
+                      Electric current and simple circuits
                     </h2>
                   </div>
                 </div>
 
-                <span className="flex items-center gap-1 text-honey-ink bg-honey-soft px-3 py-1 rounded-full text-xs font-black border border-honey-lip">
-                  <span>✨</span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-honey-soft border border-honey-lip font-body text-[13px] font-bold text-honey-ink tabular-nums">
+                  <SparkIcon size={14} />
                   <span>+15 Sparks</span>
                 </span>
               </div>
 
-              <p className="text-xs sm:text-sm text-muted font-medium leading-relaxed">
-                Build and test a simple closed circuit loop. Flip switches, connect wires, make
-                predictions about open loops, and see the bulb glow.
+              <p className="font-body text-[15px] text-muted leading-[1.45]">
+                Build and test a closed circuit loop. Flip switches, connect wires, predict what
+                happens in open loops, and see the bulb glow.
               </p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-2xs font-bold text-muted">
-                <div className="p-2.5 bg-surface-2/60 rounded-xl border border-line">
-                  <span className="block text-ink font-extrabold">Experiment</span>
-                  Switch & bulb
-                </div>
-                <div className="p-2.5 bg-surface-2/60 rounded-xl border border-line">
-                  <span className="block text-ink font-extrabold">Answer</span>
-                  One question at a time
-                </div>
-                <div className="p-2.5 bg-surface-2/60 rounded-xl border border-line">
-                  <span className="block text-ink font-extrabold">Get the right help</span>
-                  Next step fits your answer
-                </div>
-                <div className="p-2.5 bg-surface-2/60 rounded-xl border border-line">
-                  <span className="block text-ink font-extrabold">Show what you know</span>
-                  On your own, no hints
-                </div>
-              </div>
-
-              <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
+              <div className="pt-1 flex justify-end">
                 <LessonEntryButton
                   topic={topicById("sci-elec-circuits")}
                   testId="start-circuits-lesson-button"
-                  icon="⚡"
-                  className="px-6 py-3 bg-orange-ink hover:bg-ink text-white rounded-2xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2"
+                  className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary inline-flex items-center justify-center transition-colors ui-focus-ring"
                 />
               </div>
-            </div>
+            </Card>
 
-            {/* Science Topic 2: Conductors & Insulators (Added via Configuration) */}
-            <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
+            {/* Science Topic 2: Conductors & Insulators */}
+            <Card tone="surface" padding="md" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-2xl bg-green-soft text-green-ink flex items-center justify-center text-xl font-black">
-                    🧲
+                  <span className="w-10 h-10 rounded-[var(--radius-md)] bg-green-soft text-green-ink flex items-center justify-center shrink-0">
+                    <MaterialTestIcon />
                   </span>
                   <div>
-                    <span className="text-2xs font-extrabold text-green-ink uppercase tracking-wider">
-                      Materials & Conduction • Topic 2
+                    <span className="block font-body text-[13px] font-semibold text-green-ink">
+                      Materials and conduction
                     </span>
-                    <h2 className="font-display text-xl font-bold text-ink">
-                      Conductors & Insulators: Testing Materials
+                    <h2 className="font-display text-[20px] font-bold text-ink leading-[1.2]">
+                      Conductors and insulators: testing materials
                     </h2>
                   </div>
                 </div>
 
-                <span className="flex items-center gap-1 text-honey-ink bg-honey-soft px-3 py-1 rounded-full text-xs font-black border border-honey-lip">
-                  <span>✨</span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-honey-soft border border-honey-lip font-body text-[13px] font-bold text-honey-ink tabular-nums">
+                  <SparkIcon size={14} />
                   <span>+15 Sparks</span>
                 </span>
               </div>
 
-              <p className="text-xs sm:text-sm text-muted font-medium leading-relaxed">
-                Test whether different materials allow electric current to pass through a circuit
-                loop. Compare copper keys and rubber erasers.
+              <p className="font-body text-[15px] text-muted leading-[1.45]">
+                Test whether different materials let electric current flow through a loop. Compare a
+                copper key and a rubber eraser.
               </p>
 
-              <div className="pt-2 flex justify-end">
+              <div className="pt-1 flex justify-end">
                 <LessonEntryButton
                   topic={topicById("sci-elec-conductors")}
                   testId="start-conductors-lesson-button"
-                  icon="→"
-                  className="px-6 py-3 bg-green-ink hover:bg-ink text-white rounded-2xl text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-2"
+                  className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary inline-flex items-center justify-center transition-colors ui-focus-ring"
                 />
               </div>
-            </div>
+            </Card>
           </div>
-        )}
+        ) : null}
       </main>
-    </div>
+    </StudentShell>
   );
 }

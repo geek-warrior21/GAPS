@@ -31,7 +31,7 @@
       {
         "key": "not_assessed",
         "label": "Not explored yet",
-        "detail": "Neutral dashed state before evidence exists"
+        "detail": "Neutral dashed ring before you try this"
       },
       {
         "key": "needs_support",
@@ -51,7 +51,7 @@
       {
         "key": "retained",
         "label": "Locked in",
-        "detail": "Teal with a star after 7-day retention"
+        "detail": "Green with a star once it's locked in"
       }
     ]
   },
@@ -63,7 +63,7 @@
   "guardrails": {
     "title": "Active V0.1 safety posture",
     "items": [
-      "AI defaults to LLM_PROVIDER=disabled and AI_ZDR_CONFIRMED=false",
+      "AI starts turned off with safe local defaults",
       "No personal data leaves the server or enters structured logs",
       "No placeholder mastery claims or unreviewed content served"
     ]

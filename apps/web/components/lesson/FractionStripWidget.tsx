@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { FractionStripSimulation } from "@gaps/contracts";
+import { Frac } from "@/components/ui/Frac";
 
 interface FractionStripWidgetProps {
   config: FractionStripSimulation;
@@ -52,21 +53,22 @@ export function FractionStripWidget({
   };
 
   return (
-    <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-6">
+    <div
+      data-testid="fraction-slicer-widget"
+      className="p-5 md:p-6 bg-surface rounded-[28px] border border-line space-y-5"
+    >
       {/* Top Banner: Real-time fraction indicator */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-line">
-        <div className="flex items-center gap-3">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/30 flex flex-col items-center justify-center font-extrabold text-primary shadow-xs">
-            <span className="text-xl leading-none">{shaded}</span>
-            <div className="w-8 h-0.5 bg-primary/40 my-0.5" />
-            <span className="text-xl leading-none">{parts}</span>
+        <div className="flex items-center gap-3.5">
+          <div className="min-w-[64px] min-h-[64px] px-3 py-2 rounded-[var(--radius-md)] bg-sky border border-sky-lip flex items-center justify-center text-ink">
+            <Frac n={shaded} d={parts} size="lg" />
           </div>
 
           <div>
-            <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
-              Fraction Value
+            <span className="block font-body text-[13px] font-semibold text-primary-deep">
+              Fraction value
             </span>
-            <h4 className="font-extrabold text-ink text-base">
+            <h4 className="font-display font-bold text-ink text-[18px]">
               {shaded}{" "}
               {parts === 1
                 ? "whole"
@@ -78,7 +80,7 @@ export function FractionStripWidget({
                       ? "thirds"
                       : `${parts}ths`}
             </h4>
-            <p className="text-xs text-muted">
+            <p className="font-body text-[14px] text-muted tabular-nums">
               {shaded} shaded {shaded === 1 ? "part" : "parts"} out of {parts} equal{" "}
               {parts === 1 ? "part" : "parts"}
             </p>
@@ -86,9 +88,9 @@ export function FractionStripWidget({
         </div>
 
         {config.targetFraction && (
-          <div className="px-4 py-2 rounded-2xl bg-honey-soft border border-honey-lip text-honey-ink flex items-center gap-2">
-            <span className="text-xs font-bold">Goal:</span>
-            <span className="font-body font-bold text-sm tabular-nums">
+          <div className="px-4 py-2 rounded-full bg-honey-soft border border-honey-lip text-honey-ink flex items-center gap-2 font-body text-[14px] font-bold tabular-nums">
+            <span>Goal:</span>
+            <span>
               {config.targetFraction.n}/{config.targetFraction.d}
             </span>
           </div>
@@ -97,12 +99,12 @@ export function FractionStripWidget({
 
       {/* Interactive Fraction Strip */}
       <div className="space-y-2">
-        <div className="flex justify-between items-center text-xs font-bold text-muted px-1">
+        <div className="flex justify-between items-center font-body text-[13px] font-semibold text-muted px-1 tabular-nums">
           <span>0</span>
-          <span>1 Whole</span>
+          <span>1 whole</span>
         </div>
 
-        <div className="h-16 w-full rounded-2xl overflow-hidden border-2 border-line bg-surface-2 flex shadow-inner">
+        <div className="h-16 w-full rounded-[var(--radius-md)] overflow-hidden border-2 border-line bg-empty flex gap-[3px] p-[3px]">
           {Array.from({ length: parts }).map((_, idx) => {
             const isShaded = idx < shaded;
             return (
@@ -111,34 +113,38 @@ export function FractionStripWidget({
                 type="button"
                 disabled={readOnly || !config.allowChangeShaded}
                 onClick={() => handleToggleSlice(idx)}
-                className={`flex-1 h-full border-r last:border-r-0 border-line/60 flex items-center justify-center transition-all ${
+                className={`flex-1 h-full rounded-[var(--radius-xs)] flex items-center justify-center transition-colors font-body tabular-nums ${
                   isShaded
-                    ? "bg-primary text-white font-extrabold shadow-sm hover:brightness-105"
-                    : "bg-surface text-muted hover:bg-primary/10 font-bold"
-                } ${readOnly || !config.allowChangeShaded ? "cursor-default" : "cursor-pointer"}`}
+                    ? "bg-honey text-ink font-bold border border-honey-deep/25 hover:brightness-98"
+                    : "bg-surface text-muted hover:bg-sky font-semibold border border-line/60"
+                } ${readOnly || !config.allowChangeShaded ? "cursor-default" : "cursor-pointer"} ui-focus-ring`}
                 title={`Slice ${idx + 1} of ${parts} (${isShaded ? "Shaded" : "Unshaded"})`}
               >
-                <span className="text-xs select-none">1/{parts}</span>
+                <span className="text-[13px] select-none">1/{parts}</span>
               </button>
             );
           })}
         </div>
 
         {!readOnly && config.allowChangeShaded && (
-          <p className="text-2xs text-muted text-center italic pt-1">
-            Tap any slice to toggle shaded parts
+          <p className="font-body text-[13px] text-muted text-center pt-1">
+            Tap any slice to change shaded parts
           </p>
         )}
       </div>
 
       {/* Manipulation Controls */}
       {!readOnly && (config.allowChangeParts || config.allowChangeShaded) && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-line">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-line">
           {config.allowChangeParts && (
-            <div className="p-3 bg-surface-2/60 rounded-2xl border border-line flex items-center justify-between">
+            <div className="p-3.5 bg-surface-2 rounded-[var(--radius-md)] border border-line flex items-center justify-between">
               <div>
-                <span className="text-2xs font-extrabold text-muted uppercase">Total Slices</span>
-                <p className="font-extrabold text-sm text-ink">{parts} Parts</p>
+                <span className="block font-body text-[13px] font-semibold text-muted">
+                  Total slices
+                </span>
+                <p className="font-body font-bold text-[15px] text-ink tabular-nums">
+                  {parts} parts
+                </p>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -147,17 +153,19 @@ export function FractionStripWidget({
                   aria-label="Decrease parts"
                   disabled={parts <= config.minParts}
                   onClick={() => handleAdjustParts(-1)}
-                  className="w-8 h-8 rounded-xl bg-surface border border-line font-bold text-ink hover:bg-surface-2 disabled:opacity-30 shadow-xs"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[var(--radius-sm)] bg-surface border border-line font-body font-bold text-[18px] text-ink hover:bg-primary-soft disabled:opacity-35 cursor-pointer ui-focus-ring"
                 >
                   -
                 </button>
-                <span className="w-6 text-center font-bold text-sm text-ink">{parts}</span>
+                <span className="w-7 text-center font-body font-bold text-[15px] text-ink tabular-nums">
+                  {parts}
+                </span>
                 <button
                   type="button"
                   aria-label="Increase parts"
                   disabled={parts >= config.maxParts}
                   onClick={() => handleAdjustParts(1)}
-                  className="w-8 h-8 rounded-xl bg-surface border border-line font-bold text-ink hover:bg-surface-2 disabled:opacity-30 shadow-xs"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[var(--radius-sm)] bg-surface border border-line font-body font-bold text-[18px] text-ink hover:bg-primary-soft disabled:opacity-35 cursor-pointer ui-focus-ring"
                 >
                   +
                 </button>
@@ -166,10 +174,14 @@ export function FractionStripWidget({
           )}
 
           {config.allowChangeShaded && (
-            <div className="p-3 bg-surface-2/60 rounded-2xl border border-line flex items-center justify-between">
+            <div className="p-3.5 bg-surface-2 rounded-[var(--radius-md)] border border-line flex items-center justify-between">
               <div>
-                <span className="text-2xs font-extrabold text-muted uppercase">Shaded Slices</span>
-                <p className="font-extrabold text-sm text-ink">{shaded} Shaded</p>
+                <span className="block font-body text-[13px] font-semibold text-muted">
+                  Shaded slices
+                </span>
+                <p className="font-body font-bold text-[15px] text-ink tabular-nums">
+                  {shaded} shaded
+                </p>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -178,17 +190,19 @@ export function FractionStripWidget({
                   aria-label="Decrease shaded parts"
                   disabled={shaded <= 0}
                   onClick={() => handleAdjustShaded(-1)}
-                  className="w-8 h-8 rounded-xl bg-surface border border-line font-bold text-ink hover:bg-surface-2 disabled:opacity-30 shadow-xs"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[var(--radius-sm)] bg-surface border border-line font-body font-bold text-[18px] text-ink hover:bg-primary-soft disabled:opacity-35 cursor-pointer ui-focus-ring"
                 >
                   -
                 </button>
-                <span className="w-6 text-center font-bold text-sm text-ink">{shaded}</span>
+                <span className="w-7 text-center font-body font-bold text-[15px] text-ink tabular-nums">
+                  {shaded}
+                </span>
                 <button
                   type="button"
                   aria-label="Increase shaded parts"
                   disabled={shaded >= parts}
                   onClick={() => handleAdjustShaded(1)}
-                  className="w-8 h-8 rounded-xl bg-surface border border-line font-bold text-ink hover:bg-surface-2 disabled:opacity-30 shadow-xs"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[var(--radius-sm)] bg-surface border border-line font-body font-bold text-[18px] text-ink hover:bg-primary-soft disabled:opacity-35 cursor-pointer ui-focus-ring"
                 >
                   +
                 </button>

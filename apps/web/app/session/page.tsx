@@ -1,11 +1,22 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { LearningSessionDto, StartSessionResponse, StepDto } from "@gaps/contracts";
+import type {
+  GapMapResponse,
+  HomeDashboardResponse,
+  LearningSessionDto,
+  StartSessionResponse,
+  StepDto,
+} from "@gaps/contracts";
 import type { ConceptId } from "@gaps/domain";
 import { SessionPlayer } from "@/components/session/SessionPlayer";
-import { Header } from "@/components/common/Header";
+import { StudentShell } from "@/components/common/StudentShell";
+import { ConsentPendingScreen } from "@/components/common/ConsentPendingScreen";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Mascot } from "@/components/ui/Mascot";
+import type { StatusType } from "@/components/ui/StatusIcon";
 
 function SessionContent() {
   const router = useRouter();
@@ -17,6 +28,8 @@ function SessionContent() {
 
   const [session, setSession] = useState<LearningSessionDto | null>(null);
   const [initialStep, setInitialStep] = useState<StepDto | null>(null);
+  const [initialStatuses, setInitialStatuses] = useState<Record<string, StatusType>>({});
+  const [recommendedNextConceptId, setRecommendedNextConceptId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isConsentPending, setIsConsentPending] = useState(false);
@@ -25,37 +38,55 @@ function SessionContent() {
     sparksTotal: number;
   } | null>(null);
   const [sparksEarnedLive, setSparksEarnedLive] = useState(0);
+  const loadedSessionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
     async function initSession() {
+      // Avoid a loading flash / refetch when startLearningSession updates ?sessionId= via replaceState.
+      if (sessionIdParam && loadedSessionIdRef.current === sessionIdParam) {
+        return;
+      }
+      loadedSessionIdRef.current = null;
       setIsLoading(true);
       setError(null);
 
       try {
-        // Fetch student dashboard info to populate header (name, sparks, nav, sign-out)
-        // and detect expired authentication early.
-        const homeRes = await fetch("/api/v1/home");
+        const [homeRes, gapmapRes] = await Promise.all([
+          fetch("/api/v1/home"),
+          fetch("/api/v1/gapmap"),
+        ]);
         if (cancelled) return;
 
-        if (homeRes.status === 401) {
+        if (homeRes.status === 401 || gapmapRes.status === 401) {
           router.push("/login");
           return;
         }
 
         if (homeRes.ok) {
-          const homeJson = await homeRes.json();
+          const homeJson = (await homeRes.json()) as HomeDashboardResponse;
           if (homeJson.student) {
             setStudentInfo({
               displayName: homeJson.student.displayName,
               sparksTotal: homeJson.student.sparksTotal ?? 0,
             });
           }
+          if (homeJson.focusConcept?.id) {
+            setRecommendedNextConceptId(homeJson.focusConcept.id);
+          }
         }
 
-        // When resuming an existing session by ID, fetch it directly instead of
-        // starting a new session and abandoning the in-progress one (R6).
+        if (gapmapRes.ok) {
+          const mapJson = (await gapmapRes.json()) as GapMapResponse;
+          const statusMap: Record<string, StatusType> = {};
+          for (const c of mapJson.concepts) {
+            statusMap[c.id] = c.status;
+          }
+          setInitialStatuses(statusMap);
+        }
+
+        // Resume existing session by ID without abandoning in-progress steps (R6).
         if (sessionIdParam) {
           const res = await fetch(`/api/v1/sessions/${sessionIdParam}`);
           if (cancelled) return;
@@ -93,6 +124,7 @@ function SessionContent() {
             throw new Error("This session has already ended. Return Home to start a new one.");
           }
 
+          loadedSessionIdRef.current = data.session.id;
           setSession(data.session);
           setInitialStep(data.step);
           return;
@@ -130,10 +162,10 @@ function SessionContent() {
 
         const data: StartSessionResponse = await res.json();
         if (cancelled) return;
+        loadedSessionIdRef.current = data.session.id;
         setSession(data.session);
         setInitialStep(data.initialStep);
 
-        // Keep browser URL synchronized so refresh or reload resumes this exact session
         if (typeof window !== "undefined") {
           const currentParams = new URLSearchParams(window.location.search);
           currentParams.set("mode", data.session.mode);
@@ -159,85 +191,65 @@ function SessionContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-surface-2 flex items-center justify-center p-4">
-        <div className="text-center space-y-2">
+      <div className="min-h-screen bg-ground paper flex items-center justify-center p-4">
+        <div className="text-center space-y-3">
           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-bold text-muted">Preparing your personalised session…</p>
+          <p className="font-body text-[15px] font-semibold text-muted">Preparing your session…</p>
         </div>
       </div>
     );
   }
 
   if (isConsentPending) {
-    return (
-      <div className="min-h-screen bg-surface-2 flex flex-col">
-        <Header displayName={studentInfo?.displayName} sparksTotal={studentInfo?.sparksTotal} />
-        <main className="flex-1 flex items-center justify-center p-4">
-          <div className="max-w-md w-full p-8 bg-surface rounded-3xl border border-line shadow-sm text-center space-y-5">
-            <span className="text-4xl">📋</span>
-            <h2 className="text-2xl font-extrabold text-ink">Consent Needed</h2>
-            <p className="text-sm text-text leading-relaxed">
-              Your teacher is still setting things up for your account. Ask your teacher about
-              returning your Gaps parent consent form!
-            </p>
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => router.push("/home")}
-                className="w-full py-3 bg-surface-2 hover:bg-line text-ink font-bold rounded-xl text-sm transition-colors"
-              >
-                Return to Dashboard
-              </button>
-            </div>
-          </div>
-        </main>
-      </div>
-    );
+    return <ConsentPendingScreen />;
   }
 
   if (error || !session || !initialStep) {
     return (
-      <div className="min-h-screen bg-surface-2 flex flex-col">
-        <Header displayName={studentInfo?.displayName} sparksTotal={studentInfo?.sparksTotal} />
+      <StudentShell displayName={studentInfo?.displayName} sparksTotal={studentInfo?.sparksTotal}>
         <main className="flex-1 flex items-center justify-center p-4">
-          <div className="max-w-md w-full p-6 bg-surface rounded-3xl border border-line shadow-sm text-center space-y-4">
-            <span className="text-3xl" aria-hidden="true">
-              ⚠️
-            </span>
-            <p className="text-sm font-bold text-ink leading-relaxed">
+          <Card tone="surface" padding="lg" className="max-w-md w-full text-center space-y-4">
+            <div className="mx-auto w-20 h-20 rounded-full bg-tangerine-soft flex items-center justify-center">
+              <Mascot mood="thinking" size={64} />
+            </div>
+            <p className="font-body text-[16px] font-semibold text-ink leading-relaxed">
               {error || "Unable to start session"}
             </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => router.push("/home")}
-                className="w-full py-2.5 bg-primary hover:bg-primary-deep text-white font-bold rounded-xl text-sm transition-colors shadow-xs"
-              >
-                Return to Dashboard
-              </button>
-            </div>
-          </div>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => router.push("/home")}
+              className="w-full"
+            >
+              Return to Dashboard
+            </Button>
+          </Card>
         </main>
-      </div>
+      </StudentShell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-surface-2 flex flex-col">
-      <Header
-        displayName={studentInfo?.displayName}
-        sparksTotal={(studentInfo?.sparksTotal ?? 0) + sparksEarnedLive}
-      />
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+    <StudentShell
+      displayName={studentInfo?.displayName}
+      sparksTotal={(studentInfo?.sparksTotal ?? 0) + sparksEarnedLive}
+      hideShellBars
+    >
+      <main className="flex-1 min-h-0 flex flex-col w-full">
         <SessionPlayer
           session={session}
           initialStep={initialStep}
+          initialConceptStatuses={initialStatuses}
+          recommendedNextConceptId={recommendedNextConceptId}
           onSparksAwarded={(awarded) => setSparksEarnedLive((prev) => prev + awarded)}
-          onSessionComplete={() => router.push("/home")}
-          onExit={() => router.push("/home")}
+          onSessionComplete={() => router.push(session.mode === "boss" ? "/play" : "/home")}
+          onExit={() => router.push(session.mode === "boss" ? "/play" : "/home")}
+          onPracticeConcept={(cid) =>
+            router.push(`/session?conceptId=${encodeURIComponent(cid)}&mode=learn`)
+          }
         />
       </main>
-    </div>
+    </StudentShell>
   );
 }
 
@@ -245,7 +257,7 @@ export default function SessionPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-surface-2 flex items-center justify-center p-4">
+        <div className="min-h-screen bg-ground paper flex items-center justify-center p-4">
           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
         </div>
       }

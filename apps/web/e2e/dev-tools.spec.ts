@@ -151,9 +151,11 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
     await expect(previewPlayer).toBeVisible();
     await expect(page.getByText("Interactive Lesson Player Preview")).toBeVisible();
 
-    // Click "Let's Explore" inside preview player to verify interactive operation
-    await previewPlayer.locator('button:has-text("Let\'s Explore")').click({ force: true });
-    await expect(previewPlayer.getByText("Interactive Exploration", { exact: true })).toBeVisible();
+    // Click "Explore" inside preview player to verify interactive operation
+    await previewPlayer
+      .getByRole("button", { name: "Explore", exact: true })
+      .click({ force: true });
+    await expect(previewPlayer.getByText("Try it out", { exact: true })).toBeVisible();
 
     // 6. Test Challenge Profile Generation
     await page.locator("[data-testid='profile-challenge']").click({ force: true });
@@ -303,7 +305,7 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
     await expect(page).toHaveURL(/\/dev\/open-topic\?lesson=open-ses_/);
     const lessonLabel = await page.locator("[data-testid='preview-lesson-id']").innerText();
     const player = page.locator("[data-testid='preview-player']");
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 1");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 1");
     await expect(player.locator("[data-testid='generated-preview-banner']")).toContainText(
       "Generated preview",
     );
@@ -315,12 +317,12 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
     // Refresh: the same stored lesson and step come back.
     await page.reload();
     await expect(page.locator("[data-testid='preview-lesson-id']")).toHaveText(lessonLabel);
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 1");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 1");
 
     // Play the first step by hand in the real player; the trace follows.
     await expect(async () => {
-      await player.locator('button:has-text("Let\'s Explore")').click({ timeout: 1500 });
-      await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2", {
+      await player.getByRole("button", { name: "Explore", exact: true }).click({ timeout: 1500 });
+      await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 2", {
         timeout: 3000,
       });
     }).toPass({ timeout: 90000 });
@@ -366,26 +368,26 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
 
     // --- Path A: Learner predicts water passed through the glass ---
     await startColdGlass();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 1");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 1");
     await expect(player).toContainText(
       "Water droplets appear on the outside of a cold glass. Where did the water come from?",
     );
     // Reveal is hidden until the learner chooses a prediction
-    await expect(player.getByText("Observation & Why It Happens")).toHaveCount(0);
-    await expect(player.getByRole("button", { name: /Test Prediction & Observe/i })).toBeDisabled();
+    await expect(player.getByText("What happened", { exact: true })).toHaveCount(0);
+    await expect(player.getByRole("button", { name: /Check prediction/i })).toBeDisabled();
 
     await player
       .getByRole("button", { name: /Water passed through tiny gaps in the glass from inside/i })
       .click();
-    await player.getByRole("button", { name: /Test Prediction & Observe/i }).click();
+    await player.getByRole("button", { name: /Check prediction/i }).click();
     await expect(player.locator("[data-testid='prediction-chosen-recap']")).toContainText(
       "Water passed through tiny gaps in the glass from inside.",
     );
-    await expect(player.getByText("Observation & Why It Happens")).toBeVisible();
-    await player.getByRole("button", { name: /Continue to Next Activity/i }).click();
+    await expect(player.getByText("What happened", { exact: true })).toBeVisible();
+    await player.getByRole("button", { name: "Continue", exact: true }).click();
 
     // Path A follow-up: comparison experiment testing whether water crosses glass
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 2");
     await expect(player).toContainText("Test That Idea: The Red-Water Comparison");
     await expect(player).toContainText(
       "Suppose the red liquid inside leaked through the glass. What colour would you expect the drops outside to be?",
@@ -396,44 +398,44 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
 
     // Refresh preserves Path A's delivered comparison follow-up
     await page.reload();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 2");
     await expect(player).toContainText("Test That Idea: The Red-Water Comparison");
 
     // Picking "Red" connects the learner's reasoning to the reveal (ungraded) -> explain -> new case
     await player.getByRole("button", { name: /^Red/i }).click();
-    await player.getByRole("button", { name: /Test Prediction & Observe/i }).click();
+    await player.getByRole("button", { name: /Check prediction/i }).click();
     await expect(player.locator("[data-testid='prediction-reveal-note']")).toContainText(
       "That fits the leak idea. Now look: the drops outside are clear. What else could explain them?",
     );
-    await player.getByRole("button", { name: /Continue to Next Activity/i }).click();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 3");
+    await player.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 3");
     await expect(player).toContainText("Connecting the Clues: Condensation");
 
     // --- Path B: Same opening prediction, learner predicts water came from the air ---
     await page.getByRole("button", { name: "Close lesson" }).click();
     await startColdGlass();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 1");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 1");
 
     await player
       .getByRole("button", {
         name: /Invisible water vapour in the air cooled on the cold glass/i,
       })
       .click();
-    await player.getByRole("button", { name: /Test Prediction & Observe/i }).click();
+    await player.getByRole("button", { name: /Check prediction/i }).click();
     await expect(player.locator("[data-testid='prediction-chosen-recap']")).toContainText(
       "Invisible water vapour in the air cooled on the cold glass.",
     );
-    await player.getByRole("button", { name: /Continue to Next Activity/i }).click();
+    await player.getByRole("button", { name: "Continue", exact: true }).click();
 
     // Path B follow-up: wiped-dry cold bottle new case asking whether new drops form in dry air
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 2");
     await expect(player).toContainText("Try a New Case: The Cold Steel Bottle");
     await expect(player).toContainText("wipe the outside completely dry");
     await expect(player).toContainText("Would new drops form on the outside?");
 
     // Refresh preserves Path B's delivered new-case follow-up
     await page.reload();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 2");
     await expect(player).toContainText("Try a New Case: The Cold Steel Bottle");
   });
 
@@ -458,31 +460,31 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
       await page.locator("[data-testid='preview-level']").selectOption("7");
       await start.click();
       await expect(page).toHaveURL(/\/dev\/open-topic\?lesson=open-ses_/);
-      await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 1");
+      await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 1");
       await expect(player).toContainText("Moving Right on the Number Line");
-      await player.locator('button:has-text("Let\'s Explore")').click();
-      await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+      await player.getByRole("button", { name: "Explore", exact: true }).click();
+      await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 2");
       await expect(player).toContainText("Start at -3, Move 5 Right");
     };
 
     // --- Path 1: Miss -3 + 5 -> refresh -> "Let me try again" -> refresh -> answer 2 ---
     await startMovingRight();
     await player.locator("input[type='text']").fill("-8");
-    await player.getByRole("button", { name: "Submit Answer" }).click();
+    await player.getByRole("button", { name: "Check", exact: true }).click();
 
-    await expect(player.getByText("Good Try — Learning Opportunity")).toBeVisible();
+    await expect(player.getByText("Not yet", { exact: true })).toBeVisible();
     await expect(player.locator("[data-testid='miss-choice-try-again']")).toBeVisible();
     await expect(player.locator("[data-testid='miss-choice-another-way']")).toBeVisible();
 
     // Refresh while the two choices are shown: same two-choice screen resumes
     await page.reload();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 2");
     await expect(player.locator("[data-testid='miss-choice-try-again']")).toBeVisible();
     await expect(player.locator("[data-testid='miss-choice-another-way']")).toBeVisible();
 
-    // Click "Let me try again": stays on STEP 2 ready for a new attempt (no extra step)
+    // Click "Let me try again": stays on Step 2 ready for a new attempt (no extra step)
     await player.locator("[data-testid='miss-choice-try-again']").click();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 2");
     await expect(player.locator("[data-testid='miss-choice-try-again']")).toHaveCount(0);
     const retryInput = player.locator("input[type='text']");
     await expect(retryInput).toBeEnabled();
@@ -490,19 +492,19 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
 
     // Refresh preserves retry-ready Step 2
     await page.reload();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 2");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 2");
     await expect(player.locator("input[type='text']")).toBeEnabled();
 
     // Retry with the correct answer 2
     await player.locator("input[type='text']").fill("2");
-    await player.getByRole("button", { name: "Submit Answer" }).click();
-    await expect(player.getByText("Correct Response!")).toBeVisible();
+    await player.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(player.getByText("Got it!", { exact: true })).toBeVisible();
 
     // --- Path 2: Miss -3 + 5 -> double-click "Show me another way" -> refresh -> fresh assisted case ---
     await page.getByRole("button", { name: "Close lesson" }).click();
     await startMovingRight();
     await player.locator("input[type='text']").fill("-8");
-    await player.getByRole("button", { name: "Submit Answer" }).click();
+    await player.getByRole("button", { name: "Check", exact: true }).click();
     await expect(player.locator("[data-testid='miss-choice-another-way']")).toBeVisible();
 
     let anotherWayPosts = 0;
@@ -518,7 +520,7 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
 
     // Rapid double click cannot request two explanations
     await player.locator("[data-testid='miss-choice-another-way']").dblclick();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 3");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 3");
     await expect(player).toContainText("Split the Move at Zero");
     await expect(player).toContainText("3 steps right from -3 to reach 0");
     await expect(player).toContainText("2 more steps right from 0 to reach +2");
@@ -526,12 +528,12 @@ test.describe("Developer tools (development server, explicitly enabled)", () => 
 
     // Refresh preserves Step 3 (the delivered second explanation)
     await page.reload();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 3");
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 3");
     await expect(player).toContainText("Split the Move at Zero");
 
     // Continuing moves to a fresh assisted case (-4 + 7)
-    await player.locator('button:has-text("Let\'s Explore")').click();
-    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("STEP 4");
+    await player.getByRole("button", { name: "Explore", exact: true }).click();
+    await expect(player.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 4");
     await expect(player).toContainText("Try a Fresh Case: Start at -4, Move 7 Right");
     await expect(page.locator("[data-testid='open-trace-step-4']")).toContainText(
       "assisted practice",

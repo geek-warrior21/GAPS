@@ -2,9 +2,9 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-11-25, Asia/Kolkata.
+- Updated: 2026-11-26, Asia/Kolkata.
 - **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `codex/gem-open-topic`.
-- **Verified code/test baseline:** `codex/gem-open-topic` at `"design: fixes for prompts 0 and 1A"` (four-colour Design Foundation V2, `Playfair_Display` + `Noto_Sans` with `preload: false` Devanagari subsets, alias removal, font-role audit, Contrast AA verification, `/dev/ui`, and responsive `Sheet` geometry) verified via `pnpm verify` and `pnpm test:e2e` on 2026-11-25.
+- **Verified code/test baseline:** `codex/gem-open-topic` with complete student UI redesign (`Prompts 0–10` + Part A/B polish) and full QA/Accessibility/Contrast/Performance/Visual-Regression pass verified via `pnpm verify`, `pnpm test:e2e`, `pnpm content:check`, and Mobile Lighthouse 13.6.0 on 2026-11-26.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → Gem commits `61252e6..b59aa39` + UI primitives milestone.
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
 
@@ -35,7 +35,7 @@
   - Dynamic curriculum layer (`server/dynamic-curriculum/`): `decomposition.ts`, `item-generator.ts`, `reasoning-evaluator.ts`, `engine.ts` (`DynamicCurriculumEngine`), exposed at `/api/v1/curriculum/dynamic/{decompose,generate-item,evaluate}`.
 - **`apps/web` UI & Design Foundation**:
   - Interactive players/widgets: `LessonPlayer.tsx`, `LessonActivityRenderer.tsx`, `FractionStripWidget.tsx`, `CircuitSimulatorWidget.tsx`, `NumberLineWidget.tsx`, `SortingWidget.tsx`, `SessionPlayer.tsx`, `AnswerPad.tsx`, `VisualViewer.tsx`, `TutorPanel.tsx`.
-  - Design foundation ([docs/DESIGN.md](DESIGN.md)) & UI primitives (`apps/web/components/ui/`): Four-colour CSS tokens (Blue/Orange/Honey/Parrot Green; zero purple/pink and zero compatibility aliases `--primary-ink`/`--teal`/`--accent`) & Tailwind v4 `@theme inline` (`app/globals.css`), `Playfair_Display` (`preload: true`, headings >=18px only) + `Noto_Sans` (`preload: true`, body/controls/numbers with `tabular-nums`) + `preload: false` Devanagari fallback fonts (`app/layout.tsx`), tight `--radius-lg/md/sm/xs` radii, `.paper` grid, `Button`, `Card`, `StatusIcon` + `StatusChip` (re-exported via `StatusPieIcon.tsx`), `Frac` (used in `math/RichTextViewer.tsx`), `SparksStar` + `SparkIcon`, `Mascot`, `Sprinkles`, `Sheet` (`@radix-ui/react-dialog`), `Avatar`, dev-only `/dev/ui` catalogue (`notFound()` when `NODE_ENV === "production"`), and viewport captures in `docs/screenshots/`.
+  - Design foundation ([docs/DESIGN.md](DESIGN.md)), student screen registries & UI primitives (`apps/web/components/{ui,home,gapmap,learn,play,lesson,session,common}/`): Four-colour CSS tokens (Blue/Orange/Honey/Parrot Green; zero purple/pink and zero compatibility aliases), `Playfair_Display` + `Noto_Sans` with `display: "swap"`, `viewportFit: "cover"` + `env(safe-area-inset-bottom)`, slot registries (`home`, `gapmap`, `learn`, `play`, `sandbox`, `item`, `feedback`), focus-restoring Radix `Sheet` & Boss Exit modal, 44x44px touch targets, 42-template 390x844 above-the-fold Check fit, `prefers-reduced-motion` support, `< 200 KB` gzip First-Load JS across all student routes, and 70 desktop/mobile captures in `docs/screenshots/`.
 
 ## Completed changes since `96588f7` (summary; details in `docs/BUILD_LOG.md`)
 
@@ -96,25 +96,25 @@ pnpm demo:open-topic --dry-run-mock
 
 ## Unfinished work & recommended next steps
 
-1. **Screen-by-screen visual redesign (`docs/DESIGN.md` Phase 3+):** Tokens, typography (`Playfair Display` + `Noto Sans`), four-colour palette cleanup across all components, and `apps/web/components/ui/` primitives are ready. Individual screen layouts (`Header.tsx`, `QuestCard.tsx`, `GapMap.tsx`, `LessonPlayer.tsx`, `LessonActivityRenderer.tsx`, `SortingWidget.tsx`, `SessionPlayer.tsx`, `TutorPanel.tsx`, `/home`, `/learn`, `/play`, `/gapmap`, `/solve`, `/login`) still need screen-by-screen composition onto `components/ui/*` (`Button`, `Card`, `Sheet`, `StatusChip`, `SparksStar`, `Mascot`) plus copy polish removing remaining emoji glyphs, arrow symbols (`←`/`→`), and ALL-CAPS labels per `docs/DESIGN.md`.
+1. **`Solve With Me` AI chat backend (`Prompt 6` deferred):** `/solve` guided mode (`app/solve/page.tsx`) is restyled and QA-verified; the AI chat flow (`solve.message`, `solve.confirm`, `solve.composer`, `solve.guided_picker`) needs backend endpoints (`/api/v1/solve/{id}/confirm`, `/messages`, `/follow-up`, server `canReveal`, and AI-allowed `GET /api/v1/me` flag) to be built under frozen server invariants.
 2. **Budgeted live-model check & prompt tuning:** Once live Groq/OpenAI API quota is verified, run a 2-call budgeted check (`pnpm demo:open-topic`) and review prompt compliance & factual quality in `apps/web/server/open-topic/{engine,validation}.ts` and `docs/demos/open-topic-live-demo.md`.
 3. **Architecture decision on parallel AI curriculum paths:** Consolidate or explicitly scope the relationship between `apps/web/server/open-topic/` (active UI/E2E preview path) and `apps/web/server/dynamic-curriculum/` (`9839ab0`, currently API/unit-tested only).
-4. **Remaining security/reliability & production readiness:** Fix `R23–R40` (especially `R23–R25`, `R28–R33`, `R36`), gate Tutor/Solve With Me uniformly through AI consent, build educator content-review workflow/UI (`0` items reviewed currently), and add teacher/staff sign-in UI.
+4. **Remaining security/reliability & production readiness:** Fix `R23–R41` (especially `R23–R25`, `R28–R33`, `R36`), gate Tutor/Solve With Me uniformly through AI consent, build educator content-review workflow/UI (`0` items reviewed currently), and add teacher/staff sign-in UI.
 
-## Verification baseline (run on 2026-11-25 after Prompts 0 + 1A fixes)
+## Verification baseline (run on 2026-11-26 after UI Redesign & QA Audit)
 
 Run against local PostgreSQL 16 (`gaps-postgres`) with `LLM_PROVIDER=disabled`, `AI_ZDR_CONFIRMED=false` (dev-server Playwright specs use mock overrides):
 
-- `pnpm verify && pnpm test:e2e` — **passed (exit 0)**:
+- `pnpm verify && pnpm content:check` — **passed (exit 0)**:
   - `pnpm typecheck`: 6/6 workspace projects passed.
   - `pnpm lint`: 0 errors, 0 warnings.
   - `pnpm format:check`: passed.
   - `pnpm content:check`: 42 templates verified × 500 seeds each; 0 reviewed lessons, 4 awaiting educator review.
   - `pnpm db:migrate` & `pnpm db:seed`: passed cleanly.
-  - `pnpm test`: **63 test files / 538 unit & integration tests passed** (includes updated `apps/web/components/ui/ui.test.ts` alias + font preload assertions).
+  - `pnpm test`: **71 test files / 571 unit & integration tests passed**.
   - `pnpm build`: Next.js 16.4.6 Turbopack standalone build passed.
-  - `pnpm test:e2e`: **68/68 Playwright tests passed** across Desktop Chrome, Mobile Chrome (Pixel 7), and Dev Server (`student-journey.spec.ts` incl. `S24` `/dev/ui` 404 in prod, `practice-flow.spec.ts`, `open-topic.spec.ts`, `dev-tools.spec.ts` incl. `D8` `/dev/ui` `@axe-core/playwright` audit + `<768px`/`>=768px` `Sheet` geometry).
-- Alias & font audit: zero compatibility aliases (`--primary-ink`, `--teal`, `--teal-ink`, `--accent`, `--accent-ink`) remain; initial `/home` & `/lesson` font download dropped from `321,828 B` (4 `.woff2`) to `74,316 B` (2 `.woff2`, `Playfair Display` + `Noto Sans`); all 7 contrast pairs pass >= `4.5:1` (`5.02:1`–`9.61:1`).
+  - `pnpm test:e2e`: **96/96 Playwright tests passed** across Desktop Chrome, Mobile Chrome (Pixel 7), and Dev Server (`student-journey.spec.ts`, `practice-flow.spec.ts`, `open-topic.spec.ts`, `dev-tools.spec.ts`, and `qa-audit.spec.ts` incl. `@axe-core/playwright` across all student screens/states, `>=44x44` targets, `320px` overflow, `200%` text zoom, `390x844` 42-template Check visibility, focus traps/restore, reduced motion, `4x` CPU throttling, and `toHaveScreenshot` visual regression).
+- Contrast, performance & bundle verification: all token pairs `>= 4.5:1` (`4.56:1`–`14.22:1`); cold First-Load JS `136.3–184.7 KB` gzipped (`CLS=0.0000`, `65` CSS `@font-face` rules `font-display: swap`) across all student routes; Lighthouse Mobile scores **96** (`/lesson`, `/home`) and **95** (`/session`) performance with **100** accessibility.
 
 ## Setup, environment variables, and current local state
 
@@ -134,4 +134,4 @@ pnpm dev                        # local server on :3000
   - AI/Providers: `LLM_PROVIDER` (`disabled`|`mock`|`openai`|`groq`), `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `GROQ_API_KEY`, `GROQ_BASE_URL`, `GROQ_MODEL`, `LLM_MODEL_TUTOR`, `LLM_MODEL_PARSE`, `LLM_TIMEOUT_MS`, `LLM_DAILY_CALLS_PER_STUDENT`, `LLM_PRICE_IN_PER_MTOK_INR`, `LLM_PRICE_OUT_PER_MTOK_INR`, `AI_ZDR_CONFIRMED`.
   - Flags/Demo: `FEATURE_SOLVE_WITH_ME`, `CONTENT_SERVE_DRAFTS`, `SEED_DEMO`, `DEV_TOOLS_ENABLED`, `OPEN_TOPIC_STUDENT_ENTRY`.
 - **Database migrations:** single schema migration (`packages/db/migrations/0000_robust_zzzax.sql`).
-- **Observed state on 2026-11-25:** PostgreSQL 16 container (`gaps-postgres`) running on port 5432; no web dev servers left running on ports 3000/3100/3101.
+- **Observed state on 2026-11-26:** PostgreSQL 16 container (`gaps-postgres`) running on port 5432; no web dev servers left running on ports 3000/3100/3101.

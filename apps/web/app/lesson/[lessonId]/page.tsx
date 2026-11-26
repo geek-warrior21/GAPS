@@ -37,7 +37,7 @@ export default function LessonPage() {
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error?.message || "Failed to load lesson session");
+          throw new Error(errData.error?.message || "Could not load this lesson right now");
         }
 
         const data: LessonSessionResponse = await res.json();
@@ -62,11 +62,11 @@ export default function LessonPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-surface-2 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-ground paper flex items-center justify-center p-4">
         <div className="text-center space-y-3">
           <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-bold text-ink">Preparing Interactive Lesson...</p>
-          <p className="text-xs text-muted">Loading models, simulations, and challenges</p>
+          <p className="font-body text-[15px] font-bold text-ink">Preparing interactive lesson…</p>
+          <p className="font-body text-[14px] text-muted">Loading models and challenges</p>
         </div>
       </div>
     );
@@ -74,26 +74,40 @@ export default function LessonPage() {
 
   if (error || !sessionData) {
     return (
-      <div className="min-h-screen bg-surface-2 flex items-center justify-center p-4">
-        <div className="max-w-md w-full p-6 bg-surface rounded-3xl border border-line shadow-xs text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-orange-soft text-orange-ink flex items-center justify-center text-xl mx-auto">
-            ⚠️
+      <div className="min-h-screen bg-ground paper flex items-center justify-center p-4">
+        <div className="max-w-md w-full p-6 bg-surface rounded-[28px] border border-line text-center space-y-4">
+          <div className="w-12 h-12 rounded-[var(--radius-md)] bg-orange-soft text-orange-ink flex items-center justify-center mx-auto">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <circle cx="12" cy="16" r="0.6" fill="currentColor" />
+            </svg>
           </div>
-          <h2 className="text-lg font-extrabold text-ink">Lesson Could Not Load</h2>
-          <p className="text-xs text-muted leading-relaxed font-medium">
-            {error || "An error occurred while loading this lesson."}
+          <h2 className="font-display text-[20px] font-bold text-ink">Lesson could not load</h2>
+          <p className="font-body text-[15px] text-muted leading-[1.45]">
+            {error || "This lesson could not be opened just now."}
           </p>
           <div className="flex gap-2 justify-center pt-2">
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-primary text-white font-bold rounded-xl text-xs cursor-pointer"
+              className="min-h-[44px] px-4 py-2 bg-primary text-white font-body font-bold rounded-[var(--radius-md)] text-[14px] cursor-pointer ui-focus-ring"
             >
-              Retry
+              Try again
             </button>
             <Link
               href="/learn"
-              className="px-4 py-2 bg-surface-2 border border-line text-ink font-bold rounded-xl text-xs"
+              className="min-h-[44px] px-4 py-2 bg-surface-2 border border-line text-primary-deep font-body font-bold rounded-[var(--radius-md)] text-[14px] inline-flex items-center ui-focus-ring"
             >
               Back to Learn
             </Link>

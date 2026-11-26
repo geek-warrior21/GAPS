@@ -2,49 +2,67 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { BossBattleInfoDto, HomeDashboardResponse } from "@gaps/contracts";
-import { Header } from "@/components/common/Header";
-import { QuestCard } from "@/components/quest/QuestCard";
+import type { BossBattleInfoDto, HomeDashboardResponse, QuestDto } from "@gaps/contracts";
+import { StudentShell } from "@/components/common/StudentShell";
+import { Card } from "@/components/ui/Card";
+import { SparksStar } from "@/components/ui/SparksStar";
+import { PlayElementRenderer, SparksMilestoneCard } from "@/components/play/play-registry";
+import { buildPlayBlocks } from "@/components/play/play-helpers";
 
 export default function PlayPage() {
   const router = useRouter();
   const [homeData, setHomeData] = useState<HomeDashboardResponse | null>(null);
+  const [quest, setQuest] = useState<QuestDto | null>(null);
   const [bosses, setBosses] = useState<BossBattleInfoDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    async function loadData() {
+    let active = true;
+
+    async function loadPlayData() {
       setIsLoading(true);
       setError(null);
       try {
-        const [homeRes, bossesRes] = await Promise.all([
+        const [homeRes, questRes, bossesRes] = await Promise.all([
           fetch("/api/v1/home"),
+          fetch("/api/v1/quests/today"),
           fetch("/api/v1/bosses"),
         ]);
+        if (!active) return;
 
-        if (homeRes.status === 401 || bossesRes.status === 401) {
+        if (homeRes.status === 401 || questRes.status === 401 || bossesRes.status === 401) {
           router.push("/login");
           return;
         }
 
         if (homeRes.ok) {
-          const homeJson: HomeDashboardResponse = await homeRes.json();
-          setHomeData(homeJson);
+          const homeJson = (await homeRes.json()) as HomeDashboardResponse;
+          if (active) setHomeData(homeJson);
+        }
+
+        if (questRes.ok) {
+          const questJson = (await questRes.json()) as { quest?: QuestDto };
+          if (active && questJson.quest) setQuest(questJson.quest);
         }
 
         if (bossesRes.ok) {
-          const bossesJson = await bossesRes.json();
-          setBosses(bossesJson.bosses ?? []);
+          const bossesJson = (await bossesRes.json()) as { bosses?: BossBattleInfoDto[] };
+          if (active) setBosses(bossesJson.bosses ?? []);
         }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Error loading challenges");
+      } catch (err: unknown) {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Could not load challenges.");
+        }
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     }
 
-    loadData();
+    void loadPlayData();
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   const handleStartQuest = () => {
@@ -61,155 +79,86 @@ export default function PlayPage() {
     router.push(`/session?conceptId=${conceptId}&mode=boss`);
   };
 
+  const effectiveQuest = quest ?? homeData?.dailyQuest ?? null;
+  const sparksTotal = homeData?.student.sparksTotal ?? 0;
+  const blocks = buildPlayBlocks(effectiveQuest, bosses);
+  const questBlocks = blocks.filter((b) => b.type === "card.quest");
+  const bossBlocks = blocks.filter((b) => b.type === "card.boss");
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-surface-2 flex items-center justify-center p-4">
-        <div className="text-center space-y-2">
-          <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-bold text-muted">Loading games and battles…</p>
-        </div>
-      </div>
+      <StudentShell>
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="text-center space-y-3">
+            <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="font-body text-[15px] font-semibold text-muted">
+              Loading your challenges…
+            </p>
+          </div>
+        </main>
+      </StudentShell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-surface-2 flex flex-col">
-      <Header
-        displayName={homeData?.student.displayName}
-        sparksTotal={homeData?.student.sparksTotal}
-      />
-
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-8">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-            Play & Challenges
+    <StudentShell displayName={homeData?.student.displayName} sparksTotal={sparksTotal}>
+      <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 md:px-6 py-5 md:py-8 space-y-6">
+        {/* Top row: "Play" title + SparksStar on right */}
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display font-bold text-[28px] md:text-[34px] text-ink leading-[1.1]">
+            Play
           </h1>
-          <p className="text-xs text-muted mt-1">
-            Complete daily quests, battle chapter bosses, and earn Sparks!
-          </p>
+          <SparksStar value={sparksTotal} />
         </div>
 
-        {error && (
-          <div className="bg-feedback-bg border border-feedback-line text-orange-ink rounded-2xl p-4 text-sm font-semibold">
-            {error}
-          </div>
-        )}
+        {error ? (
+          <Card tone="feedback" padding="md" role="status">
+            <p className="font-body text-[15px] font-semibold text-ink">{error}</p>
+          </Card>
+        ) : null}
 
-        {/* Daily Quest Section */}
-        {homeData && (
-          <div className="space-y-3">
-            <h2 className="font-display text-lg font-bold text-ink">Daily Challenge</h2>
-            <div className="max-w-xl">
-              <QuestCard quest={homeData.dailyQuest} onStartQuest={handleStartQuest} />
+        <div className="grid grid-cols-1 md:grid-cols-[380px_1fr] gap-6 items-start">
+          {/* Left column (380px desktop): Today's quest + Sparks progress */}
+          <div className="space-y-4">
+            {questBlocks.map((block, idx) => (
+              <PlayElementRenderer
+                key={`quest-${idx}`}
+                block={block}
+                onStartQuest={handleStartQuest}
+                onStartBoss={handleStartBoss}
+              />
+            ))}
+
+            <SparksMilestoneCard sparksTotal={sparksTotal} />
+          </div>
+
+          {/* Right column: Boss battles */}
+          <section aria-labelledby="play-bosses-heading" className="space-y-4">
+            <div className="space-y-1">
+              <h2
+                id="play-bosses-heading"
+                className="font-display font-bold text-[22px] text-ink leading-[1.2]"
+              >
+                Boss battles
+              </h2>
+              <p className="font-body text-[15px] text-muted leading-[1.4]">
+                One for each chapter. 8 questions, no hints, no rush. Get 6 right to win.
+              </p>
             </div>
-          </div>
-        )}
 
-        {/* Chapter Boss Battles Section */}
-        <div className="space-y-4">
-          <div>
-            <h2 className="font-display text-lg font-bold text-ink">Chapter Boss Battles</h2>
-            <p className="text-xs text-muted">
-              8 intense questions with no hints. Answer at least 6 correctly to defeat the boss and
-              earn +40 Sparks!
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {bosses.map((boss) => {
-              const isDefeated = boss.status === "defeated";
-              const isLocked = !boss.unlocked;
-
-              return (
-                <div
-                  key={boss.chapterId}
-                  className={`p-6 rounded-3xl border flex flex-col justify-between gap-5 transition-all shadow-xs ${
-                    isDefeated
-                      ? "bg-green-soft/40 border-green-line"
-                      : isLocked
-                        ? "bg-surface-2/60 border-line opacity-85"
-                        : "bg-surface border-line hover:border-primary/40 hover:shadow-sm"
-                  }`}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-primary uppercase tracking-wider">
-                        Chapter {boss.chapterId}
-                      </span>
-                      <span
-                        className={`text-2xs font-extrabold px-2.5 py-0.5 rounded-full border ${
-                          isDefeated
-                            ? "bg-green-soft text-green-ink border-green-line"
-                            : isLocked
-                              ? "bg-surface text-muted border-line"
-                              : "bg-honey-soft text-honey-ink border-honey-lip"
-                        }`}
-                      >
-                        {isDefeated ? "★ Defeated" : isLocked ? "🔒 Locked" : "⚔ Ready"}
-                      </span>
-                    </div>
-
-                    <h3 className="font-display font-bold text-ink text-[18px] leading-snug">
-                      {boss.name}
-                    </h3>
-                    <p className="text-xs text-muted leading-relaxed font-medium">
-                      {boss.unlockRule}
-                    </p>
-
-                    {/* Progress Indicator */}
-                    <div className="pt-1 space-y-1.5">
-                      <div className="flex justify-between text-2xs font-bold text-muted">
-                        <span>Progress to unlock</span>
-                        <span>
-                          {boss.developingOrMasteredCount} / {boss.totalConcepts} concepts
-                        </span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-line overflow-hidden">
-                        <div
-                          className="h-full bg-primary rounded-full transition-all"
-                          style={{
-                            width: `${Math.min(
-                              100,
-                              (boss.developingOrMasteredCount / boss.totalConcepts) * 100,
-                            )}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Last Result if any */}
-                    {boss.lastResult && (
-                      <div className="text-2xs font-bold text-muted p-2 rounded-xl bg-surface-2/60">
-                        Last result: {boss.lastResult.correctN}/{boss.lastResult.totalN} correct (
-                        {boss.lastResult.status})
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <button
-                      type="button"
-                      disabled={isLocked}
-                      onClick={() => handleStartBoss(boss.chapterId)}
-                      className={`w-full py-3 rounded-xl text-xs font-extrabold transition-all shadow-xs flex items-center justify-center gap-2 ${
-                        isLocked
-                          ? "bg-line text-muted cursor-not-allowed"
-                          : isDefeated
-                            ? "bg-green-ink text-white hover:bg-green-ink/90"
-                            : "bg-primary text-white hover:bg-primary-deep active:scale-98"
-                      }`}
-                    >
-                      <span>
-                        {isLocked ? "🔒 Locked" : isDefeated ? "Battle Again" : "⚔ Battle Boss"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+            <div className="space-y-3">
+              {bossBlocks.map((block) => (
+                <PlayElementRenderer
+                  key={`boss-${block.data.boss.chapterId}`}
+                  block={block}
+                  onStartQuest={handleStartQuest}
+                  onStartBoss={handleStartBoss}
+                />
+              ))}
+            </div>
+          </section>
         </div>
       </main>
-    </div>
+    </StudentShell>
   );
 }

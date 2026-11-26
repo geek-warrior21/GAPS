@@ -161,21 +161,31 @@ export function StatusIcon({
 export interface StatusChipProps extends React.HTMLAttributes<HTMLSpanElement> {
   status: StatusType;
   size?: number;
+  /** Optional custom visible label (e.g. prerequisite skill name on GapMap "Builds on"). */
+  label?: string;
 }
 
 /**
- * Chip pairing StatusIcon (decorative) with its standardized student-facing label.
- * Uses tight --radius-xs (6px) chip corners and white background.
+ * Chip pairing StatusIcon (decorative) with its standardized student-facing label
+ * or a contextual skill label. Uses tight --radius-xs (6px) chip corners and white background.
  */
-export function StatusChip({ status, size = 18, className = "", ...props }: StatusChipProps) {
-  const label = STATUS_LABELS[status] ?? STATUS_LABELS.not_assessed;
+export function StatusChip({
+  status,
+  size = 18,
+  label: labelOverride,
+  className = "",
+  ...props
+}: StatusChipProps) {
+  const statusLabel = STATUS_LABELS[status] ?? STATUS_LABELS.not_assessed;
+  const visibleLabel = labelOverride ?? statusLabel;
   return (
     <span
       className={`inline-flex items-center gap-2 rounded-[var(--radius-xs)] bg-surface border border-line px-2.5 py-1.5 font-body text-[14px] font-semibold leading-none text-ink ${className}`}
+      aria-label={labelOverride ? `${labelOverride}: ${statusLabel}` : undefined}
       {...props}
     >
       <StatusIcon status={status} size={size} aria-hidden />
-      <span>{label}</span>
+      <span>{visibleLabel}</span>
     </span>
   );
 }

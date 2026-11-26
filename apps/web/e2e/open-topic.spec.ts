@@ -110,9 +110,9 @@ const stepLabel = (page: Page) => page.locator("[data-testid='adaptive-step-labe
 
 const answerCheck = async (page: Page, choiceText: string, verdict: "correct" | "not yet") => {
   await page.locator(`button:has-text("${choiceText}")`).click();
-  await page.click("button:has-text('Submit Answer')");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(
-    page.getByText(verdict === "correct" ? "Correct Response!" : "Good Try — Learning Opportunity"),
+    page.getByText(verdict === "correct" ? "Got it!" : "Not yet", { exact: true }),
   ).toBeVisible();
   // Marked as practice feedback, not a verified result.
   await expect(page.locator("[data-testid='feedback-note']")).toBeVisible();
@@ -152,23 +152,23 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     );
 
     // Step 1: explanation card
-    await expect(stepLabel(page)).toHaveText("STEP 1");
-    await page.click('button:has-text("Let\'s Explore")');
+    await expect(stepLabel(page)).toHaveText("Step 1");
+    await page.getByRole("button", { name: "Explore", exact: true }).click();
 
     // Step 2: prediction without a simulation (none exists for this topic)
-    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await expect(stepLabel(page)).toHaveText("Step 2");
     await page.locator("button:has-text('The expected outcome')").click();
-    await page.click("button:has-text('Test Prediction & Observe')");
-    await expect(page.getByText("Observation & Why It Happens")).toBeVisible();
+    await page.getByRole("button", { name: "Check prediction", exact: true }).click();
+    await expect(page.getByText("What happened", { exact: true })).toBeVisible();
     await expect(page.getByText("Verify hands-on in the simulator")).toHaveCount(0);
-    await page.click("button:has-text('Continue to Next Activity')");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
 
     // Step 3: first question, missed -> offers "Let me try again" vs "Show me another way";
     // trying again and missing a second time resolves Step 3 into a diagnostic probe.
-    await expect(stepLabel(page)).toHaveText("STEP 3");
+    await expect(stepLabel(page)).toHaveText("Step 3");
     await page.locator('button:has-text("Other option 3")').click();
-    await page.click("button:has-text('Submit Answer')");
-    await expect(page.getByText("Good Try — Learning Opportunity")).toBeVisible();
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.getByText("Not yet", { exact: true })).toBeVisible();
     await expect(page.locator("[data-testid='feedback-note']")).toBeVisible();
     await expect(page.locator("[data-testid='miss-choice-try-again']")).toBeVisible();
     await expect(page.locator("[data-testid='miss-choice-another-way']")).toBeVisible();
@@ -176,19 +176,19 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await answerCheck(page, "Other option 3", "not yet");
 
     // Step 4: the lesson changes direction: a diagnostic probe, not the next question
-    await expect(stepLabel(page)).toHaveText("STEP 4");
+    await expect(stepLabel(page)).toHaveText("Step 4");
     await expect(page.getByRole("heading", { name: "Mock probe 4" })).toBeVisible();
 
     // Reload: same stored step, banner still shown
     await page.reload();
-    await expect(stepLabel(page)).toHaveText("STEP 4");
+    await expect(stepLabel(page)).toHaveText("Step 4");
     await expect(page.getByRole("heading", { name: "Mock probe 4" })).toBeVisible();
     await expect(banner).toBeVisible();
 
     // Probe answered correctly, then three unassisted practice answers
     await answerCheck(page, "Key option 4", "correct");
     for (const n of [5, 6, 7]) {
-      await expect(stepLabel(page)).toHaveText(`STEP ${n}`);
+      await expect(stepLabel(page)).toHaveText(`Step ${n}`);
       await answerCheck(page, `Key option ${n}`, "correct");
     }
 
@@ -229,7 +229,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
 
     await expect(page).toHaveURL(/\/lesson\/open-ses_/);
     await expect(page.locator("[data-testid='generated-preview-banner']")).toBeVisible();
-    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(stepLabel(page)).toHaveText("Step 1");
   });
 
   test("O3: A learner without AI consent gets a plain refusal for a new topic, and no session", async ({
@@ -253,7 +253,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await startTopic(page, "Moving right from -3", "7");
 
     await expect(page).toHaveURL(/\/lesson\/open-ses_/);
-    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(stepLabel(page)).toHaveText("Step 1");
 
     // Ask a question card is present on Step 1
     const askCard = page.locator("[data-testid='ask-question-card']");
@@ -276,7 +276,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
 
     // Refresh page: Q&A thread persists
     await page.reload();
-    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(stepLabel(page)).toHaveText("Step 1");
     await expect(qaThread).toBeVisible();
     await expect(page.locator("[data-testid='qa-question']")).toHaveText("Why do we cross zero?");
     await expect(page.locator("[data-testid='qa-answer']")).toContainText(
@@ -284,8 +284,8 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     );
 
     // Continue to Step 2
-    await page.click("button:has-text('Let\\'s Explore')");
-    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await page.getByRole("button", { name: "Explore", exact: true }).click();
+    await expect(stepLabel(page)).toHaveText("Step 2");
   });
 
   test("O5: Reusable interactive number-line activity (-3 + 5 and 2 - 6) with button, keyboard, mouse/touch, and zero-crossing persistence", async ({
@@ -296,11 +296,11 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await startTopic(page, "Moving right from -3", "7");
 
     await expect(page).toHaveURL(/\/lesson\/open-ses_/);
-    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(stepLabel(page)).toHaveText("Step 1");
 
     // Advance to Step 2 (Number Line activity)
-    await page.click("button:has-text('Let\\'s Explore')");
-    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await page.getByRole("button", { name: "Explore", exact: true }).click();
+    await expect(stepLabel(page)).toHaveText("Step 2");
     await expect(page.getByRole("heading", { name: "Start at -3, Move 5 Right" })).toBeVisible();
 
     // Verify initial number line state at -3
@@ -325,10 +325,10 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await stepRightBtn.click();
     await expect(positionBadge).toHaveText("0");
 
-    // Zero-crossing / At Zero banner appears
+    // Zero-crossing / At zero banner appears
     const zeroBanner = page.locator("[data-testid='number-line-zero-banner']");
     await expect(zeroBanner).toBeVisible();
-    await expect(zeroBanner).toContainText("At Zero (0)!");
+    await expect(zeroBanner).toContainText("At zero (0)");
 
     // Test keyboard movement: focus container and press ArrowRight twice -> +1, +2
     const slider = page.locator("[role='slider'][aria-label='Interactive Number Line']");
@@ -337,7 +337,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await expect(positionBadge).toHaveText("+1");
     await page.keyboard.press("ArrowRight");
     await expect(positionBadge).toHaveText("+2");
-    await expect(zeroBanner).toContainText("Crossed 0 into positive integers!");
+    await expect(zeroBanner).toContainText("Crossed 0 into positive numbers");
 
     // Test reset button
     await resetBtn.click();
@@ -351,7 +351,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
 
     // Reload page before submitting to verify persistence of Step 2
     await page.reload();
-    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await expect(stepLabel(page)).toHaveText("Step 2");
     await expect(page.getByRole("heading", { name: "Start at -3, Move 5 Right" })).toBeVisible();
 
     // Use "Use 2" quick fill button (or move and fill)
@@ -362,25 +362,25 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await expect(page.locator("[data-testid='number-line-answer-input']")).toHaveValue("2");
 
     // Submit answer
-    await page.click("button:has-text('Submit Answer')");
-    await expect(page.getByText("Correct Response!")).toBeVisible();
+    await page.locator("[data-testid='number-line-submit']").click();
+    await expect(page.getByText("Got it!", { exact: true })).toBeVisible();
     await expect(
       page.getByText("reaches 0, and moving 2 more units right lands on +2"),
     ).toBeVisible();
 
     // Continue to Step 3
     await page.click("[data-testid='check-continue-button']");
-    await expect(stepLabel(page)).toHaveText("STEP 3");
+    await expect(stepLabel(page)).toHaveText("Step 3");
 
     // Now test second number line example (2 - 6 = -4, moving left)
     await openLearn(page);
     await startTopic(page, "Subtracting on a number line", "7");
 
     await expect(page).toHaveURL(/\/lesson\/open-ses_/);
-    await expect(stepLabel(page)).toHaveText("STEP 1");
-    await page.click("button:has-text('Let\\'s Explore')");
+    await expect(stepLabel(page)).toHaveText("Step 1");
+    await page.getByRole("button", { name: "Explore", exact: true }).click();
 
-    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await expect(stepLabel(page)).toHaveText("Step 2");
     await expect(page.getByRole("heading", { name: "Start at 2, Move 6 Left" })).toBeVisible();
 
     const pos2Badge = page.locator("[data-testid='number-line-current-position']");
@@ -397,13 +397,13 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     }
     await expect(pos2Badge).toHaveText("-4");
     await expect(page.locator("[data-testid='number-line-zero-banner']")).toContainText(
-      "Crossed 0 into negative integers!",
+      "Crossed 0 into negative numbers",
     );
 
     const input2 = page.locator("[data-testid='number-line-answer-input']");
     await input2.fill("-4");
-    await page.click("button:has-text('Submit Answer')");
-    await expect(page.getByText("Correct Response!")).toBeVisible();
+    await page.locator("[data-testid='number-line-submit']").click();
+    await expect(page.getByText("Got it!", { exact: true })).toBeVisible();
     await expect(page.getByText("lands on -4")).toBeVisible();
   });
 
@@ -415,7 +415,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await startTopic(page, "Sorting states of matter", "6");
 
     await expect(page).toHaveURL(/\/lesson\/open-ses_/);
-    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(stepLabel(page)).toHaveText("Step 1");
     await expect(page.getByRole("heading", { name: "Sort the States of Water" })).toBeVisible();
 
     const widget = page.locator("[data-testid='sorting-widget']");
@@ -440,7 +440,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
 
     // 3. Test refresh persistence: reload page and verify placed arrangement is preserved!
     await page.reload();
-    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(stepLabel(page)).toHaveText("Step 1");
     await expect(page.getByRole("heading", { name: "Sort the States of Water" })).toBeVisible();
     await expect(placedCount).toHaveText("2 / 3 items placed");
     // Verify Liquid Water is in Liquid group and Water Vapour is in Gas group
@@ -458,7 +458,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     // Verify targeted reconsidering feedback appears
     const resultBanner = page.locator("[data-testid='sorting-result-banner']");
     await expect(resultBanner).toBeVisible();
-    await expect(page.getByText("Reconsider Your Placements")).toBeVisible();
+    await expect(resultBanner.getByText("Not yet", { exact: true })).toBeVisible();
     await expect(
       page.getByText("Ice has a fixed shape and does not flow like a liquid"),
     ).toBeVisible();
@@ -478,14 +478,14 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await submitBtn.click();
 
     // Verify success banner and explanation connecting all three
-    await expect(page.getByText("Correct Classification!")).toBeVisible();
+    await expect(resultBanner.getByText("Got it!", { exact: true })).toBeVisible();
     await expect(
       page.getByText("All three are water in different states: ice is water as a solid"),
     ).toBeVisible();
 
     // 9. Continue to Step 2
     await page.locator("[data-testid='check-continue-button']").click();
-    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await expect(stepLabel(page)).toHaveText("Step 2");
     await expect(page.getByRole("heading", { name: "State Changes Check" })).toBeVisible();
 
     // 10. Second configuration: Classifying Integers (Positive, Negative, Zero) through same component
@@ -493,7 +493,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await startTopic(page, "Sorting integers: positive, negative, zero", "6");
 
     await expect(page).toHaveURL(/\/lesson\/open-ses_/);
-    await expect(stepLabel(page)).toHaveText("STEP 1");
+    await expect(stepLabel(page)).toHaveText("Step 1");
     await expect(
       page.getByRole("heading", { name: "Sort Integers: Positive, Negative, or Zero" }),
     ).toBeVisible();
@@ -521,12 +521,14 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await page.locator("[data-testid='sorting-submit-button']").click();
 
     // Verify correct classification and learning goal connection (zero as neutral boundary)
-    await expect(page.getByText("Correct Classification!")).toBeVisible();
+    await expect(
+      page.locator("[data-testid='sorting-result-banner']").getByText("Got it!", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText("neutral origin separating positive and negative")).toBeVisible();
 
     // Continue to Step 2
     await page.locator("[data-testid='check-continue-button']").click();
-    await expect(stepLabel(page)).toHaveText("STEP 2");
+    await expect(stepLabel(page)).toHaveText("Step 2");
     await expect(page.getByRole("heading", { name: "Properties of Zero Check" })).toBeVisible();
   });
 });

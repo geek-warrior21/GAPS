@@ -18,7 +18,7 @@ export default async function HomePage() {
             {messages.phaseBanner.badge}
           </span>
           <span className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3 py-1 text-xs font-bold text-[var(--muted)]">
-            LLM_PROVIDER={healthSnapshot.body.llm}
+            AI helper: {healthSnapshot.body.llm === "disabled" ? "Off" : healthSnapshot.body.llm}
           </span>
         </div>
         <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl">
@@ -35,13 +35,13 @@ export default async function HomePage() {
             href="/login"
             className="px-5 py-3 rounded-xl bg-primary text-white font-extrabold text-sm hover:bg-primary-deep active:scale-98 transition-all shadow-sm"
           >
-            Launch Student Portal (Login) →
+            Student sign in
           </a>
           <a
             href="/home"
             className="px-5 py-3 rounded-xl bg-surface-2 border border-line text-ink font-bold text-sm hover:bg-line active:scale-98 transition-all"
           >
-            Open Dashboard →
+            Open dashboard
           </a>
         </div>
       </header>

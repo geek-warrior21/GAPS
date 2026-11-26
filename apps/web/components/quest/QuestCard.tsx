@@ -15,19 +15,17 @@ export function QuestCard({ quest, onStartQuest, className = "" }: QuestCardProp
 
   return (
     <div
-      className={`p-5 bg-surface rounded-2xl border border-line shadow-xs space-y-4 ${className}`}
+      className={`p-5 bg-surface rounded-[var(--radius-lg)] border border-line shadow-[0_2px_0_var(--line)] space-y-4 ${className}`}
     >
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">🗺️</span>
-          <div>
-            <h3 className="font-display font-bold text-ink text-lg leading-tight">Daily Quest</h3>
-            <p className="text-xs text-muted">Complete 3 daily steps for bonus sparks</p>
-          </div>
+        <div>
+          <h3 className="font-display font-bold text-ink text-[20px] leading-tight">
+            Today&apos;s quest
+          </h3>
+          <p className="font-body text-[13px] text-muted">Complete 3 steps for bonus Sparks</p>
         </div>
 
-        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-honey-soft border border-honey-lip text-honey-ink font-extrabold text-xs">
-          <span>✦</span>
+        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-honey-soft border border-honey-lip text-honey-ink font-body font-bold text-[13px]">
           <span>+10 Sparks</span>
         </div>
       </div>
@@ -35,37 +33,55 @@ export function QuestCard({ quest, onStartQuest, className = "" }: QuestCardProp
       {/* 3 Slots */}
       <div className="space-y-2.5">
         {quest.slots.map((slot, idx) => {
+          const slotLabel =
+            slot.kind === "review" ? "Review" : slot.kind === "learn" ? "Practice" : "Stretch";
           return (
             <div
               key={slot.slotId}
-              className={`p-3 rounded-xl border flex items-center justify-between transition-colors ${
+              className={`p-3 rounded-[var(--radius-sm)] border flex items-center justify-between transition-colors ${
                 slot.completed
-                  ? "bg-green-soft/60 border-green-line text-ink"
+                  ? "bg-green-soft border-green-line text-ink"
                   : "bg-surface-2 border-line text-ink"
               }`}
             >
               <div className="flex items-center gap-3">
                 <div
-                  className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
+                  className={`w-6 h-6 rounded-full flex items-center justify-center font-body font-bold text-[13px] ${
                     slot.completed
-                      ? "bg-green text-white shadow-xs"
+                      ? "bg-green-ink text-white"
                       : "bg-surface border-2 border-line text-muted"
                   }`}
                 >
-                  {slot.completed ? "✓" : idx + 1}
+                  {slot.completed ? (
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  ) : (
+                    idx + 1
+                  )}
                 </div>
                 <div>
-                  <div className="text-sm font-bold text-ink">{slot.title}</div>
-                  <div className="text-xs text-muted capitalize">Kind: {slot.kind}</div>
+                  <div className="font-body text-[14px] font-bold text-ink">{slot.title}</div>
+                  <div className="font-body text-[13px] text-muted">{slotLabel}</div>
                 </div>
               </div>
 
               {slot.completed ? (
-                <span className="text-xs font-bold text-green-ink px-2 py-0.5 rounded bg-green-soft border border-green-line">
+                <span className="font-body text-[13px] font-bold text-green-ink px-2.5 py-0.5 rounded-full bg-green-soft border border-green-line">
                   Done
                 </span>
               ) : (
-                <span className="text-xs font-bold text-muted px-2 py-0.5 rounded bg-surface">
+                <span className="font-body text-[13px] font-bold text-muted px-2.5 py-0.5 rounded-full bg-surface border border-line">
                   Ready
                 </span>
               )}
@@ -76,7 +92,7 @@ export function QuestCard({ quest, onStartQuest, className = "" }: QuestCardProp
 
       {/* Progress & Action */}
       <div className="pt-1 flex items-center justify-between">
-        <div className="text-xs font-bold text-muted">
+        <div className="font-body text-[13px] font-bold text-muted">
           Progress: <span className="text-ink">{completedSlots}</span> of {quest.slots.length} done
         </div>
 
@@ -84,15 +100,15 @@ export function QuestCard({ quest, onStartQuest, className = "" }: QuestCardProp
           <button
             type="button"
             onClick={onStartQuest}
-            className="px-4 py-2 bg-primary text-white text-sm font-bold rounded-xl hover:bg-primary-deep active:scale-95 transition-all shadow-xs"
+            className="min-h-[44px] px-4 py-2 bg-primary text-white font-body text-[14px] font-bold rounded-[var(--radius-md)] hover:bg-primary-deep shadow-[0_3px_0_var(--primary-deep)] transition-all cursor-pointer ui-focus-ring"
           >
-            Start Quest →
+            Start quest
           </button>
         )}
 
         {isCompleted && (
-          <div className="text-xs font-extrabold text-green-ink flex items-center gap-1">
-            <span>🎉 Quest Complete!</span>
+          <div className="font-body text-[13px] font-bold text-green-ink flex items-center gap-1">
+            <span>Quest done!</span>
           </div>
         )}
       </div>

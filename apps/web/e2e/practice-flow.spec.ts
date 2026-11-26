@@ -42,7 +42,7 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
     await signInAsAarav(page);
     await page.goto("/session?conceptId=MATH-FRAC-PART&mode=learn");
 
-    const checkBtn = page.locator("button:has-text('Check Answer')");
+    const checkBtn = page.getByRole("button", { name: "Check", exact: true });
     await expect(checkBtn).toBeVisible();
     await expect(checkBtn).toBeDisabled();
 
@@ -52,32 +52,43 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
       await route.continue();
     });
 
-    // Open AI Tutor panel and type math characters + press Enter inside its input
-    await page.getByTestId("toggle-tutor-btn").click();
-    const tutorInput = page.getByTestId("tutor-input-field");
-    await expect(tutorInput).toBeVisible();
-    await tutorInput.click();
-    await tutorInput.pressSequentially("1/2");
-    await expect(tutorInput).toHaveValue("1/2");
+    // Focus an unrelated editable input on the page and type math characters + Enter;
+    // isEditableKeyboardTarget must prevent AnswerPad from capturing digits, slash, or Enter.
+    await page.evaluate(() => {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.setAttribute("data-testid", "isolated-text-input");
+      document.body.appendChild(input);
+      input.focus();
+    });
+
+    const isolatedInput = page.getByTestId("isolated-text-input");
+    await expect(isolatedInput).toBeFocused();
+    await isolatedInput.pressSequentially("1/2");
+    await expect(isolatedInput).toHaveValue("1/2");
     await page.keyboard.press("Enter");
 
-    // Tutor thread should receive the message and respond
-    const thread = page.getByTestId("tutor-conversation-thread");
-    await expect(thread).toContainText("1/2");
-
-    // AnswerPad MUST remain untouched (Check Answer still disabled, Clear absent, 0 attempts sent)
+    // AnswerPad MUST remain untouched (Check still disabled, 0 attempts sent)
     await expect(checkBtn).toBeDisabled();
-    await expect(page.locator("button:has-text('Clear')")).toHaveCount(0);
     expect(attemptRequests).toBe(0);
+
+    // Removing focus restores normal keyboard AnswerPad shortcuts
+    await page.evaluate(() => {
+      document.querySelector('[data-testid="isolated-text-input"]')?.remove();
+    });
+    await page.keyboard.press("1");
+    await page.keyboard.press("/");
+    await page.keyboard.press("2");
+    await expect(checkBtn).toBeEnabled();
   });
 
-  test("R19: retrying Check Answer after a network failure reuses the same clientAttemptId", async ({
+  test("R19: retrying Check after a network failure reuses the same clientAttemptId", async ({
     page,
   }) => {
     await signInAsAarav(page);
     await page.goto("/session?conceptId=MATH-FRAC-PART&mode=learn");
 
-    const checkBtn = page.locator("button:has-text('Check Answer')");
+    const checkBtn = page.getByRole("button", { name: "Check", exact: true });
     await expect(checkBtn).toBeVisible();
 
     const capturedAttemptIds: string[] = [];
@@ -98,7 +109,7 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
 
     // Enter a fraction using the keypad ("1/2")
     await page.getByRole("button", { name: "1", exact: true }).click();
-    await page.getByRole("button", { name: "/", exact: true }).click();
+    await page.getByRole("button", { name: "Move to bottom box", exact: true }).click();
     await page.getByRole("button", { name: "2", exact: true }).click();
     await expect(checkBtn).toBeEnabled();
 
@@ -107,7 +118,7 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
     await expect(page.getByText(/Network error/i)).toBeVisible();
     expect(capturedAttemptIds).toHaveLength(1);
 
-    // Retry clicking Check Answer -> must reuse exact same clientAttemptId
+    // Retry clicking Check -> must reuse exact same clientAttemptId
     await checkBtn.click();
     await expect(page.getByText(/Network error/i)).toHaveCount(0);
     await expect.poll(() => capturedAttemptIds.length).toBe(2);
@@ -132,7 +143,7 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
     await signInAsAarav(page);
     await page.goto("/session?conceptId=MATH-FRAC-PART&mode=learn");
 
-    const checkBtn = page.locator("button:has-text('Check Answer')");
+    const checkBtn = page.getByRole("button", { name: "Check", exact: true });
     await expect(checkBtn).toBeVisible();
 
     type AttemptPayload = {
@@ -190,7 +201,7 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
 
     // Enter a guaranteed-incorrect fraction ("9/1") for MATH-FRAC-PART (proper fraction 0 < a/b < 1)
     await page.getByRole("button", { name: "9", exact: true }).click();
-    await page.getByRole("button", { name: "/", exact: true }).click();
+    await page.getByRole("button", { name: "Move to bottom box", exact: true }).click();
     await page.getByRole("button", { name: "1", exact: true }).click();
     await expect(checkBtn).toBeEnabled();
 
@@ -217,7 +228,7 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
     // Retry through the browser -> must reuse exact clientAttemptId and payload
     await checkBtn.click();
     await expect(page.getByText(/Network error/i)).toHaveCount(0);
-    await expect(page.getByText(/Not yet! Take another look/i)).toBeVisible();
+    await expect(page.getByText(/Not yet\./i)).toBeVisible();
     await expect.poll(() => capturedPayloads.length).toBe(2);
 
     // 4. Confirm the exact same clientAttemptId and submitted payload were reused

@@ -1,39 +1,144 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/Button";
+import { Mascot } from "@/components/ui/Mascot";
+import {
+  LOGIN_COPY,
+  type LoginFeedback,
+  resolveLoginFeedback,
+  sanitizePinInput,
+} from "@/components/common/login-helpers";
 
-export default function LoginPage() {
+const PIN_SLOTS = [0, 1, 2, 3, 4, 5] as const;
+const emptySubscribe = () => () => {};
+function useIsHydrated(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+function LoginSpinner() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      className="h-5 w-5 animate-spin motion-reduce:animate-none"
+      aria-hidden="true"
+    >
+      <circle
+        cx="10"
+        cy="10"
+        r="7.5"
+        stroke="currentColor"
+        strokeOpacity="0.28"
+        strokeWidth="2.5"
+      />
+      <path
+        d="M17.5 10a7.5 7.5 0 0 0-7.5-7.5"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export default function StudentLoginPage() {
   const router = useRouter();
-  const [joinCode, setJoinCode] = useState("DEMO7A");
-  const [username, setUsername] = useState("meera");
-  const [pin, setPin] = useState("333333");
-  const [deviceKind, setDeviceKind] = useState<"shared" | "personal">("personal");
-  const [error, setError] = useState<string | null>(null);
+  const hydrated = useIsHydrated();
+  const [joinCode, setJoinCode] = useState("");
+  const [username, setUsername] = useState("");
+  const [pin, setPin] = useState("");
+  const [pinFocused, setPinFocused] = useState(false);
+  const [pinCaret, setPinCaret] = useState(0);
+  const [isPersonalDevice, setIsPersonalDevice] = useState(true);
+  const [feedback, setFeedback] = useState<LoginFeedback | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [demoAdminAvailable, setDemoAdminAvailable] = useState(false);
+  const pinInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    async function checkDemoAdmin() {
-      try {
-        const res = await fetch("/api/v1/auth/demo-admin-login");
-        if (res.ok) {
-          const json = await res.json();
-          setDemoAdminAvailable(json.available === true);
-        }
-      } catch {
-        // Dev shortcut disabled or unavailable in current runtime
+    let active = true;
+
+    const syncOnlineStatus = () => {
+      if (!active) return;
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setFeedback(resolveLoginFeedback({ networkOffline: true }));
+      } else {
+        setFeedback((prev) => (prev?.kind === "offline" ? null : prev));
       }
-    }
-    checkDemoAdmin();
+    };
+
+    syncOnlineStatus();
+    window.addEventListener("offline", syncOnlineStatus);
+    window.addEventListener("online", syncOnlineStatus);
+
+    fetch("/api/v1/auth/demo-admin-login")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { available?: boolean } | null) => {
+        if (active && data?.available) {
+          setDemoAdminAvailable(true);
+        }
+      })
+      .catch(() => {
+        // Endpoint returns 404 when dev preview tools are disabled
+      });
+
+    return () => {
+      active = false;
+      window.removeEventListener("offline", syncOnlineStatus);
+      window.removeEventListener("online", syncOnlineStatus);
+    };
   }, []);
 
-  const handleLogin = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!joinCode || !username || pin.length !== 6 || isLoading) return;
+  const syncPinCaretFromElement = (el: HTMLInputElement | null, lengthFallback: number) => {
+    if (!el) {
+      setPinCaret(Math.min(lengthFallback, 5));
+      return;
+    }
+    const pos = el.selectionStart ?? lengthFallback;
+    setPinCaret(Math.max(0, Math.min(pos, 5)));
+  };
 
+  const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = sanitizePinInput(e.target.value);
+    setPin(digits);
+    setFeedback((prev) => (prev?.kind === "wrong_details" ? null : prev));
+    setPinCaret(Math.min(digits.length, 5));
+  };
+
+  const handlePinPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const raw = e.clipboardData.getData("text");
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? pin.length;
+    const end = el.selectionEnd ?? pin.length;
+    const merged = sanitizePinInput(`${pin.slice(0, start)}${raw}${pin.slice(end)}`);
+    setPin(merged);
+    setFeedback((prev) => (prev?.kind === "wrong_details" ? null : prev));
+    setPinCaret(Math.min(merged.length, 5));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isLoading) return;
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setFeedback(resolveLoginFeedback({ networkOffline: true }));
+      return;
+    }
+
+    if (!joinCode.trim() || !username.trim() || pin.length !== 6) {
+      setFeedback(resolveLoginFeedback({ status: 401 }));
+      return;
+    }
+
+    setFeedback(null);
     setIsLoading(true);
-    setError(null);
 
     try {
       const res = await fetch("/api/v1/auth/student-login", {
@@ -43,212 +148,260 @@ export default function LoginPage() {
           joinCode: joinCode.trim().toUpperCase(),
           username: username.trim().toLowerCase(),
           pin,
-          deviceKind,
+          deviceKind: isPersonalDevice ? "personal" : "shared",
         }),
       });
 
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        if (res.status === 423) {
-          setError(
-            "Account locked due to multiple incorrect PIN attempts. Please ask your teacher for help.",
-          );
-        } else {
-          setError(err.error?.message || "Check your join code, username, or PIN.");
-        }
+        setFeedback(resolveLoginFeedback({ status: res.status }));
         setIsLoading(false);
         return;
       }
 
       router.push("/home");
+      router.refresh();
     } catch {
-      setError("Network error. Please verify your connection.");
+      setFeedback(resolveLoginFeedback({ networkOffline: true }));
       setIsLoading(false);
     }
   };
 
-  const handleQuickLogin = (u: string, p: string) => {
-    setJoinCode("DEMO7A");
-    setUsername(u);
-    setPin(p);
-  };
-
-  const handleStaffAdminLogin = async () => {
+  const handleDemoAdminLogin = async () => {
+    if (isLoading) return;
+    setFeedback(null);
     setIsLoading(true);
-    setError(null);
     try {
       const res = await fetch("/api/v1/auth/demo-admin-login", {
         method: "POST",
       });
-
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        setError(err.error?.message || "Staff preview login failed.");
+        setFeedback(resolveLoginFeedback({ status: res.status }));
         setIsLoading(false);
         return;
       }
-
       router.push("/dev/open-topic");
+      router.refresh();
     } catch {
-      setError("Network error during staff preview login.");
+      setFeedback(resolveLoginFeedback({ networkOffline: true }));
       setIsLoading(false);
     }
   };
 
+  const isLocked = feedback?.kind === "locked";
+  const activeBox = pinFocused ? Math.min(pinCaret, Math.min(pin.length, 5)) : -1;
+
   return (
-    <div className="min-h-screen bg-surface-2 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center space-y-2">
-        <div className="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center text-2xl font-extrabold mx-auto shadow-sm">
-          G
-        </div>
-        <h1 className="font-display text-3xl font-bold text-ink tracking-tight">Sign in to Gaps</h1>
-        <p className="text-sm text-muted">Adaptive maths learning for Class 6–8 students</p>
-      </div>
+    <main className="min-h-screen bg-ground paper flex flex-col items-center justify-center px-4 py-8">
+      <div className="w-full max-w-[420px]">
+        {/* Welcome Block */}
+        <header className="mb-6 flex flex-col items-center text-center">
+          <div
+            className="mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-tangerine-soft shadow-[0_0_0_8px_var(--tangerine-halo)]"
+            aria-hidden="true"
+          >
+            <Mascot mood={isLocked ? "thinking" : "happy"} size={76} />
+          </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-surface py-8 px-6 shadow-sm rounded-3xl border border-line sm:px-10 space-y-6">
-          {error && (
-            <div className="p-4 bg-feedback-bg border border-feedback-line rounded-2xl text-ink text-sm font-bold flex items-start gap-2.5">
-              <span>⚠️</span>
-              <div className="flex-1">{error}</div>
-            </div>
-          )}
+          <p className="font-display font-extrabold text-[30px] leading-none tracking-[-0.02em] text-primary">
+            {LOGIN_COPY.wordmark}
+          </p>
 
-          <div className="space-y-4">
-            {/* Join Code */}
-            <div>
-              <label
-                htmlFor="joinCode"
-                className="block text-xs font-extrabold text-ink uppercase tracking-wider mb-1"
-              >
-                Class Join Code
-              </label>
-              <input
-                id="joinCode"
-                type="text"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                placeholder="e.g. DEMO7A"
-                required
-                className="w-full px-4 py-2.5 bg-surface-2 border border-line rounded-xl text-ink font-bold focus:border-primary focus:bg-surface outline-none transition-colors uppercase tracking-wider"
-              />
-            </div>
+          <h1 className="mt-2 font-display font-bold text-[28px] leading-[1.15] text-ink">
+            {LOGIN_COPY.heading}
+          </h1>
 
-            {/* Username */}
-            <div>
-              <label
-                htmlFor="username"
-                className="block text-xs font-extrabold text-ink uppercase tracking-wider mb-1"
-              >
-                Username
-              </label>
-              <input
-                id="username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value.toLowerCase())}
-                placeholder="e.g. meera"
-                required
-                className="w-full px-4 py-2.5 bg-surface-2 border border-line rounded-xl text-ink font-bold focus:border-primary focus:bg-surface outline-none transition-colors lowercase"
-              />
+          <p className="mt-1.5 font-body text-[17px] leading-[1.45] text-muted">
+            {LOGIN_COPY.subheading}
+          </p>
+        </header>
+
+        {/* Login Card */}
+        <div className="w-full rounded-[32px] bg-surface px-5 py-[22px] shadow-[0_2px_0_var(--line),0_16px_40px_var(--card-shadow)]">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+            <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+              <div className="min-w-0">
+                <label
+                  htmlFor="joinCode"
+                  className="mb-1.5 block font-body text-[14px] font-semibold text-text"
+                >
+                  {LOGIN_COPY.classCodeLabel}
+                </label>
+                <input
+                  id="joinCode"
+                  name="joinCode"
+                  type="text"
+                  value={joinCode}
+                  onChange={(e) => {
+                    setJoinCode(e.target.value.toUpperCase());
+                    setFeedback((prev) => (prev?.kind === "wrong_details" ? null : prev));
+                  }}
+                  placeholder={LOGIN_COPY.classCodePlaceholder}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  required
+                  className="ui-focus-ring h-[52px] w-full min-w-0 rounded-[14px] border-2 border-line bg-surface px-3.5 font-body text-[18px] tracking-[2px] text-ink placeholder:tracking-[2px] placeholder:text-muted/50 focus:border-primary"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label
+                  htmlFor="username"
+                  className="mb-1.5 block font-body text-[14px] font-semibold text-text"
+                >
+                  {LOGIN_COPY.nameLabel}
+                </label>
+                <input
+                  id="username"
+                  name="username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    setFeedback((prev) => (prev?.kind === "wrong_details" ? null : prev));
+                  }}
+                  placeholder={LOGIN_COPY.namePlaceholder}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  className="ui-focus-ring h-[52px] w-full min-w-0 rounded-[14px] border-2 border-line bg-surface px-3.5 font-body text-[18px] text-ink placeholder:text-muted/50 focus:border-primary"
+                />
+              </div>
             </div>
 
             {/* 6-digit PIN */}
             <div>
               <label
                 htmlFor="pin"
-                className="block text-xs font-extrabold text-ink uppercase tracking-wider mb-1"
+                className="mb-1.5 block font-body text-[14px] font-semibold text-text"
               >
-                6-digit Secret PIN
+                {LOGIN_COPY.pinLabel}
               </label>
-              <input
-                id="pin"
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                placeholder="••••••"
-                required
-                className="w-full px-4 py-2.5 bg-surface-2 border border-line rounded-xl text-ink font-bold text-center tracking-widest text-lg focus:border-primary focus:bg-surface outline-none transition-colors tabular-nums"
-              />
-            </div>
 
-            {/* Device selection */}
-            <div className="pt-1 flex items-center justify-between text-xs text-muted">
-              <label className="flex items-center gap-2 cursor-pointer font-medium">
-                <input
-                  type="checkbox"
-                  checked={deviceKind === "personal"}
-                  onChange={(e) => setDeviceKind(e.target.checked ? "personal" : "shared")}
-                  className="rounded text-primary focus:ring-primary w-4 h-4 border-line"
-                />
-                <span>Remember me on this personal device</span>
-              </label>
-            </div>
-
-            {/* Sign in button */}
-            <div className="pt-2">
-              <button
-                type="submit"
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleLogin();
-                }}
-                disabled={isLoading || !joinCode || !username || pin.length !== 6}
-                className="w-full py-3.5 bg-primary text-white rounded-xl font-bold text-base hover:bg-primary-deep active:scale-98 transition-all disabled:opacity-50 shadow-sm"
-              >
-                {isLoading ? "Signing in…" : "Sign In →"}
-              </button>
-            </div>
-          </div>
-
-          {/* Quick Demo Fill Buttons for Reviewers */}
-          <div className="pt-4 border-t border-line space-y-2">
-            <div className="text-xs font-extrabold text-muted uppercase tracking-wider text-center">
-              Quick Demo Accounts
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleQuickLogin("meera", "333333")}
-                className="p-2.5 bg-surface-2 hover:bg-line border border-line rounded-xl text-left transition-colors"
-              >
-                <div className="text-xs font-bold text-ink">Meera (Active)</div>
-                <div className="text-[11px] text-green-ink font-semibold">Ready to learn</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickLogin("kabir", "444444")}
-                className="p-2.5 bg-surface-2 hover:bg-line border border-line rounded-xl text-left transition-colors"
-              >
-                <div className="text-xs font-bold text-ink">Kabir (Pending)</div>
-                <div className="text-[11px] text-honey-ink font-semibold">Consent check</div>
-              </button>
-
-              {demoAdminAvailable && (
-                <button
-                  type="button"
-                  onClick={handleStaffAdminLogin}
-                  className="col-span-2 p-2.5 bg-primary-soft hover:bg-primary-tint border border-primary-light rounded-xl text-left transition-colors flex items-center justify-between"
-                  data-testid="quick-login-staff-admin"
+              <div className="relative">
+                <div
+                  aria-hidden="true"
+                  className="flex w-full items-center justify-between gap-1.5 min-[360px]:gap-2"
                 >
-                  <div>
-                    <div className="text-xs font-bold text-ink">Staff Admin (Dev Preview)</div>
-                    <div className="text-[11px] text-primary-deep font-semibold">
-                      Sign in & open /dev/open-topic
-                    </div>
-                  </div>
-                  <span className="text-2xs font-extrabold uppercase bg-primary text-white px-2 py-0.5 rounded-full">
-                    Preview
-                  </span>
-                </button>
-              )}
+                  {PIN_SLOTS.map((slot) => {
+                    const isFilled = Boolean(pin[slot]);
+                    const isActive = activeBox === slot;
+
+                    return (
+                      <div
+                        key={slot}
+                        className={[
+                          "flex h-[54px] max-w-[44px] flex-1 min-w-0 items-center justify-center rounded-[12px] border-2 bg-surface transition-[border-color,box-shadow]",
+                          isActive
+                            ? "border-primary shadow-[0_0_0_4px_var(--primary-tint)]"
+                            : isFilled
+                              ? "border-[var(--pin-filled-border)]"
+                              : "border-line",
+                        ].join(" ")}
+                      >
+                        {isFilled ? (
+                          <span className="h-3 w-3 rounded-full bg-ink" />
+                        ) : isActive ? (
+                          <span className="h-6 w-[2px] rounded-full bg-primary animate-pulse motion-reduce:animate-none" />
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <input
+                  ref={pinInputRef}
+                  id="pin"
+                  name="pin"
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  autoComplete="off"
+                  aria-label={LOGIN_COPY.pinAriaLabel}
+                  required
+                  value={pin}
+                  onFocus={() => {
+                    setPinFocused(true);
+                    syncPinCaretFromElement(pinInputRef.current, pin.length);
+                  }}
+                  onBlur={() => setPinFocused(false)}
+                  onChange={handlePinChange}
+                  onPaste={handlePinPaste}
+                  onClick={() => syncPinCaretFromElement(pinInputRef.current, pin.length)}
+                  onKeyUp={() => syncPinCaretFromElement(pinInputRef.current, pin.length)}
+                  onSelect={() => syncPinCaretFromElement(pinInputRef.current, pin.length)}
+                  className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
+                />
+              </div>
             </div>
-          </div>
+
+            {/* Personal phone checkbox */}
+            <label
+              htmlFor="personalDevice"
+              className="flex min-h-[44px] cursor-pointer items-center gap-3 select-none"
+            >
+              <input
+                id="personalDevice"
+                type="checkbox"
+                checked={isPersonalDevice}
+                onChange={(e) => setIsPersonalDevice(e.target.checked)}
+                className="ui-focus-ring h-[22px] w-[22px] shrink-0 rounded-[6px] border-2 border-line accent-primary"
+              />
+              <span className="font-body text-[15px] leading-[1.35] text-text">
+                {LOGIN_COPY.personalDeviceLabel}
+              </span>
+            </label>
+
+            {/* Feedback / Locked / Offline banner */}
+            {feedback ? (
+              <div
+                role="alert"
+                className="flex items-center gap-3 rounded-[14px] border-2 border-feedback-line bg-feedback-bg px-3.5 py-3 font-body text-[15px] font-semibold leading-[1.35] text-orange-ink"
+              >
+                {feedback.kind === "locked" ? (
+                  <div className="shrink-0" aria-hidden="true">
+                    <Mascot mood="thinking" size={40} />
+                  </div>
+                ) : null}
+                <p>{feedback.message}</p>
+              </div>
+            ) : null}
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              disabled={!hydrated || isLoading}
+              aria-busy={isLoading}
+              data-hydrated={hydrated ? "true" : "false"}
+              leadingIcon={isLoading ? <LoginSpinner /> : undefined}
+              className="w-full"
+            >
+              {LOGIN_COPY.submitLabel}
+            </Button>
+          </form>
         </div>
+
+        <p className="mt-5 text-center font-body text-[15px] leading-[1.4] text-muted">
+          {LOGIN_COPY.helpText}
+        </p>
+
+        {demoAdminAvailable ? (
+          <div className="mt-3 flex justify-center">
+            <Button
+              variant="text"
+              type="button"
+              onClick={handleDemoAdminLogin}
+              disabled={isLoading}
+              data-testid="quick-login-staff-admin"
+            >
+              Staff Admin (Dev Preview)
+            </Button>
+          </div>
+        ) : null}
       </div>
-    </div>
+    </main>
   );
 }

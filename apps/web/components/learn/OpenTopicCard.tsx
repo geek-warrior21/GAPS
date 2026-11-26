@@ -77,9 +77,7 @@ export function OpenTopicCard() {
         }}
       >
         <label className="flex-1 space-y-1">
-          <span className="text-2xs font-extrabold text-muted uppercase tracking-wider">
-            {t.topicLabel}
-          </span>
+          <span className="font-body text-[13px] font-semibold text-muted">{t.topicLabel}</span>
           <input
             type="text"
             data-testid="open-topic-input"
@@ -90,13 +88,11 @@ export function OpenTopicCard() {
               setClarify(null);
             }}
             placeholder={t.topicPlaceholder}
-            className="w-full px-4 py-3 bg-surface-2 border border-line rounded-xl text-ink font-bold text-sm focus:outline-hidden focus:border-primary"
+            className="w-full min-h-[44px] px-4 py-3 bg-surface-2 border border-line rounded-xl text-ink font-bold text-sm focus:border-primary ui-focus-ring"
           />
         </label>
         <label className="space-y-1">
-          <span className="text-2xs font-extrabold text-muted uppercase tracking-wider">
-            {t.levelLabel}
-          </span>
+          <span className="font-body text-[13px] font-semibold text-muted">{t.levelLabel}</span>
           <select
             data-testid="open-topic-level"
             value={level}
@@ -125,9 +121,7 @@ export function OpenTopicCard() {
           data-testid="open-topic-clarify"
           className="p-4 bg-surface-2/60 rounded-2xl border border-line space-y-3"
         >
-          <div className="text-2xs font-extrabold text-muted uppercase tracking-wider">
-            {t.clarifyHeading}
-          </div>
+          <div className="font-body text-[13px] font-semibold text-muted">{t.clarifyHeading}</div>
           <p className="text-sm font-bold text-ink">{clarify.question}</p>
           <div className="flex flex-wrap gap-2">
             {clarify.options.map((option) => (
@@ -157,7 +151,7 @@ export function OpenTopicCard() {
               type="button"
               disabled={isStarting}
               onClick={() => void start()}
-              className="px-4 py-2 bg-orange hover:bg-orange-ink text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2 bg-orange-ink hover:bg-ink text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50 ui-focus-ring"
             >
               {t.retry}
             </button>

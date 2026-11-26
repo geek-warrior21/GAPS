@@ -9,10 +9,8 @@ import type {
   CircuitSimulation,
   NumberLineSimulation,
 } from "@gaps/contracts";
-import { FractionStripWidget } from "./FractionStripWidget";
-import { CircuitSimulatorWidget } from "./CircuitSimulatorWidget";
-import { NumberLineWidget } from "./NumberLineWidget";
-import { SortingWidget } from "./SortingWidget";
+import { SparkIcon } from "@/components/ui/SparksStar";
+import { SandboxElementRenderer } from "./sandbox-registry";
 
 export interface ServerCheckResult {
   isCorrect: boolean;
@@ -39,6 +37,186 @@ function extractSimulation(cfg: LessonActivityConfig): SimulationConfig | null {
   if (cfg.type === "predict_and_observe") return cfg.simulation ?? null;
   if (cfg.type === "guided_practice") return cfg.simulation ?? null;
   return null;
+}
+
+function ActivitySvgIcon({
+  kind,
+}: {
+  kind:
+    | "intro"
+    | "explore"
+    | "predict"
+    | "challenge"
+    | "check"
+    | "pause"
+    | "number_line"
+    | "sorting"
+    | "eye"
+    | "ok"
+    | "hint";
+}) {
+  switch (kind) {
+    case "intro":
+      return (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
+          <path d="M5 17a3 3 0 0 1 3-3h11" />
+        </svg>
+      );
+    case "explore":
+      return (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      );
+    case "predict":
+    case "eye":
+      return (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+          <circle cx="12" cy="12" r="2.5" />
+        </svg>
+      );
+    case "challenge":
+      return (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="4" />
+        </svg>
+      );
+    case "check":
+    case "ok":
+      return (
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+      );
+    case "pause":
+      return (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <line x1="10" y1="9" x2="10" y2="15" />
+          <line x1="14" y1="9" x2="14" y2="15" />
+        </svg>
+      );
+    case "number_line":
+      return (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="7" y1="9" x2="7" y2="15" />
+          <line x1="12" y1="8" x2="12" y2="16" />
+          <line x1="17" y1="9" x2="17" y2="15" />
+        </svg>
+      );
+    case "sorting":
+      return (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="4" width="7" height="7" rx="1.5" />
+          <rect x="14" y="4" width="7" height="7" rx="1.5" />
+          <rect x="3" y="13" width="7" height="7" rx="1.5" />
+          <rect x="14" y="13" width="7" height="7" rx="1.5" />
+        </svg>
+      );
+    case "hint":
+      return (
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+          <path d="M9 18h6" />
+          <path d="M10 22h4" />
+        </svg>
+      );
+  }
 }
 
 export function LessonActivityRenderer({
@@ -143,43 +321,62 @@ export function LessonActivityRenderer({
     }
   };
 
-  // Render Simulation Widget Helper
+  // Render Simulation Widget through registered sandbox.* element cleanly
   const renderSimulation = (sim: SimulationConfig) => {
     if (sim.simulationKind === "fraction_strip") {
       return (
-        <FractionStripWidget
-          config={sim as FractionStripSimulation}
-          currentParts={stripParts}
-          currentShaded={stripShaded}
-          onChangeParts={setStripParts}
-          onChangeShaded={setStripShaded}
+        <SandboxElementRenderer
+          block={{
+            id: `${activity.id}-fraction-strip`,
+            type: "sandbox.fraction_strip",
+            props: {
+              config: sim as FractionStripSimulation,
+              currentParts: stripParts,
+              currentShaded: stripShaded,
+              onChangeParts: setStripParts,
+              onChangeShaded: setStripShaded,
+            },
+          }}
         />
       );
     }
     if (sim.simulationKind === "circuit_loop") {
       return (
-        <CircuitSimulatorWidget
-          config={sim as CircuitSimulation}
-          switchState={circuitSwitch}
-          wireConnected={circuitWire}
-          onToggleSwitch={() => setCircuitSwitch((prev) => (prev === "open" ? "closed" : "open"))}
-          onToggleWire={() => setCircuitWire((prev) => !prev)}
+        <SandboxElementRenderer
+          block={{
+            id: `${activity.id}-circuit-loop`,
+            type: "sandbox.circuit_loop",
+            props: {
+              config: sim as CircuitSimulation,
+              switchState: circuitSwitch,
+              wireConnected: circuitWire,
+              onToggleSwitch: () =>
+                setCircuitSwitch((prev) => (prev === "open" ? "closed" : "open")),
+              onToggleWire: () => setCircuitWire((prev) => !prev),
+            },
+          }}
         />
       );
     }
     if (sim.simulationKind === "number_line") {
       return (
-        <NumberLineWidget
-          config={sim as NumberLineSimulation}
-          currentPosition={numberLinePosition}
-          hops={numberLineHops}
-          onPositionChange={(pos, dir) => {
-            setNumberLinePosition(pos);
-            if (dir === "reset") {
-              setNumberLineHops([pos]);
-            } else {
-              setNumberLineHops((prev) => [...prev, pos]);
-            }
+        <SandboxElementRenderer
+          block={{
+            id: `${activity.id}-number-line`,
+            type: "sandbox.number_line",
+            props: {
+              config: sim as NumberLineSimulation,
+              currentPosition: numberLinePosition,
+              hops: numberLineHops,
+              onPositionChange: (pos, dir) => {
+                setNumberLinePosition(pos);
+                if (dir === "reset") {
+                  setNumberLineHops([pos]);
+                } else {
+                  setNumberLineHops((prev) => [...prev, pos]);
+                }
+              },
+            },
           }}
         />
       );
@@ -190,45 +387,46 @@ export function LessonActivityRenderer({
   // --- 1. INTRO ACTIVITY ---
   if (config.type === "intro") {
     return (
-      <div className="space-y-6">
-        <div className="p-8 bg-surface rounded-3xl border border-line shadow-xs space-y-6">
+      <div className="space-y-5">
+        <div className="p-6 md:p-8 bg-surface rounded-[28px] border border-line space-y-5">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-xl font-black">
-              📖
+            <span className="w-10 h-10 rounded-[var(--radius-md)] bg-primary-soft text-primary-deep flex items-center justify-center shrink-0">
+              <ActivitySvgIcon kind="intro" />
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
-                Concept Introduction
+              <span className="block font-body text-[13px] font-semibold text-primary-deep">
+                New idea
               </span>
-              <h2 className="font-display text-xl font-bold text-ink">{config.headline}</h2>
+              <h2 className="font-display text-[20px] md:text-[22px] font-bold text-ink">
+                {config.headline}
+              </h2>
             </div>
           </div>
 
-          <div className="prose prose-sm text-ink/90 leading-relaxed font-medium bg-surface-2/40 p-6 rounded-2xl border border-line">
-            <p className="whitespace-pre-line text-sm sm:text-base">{config.body}</p>
+          <div className="p-5 rounded-[var(--radius-md)] border border-line bg-surface-2">
+            <p className="whitespace-pre-line font-body text-[16px] text-ink leading-[1.5]">
+              {config.body}
+            </p>
           </div>
 
           {config.hookQuestion && (
-            <div className="p-5 bg-honey-soft border border-honey-lip rounded-2xl space-y-2">
-              <div className="flex items-center gap-2 text-honey-ink font-extrabold text-xs">
-                <span>🤔</span>
-                <span className="uppercase tracking-wider">Think About This</span>
+            <div className="p-4 bg-honey-soft border border-honey-lip rounded-[var(--radius-md)] space-y-1.5">
+              <div className="flex items-center gap-2 text-honey-ink font-body font-bold text-[13px]">
+                <ActivitySvgIcon kind="hint" />
+                <span>Think about this</span>
               </div>
-              <p className="text-sm font-bold text-ink">{config.hookQuestion}</p>
+              <p className="font-body text-[15px] font-bold text-ink">{config.hookQuestion}</p>
             </div>
           )}
 
-          <div className="pt-4 flex justify-end">
+          <div className="pt-2 flex justify-end">
             <button
               type="button"
               disabled={isSubmitting}
               onClick={() => onRespond({ acknowledged: true })}
-              className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="min-h-[48px] px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[16px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
             >
-              <span>
-                {isSubmitting ? "Saving..." : isFinalActivity ? "Finish Lesson" : "Let's Explore"}
-              </span>
-              <span>→</span>
+              {isSubmitting ? "Saving…" : isFinalActivity ? "Finish lesson" : "Explore"}
             </button>
           </div>
         </div>
@@ -239,28 +437,28 @@ export function LessonActivityRenderer({
   // --- 2. INTERACTIVE MANIPULATION ACTIVITY ---
   if (config.type === "interactive_manipulation") {
     return (
-      <div className="space-y-6">
-        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
+      <div className="space-y-5">
+        <div className="p-5 md:p-6 bg-surface rounded-[28px] border border-line space-y-3">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-sky text-primary flex items-center justify-center text-xl font-black">
-              🔬
+            <span className="w-10 h-10 rounded-[var(--radius-md)] bg-sky text-primary-deep flex items-center justify-center shrink-0">
+              <ActivitySvgIcon kind="explore" />
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
-                Interactive Exploration
+              <span className="block font-body text-[13px] font-semibold text-primary-deep">
+                Try it out
               </span>
-              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-[20px] font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
-          <p className="text-sm text-muted font-medium">{activity.instructions}</p>
+          <p className="font-body text-[15px] text-muted">{activity.instructions}</p>
         </div>
 
         {renderSimulation(config.simulation)}
 
-        <div className="flex items-center justify-between p-4 bg-surface rounded-2xl border border-line">
-          <p className="text-xs text-muted font-medium">
-            Explore freely! Once you have manipulated the model, continue to the next activity.
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-surface rounded-[var(--radius-lg)] border border-line">
+          <p className="font-body text-[14px] text-muted">
+            Explore the model above, then continue when you are ready.
           </p>
           <button
             type="button"
@@ -272,10 +470,9 @@ export function LessonActivityRenderer({
                 onRespond({ switchState: circuitSwitch, wireConnected: circuitWire });
               }
             }}
-            className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
           >
-            <span>{isSubmitting ? "Saving..." : "Next Step"}</span>
-            <span>→</span>
+            {isSubmitting ? "Saving…" : "Continue"}
           </button>
         </div>
       </div>
@@ -286,27 +483,29 @@ export function LessonActivityRenderer({
   if (config.type === "predict_and_observe") {
     const chosenOption = config.predictionChoices.find((c) => c.id === selectedPrediction) ?? null;
     return (
-      <div className="space-y-6">
-        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-5">
+      <div className="space-y-5">
+        <div className="p-5 md:p-6 bg-surface rounded-[28px] border border-line space-y-5">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-honey-soft text-honey-ink flex items-center justify-center text-xl font-black">
-              🔮
+            <span className="w-10 h-10 rounded-[var(--radius-md)] bg-honey-soft text-honey-ink flex items-center justify-center shrink-0">
+              <ActivitySvgIcon kind="predict" />
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-honey-ink uppercase tracking-wider">
-                Predict & Observe
+              <span className="block font-body text-[13px] font-semibold text-honey-ink">
+                Predict and observe
               </span>
-              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-[20px] font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
-          <div className="p-4 bg-surface-2/40 rounded-2xl border border-line">
-            <p className="text-sm font-bold text-ink leading-relaxed">{config.prompt}</p>
+          <div className="p-4 bg-surface-2 rounded-[var(--radius-md)] border border-line">
+            <p className="font-body text-[16px] font-semibold text-ink leading-[1.45]">
+              {config.prompt}
+            </p>
           </div>
 
           {/* Prediction Choices */}
           <div className="space-y-3">
-            <p className="text-xs font-extrabold text-muted uppercase tracking-wider">
+            <p className="font-body text-[14px] font-semibold text-muted">
               Step 1: Make your prediction
             </p>
             <div className="grid grid-cols-1 gap-2.5">
@@ -318,15 +517,20 @@ export function LessonActivityRenderer({
                     type="button"
                     disabled={hasRevealedPrediction}
                     onClick={() => setSelectedPrediction(choice.id)}
-                    className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                    className={`w-full text-left p-4 rounded-[var(--radius-md)] border-2 transition-colors cursor-pointer flex items-center justify-between gap-3 ui-focus-ring ${
                       isSelected
-                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs"
+                        ? "bg-primary-soft border-primary text-ink font-bold"
                         : "bg-surface border-line text-ink hover:bg-surface-2"
                     } ${hasRevealedPrediction ? "opacity-75 cursor-default" : ""}`}
                   >
-                    <span className="text-sm">{choice.text}</span>
-                    <span className="text-xs font-bold text-muted">
-                      {isSelected ? "● Selected" : "○"}
+                    <span className="font-body text-[15px]">{choice.text}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`h-5 w-5 rounded-full border-2 shrink-0 flex items-center justify-center ${
+                        isSelected ? "border-primary bg-primary" : "border-line bg-surface"
+                      }`}
+                    >
+                      {isSelected ? <span className="h-2 w-2 rounded-full bg-surface" /> : null}
                     </span>
                   </button>
                 );
@@ -335,15 +539,14 @@ export function LessonActivityRenderer({
           </div>
 
           {!hasRevealedPrediction && (
-            <div className="flex justify-end pt-2">
+            <div className="flex justify-end pt-1">
               <button
                 type="button"
                 disabled={!selectedPrediction}
                 onClick={() => setHasRevealedPrediction(true)}
-                className="px-6 py-2.5 bg-orange-ink hover:bg-ink text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                className="min-h-[48px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-40 ui-focus-ring"
               >
-                <span>Test Prediction & Observe</span>
-                <span>⚡</span>
+                Check prediction
               </button>
             </div>
           )}
@@ -351,16 +554,16 @@ export function LessonActivityRenderer({
 
         {/* Revealed Observation & Simulation */}
         {hasRevealedPrediction && (
-          <div className="space-y-6 animate-fade-in">
-            <div className="p-6 bg-green-soft border border-green-line rounded-3xl space-y-3">
-              <div className="flex items-center gap-2 text-green-ink font-black text-xs uppercase tracking-wider">
-                <span>👁️</span>
-                <span>Observation & Why It Happens</span>
+          <div className="space-y-5">
+            <div className="p-5 md:p-6 bg-green-soft border border-green-line rounded-[28px] space-y-3">
+              <div className="flex items-center gap-2 text-green-ink font-body font-bold text-[14px]">
+                <ActivitySvgIcon kind="eye" />
+                <span>What happened</span>
               </div>
               {chosenOption && (
                 <p
                   data-testid="prediction-chosen-recap"
-                  className="text-xs font-bold text-ink bg-surface rounded-xl px-3 py-2 border border-green-line"
+                  className="font-body text-[14px] font-semibold text-ink bg-surface rounded-[var(--radius-md)] px-3.5 py-2.5 border border-green-line"
                 >
                   Your prediction: {chosenOption.text}
                 </p>
@@ -368,23 +571,23 @@ export function LessonActivityRenderer({
               {chosenOption?.revealNote && (
                 <p
                   data-testid="prediction-reveal-note"
-                  className="text-sm font-bold text-ink leading-relaxed"
+                  className="font-body text-[15px] font-semibold text-ink leading-[1.45]"
                 >
                   {chosenOption.revealNote}
                 </p>
               )}
-              <p className="text-sm font-bold text-ink">
+              <p className="font-body text-[15px] font-semibold text-ink">
                 {config.observationReveal.expectedObservation}
               </p>
-              <p className="text-xs font-medium text-green-ink leading-relaxed">
+              <p className="font-body text-[14px] text-green-ink leading-[1.45]">
                 {config.observationReveal.explanation}
               </p>
             </div>
 
             {config.simulation && (
               <div className="space-y-2">
-                <div className="text-xs font-extrabold text-muted uppercase tracking-wider px-2">
-                  Step 2: Verify hands-on in the simulator
+                <div className="font-body text-[14px] font-semibold text-muted px-1">
+                  Step 2: Try it in the model
                 </div>
                 {renderSimulation(config.simulation)}
               </div>
@@ -400,10 +603,9 @@ export function LessonActivityRenderer({
                     verified: true,
                   })
                 }
-                className="px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="min-h-[48px] px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
               >
-                <span>{isSubmitting ? "Submitting..." : "Continue to Next Activity"}</span>
-                <span>→</span>
+                {isSubmitting ? "Saving…" : "Continue"}
               </button>
             </div>
           </div>
@@ -441,22 +643,24 @@ export function LessonActivityRenderer({
     };
 
     return (
-      <div className="space-y-6">
-        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
+      <div className="space-y-5">
+        <div className="p-5 md:p-6 bg-surface rounded-[28px] border border-line space-y-4">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-primary-soft text-primary flex items-center justify-center text-xl font-black">
-              🎯
+            <span className="w-10 h-10 rounded-[var(--radius-md)] bg-primary-soft text-primary-deep flex items-center justify-center shrink-0">
+              <ActivitySvgIcon kind="challenge" />
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
-                Guided Challenge
+              <span className="block font-body text-[13px] font-semibold text-primary-deep">
+                Guided challenge
               </span>
-              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-[20px] font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
-          <div className="p-4 bg-surface-2/40 rounded-2xl border border-line">
-            <p className="text-sm font-bold text-ink leading-relaxed">{config.prompt}</p>
+          <div className="p-4 bg-surface-2 rounded-[var(--radius-md)] border border-line">
+            <p className="font-body text-[16px] font-semibold text-ink leading-[1.45]">
+              {config.prompt}
+            </p>
           </div>
         </div>
 
@@ -464,36 +668,36 @@ export function LessonActivityRenderer({
 
         {guidedFeedback && (
           <div
-            className={`p-5 rounded-2xl border transition-all ${
+            className={`p-5 rounded-[28px] border-2 transition-colors ${
               guidedFeedback.type === "success"
                 ? "bg-green-soft border-green-line text-green-ink"
                 : "bg-feedback-bg border-feedback-line text-orange-ink"
             }`}
           >
-            <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider mb-1">
-              <span>{guidedFeedback.type === "success" ? "🎉" : "💡"}</span>
-              <span>{guidedFeedback.type === "success" ? "Goal Achieved!" : "Try Adjusting"}</span>
+            <div className="flex items-center gap-2 font-body font-bold text-[14px] mb-1">
+              <ActivitySvgIcon kind={guidedFeedback.type === "success" ? "ok" : "hint"} />
+              <span>{guidedFeedback.type === "success" ? "Got it!" : "Not yet"}</span>
             </div>
-            <p className="text-xs sm:text-sm font-medium leading-relaxed">
+            <p className="font-body text-[15px] text-ink leading-[1.45]">
               {guidedFeedback.message}
             </p>
           </div>
         )}
 
-        <div className="flex items-center justify-between p-4 bg-surface rounded-2xl border border-line">
-          <p className="text-xs text-muted font-medium">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-surface rounded-[var(--radius-lg)] border border-line">
+          <p className="font-body text-[14px] text-muted">
             {guidedSolved
-              ? "Great job! Ready to proceed to the next step."
-              : "Adjust the controls above to match the target criteria."}
+              ? "Nice work. You can move to the next step."
+              : "Adjust the model above to match the goal."}
           </p>
 
           {!guidedSolved ? (
             <button
               type="button"
               onClick={handleCheckGuided}
-              className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer ui-focus-ring"
             >
-              Check Solution
+              Check
             </button>
           ) : (
             <button
@@ -508,10 +712,9 @@ export function LessonActivityRenderer({
                 }
                 onRespond({ value: submittedVal });
               }}
-              className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
             >
-              <span>{isSubmitting ? "Proceeding..." : "Continue"}</span>
-              <span>→</span>
+              {isSubmitting ? "Saving…" : "Continue"}
             </button>
           )}
         </div>
@@ -521,8 +724,6 @@ export function LessonActivityRenderer({
 
   // --- 5. INDEPENDENT CHECK ACTIVITY ---
   if (config.type === "independent_check") {
-    // Server-graded checks never receive the answer: the response is sent first
-    // and the result comes back from the server.
     const isServerGraded = config.serverGraded === true;
     const isPendingMissChoice = Boolean(missChoiceFeedback && onMissChoice);
     const shownResult = isPendingMissChoice
@@ -553,27 +754,26 @@ export function LessonActivityRenderer({
     };
 
     return (
-      <div className="space-y-6">
-        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-5">
+      <div className="space-y-5">
+        <div className="p-5 md:p-6 bg-surface rounded-[28px] border border-line space-y-5">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-green-soft text-green-ink flex items-center justify-center text-xl font-black">
-              ✍️
+            <span className="w-10 h-10 rounded-[var(--radius-md)] bg-green-soft text-green-ink flex items-center justify-center shrink-0">
+              <ActivitySvgIcon kind="check" />
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-green-ink uppercase tracking-wider">
-                Independent Check
+              <span className="block font-body text-[13px] font-semibold text-green-ink">
+                Check your understanding
               </span>
-              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-[20px] font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
-          <div className="p-5 bg-surface-2/40 rounded-2xl border border-line">
-            <p className="text-sm sm:text-base font-bold text-ink leading-relaxed">
+          <div className="p-4 bg-surface-2 rounded-[var(--radius-md)] border border-line">
+            <p className="font-body text-[16px] font-semibold text-ink leading-[1.45]">
               {config.prompt}
             </p>
           </div>
 
-          {/* Choices or Input Field */}
           {config.questionType === "choice" && config.choices && (
             <div className="grid grid-cols-1 gap-2.5">
               {config.choices.map((choice) => {
@@ -584,15 +784,20 @@ export function LessonActivityRenderer({
                     type="button"
                     disabled={isAnswered || isSubmitting}
                     onClick={() => setIndependentAnswer(choice.id)}
-                    className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                    className={`w-full text-left p-4 rounded-[var(--radius-md)] border-2 transition-colors cursor-pointer flex items-center justify-between gap-3 ui-focus-ring ${
                       isSelected
-                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs"
+                        ? "bg-primary-soft border-primary text-ink font-bold"
                         : "bg-surface border-line text-ink hover:bg-surface-2"
                     } ${isAnswered ? "opacity-75 cursor-default" : ""}`}
                   >
-                    <span className="text-sm">{choice.text}</span>
-                    <span className="text-xs font-bold text-muted">
-                      {isSelected ? "● Selected" : "○"}
+                    <span className="font-body text-[15px]">{choice.text}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`h-5 w-5 rounded-full border-2 shrink-0 flex items-center justify-center ${
+                        isSelected ? "border-primary bg-primary" : "border-line bg-surface"
+                      }`}
+                    >
+                      {isSelected ? <span className="h-2 w-2 rounded-full bg-surface" /> : null}
                     </span>
                   </button>
                 );
@@ -602,52 +807,55 @@ export function LessonActivityRenderer({
 
           {config.questionType !== "choice" && (
             <div className="space-y-2">
-              <label className="text-xs font-extrabold text-muted uppercase tracking-wider block">
-                Your Answer
+              <label className="font-body text-[14px] font-semibold text-muted block">
+                Your answer
               </label>
               <input
                 type="text"
                 disabled={isAnswered || isSubmitting}
                 value={independentAnswer}
                 onChange={(e) => setIndependentAnswer(e.target.value)}
-                placeholder="Type a number, e.g. -3 or 3/4"
-                className="w-full px-4 py-3 bg-surface-2 border border-line rounded-xl text-ink font-bold text-base focus:outline-hidden focus:border-primary"
+                placeholder="Type a number, for example -3 or 3/4"
+                className="w-full px-4 py-3 bg-surface-2 border-2 border-line rounded-[var(--radius-md)] font-body text-ink font-semibold text-[16px] focus:outline-hidden focus:border-primary tabular-nums"
               />
             </div>
           )}
 
           {!isAnswered && (
-            <div className="flex justify-end pt-2">
+            <div className="flex justify-end pt-1">
               <button
                 type="button"
                 disabled={!independentAnswer.trim() || isSubmitting}
                 onClick={handleCheckSubmit}
-                className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40"
+                className="min-h-[48px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-40 ui-focus-ring"
               >
-                {isSubmitting ? "Checking..." : "Submit Answer"}
+                {isSubmitting ? "Checking…" : "Check"}
               </button>
             </div>
           )}
         </div>
 
         {isAnswered && shownResult && (
-          <div className="space-y-6 animate-fade-in">
+          <div className="space-y-4">
             <div
-              className={`p-6 rounded-3xl border space-y-3 ${
+              className={`p-5 rounded-[28px] border-2 space-y-2.5 ${
                 shownResult.isCorrect
                   ? "bg-green-soft border-green-line text-green-ink"
                   : "bg-feedback-bg border-feedback-line text-orange-ink"
               }`}
             >
-              <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider">
-                <span>{shownResult.isCorrect ? "✅" : "💡"}</span>
-                <span>
-                  {shownResult.isCorrect ? "Correct Response!" : "Good Try — Learning Opportunity"}
-                </span>
+              <div className="flex items-center gap-2 font-body font-bold text-[15px]">
+                <ActivitySvgIcon kind={shownResult.isCorrect ? "ok" : "hint"} />
+                <span>{shownResult.isCorrect ? "Got it!" : "Not yet"}</span>
               </div>
-              <p className="text-sm font-medium leading-relaxed">{shownResult.explanation}</p>
+              <p className="font-body text-[15px] text-ink leading-[1.45]">
+                {shownResult.explanation}
+              </p>
               {feedbackNote && (
-                <p data-testid="feedback-note" className="text-2xs font-bold opacity-70">
+                <p
+                  data-testid="feedback-note"
+                  className="font-body text-[13px] text-muted font-semibold"
+                >
                   {feedbackNote}
                 </p>
               )}
@@ -660,7 +868,7 @@ export function LessonActivityRenderer({
                   disabled={isSubmitting}
                   data-testid="miss-choice-try-again"
                   onClick={() => void onMissChoice?.("try_again")}
-                  className="px-5 py-3 bg-surface hover:bg-surface-2 text-ink border border-line rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-5 py-2.5 bg-surface hover:bg-surface-2 text-primary-deep border-2 border-line rounded-[var(--radius-md)] font-body text-[15px] font-bold transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
                   Let me try again
                 </button>
@@ -669,9 +877,9 @@ export function LessonActivityRenderer({
                   disabled={isSubmitting}
                   data-testid="miss-choice-another-way"
                   onClick={() => void onMissChoice?.("another_way")}
-                  className="px-5 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
-                  {isSubmitting ? "Preparing another way..." : "Show me another way"}
+                  {isSubmitting ? "Preparing another way…" : "Show me another way"}
                 </button>
               </div>
             ) : (
@@ -684,18 +892,12 @@ export function LessonActivityRenderer({
                     if (isServerGraded) onContinue?.();
                     else void onRespond({ answer: independentAnswer });
                   }}
-                  className="px-6 py-3 bg-green-ink hover:bg-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="min-h-[48px] px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
+                  {isFinalActivity ? <SparkIcon size={16} /> : null}
                   <span>
-                    {isSubmitting
-                      ? "Submitting..."
-                      : isFinalActivity
-                        ? "Complete Lesson & Collect Sparks"
-                        : isServerGraded
-                          ? "Continue"
-                          : "Submit & Continue"}
+                    {isSubmitting ? "Saving…" : isFinalActivity ? "Finish lesson" : "Continue"}
                   </span>
-                  <span>{isFinalActivity ? "✨" : "→"}</span>
                 </button>
               </div>
             )}
@@ -708,37 +910,43 @@ export function LessonActivityRenderer({
   // --- 6. STOPPING POINT ACTIVITY ---
   if (config.type === "stopping_point") {
     return (
-      <div className="space-y-6">
-        <div className="p-8 bg-surface rounded-3xl border border-line shadow-xs space-y-6">
+      <div className="space-y-5">
+        <div className="p-6 md:p-8 bg-surface rounded-[28px] border border-line space-y-5">
           <div className="flex items-center gap-3">
-            <span className="w-12 h-12 rounded-2xl bg-orange-soft text-orange-ink flex items-center justify-center text-2xl font-black">
-              🛑
+            <span className="w-11 h-11 rounded-[var(--radius-md)] bg-orange-soft text-orange-ink flex items-center justify-center shrink-0">
+              <ActivitySvgIcon kind="pause" />
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-orange-ink uppercase tracking-wider">
-                Support & Reflection
+              <span className="block font-body text-[13px] font-semibold text-orange-ink">
+                Pause and review
               </span>
-              <h2 className="font-display text-xl font-bold text-ink">{config.headline}</h2>
+              <h2 className="font-display text-[20px] md:text-[22px] font-bold text-ink">
+                {config.headline}
+              </h2>
             </div>
           </div>
 
-          <div className="prose prose-sm text-ink/90 leading-relaxed font-medium bg-surface-2/40 p-6 rounded-2xl border border-line">
-            <p className="whitespace-pre-line text-sm sm:text-base">{config.body}</p>
+          <div className="p-5 rounded-[var(--radius-md)] border border-line bg-surface-2">
+            <p className="whitespace-pre-line font-body text-[16px] text-ink leading-[1.5]">
+              {config.body}
+            </p>
           </div>
 
           {config.keyTakeaways && config.keyTakeaways.length > 0 && (
-            <div className="p-5 bg-green-soft border border-green-line rounded-2xl space-y-3">
-              <div className="flex items-center gap-2 text-green-ink font-black text-xs uppercase tracking-wider">
-                <span>💡</span>
-                <span>Key Takeaways</span>
+            <div className="p-5 bg-green-soft border border-green-line rounded-[var(--radius-md)] space-y-2.5">
+              <div className="flex items-center gap-2 text-green-ink font-body font-bold text-[14px]">
+                <ActivitySvgIcon kind="hint" />
+                <span>Key ideas</span>
               </div>
               <ul className="space-y-2">
                 {config.keyTakeaways.map((takeaway, idx) => (
                   <li
                     key={idx}
-                    className="text-xs sm:text-sm font-bold text-ink flex items-start gap-2"
+                    className="font-body text-[15px] font-medium text-ink flex items-start gap-2"
                   >
-                    <span className="text-green-ink font-black">•</span>
+                    <span className="text-green-ink font-bold" aria-hidden="true">
+                      •
+                    </span>
                     <span>{takeaway}</span>
                   </li>
                 ))}
@@ -746,23 +954,21 @@ export function LessonActivityRenderer({
             </div>
           )}
 
-          <div className="p-5 bg-surface-2/60 border border-line rounded-2xl space-y-1">
-            <div className="text-2xs font-black uppercase tracking-wider text-muted">
-              Recommendation
-            </div>
-            <p className="text-xs sm:text-sm font-bold text-ink">{config.recommendation}</p>
+          <div className="p-4 bg-surface-2 border border-line rounded-[var(--radius-md)] space-y-1">
+            <div className="font-body text-[13px] font-semibold text-muted">What to do next</div>
+            <p className="font-body text-[15px] font-semibold text-ink">{config.recommendation}</p>
           </div>
 
-          <div className="pt-4 flex flex-col sm:flex-row items-center justify-end gap-3">
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-end gap-3">
             {isFinalActivity && (
               <button
                 type="button"
                 disabled={isSubmitting}
                 data-testid="finish-for-today-button"
                 onClick={() => onRespond({ acknowledged: true })}
-                className="w-full sm:w-auto px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto min-h-[48px] px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
               >
-                {isSubmitting ? "Saving..." : "Finish for Today"}
+                {isSubmitting ? "Saving…" : "Finish for today"}
               </button>
             )}
             {!isFinalActivity && (
@@ -771,18 +977,17 @@ export function LessonActivityRenderer({
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => onRespond({ acknowledged: true, saveAndExit: true })}
-                  className="w-full sm:w-auto px-6 py-3 bg-surface-2 hover:bg-line text-ink border border-line rounded-2xl text-sm font-bold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-surface hover:bg-surface-2 text-primary-deep border-2 border-line rounded-[var(--radius-md)] font-body text-[15px] font-bold transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
-                  Save & Finish for Now
+                  Save and finish for now
                 </button>
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => onRespond({ acknowledged: true })}
-                  className="w-full sm:w-auto px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-auto min-h-[48px] px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
-                  <span>{isSubmitting ? "Proceeding..." : "Acknowledge & Continue"}</span>
-                  <span>→</span>
+                  {isSubmitting ? "Saving…" : "Continue"}
                 </button>
               </>
             )}
@@ -828,43 +1033,47 @@ export function LessonActivityRenderer({
     };
 
     return (
-      <div className="space-y-6">
-        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-4">
+      <div className="space-y-5">
+        <div className="p-5 md:p-6 bg-surface rounded-[28px] border border-line space-y-3">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-primary-soft text-primary flex items-center justify-center text-xl font-black">
-              📏
+            <span className="w-10 h-10 rounded-[var(--radius-md)] bg-primary-soft text-primary-deep flex items-center justify-center shrink-0">
+              <ActivitySvgIcon kind="number_line" />
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-primary uppercase tracking-wider">
-                Number Line Exploration
+              <span className="block font-body text-[13px] font-semibold text-primary-deep">
+                Number line
               </span>
-              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-[20px] font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
-          <p className="text-sm text-ink/90 font-medium">{config.prompt}</p>
+          <p className="font-body text-[15px] text-ink">{config.prompt}</p>
         </div>
 
-        {/* Interactive Number Line Component */}
-        <NumberLineWidget
-          config={config}
-          currentPosition={numberLinePosition}
-          hops={numberLineHops}
-          disabled={isAnswered || isSubmitting}
-          onPositionChange={(pos, dir) => {
-            setNumberLinePosition(pos);
-            if (dir === "reset") {
-              setNumberLineHops([pos]);
-            } else {
-              setNumberLineHops((prev) => [...prev, pos]);
-            }
+        <SandboxElementRenderer
+          block={{
+            id: `${activity.id}-number-line`,
+            type: "sandbox.number_line",
+            props: {
+              config,
+              currentPosition: numberLinePosition,
+              hops: numberLineHops,
+              disabled: isAnswered || isSubmitting,
+              onPositionChange: (pos, dir) => {
+                setNumberLinePosition(pos);
+                if (dir === "reset") {
+                  setNumberLineHops([pos]);
+                } else {
+                  setNumberLineHops((prev) => [...prev, pos]);
+                }
+              },
+            },
           }}
         />
 
-        {/* Question and Answer Section */}
-        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-5">
-          <div className="p-4 bg-surface-2/60 rounded-2xl border border-line">
-            <p className="text-sm font-bold text-ink leading-relaxed">
+        <div className="p-5 md:p-6 bg-surface rounded-[28px] border border-line space-y-4">
+          <div className="p-4 bg-surface-2 rounded-[var(--radius-md)] border border-line">
+            <p className="font-body text-[15px] font-semibold text-ink leading-[1.45]">
               {config.question ?? "What number did you land on?"}
             </p>
           </div>
@@ -879,15 +1088,20 @@ export function LessonActivityRenderer({
                     type="button"
                     disabled={isAnswered || isSubmitting}
                     onClick={() => setNumberLineAnswer(choice.id)}
-                    className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                    className={`w-full text-left p-4 rounded-[var(--radius-md)] border-2 transition-colors cursor-pointer flex items-center justify-between gap-3 ui-focus-ring ${
                       isSelected
-                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs"
+                        ? "bg-primary-soft border-primary text-ink font-bold"
                         : "bg-surface border-line text-ink hover:bg-surface-2"
                     } ${isAnswered ? "opacity-75 cursor-default" : ""}`}
                   >
-                    <span className="text-sm">{choice.text}</span>
-                    <span className="text-xs font-bold text-muted">
-                      {isSelected ? "● Selected" : "○"}
+                    <span className="font-body text-[15px]">{choice.text}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`h-5 w-5 rounded-full border-2 shrink-0 flex items-center justify-center ${
+                        isSelected ? "border-primary bg-primary" : "border-line bg-surface"
+                      }`}
+                    >
+                      {isSelected ? <span className="h-2 w-2 rounded-full bg-surface" /> : null}
                     </span>
                   </button>
                 );
@@ -897,8 +1111,8 @@ export function LessonActivityRenderer({
 
           {config.questionType !== "choice" && (
             <div className="space-y-2">
-              <label className="text-xs font-extrabold text-muted uppercase tracking-wider block">
-                Your Answer
+              <label className="font-body text-[14px] font-semibold text-muted block">
+                Your answer
               </label>
               <div className="flex gap-2">
                 <input
@@ -907,15 +1121,15 @@ export function LessonActivityRenderer({
                   disabled={isAnswered || isSubmitting}
                   value={numberLineAnswer}
                   onChange={(e) => setNumberLineAnswer(e.target.value)}
-                  placeholder="Type an integer, e.g. 2 or -3"
-                  className="w-full px-4 py-3 bg-surface-2 border border-line rounded-xl text-ink font-bold text-base focus:outline-hidden focus:border-primary"
+                  placeholder="Type a number, for example 2 or -3"
+                  className="w-full px-4 py-3 bg-surface-2 border-2 border-line rounded-[var(--radius-md)] font-body text-ink font-semibold text-[16px] focus:outline-hidden focus:border-primary tabular-nums"
                 />
                 <button
                   type="button"
                   disabled={isAnswered || isSubmitting}
                   onClick={() => setNumberLineAnswer(String(numberLinePosition))}
                   data-testid="number-line-use-position-button"
-                  className="px-3.5 py-2 bg-surface hover:bg-surface-2 text-ink border border-line rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-40"
+                  className="px-3.5 py-2 bg-surface hover:bg-surface-2 text-primary-deep border-2 border-line rounded-[var(--radius-md)] font-body text-[14px] font-bold whitespace-nowrap cursor-pointer disabled:opacity-40 ui-focus-ring tabular-nums"
                   title="Fill in the number where you currently landed"
                 >
                   Use {numberLinePosition}
@@ -925,39 +1139,41 @@ export function LessonActivityRenderer({
           )}
 
           {!isAnswered && (
-            <div className="flex justify-end pt-2">
+            <div className="flex justify-end pt-1">
               <button
                 type="button"
                 data-testid="number-line-submit"
                 disabled={!numberLineAnswer.trim() || isSubmitting}
                 onClick={handleNumberLineSubmit}
-                className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40"
+                className="min-h-[48px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-40 ui-focus-ring"
               >
-                {isSubmitting ? "Checking..." : "Submit Answer"}
+                {isSubmitting ? "Checking…" : "Check"}
               </button>
             </div>
           )}
         </div>
 
-        {/* Server Result / Miss Choice / Explanation */}
         {isAnswered && shownResult && (
-          <div className="space-y-6 animate-fade-in">
+          <div className="space-y-4">
             <div
-              className={`p-6 rounded-3xl border space-y-3 ${
+              className={`p-5 rounded-[28px] border-2 space-y-2.5 ${
                 shownResult.isCorrect
                   ? "bg-green-soft border-green-line text-green-ink"
                   : "bg-feedback-bg border-feedback-line text-orange-ink"
               }`}
             >
-              <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider">
-                <span>{shownResult.isCorrect ? "✅" : "💡"}</span>
-                <span>
-                  {shownResult.isCorrect ? "Correct Response!" : "Good Try — Learning Opportunity"}
-                </span>
+              <div className="flex items-center gap-2 font-body font-bold text-[15px]">
+                <ActivitySvgIcon kind={shownResult.isCorrect ? "ok" : "hint"} />
+                <span>{shownResult.isCorrect ? "Got it!" : "Not yet"}</span>
               </div>
-              <p className="text-sm font-medium leading-relaxed">{shownResult.explanation}</p>
+              <p className="font-body text-[15px] text-ink leading-[1.45]">
+                {shownResult.explanation}
+              </p>
               {feedbackNote && (
-                <p data-testid="feedback-note" className="text-2xs font-bold opacity-70">
+                <p
+                  data-testid="feedback-note"
+                  className="font-body text-[13px] text-muted font-semibold"
+                >
                   {feedbackNote}
                 </p>
               )}
@@ -970,7 +1186,7 @@ export function LessonActivityRenderer({
                   disabled={isSubmitting}
                   data-testid="miss-choice-try-again"
                   onClick={() => void onMissChoice?.("try_again")}
-                  className="px-5 py-3 bg-surface hover:bg-surface-2 text-ink border border-line rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-5 py-2.5 bg-surface hover:bg-surface-2 text-primary-deep border-2 border-line rounded-[var(--radius-md)] font-body text-[15px] font-bold transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
                   Let me try again
                 </button>
@@ -979,9 +1195,9 @@ export function LessonActivityRenderer({
                   disabled={isSubmitting}
                   data-testid="miss-choice-another-way"
                   onClick={() => void onMissChoice?.("another_way")}
-                  className="px-5 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
-                  {isSubmitting ? "Preparing another way..." : "Show me another way"}
+                  {isSubmitting ? "Preparing another way…" : "Show me another way"}
                 </button>
               </div>
             ) : (
@@ -994,18 +1210,12 @@ export function LessonActivityRenderer({
                     if (isServerGraded) onContinue?.();
                     else void onRespond({ answer: numberLineAnswer, position: numberLinePosition });
                   }}
-                  className="px-6 py-3 bg-green-ink hover:bg-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="min-h-[48px] px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
+                  {isFinalActivity ? <SparkIcon size={16} /> : null}
                   <span>
-                    {isSubmitting
-                      ? "Submitting..."
-                      : isFinalActivity
-                        ? "Complete Lesson & Collect Sparks"
-                        : isServerGraded
-                          ? "Continue"
-                          : "Submit & Continue"}
+                    {isSubmitting ? "Saving…" : isFinalActivity ? "Finish lesson" : "Continue"}
                   </span>
-                  <span>{isFinalActivity ? "✨" : "→"}</span>
                 </button>
               </div>
             )}
@@ -1015,7 +1225,7 @@ export function LessonActivityRenderer({
     );
   }
 
-  // --- 6. SORTING ACTIVITY ---
+  // --- 8. SORTING ACTIVITY ---
   if (config.type === "sorting") {
     const isServerGraded = config.serverGraded !== false;
     const isPendingMissChoice = Boolean(missChoiceFeedback);
@@ -1034,68 +1244,74 @@ export function LessonActivityRenderer({
     };
 
     return (
-      <div className="space-y-6" data-testid="sorting-activity-renderer">
-        {/* Activity Header */}
-        <div className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-3">
+      <div className="space-y-5" data-testid="sorting-activity-renderer">
+        <div className="p-5 md:p-6 bg-surface rounded-[28px] border border-line space-y-3">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-green-soft text-green-ink flex items-center justify-center text-xl font-black">
-              🧩
+            <span className="w-10 h-10 rounded-[var(--radius-md)] bg-green-soft text-green-ink flex items-center justify-center shrink-0">
+              <ActivitySvgIcon kind="sorting" />
             </span>
             <div>
-              <span className="text-2xs font-extrabold text-green-ink uppercase tracking-wider">
-                Classification & Sorting
+              <span className="block font-body text-[13px] font-semibold text-green-ink">
+                Sort into groups
               </span>
-              <h2 className="font-display text-lg font-bold text-ink">{activity.title}</h2>
+              <h2 className="font-display text-[20px] font-bold text-ink">{activity.title}</h2>
             </div>
           </div>
 
-          <p className="text-sm text-ink/90 font-medium">{config.prompt}</p>
-          {config.instruction && <p className="text-xs text-muted">{config.instruction}</p>}
+          <p className="font-body text-[15px] text-ink">{config.prompt}</p>
+          {config.instruction && (
+            <p className="font-body text-[14px] text-muted">{config.instruction}</p>
+          )}
         </div>
 
-        {/* Interactive Sorting Component */}
-        <SortingWidget
-          config={config}
-          placements={sortingPlacements}
-          onPlacementsChange={handleSortingPlacementsChange}
-          disabled={isAnswered || isSubmitting}
+        <SandboxElementRenderer
+          block={{
+            id: `${activity.id}-sorting`,
+            type: "sandbox.sorting",
+            props: {
+              config,
+              placements: sortingPlacements,
+              onPlacementsChange: handleSortingPlacementsChange,
+              disabled: isAnswered || isSubmitting,
+            },
+          }}
         />
 
-        {/* Submission Button Section */}
         {!isAnswered && (
-          <div className="flex justify-end p-4 bg-surface rounded-2xl border border-line shadow-2xs">
+          <div className="flex justify-end p-4 bg-surface rounded-[var(--radius-lg)] border border-line">
             <button
               type="button"
               data-testid="sorting-submit-button"
               disabled={!allPlaced || isSubmitting}
               onClick={handleSortingSubmit}
-              className="px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-40 min-h-[44px] flex items-center gap-2"
+              className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-40 ui-focus-ring"
             >
-              <span>{isSubmitting ? "Checking..." : "Submit Placements"}</span>
-              <span>→</span>
+              {isSubmitting ? "Checking…" : "Check"}
             </button>
           </div>
         )}
 
-        {/* Server Result / Miss Choice / Explanation */}
         {isAnswered && shownResult && (
-          <div className="space-y-6 animate-fade-in" data-testid="sorting-result-banner">
+          <div className="space-y-4" data-testid="sorting-result-banner">
             <div
-              className={`p-6 rounded-3xl border space-y-3 ${
+              className={`p-5 rounded-[28px] border-2 space-y-2.5 ${
                 shownResult.isCorrect
                   ? "bg-green-soft border-green-line text-green-ink"
                   : "bg-feedback-bg border-feedback-line text-orange-ink"
               }`}
             >
-              <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider">
-                <span>{shownResult.isCorrect ? "✅" : "💡"}</span>
-                <span>
-                  {shownResult.isCorrect ? "Correct Classification!" : "Reconsider Your Placements"}
-                </span>
+              <div className="flex items-center gap-2 font-body font-bold text-[15px]">
+                <ActivitySvgIcon kind={shownResult.isCorrect ? "ok" : "hint"} />
+                <span>{shownResult.isCorrect ? "Got it!" : "Not yet"}</span>
               </div>
-              <p className="text-sm font-medium leading-relaxed">{shownResult.explanation}</p>
+              <p className="font-body text-[15px] text-ink leading-[1.45]">
+                {shownResult.explanation}
+              </p>
               {feedbackNote && (
-                <p data-testid="feedback-note" className="text-2xs font-bold opacity-70">
+                <p
+                  data-testid="feedback-note"
+                  className="font-body text-[13px] text-muted font-semibold"
+                >
                   {feedbackNote}
                 </p>
               )}
@@ -1108,7 +1324,7 @@ export function LessonActivityRenderer({
                   disabled={isSubmitting}
                   data-testid="miss-choice-try-again"
                   onClick={() => void onMissChoice?.("try_again")}
-                  className="px-5 py-3 bg-surface hover:bg-surface-2 text-ink border border-line rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 min-h-[44px]"
+                  className="min-h-[44px] px-5 py-2.5 bg-surface hover:bg-surface-2 text-primary-deep border-2 border-line rounded-[var(--radius-md)] font-body text-[15px] font-bold transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
                   Let me try again
                 </button>
@@ -1117,9 +1333,9 @@ export function LessonActivityRenderer({
                   disabled={isSubmitting}
                   data-testid="miss-choice-another-way"
                   onClick={() => void onMissChoice?.("another_way")}
-                  className="px-5 py-3 bg-primary hover:bg-primary-deep text-white rounded-2xl text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 min-h-[44px]"
+                  className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
-                  {isSubmitting ? "Preparing another way..." : "Show me another way"}
+                  {isSubmitting ? "Preparing another way…" : "Show me another way"}
                 </button>
               </div>
             ) : (
@@ -1139,18 +1355,12 @@ export function LessonActivityRenderer({
                     if (isServerGraded) onContinue?.();
                     else void onRespond({ mapping: sortingPlacements });
                   }}
-                  className="px-6 py-3 bg-green-ink hover:bg-ink text-white rounded-2xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 min-h-[44px]"
+                  className="min-h-[48px] px-6 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-btn-primary transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >
+                  {isFinalActivity ? <SparkIcon size={16} /> : null}
                   <span>
-                    {isSubmitting
-                      ? "Submitting..."
-                      : isFinalActivity
-                        ? "Complete Lesson & Collect Sparks"
-                        : isServerGraded
-                          ? "Continue"
-                          : "Submit & Continue"}
+                    {isSubmitting ? "Saving…" : isFinalActivity ? "Finish lesson" : "Continue"}
                   </span>
-                  <span>{isFinalActivity ? "✨" : "→"}</span>
                 </button>
               </div>
             )}

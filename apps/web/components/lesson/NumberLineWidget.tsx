@@ -2,6 +2,62 @@
 
 import React, { useRef, useCallback } from "react";
 import type { NumberLineActivityConfig, NumberLineSimulation } from "@gaps/contracts";
+import { SparkIcon } from "@/components/ui/SparksStar";
+
+function ChevronLeftIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m15 18-6-6 6-6" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  );
+}
+
+function ResetArrowIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
 
 export type NumberLineWidgetConfig =
   NumberLineActivityConfig | (NumberLineSimulation & { type?: "number_line" });
@@ -153,7 +209,7 @@ export function NumberLineWidget({
       aria-valuenow={currentPosition}
       aria-label="Interactive Number Line"
       onKeyDown={handleKeyDown}
-      className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-6 focus:outline-hidden focus:ring-2 focus:ring-primary/40 select-none"
+      className="p-6 bg-surface rounded-3xl border border-line shadow-xs space-y-6 ui-focus-ring select-none"
     >
       {/* Top Status & Metrics Row */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-line">
@@ -194,15 +250,15 @@ export function NumberLineWidget({
         {crossedZero && (
           <div
             data-testid="number-line-zero-banner"
-            className="px-3 py-1 rounded-xl bg-honey-soft border border-honey-lip text-honey-ink text-xs font-extrabold flex items-center gap-1.5 animate-fade-in motion-reduce:animate-none"
+            className="px-3 py-1 rounded-full bg-honey-soft border border-honey-lip text-honey-ink font-body text-[13px] font-bold flex items-center gap-1.5"
           >
-            <span>⭐</span>
+            <SparkIcon size={14} />
             <span>
               {currentPosition === 0
-                ? "At Zero (0)!"
+                ? "At zero (0)"
                 : start < 0 && currentPosition > 0
-                  ? "Crossed 0 into positive integers!"
-                  : "Crossed 0 into negative integers!"}
+                  ? "Crossed 0 into positive numbers"
+                  : "Crossed 0 into negative numbers"}
             </span>
           </div>
         )}
@@ -212,6 +268,7 @@ export function NumberLineWidget({
       <div className="relative pt-12 pb-8 px-4 sm:px-6">
         {/* SVG Hop Arcs Overlay */}
         <svg
+          aria-hidden="true"
           className="absolute inset-x-4 sm:inset-x-6 top-0 w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] h-12 overflow-visible pointer-events-none"
           preserveAspectRatio="none"
           viewBox="0 0 100 48"
@@ -301,36 +358,29 @@ export function NumberLineWidget({
                 />
 
                 {/* Tick Label */}
-                <button
-                  type="button"
-                  disabled={disabled || !isAllowed}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleTickClick(val);
-                  }}
+                <span
                   data-testid={`number-line-tick-${val}`}
-                  aria-label={`Tick ${val}`}
-                  className={`mt-2 min-w-[32px] min-h-[36px] flex items-center justify-center font-body text-xs font-bold tabular-nums rounded-lg transition-transform cursor-pointer disabled:cursor-not-allowed ${
+                  className={`mt-2 min-h-[28px] flex items-center justify-center font-body text-xs font-bold tabular-nums select-none pointer-events-none ${
                     isZero
                       ? "text-primary font-black scale-110"
                       : isStart
                         ? "text-primary font-extrabold"
-                        : "text-muted hover:text-ink"
+                        : "text-muted"
                   } ${!isAllowed ? "opacity-30" : ""}`}
                 >
                   {val}
-                </button>
+                </span>
 
                 {/* Start Flag */}
                 {isStart && (
-                  <div className="absolute -top-6 -translate-x-1/2 left-1/2 px-1.5 py-0.5 rounded-md bg-primary/20 text-primary text-3xs font-extrabold uppercase tracking-wider whitespace-nowrap">
+                  <div className="absolute -top-6 -translate-x-1/2 left-1/2 px-1.5 py-0.5 rounded-[var(--radius-xs)] bg-primary-soft text-primary-deep font-body text-[13px] font-bold whitespace-nowrap">
                     Start
                   </div>
                 )}
 
                 {/* Target Flag */}
                 {isTarget && (
-                  <div className="absolute -bottom-7 -translate-x-1/2 left-1/2 px-1.5 py-0.5 rounded-md bg-primary-soft text-primary-deep border border-primary-tint text-3xs font-extrabold uppercase tracking-wider whitespace-nowrap">
+                  <div className="absolute -bottom-7 -translate-x-1/2 left-1/2 px-1.5 py-0.5 rounded-[var(--radius-xs)] bg-primary-soft text-primary-deep border border-primary-tint font-body text-[13px] font-bold whitespace-nowrap">
                     Target
                   </div>
                 )}
@@ -358,10 +408,10 @@ export function NumberLineWidget({
             disabled={!canMoveLeft}
             onClick={handleStepLeft}
             aria-label="Move left on the number line"
-            className="min-h-[44px] min-w-[44px] px-4 py-2.5 bg-surface hover:bg-surface-2 text-ink border border-line rounded-2xl text-xs sm:text-sm font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            className="min-h-[44px] min-w-[44px] px-4 py-2 bg-surface hover:bg-surface-2 text-ink border-2 border-line rounded-[var(--radius-md)] font-body text-[14px] font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 ui-focus-ring tabular-nums"
           >
-            <span>←</span>
-            <span>Move Left ({stepSize})</span>
+            <ChevronLeftIcon />
+            <span>Move left ({stepSize})</span>
           </button>
 
           <button
@@ -370,10 +420,10 @@ export function NumberLineWidget({
             disabled={!canMoveRight}
             onClick={handleStepRight}
             aria-label="Move right on the number line"
-            className="min-h-[44px] min-w-[44px] px-4 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-2xl text-xs sm:text-sm font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            className="min-h-[44px] min-w-[44px] px-4 py-2 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[14px] font-bold ui-btn-primary transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 ui-focus-ring tabular-nums"
           >
-            <span>Move Right ({stepSize})</span>
-            <span>→</span>
+            <span>Move right ({stepSize})</span>
+            <ChevronRightIcon />
           </button>
         </div>
 
@@ -383,9 +433,9 @@ export function NumberLineWidget({
           disabled={disabled || currentPosition === start}
           onClick={handleReset}
           aria-label="Reset to start on the number line"
-          className="min-h-[44px] min-w-[44px] px-3.5 py-2 bg-surface hover:bg-surface-2 text-muted hover:text-ink border border-line rounded-2xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+          className="min-h-[44px] min-w-[44px] px-3.5 py-2 bg-surface hover:bg-surface-2 text-muted hover:text-ink border-2 border-line rounded-[var(--radius-md)] font-body text-[14px] font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 ui-focus-ring"
         >
-          <span>↺</span>
+          <ResetArrowIcon />
           <span>Reset</span>
         </button>
       </div>
