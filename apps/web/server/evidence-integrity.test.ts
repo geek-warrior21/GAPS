@@ -3,6 +3,7 @@ import {
   attempts,
   closeSqlClients,
   consentRecords,
+  createOrUnarchiveWorld,
   createStudentRepo,
   eq,
   findOrCreateItemInstance,
@@ -53,12 +54,15 @@ function formatCorrectAnswer(answerSpec: AnswerSpec): string {
 describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
   const db = getDb();
   const createdStudentIds: string[] = [];
+  const worldByStudent = new Map<string, string>();
   let seq = 0;
 
   async function createFreshStudent(label: string): Promise<string> {
     seq += 1;
     const id = `stu_ev_${label}_${Date.now()}_${seq}`;
+    const worldId = `wld_ev_${label}_${Date.now()}_${seq}`;
     createdStudentIds.push(id);
+    worldByStudent.set(id, worldId);
 
     await db.insert(users).values({
       id,
@@ -85,6 +89,14 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
       evidenceRef: "EV-TEST",
       recordedBy: "usr_01J00000000000000000000001",
       grantedAt: new Date(),
+    });
+
+    await createOrUnarchiveWorld(db, {
+      id: worldId,
+      studentId: id,
+      courseId: "MATH-FRACTIONS",
+      origin: "seeded",
+      lastOpenedAt: new Date(),
     });
 
     return id;
@@ -206,7 +218,12 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     for (const conceptId of conceptsToCheck) {
       const { session, initialStep } = await startLearningSession(
         studentId,
-        { mode: "learn", focusConceptId: conceptId, budgetS: 900 },
+        {
+          mode: "learn",
+          worldId: worldByStudent.get(studentId)!,
+          focusConceptId: conceptId,
+          budgetS: 900,
+        },
         db,
       );
 
@@ -241,7 +258,12 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     const studentA = await createFreshStudent("r2_practice");
     const { session: sA, initialStep: sAStep } = await startLearningSession(
       studentA,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentA)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
       db,
     );
 
@@ -283,7 +305,12 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
 
     const { session: sB, initialStep: sBStep } = await startLearningSession(
       studentB,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentB)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
       db,
     );
     const { res: pracRes } = await answerCurrentItemCorrectly(
@@ -310,7 +337,12 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     // 2. Establish developing progress on MATH-FRAC-EQUIV via practice
     const { session: equivSession, initialStep: equivStep } = await startLearningSession(
       studentId,
-      { mode: "learn", focusConceptId: "MATH-FRAC-EQUIV", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-EQUIV",
+        budgetS: 900,
+      },
       db,
     );
     await answerCurrentItemCorrectly(
@@ -451,7 +483,12 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     // If boss & diagnostic leaked into replay, 3/3 across 2 templates would wrongly set "demonstrated"!
     const { session: learnSession, initialStep: learnStep } = await startLearningSession(
       studentId,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
       db,
     );
     const { res: learnRes, itemId: learnItemId } = await answerCurrentItemCorrectly(

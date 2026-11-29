@@ -5,24 +5,25 @@ import {
   eq,
   getDb,
   getItemInstance,
+  listStudentWorlds,
   seedDatabase,
   syncContent,
   worlds,
 } from "@gaps/db";
 import {
   advanceLearningSessionStep,
-  getGapMapData,
-  getHomeDashboard,
+  getWorldsHome,
   processSessionAttempt,
   requestSessionHelp,
   startLearningSession,
 } from "./session/engine";
+import { getWorldMap } from "./worlds/service";
 import { createAuthSession } from "./auth/session";
 import { POST as startSessionHandler } from "@/app/api/v1/sessions/start/route";
 import { POST as attemptHandler } from "@/app/api/v1/sessions/[sessionId]/attempt/route";
 import { POST as helpHandler } from "@/app/api/v1/sessions/[sessionId]/help/route";
 import { POST as advanceHandler } from "@/app/api/v1/sessions/[sessionId]/advance/route";
-import { GET as gapmapHandler } from "@/app/api/v1/gapmap/route";
+import { GET as worldMapHandler } from "@/app/api/v1/worlds/[id]/map/route";
 import { GET as homeHandler } from "@/app/api/v1/home/route";
 
 function asItemStep(step: unknown) {
@@ -47,10 +48,14 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
   const meeraId = "stu_01J00000000000000000000001"; // Meera: seeded with demonstrated concepts
   const aaravId = "stu_01J00000000000000000000003"; // Aarav: active student for attempt tests
   const kabirId = "stu_01J00000000000000000000002"; // pending consent student
+  let aaravWorldId = "";
+  let meeraWorldId = "";
 
   beforeAll(async () => {
     await syncContent(db);
     await seedDatabase(db);
+    aaravWorldId = (await listStudentWorlds(db, aaravId))[0]!.world.id;
+    meeraWorldId = (await listStudentWorlds(db, meeraId))[0]!.world.id;
   });
 
   afterAll(async () => {
@@ -63,6 +68,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
         aaravId,
         {
           mode: "learn",
+          worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
         },
@@ -93,6 +99,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
         aaravId,
         {
           mode: "learn",
+          worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
         },
@@ -103,6 +110,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
         aaravId,
         {
           mode: "learn",
+          worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
         },
@@ -124,6 +132,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
         aaravId,
         {
           mode: "learn",
+          worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
         },
@@ -163,6 +172,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
         aaravId,
         {
           mode: "learn",
+          worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
         },
@@ -209,6 +219,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
         aaravId,
         {
           mode: "learn",
+          worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
         },
@@ -253,6 +264,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
         aaravId,
         {
           mode: "learn",
+          worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
         },
@@ -276,6 +288,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
         aaravId,
         {
           mode: "learn",
+          worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
         },
@@ -300,21 +313,23 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
     });
   });
 
-  describe("Home Dashboard, GapMap, and Consent Gating", () => {
-    it("loads Home Dashboard with focus concept, quest, and reviews", async () => {
-      const dashboard = await getHomeDashboard(meeraId, db);
+  describe("Home Dashboard, World Map, and Consent Gating", () => {
+    it("loads Worlds Home with continue step, quest, and worlds", async () => {
+      const dashboard = await getWorldsHome(meeraId, db);
       expect(dashboard.student.displayName).toBe("Meera");
-      expect(dashboard.focusConcept.id).toBeTruthy();
-      expect(dashboard.dailyQuest.slots).toHaveLength(3);
-      expect(dashboard.dueReviews.length).toBeGreaterThanOrEqual(1); // Retention review due from seed
+      expect(dashboard.continue?.next?.conceptId).toBeTruthy();
+      expect(dashboard.quest?.slots).toHaveLength(4);
+      expect(dashboard.quest?.slots[0]?.kind).toBe("review");
+      expect(dashboard.worlds[0]?.reviewsDue).toBeGreaterThanOrEqual(1);
     });
 
-    it("loads GapMap data covering all 14 concepts and acyclic edges", async () => {
-      const gapmap = await getGapMapData(meeraId, db);
-      expect(gapmap.chapters).toHaveLength(3);
-      expect(gapmap.concepts).toHaveLength(14);
-      expect(gapmap.summary.totalConcepts).toBe(14);
-      expect(gapmap.summary.demonstratedCount).toBeGreaterThanOrEqual(1); // Meera has MATH-FRAC-EQUIV demonstrated
+    it("loads World Map data covering all 14 concepts and acyclic edges", async () => {
+      const worldMap = await getWorldMap(meeraId, meeraWorldId, db);
+      expect(worldMap.units).toHaveLength(3);
+      expect(worldMap.nodes).toHaveLength(14);
+      expect(
+        worldMap.nodes.filter((n) => n.status === "demonstrated").length,
+      ).toBeGreaterThanOrEqual(1);
     });
 
     it("blocks student missing core consent from starting learning sessions (HTTP 403)", async () => {
@@ -326,7 +341,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           Cookie: `gaps_session=${kabirSession.token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ mode: "learn" }),
+        body: JSON.stringify({ mode: "learn", worldId: aaravWorldId }),
       });
 
       const res = await startSessionHandler(req);
@@ -337,7 +352,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
   });
 
   describe("HTTP API Route Endpoints", () => {
-    it("handles start, attempt, help, home, and gapmap via HTTP handlers", async () => {
+    it("handles start, attempt, help, home, and world map via HTTP handlers", async () => {
       const aaravSession = await createAuthSession(aaravId, "personal", db);
       const headers = {
         Cookie: `gaps_session=${aaravSession.token}`,
@@ -349,16 +364,22 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       const homeRes = await homeHandler(homeReq);
       expect(homeRes.status).toBe(200);
 
-      // 2. GapMap endpoint
-      const gapReq = new Request("http://localhost/api/v1/gapmap", { headers });
-      const gapRes = await gapmapHandler(gapReq);
-      expect(gapRes.status).toBe(200);
+      // 2. World Map endpoint
+      const mapReq = new Request(`http://localhost/api/v1/worlds/${aaravWorldId}/map`, { headers });
+      const mapRes = await worldMapHandler(mapReq, {
+        params: Promise.resolve({ id: aaravWorldId }),
+      });
+      expect(mapRes.status).toBe(200);
 
       // 3. Start Session endpoint
       const startReq = new Request("http://localhost/api/v1/sessions/start", {
         method: "POST",
         headers,
-        body: JSON.stringify({ mode: "learn", focusConceptId: "MATH-FRAC-PART" }),
+        body: JSON.stringify({
+          mode: "learn",
+          worldId: aaravWorldId,
+          conceptId: "MATH-FRAC-PART",
+        }),
       });
       const startRes = await startSessionHandler(startReq);
       expect(startRes.status).toBe(201);
@@ -482,6 +503,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
         aaravId,
         {
           mode: "learn",
+          worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
         },

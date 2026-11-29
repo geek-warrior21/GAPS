@@ -33,6 +33,7 @@ import { POST as aiConsentHandler } from "@/app/api/v1/auth/ai-consent/route";
 import { GET as welcomeHandler } from "@/app/api/v1/welcome/route";
 import { POST as welcomeLevelHandler } from "@/app/api/v1/welcome/level/route";
 import { POST as welcomeCompleteHandler } from "@/app/api/v1/welcome/complete/route";
+import { POST as worldsPostHandler } from "@/app/api/v1/worlds/route";
 import { POST as openLessonsHandler } from "@/app/api/v1/open-lessons/route";
 import { POST as addCohortStudentHandler } from "@/app/api/v1/cohorts/[cohortId]/students/route";
 import { POST as tutorPostHandler } from "@/app/api/v1/sessions/[sessionId]/tutor/route";
@@ -864,15 +865,35 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
       evidenceRef: "ai-notice-v1+policy:open",
     });
 
-    // Save level & complete via suggestion chip -> marks onboarded
+    // Save level & complete via suggested world creation -> marks onboarded and opens session
     const levelRes = await welcomeLevelHandler(
-      postJson("/api/v1/welcome/level", { learnerLevel: "10" }, minor.cookie),
+      postJson("/api/v1/welcome/level", { learnerLevel: "7" }, minor.cookie),
     );
     expect(levelRes.status).toBe(200);
+    const welcomeUpdatedRes = await welcomeHandler(getReq("/api/v1/welcome", minor.cookie));
+    const welcomeUpdatedJson = (await welcomeUpdatedRes.json()) as {
+      suggestions: Array<{ kind: string; courseId?: string }>;
+    };
+    const starterCourse = welcomeUpdatedJson.suggestions.find((s) => s.kind === "course");
+    expect(starterCourse?.courseId).toBeTruthy();
+
+    const createFirstWorldRes = await worldsPostHandler(
+      postJson(
+        "/api/v1/worlds",
+        { courseId: starterCourse!.courseId, origin: "first_run" },
+        minor.cookie,
+      ),
+    );
+    expect(createFirstWorldRes.status).toBe(201);
+    const createdWorldJson = (await createFirstWorldRes.json()) as {
+      gated: false;
+      world: { id: string };
+    };
+
     const completeSuggestionRes = await welcomeCompleteHandler(
       postJson(
         "/api/v1/welcome/complete",
-        { action: "suggestion", suggestionId: "elec-conductors" },
+        { action: "world", worldId: createdWorldJson.world.id },
         minor.cookie,
       ),
     );
@@ -882,13 +903,13 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
       redirectTo: string;
     };
     expect(completeJson.ok).toBe(true);
-    expect(completeJson.redirectTo).toContain("/lesson/");
+    expect(completeJson.redirectTo).toContain(`/session?worldId=${createdWorldJson.world.id}`);
 
     const meAfter = await meHandler(getReq("/api/v1/me", minor.cookie));
     const meJson = (await meAfter.json()) as {
       user: { learnerLevel: string; onboardedAt: string | null };
     };
-    expect(meJson.user.learnerLevel).toBe("10");
+    expect(meJson.user.learnerLevel).toBe("7");
     expect(meJson.user.onboardedAt).toBeTruthy();
 
     // Open-topic end-to-end onboarding for another learner + skip verification + cross-student guard

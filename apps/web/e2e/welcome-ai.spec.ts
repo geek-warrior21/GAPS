@@ -12,6 +12,7 @@ import {
   learningSessions,
   studentState,
   users,
+  worlds,
 } from "@gaps/db";
 
 const STAFF_ID = "usr_01J00000000000000000000002";
@@ -107,6 +108,7 @@ test.describe("First-run AI opt-in, topic gate, and Profile toggle (dev mock AI)
           );
         await db.delete(events).where(inArray(events.studentId, ids));
         await db.delete(learningSessions).where(inArray(learningSessions.studentId, ids));
+        await db.delete(worlds).where(inArray(worlds.studentId, ids));
         await db.delete(consentRecords).where(inArray(consentRecords.studentId, ids));
         await db.delete(studentState).where(inArray(studentState.studentId, ids));
         for (const id of ids) {
@@ -140,7 +142,8 @@ test.describe("First-run AI opt-in, topic gate, and Profile toggle (dev mock AI)
 
     await page.getByTestId("welcome-topic-input").fill("Volcanoes");
     await page.getByTestId("welcome-topic-submit").click();
-    await expect(page).toHaveURL(/\/lesson\/open-/);
+    await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
+    await expect(page).toHaveURL(/sessionId=ses_/);
   });
 
   test("blocked topic shows gentle redirect + suggestions, and Profile toggles AI consent off/on", async ({
@@ -161,10 +164,11 @@ test.describe("First-run AI opt-in, topic gate, and Profile toggle (dev mock AI)
     await expect(page.getByTestId("welcome-topic-message")).toContainText(
       "Let's pick a different topic.",
     );
-    await expect(page.getByTestId("welcome-suggestion-frac-part")).toBeVisible();
+    await expect(page.getByTestId("welcome-suggestion-pick-col-linear-alg")).toBeVisible();
 
-    await page.getByTestId("welcome-suggestion-frac-part").click();
-    await expect(page).toHaveURL(/\/lesson\//);
+    await page.getByTestId("welcome-suggestion-pick-col-linear-alg").click();
+    await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
+    await expect(page).toHaveURL(/sessionId=ses_/);
 
     // Go to /profile -> toggle AI help off and back on
     await page.goto("/profile");

@@ -41,6 +41,19 @@ export {
   type TopicGatePromptParams,
 } from "./prompts/topic-gate";
 
+export {
+  TOPIC_MAP_PROMPT_VERSION,
+  TopicMapConceptRawSchema,
+  TopicMapOutputSchema,
+  buildTopicMapPrompt,
+  normalizeTopicMapOutput,
+  validateTopicMapMetadata,
+  type NormalizedTopicMap,
+  type TopicMapConceptRaw,
+  type TopicMapOutput,
+  type TopicMapPromptParams,
+} from "./prompts/topic-map";
+
 export type {
   GenerateFailureReason,
   GenerateRequest,

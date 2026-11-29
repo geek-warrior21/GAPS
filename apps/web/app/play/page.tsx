@@ -2,18 +2,25 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { BossBattleInfoDto, HomeDashboardResponse, QuestDto } from "@gaps/contracts";
+import type {
+  BossBattleInfoDto,
+  QuestDto,
+  UnitBossInfoDto,
+  WorldsHomeResponse,
+} from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { Card } from "@/components/ui/Card";
 import { SparksStar } from "@/components/ui/SparksStar";
 import { PlayElementRenderer, SparksMilestoneCard } from "@/components/play/play-registry";
 import { buildPlayBlocks } from "@/components/play/play-helpers";
+import { toLegacyBossDto } from "@/components/worlds/legacy-adapters";
 
 export default function PlayPage() {
   const router = useRouter();
-  const [homeData, setHomeData] = useState<HomeDashboardResponse | null>(null);
+  const [homeData, setHomeData] = useState<WorldsHomeResponse | null>(null);
   const [quest, setQuest] = useState<QuestDto | null>(null);
   const [bosses, setBosses] = useState<BossBattleInfoDto[]>([]);
+  const [unitWorldMap, setUnitWorldMap] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,37 +32,51 @@ export default function PlayPage() {
       setError(null);
       let redirecting = false;
       try {
-        const [homeRes, questRes, bossesRes] = await Promise.all([
+        const [homeRes, questRes] = await Promise.all([
           fetch("/api/v1/home"),
           fetch("/api/v1/quests/today"),
-          fetch("/api/v1/bosses"),
         ]);
         if (!active) return;
 
-        if (homeRes.status === 401 || questRes.status === 401 || bossesRes.status === 401) {
+        if (homeRes.status === 401 || questRes.status === 401) {
           redirecting = true;
           router.push("/login");
           return;
         }
 
+        let targetWorldIds: string[] = [];
         if (homeRes.ok) {
-          const homeJson = (await homeRes.json()) as HomeDashboardResponse;
+          const homeJson = (await homeRes.json()) as WorldsHomeResponse;
           if (homeJson.student.onboardedAt === null) {
             redirecting = true;
             router.replace("/welcome");
             return;
           }
           if (active) setHomeData(homeJson);
+          targetWorldIds = homeJson.worlds.filter((w) => w.status === "active").map((w) => w.id);
         }
 
         if (questRes.ok) {
-          const questJson = (await questRes.json()) as { quest?: QuestDto };
+          const questJson = (await questRes.json()) as { quest?: QuestDto | null };
           if (active && questJson.quest) setQuest(questJson.quest);
         }
 
-        if (bossesRes.ok) {
-          const bossesJson = (await bossesRes.json()) as { bosses?: BossBattleInfoDto[] };
-          if (active) setBosses(bossesJson.bosses ?? []);
+        if (targetWorldIds.length > 0) {
+          const bossResponses = await Promise.all(
+            targetWorldIds.map(async (wid) => {
+              const r = await fetch(`/api/v1/worlds/${encodeURIComponent(wid)}/bosses`);
+              if (!r.ok) return [] as UnitBossInfoDto[];
+              const json = (await r.json()) as { bosses?: UnitBossInfoDto[] };
+              return json.bosses ?? [];
+            }),
+          );
+          if (active) {
+            const flat = bossResponses.flat();
+            const map: Record<string, string> = {};
+            for (const b of flat) map[b.unitId] = b.worldId;
+            setUnitWorldMap(map);
+            setBosses(flat.map(toLegacyBossDto));
+          }
         }
       } catch (err: unknown) {
         if (active) {
@@ -76,17 +97,37 @@ export default function PlayPage() {
     router.push("/session?mode=quest");
   };
 
-  const handleStartBoss = (chapterId: string) => {
-    const chapterConceptMap: Record<string, string> = {
-      A: "MATH-FRAC-PART",
-      B: "MATH-NUM-LCM",
-      C: "MATH-FRAC-DEC",
-    };
-    const conceptId = chapterConceptMap[chapterId] ?? "MATH-FRAC-PART";
-    router.push(`/session?conceptId=${conceptId}&mode=boss`);
+  const handleStartBoss = async (unitId: string) => {
+    const worldId =
+      unitWorldMap[unitId] ??
+      homeData?.continue?.worldId ??
+      homeData?.worlds.find((w) => w.status === "active")?.id;
+    if (!worldId) return;
+    try {
+      const res = await fetch(`/api/v1/bosses/${encodeURIComponent(unitId)}/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ worldId }),
+      });
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        setError(errData.error?.message || "Could not start boss challenge.");
+        return;
+      }
+      const data = (await res.json()) as { session: { id: string } };
+      router.push(
+        `/session?sessionId=${encodeURIComponent(data.session.id)}&mode=boss&worldId=${encodeURIComponent(worldId)}`,
+      );
+    } catch {
+      setError("Could not start boss challenge.");
+    }
   };
 
-  const effectiveQuest = quest ?? homeData?.dailyQuest ?? null;
+  const effectiveQuest = quest ?? homeData?.quest ?? null;
   const sparksTotal = homeData?.student.sparksTotal ?? 0;
   const blocks = buildPlayBlocks(effectiveQuest, bosses);
   const questBlocks = blocks.filter((b) => b.type === "card.quest");

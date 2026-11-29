@@ -9,8 +9,14 @@ import type {
   CurriculumTopicsResponse,
   HomeDashboardResponse,
   RecommendedNextAction,
+  WorldDetailResponse,
+  WorldsHomeResponse,
 } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
+import {
+  toLegacyConceptsResponse,
+  toLegacyHomeDashboard,
+} from "@/components/worlds/legacy-adapters";
 import { OpenTopicCard } from "@/components/learn/OpenTopicCard";
 import {
   AtomIcon,
@@ -128,33 +134,49 @@ export default function LearnPage() {
         } catch {
           // ignore localStorage failures
         }
-        const [homeRes, conceptsRes] = await Promise.all([
+        const [homeRes, worldsRes] = await Promise.all([
           fetch("/api/v1/home"),
-          fetch("/api/v1/concepts"),
+          fetch("/api/v1/worlds"),
         ]);
 
-        if (homeRes.status === 401 || conceptsRes.status === 401) {
+        if (homeRes.status === 401 || worldsRes.status === 401) {
           redirecting = true;
           router.push("/login");
           return;
         }
 
+        let targetWorldId: string | undefined;
         if (homeRes.ok) {
-          const homeJson: HomeDashboardResponse = await homeRes.json();
+          const homeJson: WorldsHomeResponse = await homeRes.json();
           if (homeJson.student.onboardedAt === null) {
             redirecting = true;
             router.replace("/welcome");
             return;
           }
-          setHomeData(homeJson);
+          setHomeData(toLegacyHomeDashboard(homeJson));
+          targetWorldId =
+            homeJson.continue?.worldId ??
+            homeJson.worlds.find((w) => w.status === "active")?.id ??
+            homeJson.worlds[0]?.id;
         }
 
-        if (!conceptsRes.ok) {
+        if (!targetWorldId && worldsRes.ok) {
+          const worldsJson = (await worldsRes.json()) as { worlds?: Array<{ id: string }> };
+          targetWorldId = worldsJson.worlds?.[0]?.id;
+        }
+
+        if (!targetWorldId) {
+          setConceptsData({ chapters: [] });
+          return;
+        }
+
+        const detailRes = await fetch(`/api/v1/worlds/${encodeURIComponent(targetWorldId)}`);
+        if (!detailRes.ok) {
           throw new Error("Could not load your lessons just now.");
         }
 
-        const conceptsJson: ConceptsResponse = await conceptsRes.json();
-        setConceptsData(conceptsJson);
+        const detailJson: WorldDetailResponse = await detailRes.json();
+        setConceptsData(toLegacyConceptsResponse(detailJson));
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not load your lessons just now.");
       } finally {

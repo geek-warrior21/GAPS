@@ -4,10 +4,11 @@ import {
   createStudentRepo,
   getDb,
   getItemInstance,
+  listStudentWorlds,
   seedDatabase,
   syncContent,
 } from "@gaps/db";
-import { getHomeDashboard, processSessionAttempt, startLearningSession } from "./session/engine";
+import { getWorldsHome, processSessionAttempt, startLearningSession } from "./session/engine";
 
 function extractAnswerString(answer: unknown): string {
   if (!answer || typeof answer !== "object") {
@@ -42,30 +43,33 @@ describe("Demo student states: Asha, Ravi comeback transition, and Meera review 
     await closeSqlClients();
   });
 
-  it("exposes Asha (first visit), Ravi (developing), and Meera (review due) via getHomeDashboard", async () => {
-    const ashaHome = await getHomeDashboard(ashaId, db);
+  it("exposes Asha (first visit), Ravi (developing), and Meera (review due) via getWorldsHome", async () => {
+    const ashaHome = await getWorldsHome(ashaId, db);
     expect(ashaHome.student.displayName).toBe("Asha");
     expect(ashaHome.student.sparksTotal).toBe(0);
-    expect(ashaHome.focusConcept.status).toBe("not_assessed");
-    expect(ashaHome.dueReviews).toHaveLength(0);
+    // Asha is Grade 7 with no Quick Check yet, so entry point is Grade 7 entry concept
+    expect(ashaHome.continue?.next?.conceptId).toBe("MATH-FRAC-EQUIV");
+    expect(ashaHome.worlds[0]?.progress.done).toBe(0);
+    expect(ashaHome.worlds[0]?.reviewsDue).toBe(0);
 
-    const raviHome = await getHomeDashboard(raviId, db);
+    const raviHome = await getWorldsHome(raviId, db);
     expect(raviHome.student.displayName).toBe("Ravi");
-    expect(raviHome.focusConcept.id).toBe("MATH-FRAC-ADDUNLIKE");
-    expect(raviHome.focusConcept.status).toBe("developing");
-    expect(raviHome.recentComebackCard).toBeNull();
+    expect(raviHome.continue?.next?.conceptId).toBe("MATH-FRAC-ADDUNLIKE");
+    expect(raviHome.comebackCards).toHaveLength(0);
 
-    const meeraHome = await getHomeDashboard(meeraId, db);
+    const meeraHome = await getWorldsHome(meeraId, db);
     expect(meeraHome.student.displayName).toBe("Meera");
-    expect(meeraHome.dueReviews.length).toBeGreaterThan(0);
-    expect(meeraHome.dueReviews[0]?.conceptTitle).toBe("Equivalent fractions");
+    expect(meeraHome.worlds[0]?.reviewsDue).toBeGreaterThan(0);
   });
 
   it("promotes Ravi to demonstrated and unlocks an unseen Comeback Card after one more independent correct", async () => {
+    const raviWorlds = await listStudentWorlds(db, raviId);
+    const raviWorldId = raviWorlds[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
       raviId,
       {
         mode: "learn",
+        worldId: raviWorldId,
         focusConceptId: "MATH-FRAC-ADDUNLIKE",
         budgetS: 900,
       },
@@ -97,15 +101,15 @@ describe("Demo student states: Asha, Ravi comeback transition, and Meera review 
     expect(result.comebackCard).toBeTruthy();
     expect(result.belief?.status).toBe("demonstrated");
 
-    const raviHomeAfter = await getHomeDashboard(raviId, db);
-    expect(raviHomeAfter.recentComebackCard).toBeTruthy();
-    expect(raviHomeAfter.recentComebackCard?.seenAt).toBeNull();
+    const raviHomeAfter = await getWorldsHome(raviId, db);
+    expect(raviHomeAfter.comebackCards[0]).toBeTruthy();
+    expect(raviHomeAfter.comebackCards[0]?.seenAt).toBeNull();
 
     const repo = createStudentRepo(raviId, db);
-    const marked = await repo.markComebackCardSeen(raviHomeAfter.recentComebackCard!.id);
+    const marked = await repo.markComebackCardSeen(raviHomeAfter.comebackCards[0]!.id);
     expect(marked).toBe(true);
 
-    const raviHomeAfterSeen = await getHomeDashboard(raviId, db);
-    expect(raviHomeAfterSeen.recentComebackCard?.seenAt).toBeTruthy();
+    const raviHomeAfterSeen = await getWorldsHome(raviId, db);
+    expect(raviHomeAfterSeen.comebackCards[0]?.seenAt).toBeTruthy();
   });
 });

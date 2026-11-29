@@ -8,7 +8,12 @@ interface HttpServiceError extends Error {
   readonly code: string;
 }
 
-const KNOWN_SERVICE_ERROR_NAMES = new Set(["LessonServiceError", "EngineError", "AuthError"]);
+const KNOWN_SERVICE_ERROR_NAMES = new Set([
+  "LessonServiceError",
+  "EngineError",
+  "AuthError",
+  "WorldServiceError",
+]);
 
 function isHttpServiceError(err: unknown): err is HttpServiceError {
   return (

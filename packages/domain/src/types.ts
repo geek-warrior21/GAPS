@@ -1,35 +1,20 @@
 export const POLICY_VERSION = "rules-1.0" as const;
 export const VERIFIER_VERSION = "verify-1.0" as const;
 
-export const CONCEPT_IDS = [
-  "MATH-FRAC-PART",
-  "MATH-FRAC-NUMLINE",
-  "MATH-NUM-HCF",
-  "MATH-FRAC-EQUIV",
-  "MATH-FRAC-SIMPLIFY",
-  "MATH-FRAC-COMPARE",
-  "MATH-FRAC-MIXED",
-  "MATH-NUM-LCM",
-  "MATH-FRAC-ADDLIKE",
-  "MATH-FRAC-ADDUNLIKE",
-  "MATH-FRAC-MULT",
-  "MATH-FRAC-DIV",
-  "MATH-FRAC-DEC",
-  "MATH-FRAC-WORD",
-  "SCI-ELEC-CIRCUITS",
-  "SCI-ELEC-CONDUCTORS",
-] as const;
+export type ConceptId = string;
 
-export type ConceptId = (typeof CONCEPT_IDS)[number];
-
-export type ChapterId = "A" | "B" | "C";
+export type UnitId = string;
+export type ChapterId = UnitId;
 
 export interface ConceptNode {
   readonly id: ConceptId;
   readonly studentTitle: string;
-  readonly chapter: ChapterId;
+  readonly chapter: UnitId;
   readonly topoOrder: number;
   readonly prerequisites: readonly ConceptId[];
+  readonly gradeMin?: number | null;
+  readonly gradeMax?: number | null;
+  readonly isBridge?: boolean;
 }
 
 export const MISCONCEPTION_IDS = [

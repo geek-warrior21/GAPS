@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
-import {
-  getFirstRunSuggestionsPayload,
-  getStudentOnboardingAndAiStatus,
-} from "@/server/auth/welcome";
+import { getStudentOnboardingAndAiStatus } from "@/server/auth/welcome";
+import { getCatalogSuggestions } from "@/server/worlds/catalog";
 
 export async function GET(req: Request) {
   try {
     const principal = await requirePrincipal(req, ["student"]);
     requireCoreConsent(principal);
-    const status = await getStudentOnboardingAndAiStatus(principal.userId);
+    const [status, suggestionsPayload] = await Promise.all([
+      getStudentOnboardingAndAiStatus(principal.userId),
+      getCatalogSuggestions(principal.userId),
+    ]);
     return NextResponse.json({
       student: {
         id: principal.userId,
@@ -19,7 +20,9 @@ export async function GET(req: Request) {
         cohortName: principal.cohortName ?? null,
         ...status,
       },
-      suggestions: getFirstRunSuggestionsPayload(),
+      suggestions: suggestionsPayload.suggestions,
+      level: suggestionsPayload.level,
+      aiAllowed: suggestionsPayload.aiAllowed,
     });
   } catch (err) {
     return errorResponse(err);

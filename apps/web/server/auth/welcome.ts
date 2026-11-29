@@ -6,7 +6,6 @@ import {
   type SignupAgePolicy,
 } from "@gaps/contracts";
 import { isAiRuntimeEnabled, readAiEnv } from "@gaps/ai";
-import { FIRST_RUN_SUGGESTIONS } from "@gaps/content";
 import {
   and,
   cohorts,
@@ -27,8 +26,7 @@ import {
   isKillSwitchEnabled,
   type AiDenialReason,
 } from "../ai/gateway";
-import { getPrimaryLessonIdForTopic, isLessonAvailable } from "../lesson/service";
-import { getTopicById } from "@gaps/content";
+import { isLessonAvailable } from "../lesson/service";
 import { areDraftsServable, isOpenTopicStudentEntryEnabled } from "../runtime-policy";
 import { getLearnerAgePolicy } from "./age-policy";
 import { cryptoRng } from "./learner";
@@ -257,19 +255,6 @@ export async function setSelfLearnerAiConsent(
   }
 
   return getStudentOnboardingAndAiStatus(studentId, db, env);
-}
-
-export function getFirstRunSuggestionsPayload() {
-  return FIRST_RUN_SUGGESTIONS.map((item) => {
-    const topic = getTopicById(item.topicId);
-    const lessonId = topic ? getPrimaryLessonIdForTopic(topic) : null;
-    const available = lessonId ? isLessonAvailable(lessonId) : false;
-    return {
-      ...item,
-      lessonId,
-      available,
-    };
-  });
 }
 
 export async function markStudentOnboardedForLesson(

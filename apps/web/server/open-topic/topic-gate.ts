@@ -39,6 +39,7 @@ export type TopicSafetyGateResult =
       readonly checkId: string;
       readonly outcome: TopicGateOutcome;
       readonly canonicalTitle: string | null;
+      readonly category?: string | null;
       readonly message: string | null;
       readonly offerSolveWithMe: boolean;
     }
@@ -251,6 +252,7 @@ export async function runTopicSafetyGate(
       checkId,
       outcome,
       canonicalTitle: cleanTitle,
+      category: gateResult.value.category ?? null,
       message: null,
       offerSolveWithMe: false,
     };

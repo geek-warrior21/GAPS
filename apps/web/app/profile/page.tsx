@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { HomeDashboardResponse } from "@gaps/contracts";
+import type { WorldsHomeResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -37,7 +37,7 @@ interface MeUser {
 export default function ProfilePage() {
   const router = useRouter();
   const [user, setUser] = useState<MeUser | null>(null);
-  const [homeData, setHomeData] = useState<HomeDashboardResponse | null>(null);
+  const [homeData, setHomeData] = useState<WorldsHomeResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isUpdatingAi, setIsUpdatingAi] = useState(false);
@@ -63,7 +63,7 @@ export default function ProfilePage() {
         // Best-effort dashboard summary for Sparks count (may return 403 when consent is pending).
         const homeRes = await fetch("/api/v1/home");
         if (homeRes.ok) {
-          const homeJson = (await homeRes.json()) as HomeDashboardResponse;
+          const homeJson = (await homeRes.json()) as WorldsHomeResponse;
           setHomeData(homeJson);
         }
       } catch (err: unknown) {

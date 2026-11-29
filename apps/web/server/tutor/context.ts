@@ -1,7 +1,19 @@
-import { CONCEPTS, EDGES, EXPLANATIONS } from "@gaps/content";
+import { EXPLANATIONS } from "@gaps/content";
 import { type ConceptId, type MisconceptionId } from "@gaps/domain";
-import { createStudentRepo, getItemInstance, type DbClient, getDb, attempts } from "@gaps/db";
-import { eq, and, desc } from "drizzle-orm";
+import {
+  and,
+  attempts,
+  chapters,
+  conceptEdges,
+  concepts,
+  createStudentRepo,
+  desc,
+  eq,
+  getDb,
+  getItemInstance,
+  listStudentWorlds,
+  type DbClient,
+} from "@gaps/db";
 import type { RichTextDto, VisualSpecDto } from "@gaps/contracts";
 import { EngineError } from "../session/engine";
 
@@ -77,8 +89,7 @@ function extractForbiddenAnswerStrings(answer: unknown): string[] {
     const d = Number(val.d);
     result.push(`${n}/${d}`);
     if (d !== 0) {
-      const dec = (n / d).toString();
-      result.push(dec);
+      result.push((n / d).toString());
     }
   } else if (ans.kind === "integer" && ans.value !== undefined) {
     result.push(String(ans.value));
@@ -104,24 +115,54 @@ export async function buildTutorContext(
     throw new EngineError("Learning session is not active", 400);
   }
 
-  // 1. Current Step & Concept
+  // 1. Current Step & Concept resolved from DB (works for curated and generated worlds)
   const currentStep = session.currentStep as {
     kind?: string;
     item?: { id: string; conceptId: string };
   } | null;
 
-  const conceptId: ConceptId =
-    (currentStep?.item?.conceptId as ConceptId) ??
-    (session.focusConceptId as ConceptId) ??
-    "MATH-FRAC-PART";
+  let conceptId: ConceptId | null =
+    (currentStep?.item?.conceptId as ConceptId | undefined) ??
+    (session.focusConceptId as ConceptId | undefined) ??
+    null;
 
-  const conceptMeta = CONCEPTS.find((c) => c.id === conceptId) ?? CONCEPTS[0]!;
+  if (!conceptId) {
+    const worlds = await listStudentWorlds(db, studentId);
+    const fallbackFocus = worlds.find((w) => w.world.focusConceptId)?.world.focusConceptId;
+    if (fallbackFocus) {
+      conceptId = fallbackFocus;
+    }
+  }
 
-  // 2. Prerequisites
-  const incomingEdges = EDGES.filter((edge) => edge.conceptId === conceptId);
+  const conceptRow = conceptId
+    ? (
+        await db
+          .select({
+            id: concepts.id,
+            chapterId: concepts.chapterId,
+            chapterTitle: chapters.title,
+            title: concepts.title,
+            studentTitle: concepts.studentTitle,
+            description: concepts.description,
+          })
+          .from(concepts)
+          .innerJoin(chapters, eq(concepts.chapterId, chapters.id))
+          .where(eq(concepts.id, conceptId))
+          .limit(1)
+      )[0]
+    : undefined;
+
+  if (!conceptRow || !conceptId) {
+    throw new EngineError("No active concept found for tutor session", 400, "CONCEPT_NOT_FOUND");
+  }
+
+  // 2. Prerequisites from DB concept_edges
+  const incomingEdges = await db
+    .select({ prereqId: conceptEdges.prereqId })
+    .from(conceptEdges)
+    .where(eq(conceptEdges.conceptId, conceptId));
   const prerequisites = incomingEdges.map((e) => e.prereqId as ConceptId);
 
-  // Check weak prerequisites
   const weakPrerequisites: ConceptId[] = [];
   for (const prereqId of prerequisites) {
     const belief = await studentRepo.getConceptBelief(prereqId);
@@ -172,14 +213,19 @@ export async function buildTutorContext(
     }
   }
 
-  // 6. Curriculum Explanations
-  const expObj =
-    EXPLANATIONS[conceptId as keyof typeof EXPLANATIONS] ?? EXPLANATIONS["MATH-FRAC-PART"];
-  const explanations = {
-    picture: richTextToPlainText(expObj.picture),
-    everyday: richTextToPlainText(expObj.everyday),
-    steps: richTextToPlainText(expObj.steps),
-  };
+  // 6. Authored Explanations or generic description-based fallback
+  const authoredExp = EXPLANATIONS[conceptId as keyof typeof EXPLANATIONS];
+  const explanations = authoredExp
+    ? {
+        picture: richTextToPlainText(authoredExp.picture),
+        everyday: richTextToPlainText(authoredExp.everyday),
+        steps: richTextToPlainText(authoredExp.steps),
+      }
+    : {
+        picture: `Focus on ${conceptRow.studentTitle}: ${conceptRow.description}`,
+        everyday: `Look at how ${conceptRow.studentTitle} shows up in everyday examples: ${conceptRow.description}`,
+        steps: `Break ${conceptRow.studentTitle} into small steps: ${conceptRow.description}`,
+      };
 
   // 7. Student Belief
   const rawBelief = await studentRepo.getConceptBelief(conceptId);
@@ -205,12 +251,12 @@ export async function buildTutorContext(
     studentId,
     sessionId,
     conceptId,
-    conceptTitle: conceptMeta.studentTitle,
-    conceptDescription: conceptMeta.description,
-    chapter: conceptMeta.chapterId,
+    conceptTitle: conceptRow.studentTitle,
+    conceptDescription: conceptRow.description,
+    chapter: conceptRow.chapterTitle,
     prerequisites,
     weakPrerequisites,
-    activeObjective: `Master ${conceptMeta.studentTitle} in Chapter ${conceptMeta.chapterId}`,
+    activeObjective: `Master ${conceptRow.studentTitle} (${conceptRow.chapterTitle})`,
     currentQuestion,
     recentAttempts,
     activeMisconceptions,

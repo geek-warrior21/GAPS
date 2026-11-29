@@ -7,13 +7,14 @@ import {
   createOrUnarchiveWorld,
   createStudentRepo,
   eq,
-  getCourseById,
   getDb,
   hashPin,
   users,
 } from "@gaps/db";
-import { makeId } from "@gaps/domain";
+import { entryConcept, makeId } from "@gaps/domain";
 import { cryptoRng } from "@/server/auth/learner";
+import { getCatalogCourses } from "@/server/worlds/catalog";
+import { loadCourseGraph, toDomainConcepts } from "@/server/worlds/course-graph";
 
 export async function POST(req: Request, { params }: { params: Promise<{ cohortId: string }> }) {
   try {
@@ -66,21 +67,24 @@ export async function POST(req: Request, { params }: { params: Promise<{ cohortI
       throw new Error("Failed to create student");
     }
 
-    // Initialize student state (staff-created students never see first-run onboarding)
+    // Initialize student state and default curated world for the cohort grade (never hardcoding course/concept IDs)
     const studentRepo = createStudentRepo(studentId, db);
     await studentRepo.ensureStudentState({
       learnerLevel: String(cohort.grade),
       onboardedAt: new Date(),
     });
-    const fractionsCourse = await getCourseById(db, "MATH-FRACTIONS");
-    if (fractionsCourse) {
+    const { courses: gradeCourses } = await getCatalogCourses({ level: String(cohort.grade) }, db);
+    const defaultCourse = gradeCourses.find((c) => c.kind === "curated");
+    if (defaultCourse) {
+      const graph = await loadCourseGraph(defaultCourse.id, db);
+      const initialFocus = entryConcept(toDomainConcepts(graph), cohort.grade);
       await createOrUnarchiveWorld(db, {
         id: makeId("world", Date.now(), cryptoRng),
         studentId,
-        courseId: fractionsCourse.id,
+        courseId: defaultCourse.id,
         origin: "seeded",
-        focusConceptId: "MATH-FRAC-PART",
-        startConceptId: "MATH-FRAC-PART",
+        focusConceptId: initialFocus,
+        startConceptId: initialFocus,
       });
     }
 

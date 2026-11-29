@@ -1,3 +1,4 @@
+import type { ConceptId } from "@gaps/domain";
 import type { ConceptDefinition } from "./types";
 
 export const CONCEPTS: readonly ConceptDefinition[] = [
@@ -9,7 +10,7 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     description:
       "Identify numerator and denominator as equal parts of a whole shape or collection.",
     gradeMin: 6,
-    gradeMax: 8,
+    gradeMax: 6,
     topoOrder: 1,
   },
   {
@@ -19,7 +20,7 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     studentTitle: "Fractions on a number line",
     description: "Locate and plot proper and improper fractions between whole numbers on a line.",
     gradeMin: 6,
-    gradeMax: 8,
+    gradeMax: 6,
     topoOrder: 2,
   },
   {
@@ -29,7 +30,7 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     studentTitle: "Factors and HCF",
     description: "Find common factors and greatest common factor (HCF) of two positive integers.",
     gradeMin: 6,
-    gradeMax: 8,
+    gradeMax: 6,
     topoOrder: 3,
   },
   {
@@ -39,8 +40,8 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     studentTitle: "Equivalent fractions",
     description:
       "Recognize and generate equivalent fractions by scaling numerator and denominator.",
-    gradeMin: 6,
-    gradeMax: 8,
+    gradeMin: 7,
+    gradeMax: 7,
     topoOrder: 4,
   },
   {
@@ -50,8 +51,8 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     studentTitle: "Simplest form",
     description:
       "Divide numerator and denominator by common factors to reach irreducible lowest terms.",
-    gradeMin: 6,
-    gradeMax: 8,
+    gradeMin: 7,
+    gradeMax: 7,
     topoOrder: 5,
   },
   {
@@ -60,8 +61,8 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     title: "Comparing Fractions",
     studentTitle: "Comparing fractions",
     description: "Compare fractions using benchmark values or common denominators.",
-    gradeMin: 6,
-    gradeMax: 8,
+    gradeMin: 7,
+    gradeMax: 7,
     topoOrder: 6,
   },
   {
@@ -71,8 +72,8 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     studentTitle: "Mixed numbers and improper fractions",
     description:
       "Convert interchangeably between mixed numbers and improper fraction representations.",
-    gradeMin: 6,
-    gradeMax: 8,
+    gradeMin: 7,
+    gradeMax: 7,
     topoOrder: 7,
   },
   {
@@ -81,8 +82,8 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     title: "Multiples and LCM",
     studentTitle: "Multiples and LCM",
     description: "Find common multiples and least common multiple (LCM) of two positive integers.",
-    gradeMin: 6,
-    gradeMax: 8,
+    gradeMin: 7,
+    gradeMax: 7,
     topoOrder: 8,
   },
   {
@@ -91,8 +92,8 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     title: "Adding and Subtracting Like Fractions",
     studentTitle: "Adding and subtracting like fractions",
     description: "Combine parts of the same unit size by adding or subtracting numerators.",
-    gradeMin: 6,
-    gradeMax: 8,
+    gradeMin: 7,
+    gradeMax: 7,
     topoOrder: 9,
   },
   {
@@ -101,7 +102,7 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     title: "Adding and Subtracting Unlike Fractions",
     studentTitle: "Adding and subtracting unlike fractions",
     description: "Convert unlike fractions to a common denominator to add and subtract accurately.",
-    gradeMin: 6,
+    gradeMin: 8,
     gradeMax: 8,
     topoOrder: 10,
   },
@@ -111,7 +112,7 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     title: "Multiplying Fractions",
     studentTitle: "Multiplying fractions",
     description: "Multiply numerators and denominators to find a fraction of a fraction or whole.",
-    gradeMin: 6,
+    gradeMin: 8,
     gradeMax: 8,
     topoOrder: 11,
   },
@@ -121,7 +122,7 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     title: "Dividing Fractions",
     studentTitle: "Dividing fractions",
     description: "Divide by a fraction by multiplying by its reciprocal (inverse).",
-    gradeMin: 6,
+    gradeMin: 8,
     gradeMax: 8,
     topoOrder: 12,
   },
@@ -131,7 +132,7 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     title: "Fractions and Decimals",
     studentTitle: "Fractions and decimals",
     description: "Convert terminating decimals and base-10/100 fractions back and forth.",
-    gradeMin: 6,
+    gradeMin: 8,
     gradeMax: 8,
     topoOrder: 13,
   },
@@ -142,7 +143,7 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
     studentTitle: "Fraction word problems",
     description:
       "Solve multi-step real-world problems involving sharing, measuring, and operations.",
-    gradeMin: 6,
+    gradeMin: 8,
     gradeMax: 8,
     topoOrder: 14,
   },
@@ -151,3 +152,87 @@ export const CONCEPTS: readonly ConceptDefinition[] = [
 export const CONCEPTS_BY_ID: Readonly<Record<string, ConceptDefinition>> = Object.fromEntries(
   CONCEPTS.map((c) => [c.id, c]),
 );
+
+/**
+ * Maps common problem-statement wording in curated curriculum topics to a known concept ID.
+ * Returns null for unrecognized or open-topic text so callers can fall back to generic matching.
+ */
+export function matchCuratedConceptByProblemText(text: string): ConceptId | null {
+  const lower = text.toLowerCase();
+  if (lower.includes("part") || lower.includes("whole") || lower.includes("shade")) {
+    return "MATH-FRAC-PART";
+  }
+  if (lower.includes("number line") || lower.includes("line")) {
+    return "MATH-FRAC-NUMLINE";
+  }
+  if (lower.includes("equiv") || lower.includes("equal")) {
+    return "MATH-FRAC-EQUIV";
+  }
+  if (lower.includes("simplify") || lower.includes("lowest")) {
+    return "MATH-FRAC-SIMPLIFY";
+  }
+  if (lower.includes("compare") || lower.includes("greater") || lower.includes("smaller")) {
+    return "MATH-FRAC-COMPARE";
+  }
+  if (lower.includes("mixed") || lower.includes("improper")) {
+    return "MATH-FRAC-MIXED";
+  }
+  if (
+    lower.includes("multiply") ||
+    lower.includes("times") ||
+    lower.includes("product") ||
+    lower.includes("×") ||
+    lower.includes("*")
+  ) {
+    return "MATH-FRAC-MULT";
+  }
+  if (
+    lower.includes("divide") ||
+    lower.includes("division") ||
+    lower.includes("÷") ||
+    lower.includes("divided by")
+  ) {
+    return "MATH-FRAC-DIV";
+  }
+  if (
+    lower.includes("add") ||
+    lower.includes("plus") ||
+    lower.includes("+") ||
+    lower.includes("sum") ||
+    lower.includes("subtract") ||
+    lower.includes("minus")
+  ) {
+    const denoms = Array.from(lower.matchAll(/\b\d+\s*\/\s*(\d+)\b/g)).map((m) => m[1]);
+    if (denoms.length >= 2) {
+      return new Set(denoms).size === 1 ? "MATH-FRAC-ADDLIKE" : "MATH-FRAC-ADDUNLIKE";
+    }
+    if (lower.includes("like") && !lower.includes("unlike")) {
+      return "MATH-FRAC-ADDLIKE";
+    }
+    if (lower.includes("unlike") || lower.includes("different denominator")) {
+      return "MATH-FRAC-ADDUNLIKE";
+    }
+    return "MATH-FRAC-ADDUNLIKE";
+  }
+  if (lower.includes("word") || lower.includes("story")) {
+    return "MATH-FRAC-WORD";
+  }
+  if (lower.includes("decimal")) {
+    return "MATH-FRAC-DECIMALS";
+  }
+  if (lower.includes("lcm") || lower.includes("common multiple")) {
+    return "MATH-NUM-LCM";
+  }
+  if (
+    lower.includes("circuit") ||
+    lower.includes("bulb") ||
+    lower.includes("switch") ||
+    lower.includes("battery")
+  ) {
+    return "SCI-ELEC-CIRCUIT";
+  }
+  if (lower.includes("conductor") || lower.includes("insulator")) {
+    return "SCI-ELEC-CONDUCTOR";
+  }
+  return null;
+}

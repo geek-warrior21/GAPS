@@ -9,6 +9,7 @@ import {
   replayTransitions,
   type CheckedAttempt,
 } from "./index";
+import { TEST_HEURISTICS } from "./test-fixtures";
 
 function makeAttempt(overrides: Partial<CheckedAttempt> = {}): CheckedAttempt {
   return {
@@ -55,10 +56,26 @@ describe("Domain Evidence Integrity Regressions (R1, R4)", () => {
       );
       expect(numline.primaryMisconceptionId).toBeNull();
 
-      const compareLt = detectMisconception("MATH-FRAC-COMPARE", "<", "<", undefined, [], "<");
+      const compareLt = detectMisconception(
+        "MATH-FRAC-COMPARE",
+        "<",
+        "<",
+        undefined,
+        [],
+        "<",
+        TEST_HEURISTICS,
+      );
       expect(compareLt.primaryMisconceptionId).toBeNull();
 
-      const compareGt = detectMisconception("MATH-FRAC-COMPARE", ">", ">", undefined, [], ">");
+      const compareGt = detectMisconception(
+        "MATH-FRAC-COMPARE",
+        ">",
+        ">",
+        undefined,
+        [],
+        ">",
+        TEST_HEURISTICS,
+      );
       expect(compareGt.primaryMisconceptionId).toBeNull();
 
       const dec = detectMisconception(

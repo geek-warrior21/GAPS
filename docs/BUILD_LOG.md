@@ -2419,3 +2419,36 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 
 - Expose a staff admin queue screen to triage and resolve null-cohort `safety` flags raised by cohort-less learners.
 - Review teacher vs independent learner upgrade path when a cohort-less learner later joins a school class.
+
+---
+
+## 2026-11-30 — Worlds Part B: Worlds API, per-world engine, mixed daily quest
+
+### Built
+
+- **Domain & content (`packages/domain`, `packages/content`):**
+  - Pure world policies (`packages/domain/src/{types,policy/l1,policy/l2,quickcheck,diagnostic,misconceptions,misconception-tracker,index,test-fixtures}.ts`): `entryConcept`, `focusConcept` (prioritizing `needs_support` globally -> `developing >= startTopo` -> `not_assessed >= startTopo`, excluding bridge nodes), `computeWorldProgress` (own concepts only; includes practice-track confident concepts), per-world `createQuickCheck`/`stepQuickCheck` and `createDiagnostic`/`stepDiagnostic`, and `composeMultiWorldDailyQuest` (3–5 slots, up to 2 due reviews oldest-first, top 2 recently opened active worlds, paused/archived excluded, every slot tagged with `worldId`). Zero subject or concept literals in domain code.
+  - Content helpers (`packages/content/src/{chapters,concepts,misconceptions}.ts`): exported `UNIT_BOSS_PERSONAS`, set concept-level `gradeMin`/`gradeMax` on `MATH-FRACTIONS`, added `getConceptHeuristicMisconceptions`, and added `matchCuratedConceptByProblemText` for Solve With Me curated problem routing without leaking concept IDs into `apps/web/server`.
+- **AI prompt & contracts (`packages/ai`, `packages/contracts`):**
+  - Added C4 `map-1.1` topic-map prompt, `validateTopicMapMetadata`, and `normalizeTopicMapOutput` (`packages/ai/src/prompts/topic-map.ts`), plus `CreateWorldResponseSchema`, `lessonId` on `WorldsHomeResponseSchema.continue.activeSession`, and `{ action: "world", worldId }` on `WelcomeCompleteRequestSchema`.
+- **Worlds service, endpoints & per-world session engine (`apps/web/server` & `apps/web/app/api/v1`):**
+  - Implemented `apps/web/server/worlds/{catalog,course-graph,service,index}.ts`: catalog categories/courses/suggestions (`getCatalogSuggestions` writes zero DB rows and falls back to curated starter courses for non-AI learners when no curated course matches numerically), `listMyWorlds`, `getWorldDetail`, `patchWorld`, `getWorldMap` (including bridge nodes and `bridgeWorldId`), `getMyMap` (`bridgeLinks`), and `createWorldForStudent` (`courseId` idempotency + unarchive preserving evidence; `topicText` reusing `runTopicSafetyGate`, reusing existing canonical courses, truncating generated `courseId` slugs <= 43 chars so concept IDs fit `< 60` chars, and settling `map-1.1` asynchronously or marking failed generations `unavailable` / `archived`).
+  - Rewrote `apps/web/server/session/engine.ts` and `apps/web/server/tutor/context.ts` to remove `CHAPTER_BOSSES`, `getConceptsOverview`, `getGapMapData`, and hardcoded concept literals; added `startWorldQuickCheck`, `worldId`-scoped `startLearningSession` (`learn`/`review` require `worldId` and validate course/bridge membership; sets `lastOpenedAt`), `getDailyQuest`/`startDailyQuestSession` (`null` when 0 active ready worlds; attributes slot attempts per slot `worldId`), `getWorldBosses`/`startUnitBossBattle` (requires `>= 8` servable T1 non-`free_text` items per unit), and `getWorldsHome`.
+  - Added routes: `GET /api/v1/catalog/{categories,courses,suggestions}`, `GET/POST /api/v1/worlds`, `GET/PATCH /api/v1/worlds/[id]`, `GET /api/v1/worlds/[id]/{map,bosses}`, `POST /api/v1/worlds/[id]/quick-check`, `POST /api/v1/bosses/[unitId]/start`, and `GET /api/v1/map`. Updated `/api/v1/{home,welcome,welcome/complete,cohorts/[cohortId]/students}` and removed deprecated `/api/v1/{concepts,gapmap,bosses,quick-check}` endpoints.
+  - Bridged Part B UI callers temporarily via `apps/web/components/worlds/legacy-adapters.ts` pending the Part C UI rebuild.
+- **Tests & E2E (`packages/domain`, `packages/contracts`, `packages/ai`, `packages/db`, `apps/web`):**
+  - Added `apps/web/server/worlds.routes.test.ts` (role & IDOR matrix across every Worlds endpoint and role, suggestions zero-write + skip, curated idempotency + typed-topic `preparing -> ready -> unavailable` lifecycle + canonical reuse + gate outcomes, cross-world shared evidence + bridge links + independent Quick Check, mixed quests across `0/1/2/4` worlds + per-slot attribution, boss eligibility & defeat rules, and session `worldId` validation).
+  - **S1 log (Part B requirement):** Updated `S1` in `apps/web/e2e/student-journey.spec.ts` to `"S1: A new learner adds a suggested world and reaches a first item within 60s"` (sign up -> `/welcome` -> level 7 -> add suggested world -> reach first item `"Check"` button under 60 s). Updated `welcome.spec.ts`, `welcome-ai.spec.ts`, `qa-audit.spec.ts` (avoid `MC-PART-RATIO` `1/2` self-match when generating wrong denominator), `packages/db/src/schema.test.ts` (`conceptsChecked >= 16` for open-topic courses alongside 16 curated concepts), and refreshed Mobile Home/Play `QA5` snapshots after visual inspection.
+
+### Checks + results
+
+- `pnpm verify` (`typecheck`, `eslint` + `next lint`, `prettier --check`, `content:check`, `db:migrate`, `db:seed`, `vitest run` **88 files / 672 tests**, `next build`, and `playwright test` **110 tests** across Desktop Chrome, Mobile Chrome, and Dev Server): all passed against PostgreSQL 16 (`0004_glossy_gamora`).
+
+### Assumptions
+
+- Preserved existing V0.1 screen routes (`/home`, `/learn`, `/gapmap`, `/play`) cleanly for Part B via `legacy-adapters.ts` until Part C replaces them with the dedicated Worlds UI.
+- Appended non-active curated starter courses inside `getCatalogSuggestions` only when AI is off and numeric/non-numeric matching yields zero curated picks so non-AI learners on levels `9–12 / college / other` are not left with only AI-gated suggestions.
+
+### Follow-ups
+
+- Part C: build Worlds UI (`/home`, `/worlds`, `/worlds/new`, `/worlds/[worldId]`, `/map`, `/play`), remove `legacy-adapters.ts`, wire `check:no-hardcoded-content` and `copy:check` into `pnpm verify`, and update `docs/SPEC.md` and `docs/AGENT_HANDOFF.md`.

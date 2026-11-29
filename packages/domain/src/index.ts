@@ -1,7 +1,6 @@
 export const DOMAIN_PHASE = 1 as const;
 
 export {
-  CONCEPT_IDS,
   MISCONCEPTION_IDS,
   POLICY_VERSION,
   TEACHING_ACTIONS,
@@ -29,6 +28,7 @@ export {
   type RichText,
   type RichTextSegment,
   type TeachingAction,
+  type UnitId,
   type VisualSpec,
 } from "./types";
 
@@ -85,12 +85,15 @@ export {
   type TransitionHistory,
 } from "./belief";
 export {
-  GRADE_ENTRY,
-  STRAND_CONCEPTS,
+  computeWorldProgress,
+  courseOwnConcepts,
+  entryConcept,
   focusConcept,
   getChapterConcepts,
   getConceptNode,
+  getUnitConcepts,
   type Grade,
+  type LearnerLevelInput,
 } from "./policy/l1";
 export {
   QUICK_CHECK_DIFFICULTY,
@@ -107,8 +110,11 @@ export {
   LEARN_SESSION_BUDGET_SECONDS,
   canStartBossToday,
   canUnlockChapterBoss,
+  canUnlockUnitBoss,
   composeBossBattle,
   composeDailyQuest,
+  composeMultiWorldDailyQuest,
+  composeUnitBossBattle,
   drawFreshSeed,
   evaluateBossBattle,
   planLearnSessionOpen,
@@ -119,8 +125,12 @@ export {
   type DailyQuestPlan,
   type DueReviewItem,
   type LearnSessionOpenPlan,
+  type MultiWorldDailyQuestPlan,
+  type MultiWorldDueReviewInput,
+  type MultiWorldQuestSlot,
   type QuestSlot,
   type TemplateCandidate,
+  type WorldQuestSource,
 } from "./policy/l2";
 export {
   decideNextAction,
@@ -159,6 +169,7 @@ export {
   detectMisconception,
   reconcileActiveMisconceptions,
   type AttemptMisconceptionEvidence,
+  type HeuristicMatcher,
   type MisconceptionConfidence,
   type MisconceptionDetectionResult,
 } from "./misconception-tracker";

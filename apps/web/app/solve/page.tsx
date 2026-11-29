@@ -2,46 +2,46 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { HomeDashboardResponse, SolveInitResponse } from "@gaps/contracts";
+import type { SolveInitResponse, WorldsHomeResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { RichTextViewer } from "@/components/math/RichTextViewer";
 
 const PRESET_PROBLEMS = [
   {
+    id: "preset-parts",
     label: "Parts of a whole: Shading fractions",
     text: "How do I shade 3 parts out of 4?",
-    conceptId: "MATH-FRAC-PART",
   },
   {
+    id: "preset-equiv",
     label: "Equivalent fractions: Equal pieces",
     text: "How do I find equivalent fractions for 2/3?",
-    conceptId: "MATH-FRAC-EQUIV",
   },
   {
+    id: "preset-simplify",
     label: "Simplifying: Lowest terms",
     text: "How do I simplify 6/8 to simplest form?",
-    conceptId: "MATH-FRAC-SIMPLIFY",
   },
   {
+    id: "preset-add",
     label: "Adding unlike fractions: Common denominator",
     text: "How do I add 1/3 and 1/4?",
-    conceptId: "MATH-FRAC-ADDUNLIKE",
   },
   {
+    id: "preset-mult",
     label: "Multiplying fractions: Straight across",
     text: "How do I multiply 2/5 and 3/4?",
-    conceptId: "MATH-FRAC-MULT",
   },
   {
+    id: "preset-word",
     label: "Word problem: Sharing rotis",
     text: "Priya has 3 rotis to share equally among 4 friends. How much does each friend get?",
-    conceptId: "MATH-FRAC-WORD",
   },
 ];
 
 export default function SolvePage() {
   const router = useRouter();
-  const [homeData, setHomeData] = useState<HomeDashboardResponse | null>(null);
+  const [homeData, setHomeData] = useState<WorldsHomeResponse | null>(null);
   const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingOnboarding, setIsCheckingOnboarding] = useState(true);
@@ -61,7 +61,7 @@ export default function SolvePage() {
           return;
         }
         if (res.ok) {
-          const data = (await res.json()) as HomeDashboardResponse;
+          const data = (await res.json()) as WorldsHomeResponse;
           if (data.student.onboardedAt === null) {
             redirecting = true;
             router.replace("/welcome");
@@ -115,7 +115,12 @@ export default function SolvePage() {
   };
 
   const handleTryOneLikeIt = (conceptId: string) => {
-    router.push(`/session?conceptId=${conceptId}&mode=learn`);
+    const worldId =
+      homeData?.continue?.worldId ??
+      homeData?.worlds.find((w) => w.status === "active")?.id ??
+      homeData?.worlds[0]?.id;
+    const wp = worldId ? `worldId=${encodeURIComponent(worldId)}&` : "";
+    router.push(`/session?${wp}conceptId=${encodeURIComponent(conceptId)}&mode=learn`);
   };
 
   if (isCheckingOnboarding) {
@@ -184,11 +189,11 @@ export default function SolvePage() {
             <div className="flex flex-wrap gap-2">
               {PRESET_PROBLEMS.map((preset) => (
                 <button
-                  key={preset.conceptId}
+                  key={preset.id}
                   type="button"
                   onClick={() => {
                     setInputText(preset.text);
-                    handleSolve(preset.text, preset.conceptId);
+                    handleSolve(preset.text);
                   }}
                   className="min-h-[44px] px-3.5 py-2 rounded-[var(--radius-sm)] border border-line bg-surface-2 hover:bg-line font-body text-[13px] font-semibold text-ink transition-colors cursor-pointer ui-focus-ring"
                 >

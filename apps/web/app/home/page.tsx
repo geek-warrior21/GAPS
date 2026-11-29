@@ -3,11 +3,18 @@
 import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import type { GapMapConceptNode, GapMapResponse, HomeDashboardResponse } from "@gaps/contracts";
+import type {
+  GapMapConceptNode,
+  GapMapResponse,
+  HomeDashboardResponse,
+  WorldMapResponse,
+  WorldsHomeResponse,
+} from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { ConsentPendingScreen } from "@/components/common/ConsentPendingScreen";
 import { RegisteredHomeBlock, WeekRhythmRow } from "@/components/home/block-registry";
 import { buildFallbackWeekRhythm, buildHomeBlocks } from "@/components/home/home-helpers";
+import { toLegacyGapMapResponse, toLegacyHomeDashboard } from "@/components/worlds/legacy-adapters";
 import { Button } from "@/components/ui/Button";
 
 const ConceptEvidenceModal = dynamic(
@@ -50,18 +57,26 @@ export default function HomePage() {
           throw new Error("Could not load dashboard");
         }
 
-        const homeJson: HomeDashboardResponse = await homeRes.json();
+        const homeJson: WorldsHomeResponse = await homeRes.json();
         if (homeJson.student.onboardedAt === null) {
           redirecting = true;
           router.replace("/welcome");
           return;
         }
-        setHomeData(homeJson);
+        setHomeData(toLegacyHomeDashboard(homeJson));
 
-        const gapRes = await fetch("/api/v1/gapmap");
-        if (gapRes.ok) {
-          const gapJson: GapMapResponse = await gapRes.json();
-          setGapMapData(gapJson);
+        const targetWorldId =
+          homeJson.continue?.worldId ??
+          homeJson.worlds.find((w) => w.status === "active")?.id ??
+          homeJson.worlds[0]?.id;
+
+        if (targetWorldId) {
+          const mapRes = await fetch(`/api/v1/worlds/${encodeURIComponent(targetWorldId)}/map`);
+          if (mapRes.ok) {
+            const mapJson: WorldMapResponse = await mapRes.json();
+            setHomeData(toLegacyHomeDashboard(homeJson, mapJson));
+            setGapMapData(toLegacyGapMapResponse(mapJson));
+          }
         }
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Error loading dashboard");

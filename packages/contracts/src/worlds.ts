@@ -1,0 +1,356 @@
+import { z } from "zod";
+import { BeliefStatusSchema, ConceptIdSchema, ReliabilitySchema, WorldIdSchema } from "./domain";
+import { ComebackCardDtoSchema, QuestDtoSchema } from "./session";
+
+export const WorldStatusSchema = z.enum(["active", "paused", "archived"]);
+export type WorldStatus = z.infer<typeof WorldStatusSchema>;
+
+export const WorldOriginSchema = z.enum([
+  "suggested",
+  "typed",
+  "browsed",
+  "first_run",
+  "migrated",
+  "seeded",
+]);
+export type WorldOrigin = z.infer<typeof WorldOriginSchema>;
+
+export const CourseKindSchema = z.enum(["curated", "generated"]);
+export const CourseStatusSchema = z.enum(["ready", "preparing", "unavailable"]);
+export const CategoryGroupSchema = z.enum(["school", "explore"]);
+
+export const CategoryDtoSchema = z.object({
+  id: z.string(),
+  group: CategoryGroupSchema,
+  title: z.string(),
+  icon: z.string(),
+  colour: z.string(),
+  ord: z.number(),
+});
+export type CategoryDto = z.infer<typeof CategoryDtoSchema>;
+
+export const CategoriesResponseSchema = z.object({
+  categories: z.array(CategoryDtoSchema),
+});
+export type CategoriesResponse = z.infer<typeof CategoriesResponseSchema>;
+
+export const CourseSummaryDtoSchema = z.object({
+  id: z.string(),
+  kind: CourseKindSchema,
+  categoryId: z.string(),
+  categoryTitle: z.string().optional(),
+  categoryColour: z.string().optional(),
+  subjectId: z.string().nullable(),
+  title: z.string(),
+  studentTitle: z.string(),
+  description: z.string(),
+  icon: z.string(),
+  gradeMin: z.number().nullable(),
+  gradeMax: z.number().nullable(),
+  status: CourseStatusSchema,
+  conceptCount: z.number().optional(),
+});
+export type CourseSummaryDto = z.infer<typeof CourseSummaryDtoSchema>;
+
+export const CoursesResponseSchema = z.object({
+  courses: z.array(CourseSummaryDtoSchema),
+});
+export type CoursesResponse = z.infer<typeof CoursesResponseSchema>;
+
+export const CatalogSuggestionItemSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("course"),
+    id: z.string(),
+    courseId: z.string(),
+    title: z.string(),
+    description: z.string(),
+    categoryId: z.string(),
+    categoryTitle: z.string(),
+    colour: z.string(),
+    icon: z.string(),
+    gradeMin: z.number().nullable(),
+    gradeMax: z.number().nullable(),
+  }),
+  z.object({
+    kind: z.literal("explore_topic"),
+    id: z.string(),
+    title: z.string(),
+    topicText: z.string(),
+    description: z.string(),
+    categoryId: z.string(),
+    categoryTitle: z.string(),
+    colour: z.string(),
+    icon: z.string(),
+  }),
+]);
+export type CatalogSuggestionItem = z.infer<typeof CatalogSuggestionItemSchema>;
+
+export const CatalogSuggestionsResponseSchema = z.object({
+  level: z.string(),
+  aiAllowed: z.boolean(),
+  suggestions: z.array(CatalogSuggestionItemSchema),
+});
+export type CatalogSuggestionsResponse = z.infer<typeof CatalogSuggestionsResponseSchema>;
+
+export const WorldProgressSchema = z.object({
+  done: z.number(),
+  total: z.number(),
+});
+
+export const WorldNextStepSchema = z.object({
+  conceptId: ConceptIdSchema,
+  studentTitle: z.string(),
+});
+
+export const WorldSummaryDtoSchema = z.object({
+  id: WorldIdSchema,
+  courseId: z.string(),
+  title: z.string(),
+  icon: z.string(),
+  colour: z.string(),
+  category: z.object({
+    id: z.string(),
+    title: z.string(),
+    group: CategoryGroupSchema,
+    colour: z.string(),
+    icon: z.string(),
+  }),
+  status: WorldStatusSchema,
+  origin: WorldOriginSchema,
+  pinned: z.boolean(),
+  courseStatus: CourseStatusSchema,
+  kind: CourseKindSchema,
+  progress: WorldProgressSchema,
+  next: WorldNextStepSchema.nullable(),
+  reviewsDue: z.number(),
+  quickCheckDoneAt: z.string().nullable(),
+  lastOpenedAt: z.string().nullable(),
+});
+export type WorldSummaryDto = z.infer<typeof WorldSummaryDtoSchema>;
+
+export const WorldsResponseSchema = z.object({
+  worlds: z.array(WorldSummaryDtoSchema),
+});
+export type WorldsResponse = z.infer<typeof WorldsResponseSchema>;
+
+export const CreateWorldRequestSchema = z.union([
+  z.object({
+    courseId: z.string().trim().min(1),
+    origin: WorldOriginSchema.default("browsed"),
+  }),
+  z.object({
+    topicText: z.string().trim().min(2).max(160),
+    origin: WorldOriginSchema.default("typed"),
+  }),
+]);
+export type CreateWorldRequest = z.infer<typeof CreateWorldRequestSchema>;
+
+export const CreateWorldResponseSchema = z.discriminatedUnion("gated", [
+  z.object({
+    gated: z.literal(false),
+    created: z.boolean(),
+    world: WorldSummaryDtoSchema,
+  }),
+  z.object({
+    gated: z.literal(true),
+    checkId: z.string(),
+    outcome: z.enum(["restricted", "blocked", "not_a_topic", "safety_concern"]),
+    message: z.string(),
+    offerSolveWithMe: z.boolean(),
+  }),
+]);
+export type CreateWorldResponse = z.infer<typeof CreateWorldResponseSchema>;
+
+export const PatchWorldRequestSchema = z.object({
+  status: WorldStatusSchema.optional(),
+  pinned: z.boolean().optional(),
+});
+export type PatchWorldRequest = z.infer<typeof PatchWorldRequestSchema>;
+
+export const WorldConceptItemDtoSchema = z.object({
+  id: ConceptIdSchema,
+  unitId: z.string(),
+  title: z.string(),
+  studentTitle: z.string(),
+  description: z.string(),
+  topoOrder: z.number(),
+  status: BeliefStatusSchema,
+  reliability: ReliabilitySchema,
+  isBridge: z.boolean().optional(),
+});
+export type WorldConceptItemDto = z.infer<typeof WorldConceptItemDtoSchema>;
+
+export const WorldUnitDtoSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  ord: z.number(),
+  concepts: z.array(WorldConceptItemDtoSchema),
+});
+export type WorldUnitDto = z.infer<typeof WorldUnitDtoSchema>;
+
+export const UnitBossInfoDtoSchema = z.object({
+  unitId: z.string(),
+  unitTitle: z.string(),
+  worldId: WorldIdSchema,
+  name: z.string(),
+  title: z.string(),
+  unlocked: z.boolean(),
+  unlockRule: z.string(),
+  status: z.enum(["locked", "ready", "defeated", "retreated"]),
+  totalConcepts: z.number(),
+  developingOrMasteredCount: z.number(),
+  lastResult: z
+    .object({
+      correctN: z.number(),
+      totalN: z.number(),
+      status: z.enum(["defeated", "retreated"]),
+      at: z.string(),
+    })
+    .nullable()
+    .optional(),
+});
+export type UnitBossInfoDto = z.infer<typeof UnitBossInfoDtoSchema>;
+
+export const WorldDetailResponseSchema = z.object({
+  world: WorldSummaryDtoSchema,
+  description: z.string(),
+  units: z.array(WorldUnitDtoSchema),
+  bosses: z.array(UnitBossInfoDtoSchema),
+  continueStep: WorldNextStepSchema.nullable(),
+  isCourseComplete: z.boolean(),
+});
+export type WorldDetailResponse = z.infer<typeof WorldDetailResponseSchema>;
+
+export const WorldMapNodeDtoSchema = z.object({
+  id: ConceptIdSchema,
+  unitId: z.string(),
+  title: z.string(),
+  studentTitle: z.string(),
+  description: z.string(),
+  topoOrder: z.number(),
+  status: BeliefStatusSchema,
+  reliability: ReliabilitySchema,
+  independentN: z.number(),
+  independentCorrectN: z.number(),
+  prereqIds: z.array(ConceptIdSchema),
+  isBridge: z.boolean(),
+  bridgeCourseId: z.string().nullable().optional(),
+  bridgeWorldId: WorldIdSchema.nullable().optional(),
+  bridgeWorldTitle: z.string().nullable().optional(),
+});
+export type WorldMapNodeDto = z.infer<typeof WorldMapNodeDtoSchema>;
+
+export const WorldMapResponseSchema = z.object({
+  worldId: WorldIdSchema,
+  courseId: z.string(),
+  title: z.string(),
+  colour: z.string(),
+  icon: z.string(),
+  units: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      ord: z.number(),
+    }),
+  ),
+  nodes: z.array(WorldMapNodeDtoSchema),
+  edges: z.array(
+    z.object({
+      prereqId: ConceptIdSchema,
+      conceptId: ConceptIdSchema,
+    }),
+  ),
+});
+export type WorldMapResponse = z.infer<typeof WorldMapResponseSchema>;
+
+export const MyMapWorldDtoSchema = z.object({
+  id: WorldIdSchema,
+  courseId: z.string(),
+  title: z.string(),
+  icon: z.string(),
+  colour: z.string(),
+  status: WorldStatusSchema,
+  courseStatus: CourseStatusSchema,
+  counts: z.object({
+    retained: z.number(),
+    demonstrated: z.number(),
+    developing: z.number(),
+    needsSupport: z.number(),
+    notAssessed: z.number(),
+    total: z.number(),
+  }),
+  lastOpenedAt: z.string().nullable(),
+});
+export type MyMapWorldDto = z.infer<typeof MyMapWorldDtoSchema>;
+
+export const BridgeLinkDtoSchema = z.object({
+  fromWorldId: WorldIdSchema,
+  toWorldId: WorldIdSchema,
+  conceptId: ConceptIdSchema,
+  targetConceptId: ConceptIdSchema,
+});
+export type BridgeLinkDto = z.infer<typeof BridgeLinkDtoSchema>;
+
+export const MyMapResponseSchema = z.object({
+  worlds: z.array(MyMapWorldDtoSchema),
+  bridgeLinks: z.array(BridgeLinkDtoSchema),
+});
+export type MyMapResponse = z.infer<typeof MyMapResponseSchema>;
+
+export const WorldBossesResponseSchema = z.object({
+  worldId: WorldIdSchema,
+  bosses: z.array(UnitBossInfoDtoSchema),
+});
+export type WorldBossesResponse = z.infer<typeof WorldBossesResponseSchema>;
+
+export const StartUnitBossRequestSchema = z.object({
+  worldId: WorldIdSchema,
+});
+export type StartUnitBossRequest = z.infer<typeof StartUnitBossRequestSchema>;
+
+export const WeekRhythmDaySchema = z.object({
+  date: z.string(),
+  label: z.string(),
+  active: z.boolean(),
+});
+
+export const WorldsHomeResponseSchema = z.object({
+  student: z.object({
+    id: z.string(),
+    displayName: z.string(),
+    cohortName: z.string().nullable().optional(),
+    sparksTotal: z.number(),
+    onboardedAt: z.string().nullable().optional(),
+    learnerLevel: z.string().nullable().optional(),
+  }),
+  continue: z
+    .object({
+      worldId: WorldIdSchema,
+      worldTitle: z.string(),
+      worldIcon: z.string(),
+      worldColour: z.string(),
+      next: WorldNextStepSchema.nullable(),
+      activeSession: z
+        .object({
+          id: z.string(),
+          mode: z.string(),
+          focusConceptId: ConceptIdSchema.nullable().optional(),
+          lessonId: z.string().nullable().optional(),
+          stepSeq: z.number(),
+        })
+        .nullable()
+        .optional(),
+    })
+    .nullable(),
+  quest: QuestDtoSchema.nullable(),
+  worlds: z.array(WorldSummaryDtoSchema),
+  suggestions: z.array(CatalogSuggestionItemSchema).optional(),
+  aiAllowed: z.boolean(),
+  comebackCards: z.array(ComebackCardDtoSchema),
+  sparks: z.object({
+    total: z.number(),
+    recentAwarded: z.number(),
+  }),
+  weekRhythm: z.array(WeekRhythmDaySchema),
+});
+export type WorldsHomeResponse = z.infer<typeof WorldsHomeResponseSchema>;

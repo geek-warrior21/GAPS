@@ -1,19 +1,27 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  getChapterBosses,
-  getConceptsOverview,
   getDailyQuest,
+  getWorldBosses,
   initSolveWithMe,
   processSessionAttempt,
-  startBossBattle,
   startDailyQuestSession,
-  startQuickCheckSession,
+  startUnitBossBattle,
+  startWorldQuickCheck,
 } from "./session/engine";
-import { consentRecords, createStudentRepo, getDb, studentState, users } from "@gaps/db";
+import { getWorldDetail } from "./worlds/service";
+import {
+  consentRecords,
+  createOrUnarchiveWorld,
+  createStudentRepo,
+  getDb,
+  studentState,
+  users,
+} from "@gaps/db";
 
 describe("Phase 8 Student Journeys — Unit Tests", () => {
   const db = getDb();
   const testStudentId = `stu_journey_test_${Date.now()}`;
+  const worldId = `wld_journey_${Date.now()}`;
   let studentRepo = createStudentRepo(testStudentId, db);
 
   beforeAll(async () => {
@@ -44,22 +52,31 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
       grantedAt: new Date(),
     });
 
+    await createOrUnarchiveWorld(db, {
+      id: worldId,
+      studentId: testStudentId,
+      courseId: "MATH-FRACTIONS",
+      origin: "seeded",
+      lastOpenedAt: new Date(),
+    });
+
     studentRepo = createStudentRepo(testStudentId, db);
   });
 
-  it("Journey 1 & 2: Concepts Overview returns 3 chapters with 14 concepts", async () => {
-    const overview = await getConceptsOverview(testStudentId, db);
-    expect(overview.chapters).toHaveLength(3);
-    const totalConcepts = overview.chapters.reduce((sum, ch) => sum + ch.concepts.length, 0);
+  it("Journey 1 & 2: World Detail returns 3 units with 14 concepts", async () => {
+    const detail = await getWorldDetail(testStudentId, worldId, db);
+    expect(detail.units).toHaveLength(3);
+    const totalConcepts = detail.units.reduce((sum, u) => sum + u.concepts.length, 0);
     expect(totalConcepts).toBe(14);
-    expect(overview.chapters[0]!.id).toBe("A");
-    expect(overview.chapters[0]!.concepts[0]!.id).toBe("MATH-FRAC-PART");
+    expect(detail.units[0]!.id).toBe("A");
+    expect(detail.units[0]!.concepts[0]!.id).toBe("MATH-FRAC-PART");
   });
 
   it("Journey 3: Complete Daily Quest awards +20 completion Sparks, preserved after refresh", async () => {
     // 1. Fetch initial quest
     const initialQuest = await getDailyQuest(testStudentId, db);
-    expect(initialQuest.slots).toHaveLength(3);
+    expect(initialQuest).not.toBeNull();
+    expect(initialQuest!.slots).toHaveLength(3);
 
     // 2. Start quest session
     const questSessionRes = await startDailyQuestSession(testStudentId, db);
@@ -123,29 +140,30 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
 
     // 4. Verify quest completion
     const refreshedQuest = await getDailyQuest(testStudentId, db);
-    expect(refreshedQuest.status).toBe("completed");
-    expect(refreshedQuest.slots.every((s) => s.completed)).toBe(true);
+    expect(refreshedQuest).not.toBeNull();
+    expect(refreshedQuest!.status).toBe("completed");
+    expect(refreshedQuest!.slots.every((s) => s.completed)).toBe(true);
 
     // 5. Verify +20 sparks were awarded for quest completion
     const endSparks = await studentRepo.getSparksTotal();
     expect(endSparks).toBeGreaterThanOrEqual(initialSparks + 20);
 
     // 6. Test idempotency: Calling awardSparks again for the quest returns awarded: false
-    const duplicateAward = await studentRepo.awardSparks(refreshedQuest.id, "quest", 20);
+    const duplicateAward = await studentRepo.awardSparks(refreshedQuest!.id, "quest", 20);
     expect(duplicateAward.awarded).toBe(false);
   });
 
   it("Journey 4: Boss Battle enforces unlock rules, 8 items, no hints, defeat rule", async () => {
     // 1. Check bosses
-    const bosses = await getChapterBosses(testStudentId, db);
+    const bosses = await getWorldBosses(testStudentId, worldId, db);
     expect(bosses).toHaveLength(3);
-    const bossA = bosses.find((b) => b.chapterId === "A")!;
+    const bossA = bosses.find((b) => b.unitId === "A")!;
     expect(bossA.name).toBe("The Equal Splitter");
     expect(bossA.unlockRule).toContain("4 of 7");
 
-    // If Chapter A is not unlocked, verify startBossBattle throws 409
+    // If Unit A is not unlocked, verify startUnitBossBattle throws 409
     if (!bossA.unlocked) {
-      await expect(startBossBattle(testStudentId, "A", db)).rejects.toThrow(/locked/i);
+      await expect(startUnitBossBattle(testStudentId, "A", worldId, db)).rejects.toThrow(/locked/i);
 
       // Now satisfy unlock condition: give test student 4 developing concepts
       for (const cid of [
@@ -165,7 +183,7 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
     }
 
     // 2. Start Boss Battle A
-    const bossSessionRes = await startBossBattle(testStudentId, "A", db);
+    const bossSessionRes = await startUnitBossBattle(testStudentId, "A", worldId, db);
     expect(bossSessionRes.session.mode).toBe("boss");
     expect(bossSessionRes.initialStep.kind).toBe("item");
     if (bossSessionRes.initialStep.kind === "item") {
@@ -207,7 +225,7 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
   });
 
   it("Journey 5: Quick Check starts at grade entry, adapts, and completes with starting point", async () => {
-    const qcRes = await startQuickCheckSession(testStudentId, db);
+    const qcRes = await startWorldQuickCheck(testStudentId, worldId, db);
     expect(qcRes.session.mode).toBe("quick_check");
     expect(qcRes.initialStep.kind).toBe("item");
     if (qcRes.initialStep.kind === "item") {

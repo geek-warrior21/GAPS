@@ -30,7 +30,8 @@ describe("Phase 3 Schema & Migrations & Repositories", () => {
     const meeraId = "stu_01J00000000000000000000001";
     const result = await verifyStudentReplay(meeraId, db);
     expect(result.ok).toBe(true);
-    expect(result.conceptsChecked).toBe(16);
+    // At least the 16 curated concepts (plus any open-topic generated concepts present in DB)
+    expect(result.conceptsChecked).toBeGreaterThanOrEqual(16);
     expect(result.mismatches).toHaveLength(0);
   });
 

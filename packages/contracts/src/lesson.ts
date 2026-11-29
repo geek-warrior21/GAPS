@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WorldIdSchema } from "./domain";
 
 export const SubjectIdSchema = z.enum(["maths", "science"]);
 export type SubjectId = z.infer<typeof SubjectIdSchema>;
@@ -451,6 +452,7 @@ export type WelcomeLevelRequest = z.infer<typeof WelcomeLevelRequestSchema>;
 
 export const WelcomeCompleteRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("skip") }),
+  z.object({ action: z.literal("world"), worldId: WorldIdSchema }),
   z.object({ action: z.literal("suggestion"), suggestionId: z.string().min(1).max(64) }),
   z.object({ action: z.literal("open_lesson"), lessonId: z.string().min(1).max(128) }),
 ]);

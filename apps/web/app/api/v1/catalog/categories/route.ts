@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { requirePrincipal } from "@/server/auth/guard";
-import { getChapterBosses } from "@/server/session/engine";
+import { getCatalogCategories } from "@/server/worlds/catalog";
 
 export async function GET(req: Request) {
   try {
-    const principal = await requirePrincipal(req, ["student"]);
-    const bosses = await getChapterBosses(principal.userId);
-    return NextResponse.json({ bosses });
+    await requirePrincipal(req, ["student", "teacher", "staff_admin"]);
+    const data = await getCatalogCategories();
+    return NextResponse.json(data);
   } catch (err) {
     return errorResponse(err);
   }

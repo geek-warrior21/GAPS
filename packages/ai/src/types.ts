@@ -11,6 +11,8 @@ export type LlmPurpose =
   | "lesson_step"
   /** Topic safety gate: screen typed topics against §A13 / C3 policy. */
   | "topic_gate"
+  /** Topic map generator (C4, map-1.1): concepts + categoryId + icon for generated world. */
+  | "topic_map"
   /** Dynamic curriculum: decompose any topic into concepts and misconceptions. */
   | "curriculum_decompose"
   /** Dynamic curriculum: generate interactive assessment items on the fly. */

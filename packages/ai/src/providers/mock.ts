@@ -645,6 +645,82 @@ function mockLessonStep(input: string): unknown {
   return mockIntro(action, n, topic);
 }
 
+function mockTopicMap(input: string): unknown {
+  const match = /Topic:\s*([^\n]+)/i.exec(input);
+  const rawTopic = (match?.[1] ?? input).trim();
+  const lower = rawTopic.toLowerCase();
+
+  if (/\b(fail[-_ ]?generation|provider[-_ ]?fail|unteachable)\b/i.test(lower)) {
+    return {
+      topic: rawTopic,
+      categoryId: "how-things-work",
+      icon: "gear",
+      concepts: [],
+    };
+  }
+
+  let categoryId = "how-things-work";
+  let icon = "gear";
+  if (/\b(volcano|plant|photosynthesis|animal|leaf|cell|dna|carbon|ecosystem)\b/i.test(lower)) {
+    categoryId = "nature-animals";
+    icon = lower.includes("volcano") ? "mountain" : lower.includes("dna") ? "dna" : "leaf";
+  } else if (/\b(space|planet|star|orbit|solar|moon|exoplanet|relativity|gps)\b/i.test(lower)) {
+    categoryId = "space";
+    icon = "planet";
+  } else if (
+    /\b(code|loop|binary|algorithm|program|computer|internet|packet|cipher)\b/i.test(lower)
+  ) {
+    categoryId = "coding-tech";
+    icon = "code";
+  } else if (/\b(money|budget|saving|interest|inflation|market)\b/i.test(lower)) {
+    categoryId = "money-basics";
+    icon = "coin";
+  } else if (/\b(music|art|photo|camera|harmony|paint)\b/i.test(lower)) {
+    categoryId = "arts-music-crafts";
+    icon = "palette";
+  }
+
+  const title =
+    rawTopic
+      .replace(/^topic:\s*/i, "")
+      .trim()
+      .slice(0, 80) || "Explore Topic";
+  return {
+    topic: title,
+    categoryId,
+    icon,
+    concepts: [
+      {
+        key: "c1",
+        title: `${title} Basics`,
+        studentTitle: `What makes ${title.toLowerCase()} tick`,
+        objective: `I can describe the core idea behind ${title.toLowerCase()}.`,
+        verifiability: "open",
+        prerequisites: [],
+        minutes: 10,
+      },
+      {
+        key: "c2",
+        title: `${title} Patterns`,
+        studentTitle: `How ${title.toLowerCase()} works step by step`,
+        objective: `I can trace cause and effect in ${title.toLowerCase()}.`,
+        verifiability: "open",
+        prerequisites: ["c1"],
+        minutes: 10,
+      },
+      {
+        key: "c3",
+        title: `${title} in Action`,
+        studentTitle: `Applying ${title.toLowerCase()} in daily life`,
+        objective: `I can connect ${title.toLowerCase()} to an everyday example.`,
+        verifiability: "open",
+        prerequisites: ["c2"],
+        minutes: 10,
+      },
+    ],
+  };
+}
+
 function mockTopicGate(input: string): unknown {
   const match = /<student_text>([\s\S]*?)<\/student_text>/i.exec(input);
   const raw = (match?.[1] ?? input).trim();
@@ -822,6 +898,8 @@ export class MockProvider implements LLMProvider {
     let candidate: unknown;
     if (req.purpose === "topic_gate") {
       candidate = mockTopicGate(req.input);
+    } else if (req.purpose === "topic_map") {
+      candidate = mockTopicMap(req.input);
     } else if (req.purpose === "curriculum_decompose") {
       candidate = mockCurriculumDecompose(req.input);
     } else if (req.purpose === "curriculum_generate_item") {

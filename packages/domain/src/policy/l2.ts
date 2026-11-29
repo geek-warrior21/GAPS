@@ -3,17 +3,16 @@ import type {
   AttemptOutcome,
   Belief,
   BeliefStatus,
-  ChapterId,
   ConceptId,
   ConceptNode,
+  UnitId,
 } from "../types";
 import {
-  GRADE_ENTRY,
-  type Grade,
-  STRAND_CONCEPTS,
+  type LearnerLevelInput,
+  courseOwnConcepts,
+  entryConcept,
   focusConcept,
-  getChapterConcepts,
-  getConceptNode,
+  getUnitConcepts,
 } from "./l1";
 
 export const LEARN_SESSION_BUDGET_SECONDS = 15 * 60;
@@ -37,7 +36,7 @@ export interface LearnSessionOpenPlan {
  * 15-minute budget; if a review is due for another concept, serve one RETRIEVAL_REVIEW first.
  */
 export function planLearnSessionOpen(
-  focusConceptId: ConceptId | "STRAND_COMPLETE",
+  focusConceptId: ConceptId | "COURSE_COMPLETE" | "STRAND_COMPLETE",
   dueReviews: readonly DueReviewItem[],
 ): LearnSessionOpenPlan {
   const otherDue = [...dueReviews]
@@ -143,14 +142,25 @@ export interface QuestSlot {
   readonly slotIndex: number;
   readonly kind: "review" | "focus" | "stretch";
   readonly conceptId: ConceptId;
+  readonly worldId?: string;
   readonly assistanceAllowed: true;
   readonly maxTries: 2;
+}
+
+export interface MultiWorldQuestSlot extends QuestSlot {
+  readonly worldId: string;
 }
 
 export interface DailyQuestPlan {
   readonly studentId: string;
   readonly istDate: string;
   readonly slots: readonly QuestSlot[];
+}
+
+export interface MultiWorldDailyQuestPlan {
+  readonly studentId: string;
+  readonly istDate: string;
+  readonly slots: readonly MultiWorldQuestSlot[];
 }
 
 function isDevelopingOrBetter(status: BeliefStatus | undefined): boolean {
@@ -162,8 +172,10 @@ function findStretchConcept(
   beliefs: Partial<Record<ConceptId, Pick<Belief, "status">>>,
   concepts: readonly ConceptNode[],
 ): ConceptId {
-  const focusTopo = getConceptNode(focus).topoOrder;
-  const candidate = concepts.find((c) => {
+  const own = courseOwnConcepts(concepts);
+  const focusNode = own.find((c) => c.id === focus);
+  const focusTopo = focusNode?.topoOrder ?? -Infinity;
+  const candidate = own.find((c) => {
     if (c.id === focus || c.topoOrder <= focusTopo) {
       return false;
     }
@@ -176,22 +188,37 @@ function findStretchConcept(
   return candidate ? candidate.id : focus;
 }
 
+function resolveWorldFocusId(
+  world: { readonly level: LearnerLevelInput; readonly startConceptId: ConceptId | null },
+  beliefs: Partial<Record<ConceptId, Pick<Belief, "status">>>,
+  concepts: readonly ConceptNode[],
+): ConceptId | null {
+  const own = courseOwnConcepts(concepts);
+  if (own.length === 0) return null;
+  const resolved = focusConcept(world, beliefs, own);
+  if (resolved !== "COURSE_COMPLETE") {
+    return resolved;
+  }
+  return own[own.length - 1]?.id ?? entryConcept(own, world.level);
+}
+
 /**
- * Compose a deterministic Daily Quest for (studentId, istDate) per SPEC §19.6.
- * Yields 3-5 items: cold start = 3 grade-entry items; otherwise up to 2 reviews,
- * 2 focus (or 3 if 0 reviews), and 1 stretch (or focus fallback).
+ * Single-course Daily Quest helper (preserves unit test ergonomics while parameterized over concepts).
  */
 export function composeDailyQuest(input: {
   readonly studentId: string;
   readonly istDate: string;
-  readonly grade: Grade;
+  readonly level?: LearnerLevelInput;
+  readonly grade?: number;
   readonly startConceptId: ConceptId | null;
   readonly beliefs: Partial<Record<ConceptId, Pick<Belief, "status">>>;
   readonly dueReviewConceptIds: readonly ConceptId[];
-  readonly concepts?: readonly ConceptNode[];
+  readonly concepts: readonly ConceptNode[];
+  readonly worldId?: string;
 }): DailyQuestPlan {
-  const concepts = input.concepts ?? STRAND_CONCEPTS;
-  const hasAnyEvidence = concepts.some((c) => {
+  const own = courseOwnConcepts(input.concepts);
+  const level = input.level ?? input.grade ?? null;
+  const hasAnyEvidence = own.some((c) => {
     const st = input.beliefs[c.id]?.status;
     return st !== undefined && st !== "not_assessed";
   });
@@ -204,12 +231,17 @@ export function composeDailyQuest(input: {
     slotIndex,
     kind,
     conceptId,
+    ...(input.worldId ? { worldId: input.worldId } : {}),
     assistanceAllowed: true,
     maxTries: 2,
   });
 
+  const entry = input.startConceptId ?? entryConcept(own, level);
+  if (!entry) {
+    return { studentId: input.studentId, istDate: input.istDate, slots: [] };
+  }
+
   if (!hasAnyEvidence && input.dueReviewConceptIds.length === 0) {
-    const entry = input.startConceptId ?? GRADE_ENTRY[input.grade];
     return {
       studentId: input.studentId,
       istDate: input.istDate,
@@ -222,15 +254,9 @@ export function composeDailyQuest(input: {
   }
 
   const rng = createRng(hashStringToSeed(`${input.studentId}:${input.istDate}:quest`));
-  const resolvedFocus = focusConcept(
-    { grade: input.grade, startConceptId: input.startConceptId },
-    input.beliefs,
-    concepts,
-  );
-  const focusId: ConceptId =
-    resolvedFocus === "STRAND_COMPLETE"
-      ? (concepts[concepts.length - 1]?.id ?? GRADE_ENTRY[input.grade])
-      : resolvedFocus;
+  const focusId =
+    resolveWorldFocusId({ level, startConceptId: input.startConceptId }, input.beliefs, own) ??
+    entry;
 
   const slots: QuestSlot[] = [];
   const reviewIds = input.dueReviewConceptIds.slice(0, 2);
@@ -243,10 +269,128 @@ export function composeDailyQuest(input: {
     slots.push(makeSlot(slots.length, "focus", focusId));
   }
 
-  const stretchId = findStretchConcept(focusId, input.beliefs, concepts);
+  const stretchId = findStretchConcept(focusId, input.beliefs, own);
   slots.push(makeSlot(slots.length, "stretch", stretchId));
 
-  // Deterministic seed touch ensures quest composition keeps stable RNG salt if shuffled later
+  rng.next();
+  return { studentId: input.studentId, istDate: input.istDate, slots };
+}
+
+export interface WorldQuestSource {
+  readonly worldId: string;
+  readonly courseId: string;
+  readonly status: "active" | "paused" | "archived";
+  readonly level: LearnerLevelInput;
+  readonly startConceptId: ConceptId | null;
+  readonly lastOpenedAtMs: number | null;
+  readonly createdAtMs: number;
+  readonly concepts: readonly ConceptNode[];
+}
+
+export interface MultiWorldDueReviewInput {
+  readonly conceptId: ConceptId;
+  readonly dueAt: string;
+}
+
+/**
+ * Multi-world Daily Quest composer (Worlds Amendment to SPEC §19.6):
+ * - Ignores paused/archived worlds and worlds without concepts.
+ * - Up to 2 due reviews across all active worlds, oldest due first (E1 only).
+ * - Focus items from the 2 most recently opened active worlds: 1 each (2 if only 1 world).
+ * - 1 stretch item from the most recently opened world (or another focus from the 2nd world).
+ * - Result: 3-5 items tagged with worldId; empty if 0 active worlds.
+ */
+export function composeMultiWorldDailyQuest(input: {
+  readonly studentId: string;
+  readonly istDate: string;
+  readonly worlds: readonly WorldQuestSource[];
+  readonly beliefs: Partial<Record<ConceptId, Pick<Belief, "status">>>;
+  readonly dueReviews: readonly MultiWorldDueReviewInput[];
+}): MultiWorldDailyQuestPlan {
+  const activeWorlds = input.worlds
+    .filter((w) => w.status === "active" && courseOwnConcepts(w.concepts).length > 0)
+    .sort((a, b) => {
+      const aOpened = a.lastOpenedAtMs ?? -Infinity;
+      const bOpened = b.lastOpenedAtMs ?? -Infinity;
+      if (aOpened !== bOpened) return bOpened - aOpened;
+      if (a.createdAtMs !== b.createdAtMs) return b.createdAtMs - a.createdAtMs;
+      return a.worldId.localeCompare(b.worldId);
+    });
+
+  if (activeWorlds.length === 0) {
+    return {
+      studentId: input.studentId,
+      istDate: input.istDate,
+      slots: [],
+    };
+  }
+
+  const worldOwnConceptSets = new Map<string, Set<ConceptId>>(
+    activeWorlds.map((w) => [w.worldId, new Set(courseOwnConcepts(w.concepts).map((c) => c.id))]),
+  );
+
+  const slots: MultiWorldQuestSlot[] = [];
+  const pushSlot = (worldId: string, kind: QuestSlot["kind"], conceptId: ConceptId) => {
+    slots.push({
+      slotIndex: slots.length,
+      worldId,
+      kind,
+      conceptId,
+      assistanceAllowed: true,
+      maxTries: 2,
+    });
+  };
+
+  // 1. Up to 2 due reviews across all active worlds, oldest due first.
+  const sortedReviews = [...input.dueReviews].sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  const usedReviewConcepts = new Set<ConceptId>();
+  let reviewsAdded = 0;
+  for (const rev of sortedReviews) {
+    if (reviewsAdded >= 2) break;
+    if (usedReviewConcepts.has(rev.conceptId)) continue;
+    const ownerWorld = activeWorlds.find((w) =>
+      worldOwnConceptSets.get(w.worldId)?.has(rev.conceptId),
+    );
+    if (!ownerWorld) continue;
+    usedReviewConcepts.add(rev.conceptId);
+    pushSlot(ownerWorld.worldId, "review", rev.conceptId);
+    reviewsAdded++;
+  }
+
+  // 2. Focus items from the 2 most recently opened active worlds.
+  const w1 = activeWorlds[0]!;
+  const w2 = activeWorlds[1];
+  const own1 = courseOwnConcepts(w1.concepts);
+  const focus1 = resolveWorldFocusId(
+    { level: w1.level, startConceptId: w1.startConceptId },
+    input.beliefs,
+    own1,
+  )!;
+
+  if (!w2) {
+    pushSlot(w1.worldId, "focus", focus1);
+    pushSlot(w1.worldId, "focus", focus1);
+    const stretch1 = findStretchConcept(focus1, input.beliefs, own1);
+    pushSlot(w1.worldId, "stretch", stretch1);
+  } else {
+    const own2 = courseOwnConcepts(w2.concepts);
+    const focus2 = resolveWorldFocusId(
+      { level: w2.level, startConceptId: w2.startConceptId },
+      input.beliefs,
+      own2,
+    )!;
+    pushSlot(w1.worldId, "focus", focus1);
+    pushSlot(w2.worldId, "focus", focus2);
+    const stretch1 = findStretchConcept(focus1, input.beliefs, own1);
+    if (stretch1 !== focus1) {
+      pushSlot(w1.worldId, "stretch", stretch1);
+    } else {
+      pushSlot(w2.worldId, "focus", focus2);
+    }
+  }
+
+  // Keep seed touch deterministic per (student, istDate)
+  const rng = createRng(hashStringToSeed(`${input.studentId}:${input.istDate}:multi-world-quest`));
   rng.next();
 
   return {
@@ -257,17 +401,20 @@ export function composeDailyQuest(input: {
 }
 
 export function canUnlockChapterBoss(
-  chapter: ChapterId,
+  unitId: UnitId,
   beliefs: Partial<Record<ConceptId, Pick<Belief, "status">>>,
-  concepts: readonly ConceptNode[] = STRAND_CONCEPTS,
+  concepts: readonly ConceptNode[],
 ): boolean {
-  const chapterConcepts = getChapterConcepts(chapter, concepts);
-  const threshold = Math.ceil(chapterConcepts.length / 2);
-  const activeCount = chapterConcepts.filter((c) =>
+  const unitConcepts = getUnitConcepts(unitId, concepts);
+  if (unitConcepts.length === 0) return false;
+  const threshold = Math.ceil(unitConcepts.length / 2);
+  const activeCount = unitConcepts.filter((c) =>
     isDevelopingOrBetter(beliefs[c.id]?.status),
   ).length;
   return activeCount >= threshold;
 }
+
+export const canUnlockUnitBoss = canUnlockChapterBoss;
 
 export function canStartBossToday(lastBossIstDate: string | null, todayIstDate: string): boolean {
   return lastBossIstDate !== todayIstDate;
@@ -281,32 +428,33 @@ export interface BossItemSlot {
 }
 
 export interface BossBattlePlan {
-  readonly chapter: ChapterId;
+  readonly chapter: UnitId;
   readonly items: readonly BossItemSlot[];
 }
 
 /**
- * Compose an 8-item Boss Battle for a chapter per SPEC §19.6:
- * spread evenly over the chapter's concepts, weighted toward developing concepts, difficulty 2.
+ * Compose an 8-item Boss Battle for a unit per SPEC §19.6:
+ * spread evenly over the unit's concepts, weighted toward developing concepts, difficulty 2.
  */
 export function composeBossBattle(input: {
   readonly studentId: string;
   readonly istDate: string;
-  readonly chapter: ChapterId;
+  readonly chapter: UnitId;
   readonly beliefs: Partial<Record<ConceptId, Pick<Belief, "status">>>;
-  readonly concepts?: readonly ConceptNode[];
+  readonly concepts: readonly ConceptNode[];
 }): BossBattlePlan {
-  const chapterConcepts = getChapterConcepts(input.chapter, input.concepts ?? STRAND_CONCEPTS);
+  const unitConcepts = getUnitConcepts(input.chapter, input.concepts);
+  if (unitConcepts.length === 0) {
+    throw new RangeError(`Cannot compose boss battle for empty unit ${input.chapter}`);
+  }
   const rng = createRng(
     hashStringToSeed(`${input.studentId}:${input.chapter}:${input.istDate}:boss`),
   );
 
-  // One guaranteed slot per chapter concept (since max chapter size is 7 <= 8)
-  const selected: ConceptId[] = chapterConcepts.map((c) => c.id);
+  const selected: ConceptId[] = unitConcepts.slice(0, BOSS_BATTLE_ITEM_COUNT).map((c) => c.id);
 
-  // Build weighted pool for remaining slots (developing gets 3x weight, others 1x)
   const weightedPool: ConceptId[] = [];
-  for (const c of chapterConcepts) {
+  for (const c of unitConcepts) {
     const status = input.beliefs[c.id]?.status ?? "not_assessed";
     const weight = status === "developing" ? 3 : 1;
     for (let w = 0; w < weight; w++) {
@@ -314,7 +462,6 @@ export function composeBossBattle(input: {
     }
   }
 
-  // Prefer unused or developing concepts for extra slots
   while (selected.length < BOSS_BATTLE_ITEM_COUNT) {
     selected.push(rng.pick(weightedPool));
   }
@@ -330,6 +477,8 @@ export function composeBossBattle(input: {
     })),
   };
 }
+
+export const composeUnitBossBattle = composeBossBattle;
 
 export function evaluateBossBattle(
   outcomes: readonly AttemptOutcome[],

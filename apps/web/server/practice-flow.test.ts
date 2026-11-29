@@ -6,6 +6,7 @@ import {
   attempts,
   closeSqlClients,
   consentRecords,
+  createOrUnarchiveWorld,
   createStudentRepo,
   eq,
   findOrCreateItemInstance,
@@ -74,12 +75,15 @@ function formatIncorrectAnswer(answerSpec: AnswerSpec): string {
 describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
   const db = getDb();
   const createdStudentIds: string[] = [];
+  const worldByStudent = new Map<string, string>();
   let seq = 0;
 
   async function createFreshStudent(label: string): Promise<string> {
     seq += 1;
     const id = `stu_pf_${label}_${Date.now()}_${seq}`;
+    const worldId = `wld_pf_${label}_${Date.now()}_${seq}`;
     createdStudentIds.push(id);
+    worldByStudent.set(id, worldId);
 
     await db.insert(users).values({
       id,
@@ -106,6 +110,14 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
       evidenceRef: "PF-TEST",
       recordedBy: "usr_01J00000000000000000000001",
       grantedAt: new Date(),
+    });
+
+    await createOrUnarchiveWorld(db, {
+      id: worldId,
+      studentId: id,
+      courseId: "MATH-FRACTIONS",
+      origin: "seeded",
+      lastOpenedAt: new Date(),
     });
 
     return id;
@@ -148,7 +160,12 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     const studentId = await createFreshStudent("r19_dup");
     const { session, initialStep } = await startLearningSession(
       studentId,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
       db,
     );
     const step = await ensureItemStep(studentId, session.id, initialStep);
@@ -234,7 +251,12 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     const studentId = await createFreshStudent("r19_legacy");
     const { session, initialStep } = await startLearningSession(
       studentId,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
       db,
     );
     const step = await ensureItemStep(studentId, session.id, initialStep);
@@ -283,7 +305,12 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     const studentId = await createFreshStudent("r19_validate");
     const { session, initialStep } = await startLearningSession(
       studentId,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
       db,
     );
     const step = await ensureItemStep(studentId, session.id, initialStep);
@@ -400,7 +427,12 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     // Part A: Concurrent processSessionAttempt + requestSessionHelp on step 1
     const { session, initialStep } = await startLearningSession(
       studentId,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
       db,
     );
     const step1 = await ensureItemStep(studentId, session.id, initialStep);
@@ -487,7 +519,12 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     const repoProv = createStudentRepo(studentProv, db);
     const { session: sProv, initialStep: pStep } = await startLearningSession(
       studentProv,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentProv)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
       db,
     );
     const stepP = await ensureItemStep(studentProv, sProv.id, pStep);
@@ -530,7 +567,12 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     const repo = createStudentRepo(studentId, db);
     const { session, initialStep } = await startLearningSession(
       studentId,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
       db,
     );
     const step = await ensureItemStep(studentId, session.id, initialStep);
@@ -592,7 +634,12 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     const studentId = await createFreshStudent("r20_notsimp");
     const { session, initialStep } = await startLearningSession(
       studentId,
-      { mode: "learn", focusConceptId: "MATH-FRAC-SIMPLIFY", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-SIMPLIFY",
+        budgetS: 900,
+      },
       db,
     );
     const step = await ensureItemStep(studentId, session.id, initialStep);

@@ -1,4 +1,4 @@
-import type { LearnerLevel, SignupAgePolicy } from "@gaps/contracts";
+import type { CatalogSuggestionItem, LearnerLevel, SignupAgePolicy } from "@gaps/contracts";
 
 export interface WelcomeAiStatus {
   readonly allowed: boolean;
@@ -36,7 +36,9 @@ export interface WelcomeStudentStatus {
 
 export interface WelcomePayload {
   readonly student: WelcomeStudentStatus;
-  readonly suggestions: readonly WelcomeSuggestionItem[];
+  readonly suggestions: readonly CatalogSuggestionItem[];
+  readonly level?: string;
+  readonly aiAllowed?: boolean;
 }
 
 export const WELCOME_COPY = {

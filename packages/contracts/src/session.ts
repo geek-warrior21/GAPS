@@ -6,6 +6,7 @@ import {
   SessionIdSchema,
   StudentIdSchema,
   TeachingActionSchema,
+  WorldIdSchema,
 } from "./domain";
 import { StepSchema } from "./step";
 
@@ -23,7 +24,9 @@ export type SessionMode = z.infer<typeof SessionModeSchema>;
 
 export const StartSessionRequestSchema = z.object({
   mode: SessionModeSchema.default("learn"),
+  worldId: WorldIdSchema.optional(),
   focusConceptId: ConceptIdSchema.optional(),
+  conceptId: ConceptIdSchema.optional(),
   budgetS: z.number().int().min(60).max(3600).default(900),
 });
 export type StartSessionRequest = z.infer<typeof StartSessionRequestSchema>;
@@ -31,6 +34,7 @@ export type StartSessionRequest = z.infer<typeof StartSessionRequestSchema>;
 export const LearningSessionDtoSchema = z.object({
   id: SessionIdSchema,
   studentId: StudentIdSchema,
+  worldId: WorldIdSchema.nullable().optional(),
   mode: SessionModeSchema,
   focusConceptId: ConceptIdSchema.nullable().optional(),
   status: z.enum(["active", "completed", "abandoned"]),
@@ -105,8 +109,12 @@ export type RequestHelpResponse = z.infer<typeof RequestHelpResponseSchema>;
 
 export const QuestSlotSchema = z.object({
   slotId: z.string(),
+  worldId: z.string().nullable().optional(),
+  worldTitle: z.string().nullable().optional(),
+  worldIcon: z.string().nullable().optional(),
+  worldColour: z.string().nullable().optional(),
   title: z.string(),
-  kind: z.enum(["review", "learn", "challenge"]),
+  kind: z.enum(["review", "focus", "stretch", "learn", "challenge"]),
   conceptId: ConceptIdSchema.optional(),
   completed: z.boolean(),
 });

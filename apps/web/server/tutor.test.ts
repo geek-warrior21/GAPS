@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeSqlClients, createStudentRepo, getDb, seedDatabase, syncContent } from "@gaps/db";
+import {
+  closeSqlClients,
+  createStudentRepo,
+  getDb,
+  listStudentWorlds,
+  seedDatabase,
+  syncContent,
+} from "@gaps/db";
 import { processSessionAttempt, startLearningSession } from "./session/engine";
 import { createAuthSession } from "./auth/session";
 import { buildTutorContext } from "./tutor/context";
@@ -13,10 +20,12 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   const db = getDb();
   const ananyaId = "stu_01J00000000000000000000004"; // Ananya
   const otherStudentId = "stu_01J00000000000000000000001"; // Meera
+  let ananyaWorldId = "";
 
   beforeAll(async () => {
     await syncContent(db);
     await seedDatabase(db);
+    ananyaWorldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
   });
 
   afterAll(async () => {
@@ -24,7 +33,11 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   });
 
   it("builds minimal, accurate tutor context for an active session", async () => {
-    const { session } = await startLearningSession(ananyaId, { mode: "learn", budgetS: 900 }, db);
+    const { session } = await startLearningSession(
+      ananyaId,
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
+      db,
+    );
 
     const context = await buildTutorContext(ananyaId, session.id, db);
 
@@ -46,7 +59,11 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   });
 
   it("enforces student isolation: rejects context building for another student's session", async () => {
-    const { session } = await startLearningSession(ananyaId, { mode: "learn", budgetS: 900 }, db);
+    const { session } = await startLearningSession(
+      ananyaId,
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
+      db,
+    );
 
     await expect(buildTutorContext(otherStudentId, session.id, db)).rejects.toThrow(
       "Session not found or unauthorized",
@@ -54,7 +71,11 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   });
 
   it("discloses hints progressively without premature answer disclosure", async () => {
-    const { session } = await startLearningSession(ananyaId, { mode: "learn", budgetS: 900 }, db);
+    const { session } = await startLearningSession(
+      ananyaId,
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
+      db,
+    );
 
     // Turn 1: Request first hint
     const turn1 = await handleTutorTurn(
@@ -97,7 +118,7 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   it("triggers misconception-aware assistance after an incorrect attempt", async () => {
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", budgetS: 900 },
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
       db,
     );
 
@@ -138,7 +159,11 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   });
 
   it("can present an existing visual model in tutor responses", async () => {
-    const { session } = await startLearningSession(ananyaId, { mode: "learn", budgetS: 900 }, db);
+    const { session } = await startLearningSession(
+      ananyaId,
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
+      db,
+    );
 
     const res = await handleTutorTurn(
       ananyaId,
@@ -157,7 +182,11 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   });
 
   it("answers conceptual free-text questions such as explaining denominator", async () => {
-    const { session } = await startLearningSession(ananyaId, { mode: "learn", budgetS: 900 }, db);
+    const { session } = await startLearningSession(
+      ananyaId,
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
+      db,
+    );
 
     const res = await handleTutorTurn(
       ananyaId,
@@ -175,7 +204,11 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   });
 
   it("redirects off-topic queries kindly", async () => {
-    const { session } = await startLearningSession(ananyaId, { mode: "learn", budgetS: 900 }, db);
+    const { session } = await startLearningSession(
+      ananyaId,
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
+      db,
+    );
 
     const res = await handleTutorTurn(
       ananyaId,
@@ -193,7 +226,11 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   });
 
   it("is idempotent: duplicate requests with same clientMessageId do not duplicate turns", async () => {
-    const { session } = await startLearningSession(ananyaId, { mode: "learn", budgetS: 900 }, db);
+    const { session } = await startLearningSession(
+      ananyaId,
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
+      db,
+    );
 
     const clientMessageId = crypto.randomUUID();
 
@@ -225,7 +262,11 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
 
   it("INVARIANT §3: Tutor interactions NEVER mutate concept beliefs or award sparks", async () => {
     const studentRepo = createStudentRepo(ananyaId, db);
-    const { session } = await startLearningSession(ananyaId, { mode: "learn", budgetS: 900 }, db);
+    const { session } = await startLearningSession(
+      ananyaId,
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
+      db,
+    );
 
     const conceptId = session.focusConceptId ?? "MATH-FRAC-PART";
     const beliefBefore = await studentRepo.getConceptBelief(conceptId);
@@ -266,7 +307,11 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   });
 
   it("handles GET and POST requests through HTTP API routes", async () => {
-    const { session } = await startLearningSession(ananyaId, { mode: "learn", budgetS: 900 }, db);
+    const { session } = await startLearningSession(
+      ananyaId,
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
+      db,
+    );
 
     const auth = await createAuthSession(ananyaId);
 

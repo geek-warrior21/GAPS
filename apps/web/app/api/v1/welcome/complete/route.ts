@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { WelcomeCompleteRequestSchema } from "@gaps/contracts";
-import { getFirstRunSuggestionById, getTopicById } from "@gaps/content";
-import { createStudentRepo, getDb } from "@gaps/db";
+import { createStudentRepo, getDb, getStudentWorld } from "@gaps/db";
 import { errorResponse } from "@/server/api";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { assertSameOrigin } from "@/server/auth/origin";
 import { markStudentOnboardedForLesson } from "@/server/auth/welcome";
-import { getPrimaryLessonIdForTopic, isLessonAvailable } from "@/server/lesson/service";
 
 export async function POST(req: Request) {
   try {
@@ -24,6 +22,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, redirectTo: "/home" });
     }
 
+    if (parsed.action === "world") {
+      const world = await getStudentWorld(db, principal.userId, parsed.worldId);
+      if (!world) {
+        return NextResponse.json(
+          { error: { code: "NOT_FOUND", message: "World not found." } },
+          { status: 404 },
+        );
+      }
+      await repo.ensureStudentState();
+      await repo.updateStudentState({ onboardedAt: new Date() });
+      const redirectTo =
+        world.course.status === "ready"
+          ? `/session?worldId=${encodeURIComponent(world.world.id)}&mode=learn`
+          : `/worlds/${encodeURIComponent(world.world.id)}`;
+      return NextResponse.json({
+        ok: true,
+        worldId: world.world.id,
+        redirectTo,
+      });
+    }
+
     if (parsed.action === "open_lesson") {
       const marked = await markStudentOnboardedForLesson(principal.userId, parsed.lessonId, db);
       if (!marked) {
@@ -39,31 +58,15 @@ export async function POST(req: Request) {
       });
     }
 
-    const suggestion = getFirstRunSuggestionById(parsed.suggestionId);
-    const topic = suggestion ? getTopicById(suggestion.topicId) : undefined;
-    if (!suggestion || !topic) {
-      return NextResponse.json(
-        { error: { code: "VALIDATION_ERROR", message: "Unknown suggestion selected." } },
-        { status: 400 },
-      );
-    }
-
-    const lessonId = getPrimaryLessonIdForTopic(topic);
-    if (!isLessonAvailable(lessonId)) {
-      return NextResponse.json({
-        ok: false,
-        reason: "lesson_unavailable",
-        message: "This lesson isn't available yet. Try another suggestion or skip to Home.",
-      });
-    }
-
-    await repo.ensureStudentState();
-    await repo.updateStudentState({ onboardedAt: new Date() });
-    return NextResponse.json({
-      ok: true,
-      lessonId,
-      redirectTo: `/lesson/${lessonId}`,
-    });
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Create a world via POST /api/v1/worlds and finish with action: 'world'.",
+        },
+      },
+      { status: 400 },
+    );
   } catch (err) {
     return errorResponse(err);
   }

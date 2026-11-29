@@ -6,12 +6,16 @@ import {
   comebackCards,
   conceptBeliefs,
   attempts,
+  consentRecords,
   itemInstances,
   learningSessions,
   quests,
   reviewSchedule,
   sparksLedger,
+  studentState,
   events,
+  users,
+  worlds,
   and,
   eq,
   inArray,
@@ -44,45 +48,50 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     });
   });
 
-  test("S1: Student login as Meera, reaches home dashboard, sees Quest & GapMap", async ({
+  test("S1: A new learner adds a suggested world and reaches a first item within 60s", async ({
     page,
   }) => {
-    // 1. Visit login page
-    await page.goto("/login?tab=class");
-    await expect(page.locator("h1")).toContainText("Hi! Let's find your class.");
+    const email = `e2e.s1.${Date.now()}.${Math.random().toString(36).slice(2, 7)}@example.test`;
+    const startedMs = Date.now();
+    const nowYear = new Date().getFullYear();
 
-    // 2. Fill credentials for Meera
-    await page.fill("#joinCode", "DEMO7A");
-    await page.fill("#username", "meera");
-    await page.fill("#pin", "333333");
-    await page.click("button[type='submit']");
+    try {
+      await page.goto("/signup");
+      await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
+      await page.selectOption("#birthDay", "15");
+      await page.selectOption("#birthMonth", "6");
+      await page.selectOption("#birthYear", String(nowYear - 14));
+      await page.getByRole("button", { name: "Continue" }).click();
 
-    // 3. Arrive at home dashboard
-    await expect(page).toHaveURL(/\/home/);
-    await expect(page.locator("header")).toContainText("Meera");
-    await expect(page.locator("header")).toContainText("Sparks");
+      await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+      await page.locator("#agree").check();
+      await page.fill("#displayName", "S1 Learner");
+      await page.fill("#email", email);
+      await page.fill("#password", "password-1234");
+      await page.locator("form button[type='submit']").click();
 
-    // 4. Verify Quest Card & GapMap preview exist
-    await expect(page.getByText("Today's quest")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Continue learning" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Your GapMap preview" })).toBeVisible();
+      await expect(page).toHaveURL(/\/welcome/);
+      await page.getByTestId("welcome-level-option-7").click();
+      await page.getByTestId("welcome-level-continue").click();
 
-    // 5. Inspect GapMap evidence drawer (directly on Desktop Home row 2, or via Open map on Mobile)
-    let conceptButton = page.locator("button:has-text('Parts of a whole')").first();
-    if (!(await conceptButton.isVisible())) {
-      await page.getByRole("link", { name: "Open map" }).click();
-      await expect(page).toHaveURL(/\/gapmap/);
-      conceptButton = page.locator("button:has-text('Parts of a whole')").first();
+      await expect(page.getByTestId("welcome-suggestion-MATH-FRACTIONS")).toBeVisible();
+      await page.getByTestId("welcome-suggestion-MATH-FRACTIONS").click();
+
+      await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
+      await expect(page).toHaveURL(/sessionId=ses_/);
+      await expect(page.getByRole("button", { name: "Check", exact: true })).toBeVisible();
+      expect(Date.now() - startedMs).toBeLessThan(60_000);
+    } finally {
+      const db = getDb();
+      const [row] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+      if (row) {
+        await resetStudentEvidence([row.id]);
+        await db.delete(worlds).where(eq(worlds.studentId, row.id));
+        await db.delete(consentRecords).where(eq(consentRecords.studentId, row.id));
+        await db.delete(studentState).where(eq(studentState.studentId, row.id));
+        await db.delete(users).where(eq(users.id, row.id));
+      }
     }
-    await expect(conceptButton).toBeVisible();
-    await conceptButton.click();
-
-    // Sheet should open using student-safe copy (zero internal reliability/evidence terms)
-    await expect(page.getByText('Why "Not explored yet"?')).toBeVisible();
-    await expect(page.getByText("You haven't tried this one yet.")).toBeVisible();
-
-    // Close modal
-    await page.getByRole("button", { name: "Close" }).click();
   });
 
   test("S2: Active session loop with two-try rule, gentle copy, and teaching support", async ({

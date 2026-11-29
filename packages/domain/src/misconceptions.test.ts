@@ -4,12 +4,12 @@ import { rational } from "./rational";
 import { MISCONCEPTION_IDS } from "./types";
 
 describe("misconceptions", () => {
-  it("catalogues all 15 spec misconceptions", () => {
+  it("catalogues all 15 spec misconceptions without hardcoded concept bindings", () => {
     expect(Object.keys(MISCONCEPTION_CATALOG)).toHaveLength(15);
     for (const id of MISCONCEPTION_IDS) {
       const entry = getMisconceptionMeta(id);
-      expect(entry.id).toBe(id);
-      expect(entry.concepts.length).toBeGreaterThan(0);
+      expect(entry?.id).toBe(id);
+      expect(entry?.pattern.length).toBeGreaterThan(0);
     }
   });
 

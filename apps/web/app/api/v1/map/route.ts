@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
-import { requirePrincipal } from "@/server/auth/guard";
-import { getConceptsOverview } from "@/server/session/engine";
+import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
+import { getMyMap } from "@/server/worlds/service";
 
 export async function GET(req: Request) {
   try {
     const principal = await requirePrincipal(req, ["student"]);
-    const overview = await getConceptsOverview(principal.userId);
-    return NextResponse.json(overview);
+    requireCoreConsent(principal);
+    const map = await getMyMap(principal.userId);
+    return NextResponse.json(map);
   } catch (err) {
     return errorResponse(err);
   }

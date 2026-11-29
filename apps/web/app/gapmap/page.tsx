@@ -2,14 +2,16 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { GapMapResponse, HomeDashboardResponse } from "@gaps/contracts";
+import type { GapMapResponse, WorldMapResponse, WorldsHomeResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { GapMap } from "@/components/gapmap/GapMap";
+import { toLegacyGapMapResponse } from "@/components/worlds/legacy-adapters";
 
 export default function GapMapPage() {
   const router = useRouter();
   const [gapMapData, setGapMapData] = useState<GapMapResponse | null>(null);
-  const [homeData, setHomeData] = useState<HomeDashboardResponse | null>(null);
+  const [homeData, setHomeData] = useState<WorldsHomeResponse | null>(null);
+  const [activeWorldId, setActiveWorldId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,35 +21,48 @@ export default function GapMapPage() {
       setError(null);
       let redirecting = false;
       try {
-        const [homeRes, gapRes] = await Promise.all([
-          fetch("/api/v1/home"),
-          fetch("/api/v1/gapmap"),
-        ]);
-
-        if (homeRes.status === 401 || gapRes.status === 401) {
+        const homeRes = await fetch("/api/v1/home");
+        if (homeRes.status === 401) {
           redirecting = true;
           router.push("/login");
           return;
         }
-
-        if (homeRes.ok) {
-          const homeJson: HomeDashboardResponse = await homeRes.json();
-          if (homeJson.student.onboardedAt === null) {
-            redirecting = true;
-            router.replace("/welcome");
-            return;
-          }
-          setHomeData(homeJson);
+        if (!homeRes.ok) {
+          throw new Error("Could not load Your Map right now.");
         }
 
-        if (!gapRes.ok) {
-          throw new Error("Could not load Your GapMap right now.");
+        const homeJson: WorldsHomeResponse = await homeRes.json();
+        if (homeJson.student.onboardedAt === null) {
+          redirecting = true;
+          router.replace("/welcome");
+          return;
+        }
+        setHomeData(homeJson);
+
+        const targetWorld =
+          homeJson.worlds.find((w) => w.id === homeJson.continue?.worldId) ??
+          homeJson.worlds.find((w) => w.status === "active") ??
+          homeJson.worlds[0];
+
+        if (!targetWorld) {
+          setGapMapData(null);
+          return;
         }
 
-        const gapJson: GapMapResponse = await gapRes.json();
-        setGapMapData(gapJson);
+        setActiveWorldId(targetWorld.id);
+        const mapRes = await fetch(`/api/v1/worlds/${encodeURIComponent(targetWorld.id)}/map`);
+        if (mapRes.status === 401) {
+          redirecting = true;
+          router.push("/login");
+          return;
+        }
+        if (!mapRes.ok) {
+          throw new Error("Could not load Your Map right now.");
+        }
+        const mapJson: WorldMapResponse = await mapRes.json();
+        setGapMapData(toLegacyGapMapResponse(mapJson));
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not load Your GapMap right now.");
+        setError(err instanceof Error ? err.message : "Could not load Your Map right now.");
       } finally {
         if (!redirecting) setIsLoading(false);
       }
@@ -57,7 +72,8 @@ export default function GapMapPage() {
   }, [router]);
 
   const handleSelectConcept = (conceptId: string) => {
-    router.push(`/session?conceptId=${encodeURIComponent(conceptId)}&mode=learn`);
+    const worldParam = activeWorldId ? `worldId=${encodeURIComponent(activeWorldId)}&` : "";
+    router.push(`/session?${worldParam}conceptId=${encodeURIComponent(conceptId)}&mode=learn`);
   };
 
   if (isLoading) {
@@ -82,7 +98,7 @@ export default function GapMapPage() {
             Your GapMap
           </h1>
           <p className="mt-1.5 font-body text-[15px] md:text-[16px] text-muted">
-            Every dot is a fraction skill. Tap one to see why it looks that way.
+            Every node is a skill in your world. Tap one to see your evidence.
           </p>
         </header>
 

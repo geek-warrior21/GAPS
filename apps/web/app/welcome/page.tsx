@@ -4,9 +4,9 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   LEARNER_LEVEL_OPTIONS,
-  clampOpenTopicLevel,
+  type CatalogSuggestionItem,
+  type CreateWorldResponse,
   type LearnerLevel,
-  type OpenLessonResponse,
 } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -14,7 +14,6 @@ import { Mascot } from "@/components/ui/Mascot";
 import {
   WELCOME_COPY,
   type WelcomePayload,
-  type WelcomeSuggestionItem,
   formatAiDailyLimitLine,
   pickInitialLevel,
 } from "@/components/welcome/welcome-helpers";
@@ -24,6 +23,7 @@ type Step = "level" | "topic" | "ai";
 export default function WelcomePage() {
   const router = useRouter();
   const [payload, setPayload] = useState<WelcomePayload | null>(null);
+  const [suggestions, setSuggestions] = useState<readonly CatalogSuggestionItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("level");
@@ -33,7 +33,6 @@ export default function WelcomePage() {
   const [isBusy, setIsBusy] = useState(false);
 
   const [customTopic, setCustomTopic] = useState("");
-  const [clarify, setClarify] = useState<{ question: string; options: string[] } | null>(null);
   const [topicMessage, setTopicMessage] = useState<{
     text: string;
     retryable: boolean;
@@ -65,6 +64,7 @@ export default function WelcomePage() {
           return;
         }
         setPayload(json);
+        setSuggestions(json.suggestions ?? []);
         const initialLevel = pickInitialLevel(json.student.learnerLevel, json.student.cohortGrade);
         setSelectedLevel(initialLevel);
       } catch (err: unknown) {
@@ -85,6 +85,23 @@ export default function WelcomePage() {
   }, [router]);
 
   const student = payload?.student ?? null;
+
+  const refreshSuggestionsForLevel = async (lvl: string) => {
+    try {
+      const sugRes = await fetch(`/api/v1/catalog/suggestions?level=${encodeURIComponent(lvl)}`);
+      if (sugRes.ok) {
+        const sugJson = (await sugRes.json()) as {
+          suggestions?: CatalogSuggestionItem[];
+          aiAllowed?: boolean;
+        };
+        if (Array.isArray(sugJson.suggestions)) {
+          setSuggestions(sugJson.suggestions);
+        }
+      }
+    } catch {
+      // Retain existing suggestions on transient failure
+    }
+  };
 
   const handleSkip = async () => {
     if (isBusy) return;
@@ -146,6 +163,7 @@ export default function WelcomePage() {
             }
           : prev,
       );
+      await refreshSuggestionsForLevel(selectedLevel);
       setStep("topic");
     } catch {
       setLevelMessage(WELCOME_COPY.genericError);
@@ -154,34 +172,61 @@ export default function WelcomePage() {
     }
   };
 
-  const handleSuggestionPick = async (item: WelcomeSuggestionItem) => {
-    if (isBusy || !item.available) return;
+  const finishWorldCreation = async (worldId: string) => {
+    const completeRes = await fetch("/api/v1/welcome/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "world", worldId }),
+    });
+    if (completeRes.status === 401) {
+      router.replace("/login");
+      return;
+    }
+    if (!completeRes.ok) {
+      setTopicMessage({ text: WELCOME_COPY.genericError, retryable: true });
+      return;
+    }
+    const json = (await completeRes.json()) as { ok?: boolean; redirectTo?: string };
+    router.push(json.redirectTo ?? `/worlds/${encodeURIComponent(worldId)}`);
+    router.refresh();
+  };
+
+  const handleSuggestionPick = async (item: CatalogSuggestionItem) => {
+    if (isBusy) return;
     setIsBusy(true);
     setTopicMessage(null);
     try {
-      const res = await fetch("/api/v1/welcome/complete", {
+      const bodyPayload =
+        item.kind === "course"
+          ? { courseId: item.courseId, origin: "first_run" as const }
+          : { topicText: item.topicText, origin: "first_run" as const };
+      const res = await fetch("/api/v1/worlds", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "suggestion", suggestionId: item.id }),
+        body: JSON.stringify(bodyPayload),
       });
       if (res.status === 401) {
         router.replace("/login");
         return;
       }
       if (!res.ok) {
-        setTopicMessage({ text: WELCOME_COPY.genericError, retryable: true });
-        return;
-      }
-      const json = (await res.json()) as { ok: boolean; redirectTo?: string; message?: string };
-      if (!json.ok || !json.redirectTo) {
+        const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
         setTopicMessage({
-          text: json.message ?? WELCOME_COPY.genericError,
+          text: err?.error?.message ?? WELCOME_COPY.genericError,
           retryable: false,
         });
         return;
       }
-      router.push(json.redirectTo);
-      router.refresh();
+      const created = (await res.json()) as CreateWorldResponse;
+      if (created.gated) {
+        setTopicMessage({
+          text: created.message,
+          retryable: false,
+          offerSolveWithMe: created.offerSolveWithMe,
+        });
+        return;
+      }
+      await finishWorldCreation(created.world.id);
     } catch {
       setTopicMessage({ text: WELCOME_COPY.genericError, retryable: true });
     } finally {
@@ -189,18 +234,17 @@ export default function WelcomePage() {
     }
   };
 
-  const handleCustomTopicStart = async (clarification?: string) => {
+  const handleCustomTopicStart = async () => {
     if (isBusy || customTopic.trim().length < 2) return;
     setIsBusy(true);
     setTopicMessage(null);
     try {
-      const res = await fetch("/api/v1/open-lessons", {
+      const res = await fetch("/api/v1/worlds", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          topic: customTopic.trim(),
-          level: clampOpenTopicLevel(selectedLevel ?? student?.learnerLevel),
-          ...(clarification ? { clarification } : {}),
+          topicText: customTopic.trim(),
+          origin: "first_run",
         }),
       });
       if (res.status === 401) {
@@ -218,33 +262,16 @@ export default function WelcomePage() {
         return;
       }
 
-      const result = (await res.json()) as OpenLessonResponse;
-      if (result.status === "ready") {
-        const completeRes = await fetch("/api/v1/welcome/complete", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "open_lesson", lessonId: result.lessonId }),
+      const result = (await res.json()) as CreateWorldResponse;
+      if (result.gated) {
+        setTopicMessage({
+          text: result.message,
+          retryable: false,
+          offerSolveWithMe: result.offerSolveWithMe,
         });
-        if (!completeRes.ok) {
-          setTopicMessage({ text: WELCOME_COPY.genericError, retryable: true });
-          return;
-        }
-        router.push(`/lesson/${result.lessonId}`);
-        router.refresh();
         return;
       }
-
-      if (result.status === "needs_clarification") {
-        setClarify({ question: result.question, options: result.options });
-        return;
-      }
-
-      setClarify(null);
-      setTopicMessage({
-        text: result.message,
-        retryable: result.retryable,
-        offerSolveWithMe: result.offerSolveWithMe,
-      });
+      await finishWorldCreation(result.world.id);
     } catch {
       setTopicMessage({ text: WELCOME_COPY.genericError, retryable: true });
     } finally {
@@ -345,6 +372,7 @@ export default function WelcomePage() {
   }
 
   const canShowAiStep = student.cohortId === null && student.ai.canOptIn;
+  const aiAllowed = student.ai.allowed;
 
   return (
     <div className="min-h-screen bg-ground paper flex flex-col">
@@ -439,9 +467,7 @@ export default function WelcomePage() {
                     {WELCOME_COPY.topicHeading}
                   </h1>
                   <p className="font-body text-sm sm:text-base text-muted">
-                    {student.ai.openTopicAvailable
-                      ? WELCOME_COPY.topicSubheadingWithAi
-                      : WELCOME_COPY.topicSubheading}
+                    {aiAllowed ? WELCOME_COPY.topicSubheadingWithAi : WELCOME_COPY.topicSubheading}
                   </p>
                 </div>
                 <button
@@ -454,66 +480,42 @@ export default function WelcomePage() {
                 </button>
               </div>
 
-              {student.ai.openTopicAvailable && (
-                <div className="space-y-4 pt-2">
-                  <form
-                    className="flex flex-col sm:flex-row gap-3 sm:items-end"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      setClarify(null);
-                      void handleCustomTopicStart();
-                    }}
+              {aiAllowed ? (
+                <form
+                  className="flex flex-col sm:flex-row gap-3 sm:items-end pt-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleCustomTopicStart();
+                  }}
+                >
+                  <label className="flex-1 space-y-1.5">
+                    <span className="font-body text-sm font-semibold text-ink">
+                      {WELCOME_COPY.customTopicLabel}
+                    </span>
+                    <input
+                      type="text"
+                      data-testid="welcome-topic-input"
+                      value={customTopic}
+                      maxLength={120}
+                      onChange={(e) => setCustomTopic(e.target.value)}
+                      placeholder={WELCOME_COPY.customTopicPlaceholder}
+                      className="w-full min-h-[48px] px-4 py-3 bg-surface-2 border-2 border-line rounded-xl text-ink font-body font-bold text-base focus:border-primary ui-focus-ring"
+                    />
+                  </label>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    disabled={isBusy || customTopic.trim().length < 2}
+                    data-testid="welcome-topic-submit"
                   >
-                    <label className="flex-1 space-y-1.5">
-                      <span className="font-body text-sm font-semibold text-ink">
-                        {WELCOME_COPY.customTopicLabel}
-                      </span>
-                      <input
-                        type="text"
-                        data-testid="welcome-topic-input"
-                        value={customTopic}
-                        maxLength={120}
-                        onChange={(e) => {
-                          setCustomTopic(e.target.value);
-                          setClarify(null);
-                        }}
-                        placeholder={WELCOME_COPY.customTopicPlaceholder}
-                        className="w-full min-h-[48px] px-4 py-3 bg-surface-2 border-2 border-line rounded-xl text-ink font-body font-bold text-base focus:border-primary ui-focus-ring"
-                      />
-                    </label>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="lg"
-                      disabled={isBusy || customTopic.trim().length < 2}
-                      data-testid="welcome-topic-submit"
-                    >
-                      {isBusy ? WELCOME_COPY.customTopicStarting : WELCOME_COPY.customTopicSubmit}
-                    </Button>
-                  </form>
-
-                  {clarify && (
-                    <div
-                      data-testid="welcome-topic-clarify"
-                      className="p-4 bg-surface-2 rounded-2xl border border-line space-y-3"
-                    >
-                      <p className="font-body text-sm font-bold text-ink">{clarify.question}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {clarify.options.map((option) => (
-                          <button
-                            key={option}
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void handleCustomTopicStart(option)}
-                            className="min-h-[44px] px-4 py-2 bg-surface hover:bg-primary/10 text-ink border border-line rounded-xl text-sm font-bold cursor-pointer ui-focus-ring"
-                          >
-                            {option}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                    {isBusy ? WELCOME_COPY.customTopicStarting : WELCOME_COPY.customTopicSubmit}
+                  </Button>
+                </form>
+              ) : (
+                <p className="font-body text-sm text-muted">
+                  Typing your own topic needs AI help — pick any starter world below to begin.
+                </p>
               )}
 
               {topicMessage && (
@@ -549,30 +551,35 @@ export default function WelcomePage() {
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                {payload.suggestions.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={`welcome-suggestion-${item.id}`}
-                    disabled={isBusy || !item.available}
-                    onClick={() => void handleSuggestionPick(item)}
-                    className="min-h-[104px] p-4 rounded-2xl border-2 border-line bg-surface-2 hover:border-primary text-left flex flex-col justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
-                  >
-                    <div className="space-y-1">
-                      <span className="inline-block font-body text-xs font-bold text-primary uppercase tracking-wide">
-                        {item.subject}
-                      </span>
-                      <h2 className="font-display font-bold text-lg text-ink leading-snug">
-                        {item.label}
-                      </h2>
-                    </div>
-                    <p className="font-body text-xs text-muted">Ready starter lesson</p>
-                  </button>
-                ))}
+                {suggestions.map((item) => {
+                  const needsAi = item.kind === "explore_topic" && !aiAllowed;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid={`welcome-suggestion-${item.id}`}
+                      disabled={isBusy || needsAi}
+                      onClick={() => void handleSuggestionPick(item)}
+                      className="min-h-[104px] p-4 rounded-2xl border-2 border-line bg-surface-2 hover:border-primary text-left flex flex-col justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
+                    >
+                      <div className="space-y-1">
+                        <span className="inline-block font-body text-xs font-bold text-primary uppercase tracking-wide">
+                          {item.categoryTitle}
+                        </span>
+                        <h2 className="font-display font-bold text-lg text-ink leading-snug">
+                          {item.title}
+                        </h2>
+                      </div>
+                      <p className="font-body text-xs text-muted">
+                        {needsAi ? "Needs AI help" : item.description}
+                      </p>
+                    </button>
+                  );
+                })}
               </div>
             </Card>
 
-            {canShowAiStep && !student.ai.allowed && student.ai.openTopicEntryEnabled && (
+            {canShowAiStep && !aiAllowed && (
               <Card tone="honey" className="flex flex-wrap items-center justify-between gap-4">
                 <div className="space-y-1 max-w-xl">
                   <h2 className="font-display font-bold text-lg text-ink">

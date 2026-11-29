@@ -1,3 +1,4 @@
+import type { MisconceptionId } from "@gaps/domain";
 import type { MisconceptionDefinition } from "./types";
 
 export const MISCONCEPTIONS: readonly MisconceptionDefinition[] = [
@@ -126,3 +127,24 @@ export const MISCONCEPTIONS: readonly MisconceptionDefinition[] = [
 
 export const MISCONCEPTIONS_BY_ID: Readonly<Record<string, MisconceptionDefinition>> =
   Object.fromEntries(MISCONCEPTIONS.map((m) => [m.id, m]));
+
+/** Heuristic misconception fallback candidates per curated concept ID when template map has no exact match. */
+export function getConceptHeuristicMisconceptions(
+  conceptId: string,
+  rawAnswer: string,
+): MisconceptionId[] {
+  const trimmed = rawAnswer.trim();
+  if (conceptId === "MATH-FRAC-COMPARE" && (trimmed === ">" || trimmed === "<")) {
+    return ["MC-NUMERATOR-ONLY", "MC-BIGGER-DENOM"];
+  }
+  if (conceptId === "MATH-FRAC-PART") {
+    return ["MC-PART-RATIO"];
+  }
+  if (conceptId === "MATH-FRAC-NUMLINE") {
+    return ["MC-NUMLINE-TICKS"];
+  }
+  if (conceptId === "MATH-FRAC-DEC" && trimmed.startsWith("0.")) {
+    return ["MC-DEC-DIGITS"];
+  }
+  return [];
+}

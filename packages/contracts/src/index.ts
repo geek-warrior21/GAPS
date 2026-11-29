@@ -32,6 +32,7 @@ export {
   SessionIdSchema,
   StudentIdSchema,
   TeachingActionSchema,
+  WorldIdSchema,
 } from "./domain";
 
 export {
@@ -50,6 +51,7 @@ export {
 
 export * from "./auth";
 export * from "./session";
+export * from "./worlds";
 export * from "./tutor";
 export * from "./lesson";
 export * from "./dynamic-curriculum";

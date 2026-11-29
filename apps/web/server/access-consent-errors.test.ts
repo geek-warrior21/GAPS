@@ -5,6 +5,7 @@ import {
   eq,
   featureFlags,
   getDb,
+  listStudentWorlds,
   organizations,
   seedDatabase,
   studentState,
@@ -22,15 +23,15 @@ import {
 } from "./lesson/planner";
 import { startOrResumeLessonSession } from "./lesson/service";
 import { EngineError, initSolveWithMe } from "./session/engine";
-import { GET as gapmapHandler } from "@/app/api/v1/gapmap/route";
+import { GET as myMapHandler } from "@/app/api/v1/map/route";
 import { GET as evidenceHandler } from "@/app/api/v1/gapmap/[conceptId]/evidence/route";
 import { GET as rosterHandler } from "@/app/api/v1/cohorts/[cohortId]/roster/route";
 import { POST as addStudentHandler } from "@/app/api/v1/cohorts/[cohortId]/students/route";
 import { POST as consentHandler } from "@/app/api/v1/students/[studentId]/consent/route";
 import { POST as resetPinHandler } from "@/app/api/v1/students/[studentId]/reset-pin/route";
-import { POST as quickCheckHandler } from "@/app/api/v1/quick-check/route";
+import { POST as worldQuickCheckHandler } from "@/app/api/v1/worlds/[id]/quick-check/route";
 import { POST as questStartHandler } from "@/app/api/v1/quests/today/start/route";
-import { POST as bossStartHandler } from "@/app/api/v1/bosses/[chapterId]/start/route";
+import { POST as bossStartHandler } from "@/app/api/v1/bosses/[unitId]/start/route";
 import { POST as solveHandler } from "@/app/api/v1/solve/route";
 import { GET as lessonGetHandler } from "@/app/api/v1/lessons/[lessonId]/route";
 import { POST as lessonStartHandler } from "@/app/api/v1/lessons/[lessonId]/start/route";
@@ -219,13 +220,15 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
       });
     });
 
-    it("returns HTTP 409 (not 500) from boss start route when chapter boss is locked", async () => {
+    it("returns HTTP 409 (not 500) from boss start route when unit boss is locked", async () => {
+      const aaravWorldId = (await listStudentWorlds(db, aaravId))[0]!.world.id;
       const cookie = await cookieFor(aaravId);
       const req = new Request("http://localhost/api/v1/bosses/B/start", {
         method: "POST",
-        headers: { Cookie: cookie },
+        headers: { Cookie: cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ worldId: aaravWorldId }),
       });
-      const res = await bossStartHandler(req, { params: Promise.resolve({ chapterId: "B" }) });
+      const res = await bossStartHandler(req, { params: Promise.resolve({ unitId: "B" }) });
       expect(res.status).toBe(409);
       const body = await res.json();
       expect(body.error.code).toBe("BOSS_LOCKED");
@@ -276,20 +279,20 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
   });
 
   describe("R15: Class and organisation authorization on student evidence, cohorts, and student routes", () => {
-    it("blocks unassigned teachers and cross-org admins from GapMap and evidence", async () => {
+    it("blocks unassigned teachers and cross-org admins from My Map and evidence", async () => {
       const teacherBCookie = await cookieFor(teacherBId);
       const adminBCookie = await cookieFor(adminBId);
       const teacherACookie = await cookieFor(teacherAId);
       const adminACookie = await cookieFor(adminAId);
       const aaravCookie = await cookieFor(aaravId);
 
-      // Unassigned teacher -> 403
-      const tGapRes = await gapmapHandler(
-        new Request(`http://localhost/api/v1/gapmap?studentId=${meeraId}`, {
+      // Unassigned teacher -> 403 on student-only map and cross-cohort evidence
+      const tMapRes = await myMapHandler(
+        new Request(`http://localhost/api/v1/map`, {
           headers: { Cookie: teacherBCookie },
         }),
       );
-      expect(tGapRes.status).toBe(403);
+      expect(tMapRes.status).toBe(403);
 
       const tEvRes = await evidenceHandler(
         new Request(`http://localhost/api/v1/gapmap/MATH-FRAC-PART/evidence?studentId=${meeraId}`, {
@@ -300,12 +303,12 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
       expect(tEvRes.status).toBe(403);
 
       // Cross-org staff admin -> 403
-      const aGapRes = await gapmapHandler(
-        new Request(`http://localhost/api/v1/gapmap?studentId=${meeraId}`, {
+      const aMapRes = await myMapHandler(
+        new Request(`http://localhost/api/v1/map`, {
           headers: { Cookie: adminBCookie },
         }),
       );
-      expect(aGapRes.status).toBe(403);
+      expect(aMapRes.status).toBe(403);
 
       const aEvRes = await evidenceHandler(
         new Request(`http://localhost/api/v1/gapmap/MATH-FRAC-PART/evidence?studentId=${meeraId}`, {
@@ -315,15 +318,16 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
       );
       expect(aEvRes.status).toBe(403);
 
-      // Another student -> 403
-      const sGapRes = await gapmapHandler(
-        new Request(`http://localhost/api/v1/gapmap?studentId=${meeraId}`, {
+      // Another student -> 403 on querying another student's evidence
+      const sEvRes = await evidenceHandler(
+        new Request(`http://localhost/api/v1/gapmap/MATH-FRAC-PART/evidence?studentId=${meeraId}`, {
           headers: { Cookie: aaravCookie },
         }),
+        { params: Promise.resolve({ conceptId: "MATH-FRAC-PART" }) },
       );
-      expect(sGapRes.status).toBe(403);
+      expect(sEvRes.status).toBe(403);
 
-      // Assigned teacher & same-org admin -> 200
+      // Assigned teacher & same-org admin -> 200 on evidence
       const okTeacherRes = await evidenceHandler(
         new Request(`http://localhost/api/v1/gapmap/MATH-FRAC-PART/evidence?studentId=${meeraId}`, {
           headers: { Cookie: teacherACookie },
@@ -332,10 +336,11 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
       );
       expect(okTeacherRes.status).toBe(200);
 
-      const okAdminRes = await gapmapHandler(
-        new Request(`http://localhost/api/v1/gapmap?studentId=${meeraId}`, {
+      const okAdminRes = await evidenceHandler(
+        new Request(`http://localhost/api/v1/gapmap/MATH-FRAC-PART/evidence?studentId=${meeraId}`, {
           headers: { Cookie: adminACookie },
         }),
+        { params: Promise.resolve({ conceptId: "MATH-FRAC-PART" }) },
       );
       expect(okAdminRes.status).toBe(200);
     });
@@ -390,15 +395,17 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
   describe("R17: Core consent and Solve With Me feature controls", () => {
     it("blocks a student missing core_learning consent on quick check, quest, boss, solve, and lesson routes", async () => {
       const kabirCookie = await cookieFor(kabirId);
+      const aaravWorldId = (await listStudentWorlds(db, aaravId))[0]!.world.id;
 
       const checks: Array<{ name: string; res: Response }> = [
         {
           name: "quick-check",
-          res: await quickCheckHandler(
-            new Request("http://localhost/api/v1/quick-check", {
+          res: await worldQuickCheckHandler(
+            new Request(`http://localhost/api/v1/worlds/${aaravWorldId}/quick-check`, {
               method: "POST",
               headers: { Cookie: kabirCookie },
             }),
+            { params: Promise.resolve({ id: aaravWorldId }) },
           ),
         },
         {
@@ -415,9 +422,10 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
           res: await bossStartHandler(
             new Request("http://localhost/api/v1/bosses/A/start", {
               method: "POST",
-              headers: { Cookie: kabirCookie },
+              headers: { Cookie: kabirCookie, "Content-Type": "application/json" },
+              body: JSON.stringify({ worldId: aaravWorldId }),
             }),
-            { params: Promise.resolve({ chapterId: "A" }) },
+            { params: Promise.resolve({ unitId: "A" }) },
           ),
         },
         {

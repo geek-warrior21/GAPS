@@ -23,42 +23,26 @@ export interface AttemptMisconceptionEvidence {
   readonly misconceptionId?: MisconceptionId;
 }
 
+export type HeuristicMatcher = (
+  conceptId: ConceptId,
+  rawAnswer: string,
+  parsedCandidate?: MisconceptionValue,
+) => readonly MisconceptionId[];
+
 /**
- * Deterministic heuristic checks for arithmetic misconceptions when not explicitly
- * enumerated in the template's misconception answers map.
+ * Generic deterministic heuristic helper using optional domain-injected rules.
+ * Concept-specific heuristics live in @gaps/content rather than packages/domain.
  */
 export function detectHeuristicMisconceptions(
   conceptId: ConceptId,
   rawAnswer: string,
-  _parsedCandidate?: MisconceptionValue,
+  parsedCandidate?: MisconceptionValue,
+  heuristicMatcher?: HeuristicMatcher,
 ): MisconceptionId[] {
-  const matches: MisconceptionId[] = [];
-  const trimmed = rawAnswer.trim();
-
-  // 1. Numerator / Denominator comparison heuristics
-  if (conceptId === "MATH-FRAC-COMPARE") {
-    if (trimmed === ">" || trimmed === "<") {
-      // Possible comparison misconception candidates
-      matches.push("MC-NUMERATOR-ONLY", "MC-BIGGER-DENOM");
-    }
+  if (!heuristicMatcher) {
+    return [];
   }
-
-  // 2. Part / Ratio check (e.g., student wrote 3/5 when parts are 3 and 8)
-  if (conceptId === "MATH-FRAC-PART") {
-    matches.push("MC-PART-RATIO");
-  }
-
-  // 3. Number line ticks check
-  if (conceptId === "MATH-FRAC-NUMLINE") {
-    matches.push("MC-NUMLINE-TICKS");
-  }
-
-  // 4. Decimal digit placement
-  if (conceptId === "MATH-FRAC-DEC" && trimmed.startsWith("0.")) {
-    matches.push("MC-DEC-DIGITS");
-  }
-
-  return matches;
+  return [...heuristicMatcher(conceptId, rawAnswer, parsedCandidate)];
 }
 
 /**
@@ -73,6 +57,7 @@ export function detectMisconception(
   misconceptionMap?: MisconceptionMap,
   history: readonly AttemptMisconceptionEvidence[] = [],
   rawAnswer = "",
+  heuristicMatcher?: HeuristicMatcher,
 ): MisconceptionDetectionResult {
   // Never attribute a misconception to a correct answer (R1).
   if (valuesEqual(candidateValue, correctValue)) {
@@ -93,9 +78,14 @@ export function detectMisconception(
     candidates.push(directMatch);
   }
 
-  // 2. Heuristic fallback candidates if no direct match or for multi-candidate evaluation
+  // 2. Caller-provided content heuristics when template map did not yield a match
   if (candidates.length === 0) {
-    const heuristicMatches = detectHeuristicMisconceptions(conceptId, rawAnswer, candidateValue);
+    const heuristicMatches = detectHeuristicMisconceptions(
+      conceptId,
+      rawAnswer,
+      candidateValue,
+      heuristicMatcher,
+    );
     for (const hId of heuristicMatches) {
       if (!candidates.includes(hId)) {
         candidates.push(hId);
@@ -120,12 +110,8 @@ export function detectMisconception(
     (a) => a.outcome === "incorrect" && a.misconceptionId === primary,
   ).length;
 
-  const totalEvidence = pastMatches + 1; // including current attempt
+  const totalEvidence = pastMatches + 1;
 
-  // Confidence tiers:
-  // 1 evidence -> "low" (initial hypothesis, not definitive proof)
-  // 2 evidence -> "medium" (recurring pattern detected)
-  // 3+ evidence -> "high" (strongly confirmed systematic misconception)
   const confidence: MisconceptionConfidence =
     totalEvidence >= 3 ? "high" : totalEvidence >= 2 ? "medium" : "low";
 
@@ -156,7 +142,6 @@ export function reconcileActiveMisconceptions(
   isIndependent: boolean,
 ): readonly MisconceptionId[] {
   if (wasCorrect && isIndependent) {
-    // Independent success resolves active misconceptions on this concept
     return [];
   }
 
@@ -164,7 +149,6 @@ export function reconcileActiveMisconceptions(
     return currentActiveIds;
   }
 
-  // Only promote to active if recurring (>= 2 occurrences) or already active
   if (detection.isRecurring || currentActiveIds.includes(detection.primaryMisconceptionId)) {
     if (!currentActiveIds.includes(detection.primaryMisconceptionId)) {
       return [...currentActiveIds, detection.primaryMisconceptionId];

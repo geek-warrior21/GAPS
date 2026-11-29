@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detectMisconception, reconcileActiveMisconceptions } from "./misconception-tracker";
+import { TEST_HEURISTICS } from "./test-fixtures";
 
 describe("Workstream B: Misconception Detection & Confidence Tracking", () => {
   it("detects single template-mapped misconception with 'low' initial confidence", () => {
@@ -80,6 +81,7 @@ describe("Workstream B: Misconception Detection & Confidence Tracking", () => {
       undefined, // no explicit map
       [],
       ">",
+      TEST_HEURISTICS,
     );
 
     expect(result.candidates.length).toBeGreaterThanOrEqual(1);

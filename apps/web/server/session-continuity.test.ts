@@ -3,6 +3,7 @@ import {
   and,
   closeSqlClients,
   consentRecords,
+  createOrUnarchiveWorld,
   createStudentRepo,
   eq,
   getDb,
@@ -17,10 +18,10 @@ import { MockProvider } from "@gaps/ai";
 import { createAuthSession } from "./auth/session";
 import {
   generateDomainId,
-  getHomeDashboard,
+  getWorldsHome,
   startDailyQuestSession,
   startLearningSession,
-  startQuickCheckSession,
+  startWorldQuickCheck,
 } from "./session/engine";
 import { startOrResumeLessonSession, submitLessonActivityResponse } from "./lesson/service";
 import { OpenTopicEngine } from "./open-topic/engine";
@@ -37,9 +38,12 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
   const createdStudentIds: string[] = [];
   let seq = 0;
 
-  async function createFreshStudent(label: string): Promise<string> {
+  async function createFreshStudent(
+    label: string,
+  ): Promise<{ studentId: string; worldId: string }> {
     seq += 1;
     const id = `stu_cont_${label}_${Date.now()}_${seq}`;
+    const worldId = `wld_cont_${label}_${Date.now()}_${seq}`;
     createdStudentIds.push(id);
 
     await db.insert(users).values({
@@ -69,7 +73,15 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
       grantedAt: new Date(),
     });
 
-    return id;
+    await createOrUnarchiveWorld(db, {
+      id: worldId,
+      studentId: id,
+      courseId: "MATH-FRACTIONS",
+      origin: "seeded",
+      lastOpenedAt: new Date(),
+    });
+
+    return { studentId: id, worldId };
   }
 
   beforeAll(async () => {
@@ -85,7 +97,7 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
   });
 
   it("R5: Starting practice, quest, or quick check does not abandon in-progress lessons", async () => {
-    const studentId = await createFreshStudent("r5");
+    const { studentId, worldId } = await createFreshStudent("r5");
 
     // Start both a fixed lesson and an adaptive lesson, advancing each by 1 step
     const fixed = await startOrResumeLessonSession(studentId, SCI_CONDUCTORS_LESSON.lessonId, db);
@@ -113,11 +125,11 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
     // Now start practice, daily quest, and quick check
     await startLearningSession(
       studentId,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      { mode: "learn", worldId, focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
       db,
     );
     await startDailyQuestSession(studentId, db);
-    await startQuickCheckSession(studentId, db);
+    await startWorldQuickCheck(studentId, worldId, db);
 
     // Both lessons must still be active and resume with their saved progress
     const repo = createStudentRepo(studentId, db);
@@ -145,20 +157,20 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
   });
 
   it("R6: Home activeSession exposes lessonId for lessons and GET /sessions/[id] reopens the exact practice session", async () => {
-    const studentId = await createFreshStudent("r6");
+    const { studentId, worldId } = await createFreshStudent("r6");
     const auth = await createAuthSession(studentId, "personal", db);
 
     // 1. Practice session resume via GET /api/v1/sessions/[sessionId]
     const started = await startLearningSession(
       studentId,
-      { mode: "learn", focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      { mode: "learn", worldId, focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
       db,
     );
 
-    const home1 = await getHomeDashboard(studentId, db);
-    expect(home1.activeSession?.id).toBe(started.session.id);
-    expect(home1.activeSession?.mode).toBe("learn");
-    expect(home1.activeSession?.lessonId).toBeNull();
+    const home1 = await getWorldsHome(studentId, db);
+    expect(home1.continue?.activeSession?.id).toBe(started.session.id);
+    expect(home1.continue?.activeSession?.mode).toBe("learn");
+    expect(home1.continue?.activeSession?.lessonId).toBeNull();
 
     const resumeRes = await getSessionHandler(
       new Request(`http://localhost/api/v1/sessions/${started.session.id}`, {
@@ -186,14 +198,14 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
       "lesson-maths-frac-part-adaptive",
       db,
     );
-    const home2 = await getHomeDashboard(studentId, db);
-    expect(home2.activeSession?.id).toBe(lesson.session.id);
-    expect(home2.activeSession?.mode).toBe("lesson");
-    expect(home2.activeSession?.lessonId).toBe("lesson-maths-frac-part-adaptive");
+    const home2 = await getWorldsHome(studentId, db);
+    expect(home2.continue?.activeSession?.id).toBe(lesson.session.id);
+    expect(home2.continue?.activeSession?.mode).toBe("lesson");
+    expect(home2.continue?.activeSession?.lessonId).toBe("lesson-maths-frac-part-adaptive");
   });
 
   it("R7: Concurrent and repeated lesson starts never create duplicate active sessions", async () => {
-    const studentId = await createFreshStudent("r7");
+    const { studentId } = await createFreshStudent("r7");
 
     // 1. Concurrent fixed-lesson starts
     const fixedStarts = await Promise.all(
@@ -236,7 +248,7 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
   });
 
   it("R8: Fixed and adaptive lesson sessions are found by exact lessonId beyond 5 and 20 newer sessions", async () => {
-    const studentId = await createFreshStudent("r8");
+    const { studentId } = await createFreshStudent("r8");
     const repo = createStudentRepo(studentId, db);
 
     // Start both a fixed lesson and an adaptive lesson first
@@ -298,7 +310,7 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
   });
 
   it("R9: Abandoned open-topic sessions return no activeActivity and reject submissions with 409 SESSION_ABANDONED", async () => {
-    const studentId = await createFreshStudent("r9");
+    const { studentId } = await createFreshStudent("r9");
     const mockEngine = new OpenTopicEngine(
       {
         providerName: "mock",
@@ -371,8 +383,8 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
   });
 
   it("R23: Session attempt reproduces 'Learning session not found' on switched accounts/missing session, rejects unauthenticated calls with 401, and resumes valid quest session", async () => {
-    const studentAId = await createFreshStudent("r23_a");
-    const studentBId = await createFreshStudent("r23_b");
+    const { studentId: studentAId } = await createFreshStudent("r23_a");
+    const { studentId: studentBId } = await createFreshStudent("r23_b");
     const authA = await createAuthSession(studentAId, "personal", db);
     const authB = await createAuthSession(studentBId, "personal", db);
 

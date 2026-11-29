@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createStudentRepo, getDb, getItemInstance, attempts } from "@gaps/db";
+import { createStudentRepo, getDb, getItemInstance, attempts, listStudentWorlds } from "@gaps/db";
 import { eq, and } from "drizzle-orm";
 import {
   advanceLearningSessionStep,
@@ -14,9 +14,10 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
 
   it("Tutor hint -> correct answer is authoritatively marked assisted and cannot promote mastery", async () => {
     const studentRepo = createStudentRepo(ananyaId, db);
+    const worldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", budgetS: 900 },
+      { mode: "learn", worldId, budgetS: 900 },
       db,
     );
 
@@ -82,9 +83,10 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
 
   it("Refresh after help preserves assisted status", async () => {
     const studentRepo = createStudentRepo(ananyaId, db);
+    const worldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", budgetS: 900 },
+      { mode: "learn", worldId, budgetS: 900 },
       db,
     );
 
@@ -140,9 +142,10 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
   });
 
   it("A fresh item without help counts as independent", async () => {
+    const worldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", budgetS: 900 },
+      { mode: "learn", worldId, budgetS: 900 },
       db,
     );
 

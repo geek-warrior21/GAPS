@@ -9,6 +9,7 @@ import {
   learningSessions,
   studentState,
   users,
+  worlds,
 } from "@gaps/db";
 
 const createdEmails: string[] = [];
@@ -64,6 +65,7 @@ test.describe("First-run onboarding (/welcome) with AI disabled", () => {
     if (ids.length === 0) return;
     await db.delete(events).where(inArray(events.studentId, ids));
     await db.delete(learningSessions).where(inArray(learningSessions.studentId, ids));
+    await db.delete(worlds).where(inArray(worlds.studentId, ids));
     await db.delete(consentRecords).where(inArray(consentRecords.studentId, ids));
     await db.delete(studentState).where(inArray(studentState.studentId, ids));
     for (const id of ids) {
@@ -131,8 +133,9 @@ test.describe("First-run onboarding (/welcome) with AI disabled", () => {
     await expect(page.getByTestId("welcome-step-ai")).toHaveCount(0);
     await assertNoSeriousOrCriticalAxe(page, "Welcome Step 2 (authored suggestions)");
 
-    await page.getByTestId("welcome-suggestion-elec-conductors").click();
-    await expect(page).toHaveURL(/\/lesson\//);
+    await page.getByTestId("welcome-suggestion-SCI-ELECTRICITY").click();
+    await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
+    await expect(page).toHaveURL(/sessionId=ses_/);
 
     // Once onboarded, /home works cleanly without redirecting back to /welcome
     await page.goto("/home");

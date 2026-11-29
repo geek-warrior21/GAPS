@@ -1,11 +1,11 @@
 import {
-  CONCEPTS,
-  CONCEPTS_BY_ID,
-  CHAPTERS,
-  EDGES,
+  CURRICULUM_TOPICS,
   EXPLANATIONS,
+  LESSON_REGISTRY,
   TEMPLATES,
   generateItem,
+  getConceptHeuristicMisconceptions,
+  matchCuratedConceptByProblemText,
   type Template,
 } from "@gaps/content";
 import {
@@ -13,92 +13,64 @@ import {
   type Belief,
   type CheckedAttempt,
   type ConceptId,
+  type ConceptNode,
   type DiagnosticState,
   type MisconceptionId,
   type MisconceptionMap,
   type MisconceptionValue,
+  type QuickCheckState,
   type RationalAcceptKind,
   type RationalForm,
   type TeachingAction,
   MISCONCEPTION_CATALOG,
   POLICY_VERSION,
   buildComebackCard,
+  composeMultiWorldDailyQuest,
   createDiagnostic,
+  createQuickCheck,
   createRng,
   detectMisconception,
+  focusConcept,
   makeId,
   rational,
   reconcileActiveMisconceptions,
   replayTransitions,
   selectAdaptiveActivity,
   stepDiagnostic,
+  stepQuickCheck,
   toIstDateString,
   toPublicBelief,
   verify,
   type IdEntity,
 } from "@gaps/domain";
 import {
-  createOrUnarchiveWorld,
+  and,
+  asc,
+  attempts,
+  chapters,
+  cohorts,
+  conceptEdges,
+  concepts as conceptsTable,
+  courses,
   createStudentRepo,
+  eq,
+  featureFlags,
   findOrCreateItemInstance,
   getDb,
   getItemInstance,
-  listStudentWorlds,
-  updateStudentWorld,
-  type DbClient,
-  attempts,
-  cohorts,
-  featureFlags,
+  getStudentWorld,
   itemInstances,
   learningSessions,
+  listCourses,
+  listStudentWorlds,
+  quests,
+  sparksLedger,
+  sql,
   users,
+  type DbClient,
 } from "@gaps/db";
-
-const DEFAULT_WORLD_COURSE_ID = "MATH-FRACTIONS";
-
-async function readDefaultWorldFocus(db: DbClient, studentId: string): Promise<ConceptId | null> {
-  const worlds = await listStudentWorlds(db, studentId);
-  const target = worlds.find((w) => w.course.id === DEFAULT_WORLD_COURSE_ID) ?? worlds[0];
-  return (target?.world.focusConceptId as ConceptId | null | undefined) ?? null;
-}
-
-async function writeDefaultWorldFocus(
-  db: DbClient,
-  studentId: string,
-  focusConceptId: ConceptId,
-  startConceptId?: ConceptId,
-): Promise<string | null> {
-  const worlds = await listStudentWorlds(db, studentId);
-  const existing = worlds.find((w) => w.course.id === DEFAULT_WORLD_COURSE_ID) ?? worlds[0];
-  if (existing) {
-    await updateStudentWorld(db, studentId, existing.world.id, {
-      focusConceptId,
-      ...(startConceptId ? { startConceptId } : {}),
-      lastOpenedAt: new Date(),
-    });
-    return existing.world.id;
-  }
-  const { world } = await createOrUnarchiveWorld(db, {
-    id: generateDomainId("world"),
-    studentId,
-    courseId: DEFAULT_WORLD_COURSE_ID,
-    origin: "migrated",
-    focusConceptId,
-    startConceptId: startConceptId ?? focusConceptId,
-    lastOpenedAt: new Date(),
-  });
-  return world.id;
-}
-import { and, asc, eq, sql } from "drizzle-orm";
 import type {
-  BossBattleInfoDto,
   ComebackCardDto,
-  ConceptItemDto,
-  ConceptsResponse,
-  DueReviewItem,
-  GapMapConceptNode,
-  GapMapResponse,
-  HomeDashboardResponse,
   ItemViewDto,
   LearningSessionDto,
   QuestDto,
@@ -113,10 +85,28 @@ import type {
   StepDto,
   SubmitAttemptRequest,
   SubmitAttemptResponse,
+  UnitBossInfoDto,
   VisualSpecDto,
+  WorldsHomeResponse,
 } from "@gaps/contracts";
+import { checkStudentAiPermission } from "../ai/gateway";
 import { renderComebackMessage } from "../comeback";
-import { areDraftsServable } from "../runtime-policy";
+import { generateDynamicItem } from "../dynamic-curriculum";
+import { areDraftsServable, isContentServable } from "../runtime-policy";
+import { getBankItems } from "../teaching/item-bank";
+import { getCatalogSuggestions } from "../worlds/catalog";
+import {
+  computeWorldBossInfos,
+  dbBeliefsToDomainMap,
+  deriveStudentLevel,
+  hasEnoughT1BossItems,
+  isTemplateServable,
+  loadCourseGraph,
+  resolveUnitBossPersona,
+  toDomainConcepts,
+  type LoadedCourseGraph,
+} from "../worlds/course-graph";
+import { buildWorldSummaryDto, markWorldOpened } from "../worlds/service";
 
 export class EngineError extends Error {
   readonly statusCode: number;
@@ -191,35 +181,79 @@ export function deserializeMisconceptions(raw: unknown): MisconceptionMap {
   return map;
 }
 
-async function getStudentGrade(db: DbClient, studentId: string): Promise<number> {
-  const user = await db.select().from(users).where(eq(users.id, studentId)).limit(1);
-  if (user[0]?.cohortId) {
-    const cohort = await db.select().from(cohorts).where(eq(cohorts.id, user[0].cohortId)).limit(1);
-    if (cohort[0]?.grade) return cohort[0].grade;
-  }
-  return 6;
-}
-
-/** Non-negotiable 10: outside the draft-serving configurations only reviewed templates are used. */
-function isTemplateServable(template: Template<unknown>): boolean {
-  const { status, by, at } = template.review;
-  if (status === "retired") return false;
-  if (status === "reviewed" && Boolean(by) && Boolean(at)) return true;
-  return areDraftsServable();
-}
-
-function findTemplatesForConcept(conceptId: string): readonly Template<unknown>[] {
+function findStaticTemplatesForConcept(conceptId: string): readonly Template<unknown>[] {
   const all = TEMPLATES.filter((t) => t.conceptId === conceptId);
-  if (all.length === 0) {
-    throw new EngineError(`No question templates available for concept ${conceptId}`, 500);
-  }
-  const matching = all.filter(isTemplateServable);
-  if (matching.length === 0) {
+  if (all.length === 0) return [];
+  const servable = all.filter(isTemplateServable);
+  if (servable.length === 0) {
     throw new EngineError("Practice for this topic is not available yet.", 404);
   }
-  return matching;
+  return servable;
 }
 
+interface ConceptDbRecord {
+  readonly id: string;
+  readonly chapterId: string;
+  readonly title: string;
+  readonly studentTitle: string;
+  readonly description: string;
+  readonly courseId: string;
+  readonly courseKind: string;
+  readonly courseTitle: string;
+}
+
+async function getConceptDbRecord(
+  db: DbClient,
+  conceptId: string,
+): Promise<ConceptDbRecord | null> {
+  const rows = await db
+    .select({
+      id: conceptsTable.id,
+      chapterId: conceptsTable.chapterId,
+      title: conceptsTable.title,
+      studentTitle: conceptsTable.studentTitle,
+      description: conceptsTable.description,
+      courseId: chapters.courseId,
+      courseKind: courses.kind,
+      courseTitle: courses.studentTitle,
+    })
+    .from(conceptsTable)
+    .innerJoin(chapters, eq(conceptsTable.chapterId, chapters.id))
+    .innerJoin(courses, eq(chapters.courseId, courses.id))
+    .where(eq(conceptsTable.id, conceptId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+function buildGenericExplanation(concept: Pick<ConceptDbRecord, "studentTitle" | "description">): {
+  readonly picture: RichTextDto;
+  readonly everyday: RichTextDto;
+  readonly steps: RichTextDto;
+} {
+  return {
+    picture: [{ t: "text", v: `Think about ${concept.studentTitle}: ${concept.description}` }],
+    everyday: [
+      {
+        t: "text",
+        v: `Notice how ${concept.studentTitle} works in real examples: ${concept.description}`,
+      },
+    ],
+    steps: [
+      {
+        t: "text",
+        v: `Check one key idea in ${concept.studentTitle} step by step: ${concept.description}`,
+      },
+    ],
+  };
+}
+
+/**
+ * Resolves or creates a playable item step for a concept:
+ * - Concepts with static T1 templates in @gaps/content use reviewed parameterized T1 items.
+ * - Concepts from curated courses without T1 templates (e.g. interactive lessons / bank items) or
+ *   generated open-topic courses build a structured choice item via bank, authored lesson check,
+ *   or DynamicCurriculum fallback.
+ */
 export async function createStepFromItem(
   db: DbClient,
   conceptId: ConceptId,
@@ -227,184 +261,376 @@ export async function createStepFromItem(
   preferredTemplateId?: string,
   context: "learn" | "review" | "quest" | "boss" | "quick_check" | "diagnostic" = "learn",
   targetDiff?: 1 | 2 | 3,
+  studentId?: string,
 ): Promise<{ itemInstanceId: string; step: StepDto }> {
-  const templates = findTemplatesForConcept(conceptId);
-  let template: Template<unknown>;
-  if (preferredTemplateId) {
-    const found = templates.find((t) => t.id === preferredTemplateId);
-    template = found ?? templates[Math.floor(Math.random() * templates.length)]!;
-  } else if (targetDiff !== undefined) {
-    const matchingDiff = templates.filter((t) => t.difficulty === targetDiff);
-    template =
-      matchingDiff.length > 0
-        ? matchingDiff[Math.floor(Math.random() * matchingDiff.length)]!
-        : templates[Math.floor(Math.random() * templates.length)]!;
-  } else {
-    template = templates[Math.floor(Math.random() * templates.length)]!;
+  const staticTemplates = findStaticTemplatesForConcept(conceptId);
+
+  if (staticTemplates.length > 0) {
+    let template: Template<unknown>;
+    if (preferredTemplateId) {
+      const found = staticTemplates.find((t) => t.id === preferredTemplateId);
+      template = found ?? staticTemplates[Math.floor(Math.random() * staticTemplates.length)]!;
+    } else if (targetDiff !== undefined) {
+      const matchingDiff = staticTemplates.filter((t) => t.difficulty === targetDiff);
+      template =
+        matchingDiff.length > 0
+          ? matchingDiff[Math.floor(Math.random() * matchingDiff.length)]!
+          : staticTemplates[Math.floor(Math.random() * staticTemplates.length)]!;
+    } else {
+      template = staticTemplates[Math.floor(Math.random() * staticTemplates.length)]!;
+    }
+
+    const seed = Math.floor(Math.random() * 100000) + 1;
+    const gen = generateItem(template, seed);
+    const itemId = generateDomainId("itemInstance");
+
+    const createdItem = await findOrCreateItemInstance(db, {
+      id: itemId,
+      templateId: template.id,
+      templateVersion: template.version,
+      seed,
+      conceptId,
+      prompt: serializeForDb(gen.prompt),
+      answer: serializeForDb(gen.answer),
+      misconceptionAnswers: serializeForDb(gen.misconceptions) as Record<string, unknown>,
+      hints: serializeForDb(gen.hints),
+      workedExample: serializeForDb(gen.workedExample),
+      visual: serializeForDb(gen.visual) ?? null,
+    });
+
+    const step: StepDto = {
+      kind: "item",
+      stepSeq,
+      context,
+      item: {
+        id: createdItem.id,
+        conceptId,
+        prompt: createdItem.prompt as RichTextDto,
+        input: serializeForDb(gen.input) as ItemViewDto["input"],
+        visual: (createdItem.visual as VisualSpecDto) ?? undefined,
+      },
+      help: context === "boss" ? [] : ["hint", "explain", "worked_example"],
+    };
+
+    return { itemInstanceId: createdItem.id, step };
   }
 
-  const seed = Math.floor(Math.random() * 100000) + 1;
-  const gen = generateItem(template, seed);
-  const itemId = generateDomainId("itemInstance");
+  // Never serve non-T1 items in boss battles
+  if (context === "boss") {
+    throw new EngineError("Boss battles require T1 exact or keyed items", 404, "NO_T1_BOSS_ITEMS");
+  }
 
+  // Fallback 1: authored assessment items in item-bank (if servable under runtime policy)
+  const bankItems = getBankItems(conceptId);
+  if (bankItems.length > 0 && areDraftsServable()) {
+    const picked = bankItems[Math.floor(Math.random() * bankItems.length)]!;
+    const choices = picked.choices.map((c) => ({
+      id: c.id,
+      label: [{ t: "text" as const, v: c.text }],
+    }));
+    const answerSpec: AnswerSpec = {
+      kind: "choice",
+      value: picked.correctChoiceId,
+      options: choices,
+    };
+    const itemId = generateDomainId("itemInstance");
+    const createdItem = await findOrCreateItemInstance(db, {
+      id: itemId,
+      templateId: picked.templateId,
+      templateVersion: 1,
+      seed: picked.seed,
+      conceptId,
+      prompt: [{ t: "text", v: picked.prompt }],
+      answer: serializeForDb(answerSpec),
+      misconceptionAnswers: {},
+      hints: [[{ t: "text", v: picked.explanation }]],
+      workedExample: {
+        steps: [[{ t: "text", v: picked.explanation }]],
+        result: [{ t: "text", v: `Look carefully at how each part fits together.` }],
+      },
+      visual: null,
+    });
+
+    const step: StepDto = {
+      kind: "item",
+      stepSeq,
+      context,
+      item: {
+        id: createdItem.id,
+        conceptId,
+        prompt: createdItem.prompt as RichTextDto,
+        input: { kind: "choice", choices },
+      },
+      help: ["hint", "explain", "worked_example"],
+    };
+    return { itemInstanceId: createdItem.id, step };
+  }
+
+  // Fallback 2: authored lesson check activities mapped to this conceptId
+  const matchingTopic = CURRICULUM_TOPICS.find((t) => t.conceptId === conceptId);
+  const matchingLesson = matchingTopic ? LESSON_REGISTRY[matchingTopic.defaultLessonId] : undefined;
+  if (matchingLesson && isContentServable(matchingLesson.review)) {
+    const checkAct = matchingLesson.activities.find(
+      (a) => a.config.type === "independent_check" && a.config.questionType === "choice",
+    );
+    const predictAct = matchingLesson.activities.find(
+      (a) => a.config.type === "predict_and_observe",
+    );
+    if (checkAct && checkAct.config.type === "independent_check" && checkAct.config.choices) {
+      const cfg = checkAct.config;
+      const choices = cfg.choices!.map((c) => ({
+        id: c.id,
+        label: [{ t: "text" as const, v: c.text }],
+      }));
+      const answerSpec: AnswerSpec = {
+        kind: "choice",
+        value: cfg.correctAnswer,
+        options: choices,
+      };
+      const itemId = generateDomainId("itemInstance");
+      const createdItem = await findOrCreateItemInstance(db, {
+        id: itemId,
+        templateId: `tpl_lesson_check_${conceptId}`,
+        templateVersion: 1,
+        seed: 1,
+        conceptId,
+        prompt: [{ t: "text", v: cfg.prompt }],
+        answer: serializeForDb(answerSpec),
+        misconceptionAnswers: {},
+        hints: [[{ t: "text", v: cfg.explanation }]],
+        workedExample: {
+          steps: [[{ t: "text", v: cfg.explanation }]],
+          result: [{ t: "text", v: "Use this rule to check the circuit or concept." }],
+        },
+        visual: null,
+      });
+      return {
+        itemInstanceId: createdItem.id,
+        step: {
+          kind: "item",
+          stepSeq,
+          context,
+          item: {
+            id: createdItem.id,
+            conceptId,
+            prompt: createdItem.prompt as RichTextDto,
+            input: { kind: "choice", choices },
+          },
+          help: ["hint", "explain", "worked_example"],
+        },
+      };
+    }
+    if (predictAct && predictAct.config.type === "predict_and_observe") {
+      const cfg = predictAct.config;
+      const expectedChoice =
+        cfg.predictionChoices.find((c) => c.isExpected) ?? cfg.predictionChoices[0]!;
+      const choices = cfg.predictionChoices.map((c) => ({
+        id: c.id,
+        label: [{ t: "text" as const, v: c.text }],
+      }));
+      const answerSpec: AnswerSpec = {
+        kind: "choice",
+        value: expectedChoice.id,
+        options: choices,
+      };
+      const itemId = generateDomainId("itemInstance");
+      const createdItem = await findOrCreateItemInstance(db, {
+        id: itemId,
+        templateId: `tpl_lesson_predict_${conceptId}`,
+        templateVersion: 1,
+        seed: 1,
+        conceptId,
+        prompt: [{ t: "text", v: cfg.prompt }],
+        answer: serializeForDb(answerSpec),
+        misconceptionAnswers: {},
+        hints: [[{ t: "text", v: cfg.observationReveal.explanation }]],
+        workedExample: {
+          steps: [[{ t: "text", v: cfg.observationReveal.explanation }]],
+          result: [{ t: "text", v: "Observe the cause and effect closely." }],
+        },
+        visual: null,
+      });
+      return {
+        itemInstanceId: createdItem.id,
+        step: {
+          kind: "item",
+          stepSeq,
+          context,
+          item: {
+            id: createdItem.id,
+            conceptId,
+            prompt: createdItem.prompt as RichTextDto,
+            input: { kind: "choice", choices },
+          },
+          help: ["hint", "explain", "worked_example"],
+        },
+      };
+    }
+  }
+
+  // Fallback 3: DB concept (generated open-topic course or draft-enabled dynamic curriculum item)
+  const conceptDb = await getConceptDbRecord(db, conceptId);
+  if (!conceptDb) {
+    throw new EngineError(`Unknown concept ${conceptId}`, 404, "CONCEPT_NOT_FOUND");
+  }
+  if (conceptDb.courseKind !== "generated" && !areDraftsServable()) {
+    throw new EngineError("Practice for this topic is not available yet.", 404);
+  }
+
+  const matchedSubjectTopic = CURRICULUM_TOPICS.find((t) => t.conceptId === conceptId);
+  const dyn = await generateDynamicItem(
+    {
+      topic: conceptDb.courseTitle,
+      level: 6,
+      subject: matchedSubjectTopic?.subject ?? "science",
+      learningGoalId: conceptDb.id,
+      learningGoal: conceptDb.description || conceptDb.studentTitle,
+      difficulty: targetDiff ?? 2,
+      preferredActivityType: "independent_check",
+    },
+    { studentId, db },
+  );
+
+  let rawChoices: Array<{ id: string; text: string }> = [];
+  let correctChoiceId = "c1";
+  if (dyn.answerSpec.kind === "choice") {
+    rawChoices = dyn.answerSpec.choices.map((c) => ({ id: c.id, text: c.text }));
+    correctChoiceId = dyn.answerSpec.correctChoiceId;
+  } else if (dyn.config.type === "independent_check" && dyn.config.choices) {
+    rawChoices = dyn.config.choices.map((c) => ({ id: c.id, text: c.text }));
+    correctChoiceId = dyn.config.correctAnswer || rawChoices[0]?.id || "c1";
+  } else {
+    rawChoices = [
+      { id: "c1", text: `${conceptDb.studentTitle}: ${conceptDb.description}` },
+      { id: "c2", text: `It happens without any predictable rule or pattern.` },
+      { id: "c3", text: `None of the steps connect to ${conceptDb.courseTitle}.` },
+    ];
+    correctChoiceId = "c1";
+  }
+
+  const seed = (stepSeq % 1000) + 1;
+  const answerSpec: AnswerSpec = {
+    kind: "choice",
+    value: correctChoiceId,
+    options: rawChoices.map((c) => ({
+      id: c.id,
+      label: [{ t: "text" as const, v: c.text }],
+    })),
+  };
+  const itemId = generateDomainId("itemInstance");
   const createdItem = await findOrCreateItemInstance(db, {
     id: itemId,
-    templateId: template.id,
-    templateVersion: template.version,
+    templateId: `dyn_${conceptId}`,
+    templateVersion: 1,
     seed,
     conceptId,
-    prompt: serializeForDb(gen.prompt),
-    answer: serializeForDb(gen.answer),
-    misconceptionAnswers: serializeForDb(gen.misconceptions) as Record<string, unknown>,
-    hints: serializeForDb(gen.hints),
-    workedExample: serializeForDb(gen.workedExample),
-    visual: serializeForDb(gen.visual) ?? null,
+    prompt: [{ t: "text", v: dyn.prompt }],
+    answer: serializeForDb(answerSpec),
+    misconceptionAnswers: {},
+    hints: dyn.hintRungs.map((h) => [{ t: "text", v: h }]),
+    workedExample: {
+      steps: dyn.workedExample.steps.map((s) => [{ t: "text", v: s }]),
+      result: [{ t: "text", v: dyn.workedExample.conclusion }],
+    },
+    visual: null,
   });
 
-  const step: StepDto = {
-    kind: "item",
-    stepSeq,
-    context,
-    item: {
-      id: createdItem.id,
-      conceptId,
-      prompt: createdItem.prompt as RichTextDto,
-      input: serializeForDb(gen.input) as ItemViewDto["input"],
-      visual: (createdItem.visual as VisualSpecDto) ?? undefined,
+  return {
+    itemInstanceId: createdItem.id,
+    step: {
+      kind: "item",
+      stepSeq,
+      context,
+      item: {
+        id: createdItem.id,
+        conceptId,
+        prompt: createdItem.prompt as RichTextDto,
+        input: {
+          kind: "choice",
+          choices: rawChoices.map((c) => ({
+            id: c.id,
+            label: [{ t: "text" as const, v: c.text }],
+          })),
+        },
+      },
+      help: ["hint", "explain", "worked_example"],
     },
-    help: context === "boss" ? [] : ["hint", "explain", "worked_example"],
   };
-
-  return { itemInstanceId: createdItem.id, step };
 }
 
-export interface ChapterBossConfig {
-  chapterId: "A" | "B" | "C";
-  name: string;
-  title: string;
-  conceptIds: ConceptId[];
-  requiredCount: number;
-  unlockRuleText: string;
-}
-
-export const CHAPTER_BOSSES: Record<string, ChapterBossConfig> = {
-  A: {
-    chapterId: "A",
-    name: "The Equal Splitter",
-    title: "Chapter A Boss: The Equal Splitter",
-    conceptIds: [
-      "MATH-FRAC-PART",
-      "MATH-FRAC-NUMLINE",
-      "MATH-NUM-HCF",
-      "MATH-FRAC-EQUIV",
-      "MATH-FRAC-SIMPLIFY",
-      "MATH-FRAC-COMPARE",
-      "MATH-FRAC-MIXED",
-    ],
-    requiredCount: 4,
-    unlockRuleText: "Demonstrate or develop at least 4 of 7 Chapter A concepts",
-  },
-  B: {
-    chapterId: "B",
-    name: "The Cross Multiplier",
-    title: "Chapter B Boss: The Cross Multiplier",
-    conceptIds: [
-      "MATH-NUM-LCM",
-      "MATH-FRAC-ADDLIKE",
-      "MATH-FRAC-ADDUNLIKE",
-      "MATH-FRAC-MULT",
-      "MATH-FRAC-DIV",
-    ],
-    requiredCount: 3,
-    unlockRuleText: "Demonstrate or develop at least 3 of 5 Chapter B concepts",
-  },
-  C: {
-    chapterId: "C",
-    name: "The Real-World Riddle",
-    title: "Chapter C Boss: The Real-World Riddle",
-    conceptIds: ["MATH-FRAC-DEC", "MATH-FRAC-WORD"],
-    requiredCount: 1,
-    unlockRuleText: "Demonstrate or develop at least 1 of 2 Chapter C concepts",
-  },
-};
-
-export async function getChapterBosses(
+/** Returns eligible unit bosses for a specific student world. Units without >= 8 T1 items return no boss at all. */
+export async function getWorldBosses(
   studentId: string,
+  worldId: string,
   db: DbClient = getDb(),
-): Promise<BossBattleInfoDto[]> {
+): Promise<UnitBossInfoDto[]> {
+  const worldRow = await getStudentWorld(db, studentId, worldId);
+  if (!worldRow) {
+    throw new WorldNotFoundEngineError();
+  }
+
   const studentRepo = createStudentRepo(studentId, db);
-  const beliefs = await studentRepo.getConceptBeliefs();
-  const beliefMap = new Map<ConceptId, (typeof beliefs)[0]>();
-  for (const b of beliefs) {
-    beliefMap.set(b.conceptId as ConceptId, b);
-  }
+  const [graph, beliefRows, scopedBattles, allBattles] = await Promise.all([
+    loadCourseGraph(worldRow.course.id, db),
+    studentRepo.getConceptBeliefs(),
+    studentRepo.listBossBattles(worldId),
+    studentRepo.listBossBattles(),
+  ]);
 
-  const result: BossBattleInfoDto[] = [];
-
-  for (const [chId, config] of Object.entries(CHAPTER_BOSSES)) {
-    let developingOrMasteredCount = 0;
-    for (const cid of config.conceptIds) {
-      const b = beliefMap.get(cid);
-      if (
-        b &&
-        (b.status === "developing" || b.status === "demonstrated" || b.status === "retained")
-      ) {
-        developingOrMasteredCount++;
-      }
-    }
-
-    const unlocked = developingOrMasteredCount >= config.requiredCount;
-    const lastBattle = await studentRepo.getBossBattle(chId);
-
-    let status: BossBattleInfoDto["status"] = "locked";
-    if (lastBattle?.status === "defeated") {
-      status = "defeated";
-    } else if (unlocked) {
-      status = "ready";
-    }
-
-    result.push({
-      chapterId: chId,
-      name: config.name,
-      title: config.title,
-      unlocked,
-      unlockRule: config.unlockRuleText,
-      status,
-      totalConcepts: config.conceptIds.length,
-      developingOrMasteredCount,
-      lastResult: lastBattle
-        ? {
-            correctN: lastBattle.correctN,
-            totalN: (lastBattle.itemIds as string[])?.length || 8,
-            status: lastBattle.status as "defeated" | "retreated",
-            at: lastBattle.createdAt.toISOString(),
-          }
-        : null,
-    });
-  }
-
-  return result;
+  const battles = scopedBattles.length > 0 ? scopedBattles : allBattles;
+  return computeWorldBossInfos(worldId, graph, beliefRows, battles);
 }
 
-export async function startBossBattle(
+class WorldNotFoundEngineError extends EngineError {
+  constructor() {
+    super("World not found", 404, "WORLD_NOT_FOUND");
+  }
+}
+
+/** Starts a boss battle inside a specific world and eligible unit. */
+export async function startUnitBossBattle(
   studentId: string,
-  chapterId: string,
+  unitId: string,
+  worldId: string,
   db: DbClient = getDb(),
 ): Promise<StartSessionResponse> {
-  const studentRepo = createStudentRepo(studentId, db);
-  const bosses = await getChapterBosses(studentId, db);
-  const boss = bosses.find((b) => b.chapterId === chapterId);
+  const worldRow = await getStudentWorld(db, studentId, worldId);
+  if (!worldRow) {
+    throw new WorldNotFoundEngineError();
+  }
+  if (worldRow.world.status === "archived") {
+    throw new EngineError("World is archived", 409, "WORLD_ARCHIVED");
+  }
+
+  const bosses = await getWorldBosses(studentId, worldId, db);
+  const boss = bosses.find((b) => b.unitId === unitId);
   if (!boss) {
-    throw new EngineError(`Unknown chapter ${chapterId}`, 404, "CHAPTER_NOT_FOUND");
+    throw new EngineError(`No boss battle available for unit ${unitId}`, 404, "BOSS_NOT_FOUND");
   }
   if (!boss.unlocked) {
     throw new EngineError(`Boss battle is locked: ${boss.unlockRule}`, 409, "BOSS_LOCKED");
   }
 
-  await studentRepo.abandonActiveSessions();
+  const graph = await loadCourseGraph(worldRow.course.id, db);
+  const unitConcepts = graph.ownConcepts.filter((c) => c.unitId === unitId);
+  const eligibleConcepts = unitConcepts
+    .filter((c) => hasEnoughT1BossItems([c.id], 1))
+    .map((c) => c.id);
 
-  const config = CHAPTER_BOSSES[chapterId]!;
-  const firstConcept = config.conceptIds[0]!;
+  if (eligibleConcepts.length === 0 || !hasEnoughT1BossItems(eligibleConcepts, 8)) {
+    throw new EngineError(
+      `Unit ${unitId} does not have enough T1 exact or keyed items for a boss battle`,
+      404,
+      "NO_T1_BOSS_ITEMS",
+    );
+  }
+
+  const studentRepo = createStudentRepo(studentId, db);
+  await studentRepo.abandonActiveSessions();
+  await markWorldOpened(studentId, worldId, db);
+
+  const firstConcept = eligibleConcepts[0]!;
+  const persona = resolveUnitBossPersona(unitId, boss.unitTitle);
 
   const { itemInstanceId, step } = await createStepFromItem(
     db,
@@ -413,6 +639,7 @@ export async function startBossBattle(
     undefined,
     "boss",
     2,
+    studentId,
   );
 
   const sessionId = generateDomainId("session");
@@ -420,6 +647,7 @@ export async function startBossBattle(
 
   const createdSession = await studentRepo.createSession({
     id: sessionId,
+    worldId,
     mode: "boss",
     focusConceptId: firstConcept,
     status: "active",
@@ -428,7 +656,11 @@ export async function startBossBattle(
     currentStep: serializeForDb(step) as Record<string, unknown>,
     counters: {
       bossId,
-      chapterId,
+      worldId,
+      unitId,
+      unitTitle: boss.unitTitle,
+      bossName: persona.name,
+      conceptIds: eligibleConcepts,
       totalN: 0,
       correctN: 0,
       missedConceptIds: [],
@@ -438,7 +670,8 @@ export async function startBossBattle(
 
   await studentRepo.createBossBattle({
     id: bossId,
-    unitId: chapterId,
+    unitId,
+    worldId,
     sessionId,
     itemIds: [itemInstanceId],
     correctN: 0,
@@ -449,6 +682,7 @@ export async function startBossBattle(
     session: {
       id: createdSession.id,
       studentId: createdSession.studentId,
+      worldId: createdSession.worldId,
       mode: "boss",
       focusConceptId: firstConcept,
       status: "active",
@@ -460,6 +694,135 @@ export async function startBossBattle(
   };
 }
 
+/**
+ * Deterministic multi-world Daily Quest for today (Asia/Kolkata):
+ * built on first request of the day across active ready worlds and kept for the day.
+ * Returns null if the student has zero active ready worlds.
+ */
+export async function getDailyQuest(
+  studentId: string,
+  db: DbClient = getDb(),
+): Promise<QuestDto | null> {
+  const studentRepo = createStudentRepo(studentId, db);
+  const today = toIstDateString(new Date().toISOString());
+
+  const existingQuest = await studentRepo.getQuest(today);
+  if (existingQuest) {
+    return {
+      id: existingQuest.id,
+      questDate: existingQuest.questDate,
+      status: existingQuest.status as QuestDto["status"],
+      slots: existingQuest.slots as QuestSlot[],
+      completedAt: existingQuest.completedAt?.toISOString() ?? null,
+    };
+  }
+
+  const allWorlds = await listStudentWorlds(db, studentId, { status: "active" });
+  const activeReadyWorlds = allWorlds.filter((w) => w.course.status === "ready");
+  if (activeReadyWorlds.length === 0) {
+    return null;
+  }
+
+  const [beliefRows, dueReviews, studentLevel] = await Promise.all([
+    studentRepo.getConceptBeliefs(),
+    studentRepo.getDueReviews(),
+    deriveStudentLevel(db, studentId),
+  ]);
+
+  const beliefMap = dbBeliefsToDomainMap(beliefRows);
+  const graphs = await Promise.all(
+    activeReadyWorlds.map(
+      async (w) => [w.world.id, await loadCourseGraph(w.course.id, db)] as const,
+    ),
+  );
+  const graphByWorld = new Map<string, LoadedCourseGraph>(graphs);
+  const conceptTitles = new Map<string, string>();
+  const worldMetaById = new Map(activeReadyWorlds.map((w) => [w.world.id, w]));
+
+  const worldInputs = activeReadyWorlds
+    .map((w) => {
+      const graph = graphByWorld.get(w.world.id)!;
+      if (graph.ownConcepts.length === 0) return null;
+      for (const c of graph.ownConcepts) {
+        conceptTitles.set(c.id, c.studentTitle);
+      }
+
+      return {
+        worldId: w.world.id,
+        courseId: w.course.id,
+        status: w.world.status as "active",
+        level: studentLevel,
+        startConceptId: w.world.startConceptId,
+        lastOpenedAtMs: w.world.lastOpenedAt ? w.world.lastOpenedAt.getTime() : null,
+        createdAtMs: w.world.createdAt.getTime(),
+        concepts: toDomainConcepts(graph),
+      };
+    })
+    .filter((w): w is NonNullable<typeof w> => w !== null);
+
+  if (worldInputs.length === 0) {
+    return null;
+  }
+
+  const composed = composeMultiWorldDailyQuest({
+    studentId,
+    istDate: today,
+    worlds: worldInputs,
+    beliefs: beliefMap,
+    dueReviews: dueReviews.map((r) => ({
+      conceptId: r.conceptId,
+      dueAt: r.dueAt.toISOString(),
+    })),
+  });
+
+  if (!composed || composed.slots.length === 0) {
+    return null;
+  }
+
+  const questSlots: QuestSlot[] = composed.slots.map((s) => {
+    const wMeta = worldMetaById.get(s.worldId);
+    const cTitle = conceptTitles.get(s.conceptId) ?? s.conceptId;
+    const prefix = s.kind === "review" ? "Review" : s.kind === "stretch" ? "Stretch" : "Focus";
+    return {
+      slotId: `slot_${s.slotIndex + 1}_${s.kind}`,
+      worldId: s.worldId,
+      worldTitle: wMeta?.course.studentTitle ?? null,
+      worldIcon: wMeta?.course.icon ?? null,
+      worldColour: wMeta?.category.colour ?? null,
+      title: `${prefix}: ${cTitle}`,
+      kind: s.kind,
+      conceptId: s.conceptId,
+      completed: false,
+    };
+  });
+
+  const questId = generateDomainId("quest");
+  const [inserted] = await db
+    .insert(quests)
+    .values({
+      id: questId,
+      studentId,
+      questDate: today,
+      status: "in_progress",
+      slots: questSlots as unknown as Record<string, unknown>[],
+    })
+    .onConflictDoNothing({ target: [quests.studentId, quests.questDate] })
+    .returning();
+
+  const stored = inserted ?? (await studentRepo.getQuest(today));
+  if (!stored) {
+    throw new EngineError("Failed to create daily quest", 500, "QUEST_CREATE_FAILED");
+  }
+
+  return {
+    id: stored.id,
+    questDate: stored.questDate,
+    status: stored.status as QuestDto["status"],
+    slots: stored.slots as QuestSlot[],
+    completedAt: stored.completedAt?.toISOString() ?? null,
+  };
+}
+
 export async function startDailyQuestSession(
   studentId: string,
   db: DbClient = getDb(),
@@ -467,11 +830,13 @@ export async function startDailyQuestSession(
   const studentRepo = createStudentRepo(studentId, db);
   const quest = await getDailyQuest(studentId, db);
 
-  // If the student already has an active quest session for today, resume it
-  // rather than abandoning it and discarding in-progress quest steps (R5/R6).
+  if (!quest || quest.slots.length === 0) {
+    throw new EngineError("Add a world to get your daily quest.", 400, "NO_ACTIVE_WORLDS");
+  }
+
+  // Resume active quest session if today's quest is already in progress.
   const activeSession = await studentRepo.getActiveSession();
   const counters = (activeSession?.counters as Record<string, unknown> | null) ?? {};
-
   if (
     activeSession &&
     activeSession.mode === "quest" &&
@@ -483,8 +848,9 @@ export async function startDailyQuestSession(
       session: {
         id: activeSession.id,
         studentId: activeSession.studentId,
+        worldId: activeSession.worldId ?? null,
         mode: "quest",
-        focusConceptId: (activeSession.focusConceptId as ConceptId) ?? "MATH-FRAC-PART",
+        focusConceptId: (activeSession.focusConceptId as ConceptId) ?? null,
         status: "active",
         budgetS: activeSession.budgetS,
         stepSeq: activeSession.stepSeq,
@@ -494,19 +860,60 @@ export async function startDailyQuestSession(
     };
   }
 
+  if (quest.status === "completed") {
+    const firstSlot = quest.slots[0]!;
+    return {
+      session: {
+        id: generateDomainId("session"),
+        studentId,
+        worldId: firstSlot.worldId ?? null,
+        mode: "quest",
+        focusConceptId: firstSlot.conceptId ?? null,
+        status: "completed",
+        budgetS: 600,
+        stepSeq: quest.slots.length,
+        startedAt: new Date().toISOString(),
+      },
+      initialStep: {
+        kind: "summary",
+        stepSeq: quest.slots.length,
+        summary: {
+          itemsAttempted: quest.slots.length,
+          sparksEarned: 0,
+          conceptsUpdated: quest.slots
+            .map((s) => s.conceptId)
+            .filter((c): c is ConceptId => Boolean(c)),
+          comebackUnlocked: false,
+          note: "You already completed today's Daily Quest!",
+        },
+      },
+    };
+  }
+
   await studentRepo.abandonActiveSessions();
   const firstSlot = quest.slots.find((s) => !s.completed) ?? quest.slots[0]!;
-  const conceptId = firstSlot.conceptId ?? "MATH-FRAC-PART";
+  if (!firstSlot.conceptId) {
+    throw new EngineError("Quest slot is missing conceptId", 500, "QUEST_INVALID_SLOT");
+  }
 
-  const { step } = await createStepFromItem(db, conceptId, 1, undefined, "quest");
+  const { step } = await createStepFromItem(
+    db,
+    firstSlot.conceptId,
+    1,
+    undefined,
+    "quest",
+    undefined,
+    studentId,
+  );
 
   const sessionId = generateDomainId("session");
   const slotIndex = quest.slots.findIndex((s) => s.slotId === firstSlot.slotId);
 
   const createdSession = await studentRepo.createSession({
     id: sessionId,
+    worldId: firstSlot.worldId ?? null,
     mode: "quest",
-    focusConceptId: conceptId,
+    focusConceptId: firstSlot.conceptId,
     status: "active",
     budgetS: 600,
     stepSeq: 1,
@@ -527,8 +934,9 @@ export async function startDailyQuestSession(
     session: {
       id: createdSession.id,
       studentId: createdSession.studentId,
+      worldId: createdSession.worldId,
       mode: "quest",
-      focusConceptId: conceptId,
+      focusConceptId: firstSlot.conceptId,
       status: "active",
       budgetS: createdSession.budgetS,
       stepSeq: createdSession.stepSeq,
@@ -538,27 +946,51 @@ export async function startDailyQuestSession(
   };
 }
 
-export async function startQuickCheckSession(
+/** Runs Quick Check independently per world using that world's course concept graph. */
+export async function startWorldQuickCheck(
   studentId: string,
+  worldId: string,
   db: DbClient = getDb(),
 ): Promise<StartSessionResponse> {
+  const worldRow = await getStudentWorld(db, studentId, worldId);
+  if (!worldRow) {
+    throw new WorldNotFoundEngineError();
+  }
+  if (worldRow.world.status === "archived") {
+    throw new EngineError("World is archived", 409, "WORLD_ARCHIVED");
+  }
+  if (worldRow.course.status !== "ready") {
+    throw new EngineError("World is not ready yet", 409, "COURSE_NOT_READY");
+  }
+
+  const graph = await loadCourseGraph(worldRow.course.id, db);
+  if (graph.ownConcepts.length === 0) {
+    throw new EngineError("Course has no concepts yet", 400, "EMPTY_COURSE");
+  }
+
   const studentRepo = createStudentRepo(studentId, db);
   await studentRepo.abandonActiveSessions();
+  await markWorldOpened(studentId, worldId, db);
 
-  const rawGrade = await getStudentGrade(db, studentId);
-  const grade: 6 | 7 | 8 = rawGrade === 7 || rawGrade === 8 ? rawGrade : 6;
-  const gradeEntry: Record<6 | 7 | 8, ConceptId> = {
-    6: "MATH-FRAC-PART",
-    7: "MATH-FRAC-EQUIV",
-    8: "MATH-FRAC-ADDUNLIKE",
-  };
-  const startConceptId = gradeEntry[grade];
+  const studentLevel = await deriveStudentLevel(db, studentId);
+  const domainConcepts = toDomainConcepts(graph);
+  const qc = createQuickCheck(studentLevel, domainConcepts);
+  const startConceptId = qc.currentConceptId ?? graph.ownConcepts[0]!.id;
 
-  const { step } = await createStepFromItem(db, startConceptId, 1, undefined, "quick_check", 2);
+  const { step } = await createStepFromItem(
+    db,
+    startConceptId,
+    1,
+    undefined,
+    "quick_check",
+    2,
+    studentId,
+  );
 
   const sessionId = generateDomainId("session");
   const createdSession = await studentRepo.createSession({
     id: sessionId,
+    worldId,
     mode: "quick_check",
     focusConceptId: startConceptId,
     status: "active",
@@ -566,14 +998,9 @@ export async function startQuickCheckSession(
     stepSeq: 1,
     currentStep: serializeForDb(step) as Record<string, unknown>,
     counters: {
-      quickCheckState: {
-        grade,
-        tested: [startConceptId],
-        itemCount: 0,
-        lowestMiss: null,
-        highestHit: null,
-        currentConceptId: startConceptId,
-      },
+      worldId,
+      courseId: worldRow.course.id,
+      quickCheckState: qc,
       completedSteps: 0,
       correctN: 0,
       itemAssistance: {},
@@ -584,6 +1011,7 @@ export async function startQuickCheckSession(
     session: {
       id: createdSession.id,
       studentId: createdSession.studentId,
+      worldId: createdSession.worldId,
       mode: "quick_check",
       focusConceptId: startConceptId,
       status: "active",
@@ -601,13 +1029,13 @@ export async function initSolveWithMe(
   db: DbClient = getDb(),
   env: Record<string, string | undefined> = process.env,
 ): Promise<SolveInitResponse> {
-  // 1. Environment-level feature flag (FEATURE_SOLVE_WITH_ME defaults to true when unset)
+  // 1. Environment-level feature flag
   const envFlag = env.FEATURE_SOLVE_WITH_ME?.trim().toLowerCase();
   if (envFlag === "false" || envFlag === "0") {
     throw new EngineError("Solve With Me is currently disabled.", 403, "FEATURE_DISABLED");
   }
 
-  // 2. Global database feature flag (solve_enabled_global)
+  // 2. Global database feature flag
   const [globalFlag] = await db
     .select()
     .from(featureFlags)
@@ -620,7 +1048,7 @@ export async function initSolveWithMe(
     }
   }
 
-  // 3. Class-level flag (cohorts.solve_enabled)
+  // 3. Class-level flag
   const [studentRow] = await db
     .select({ role: users.role, cohortId: users.cohortId })
     .from(users)
@@ -646,69 +1074,58 @@ export async function initSolveWithMe(
     );
   }
 
-  const threadId = `slv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  let conceptId: ConceptId = req.conceptId ?? "MATH-FRAC-ADDUNLIKE";
+  const allConcepts = await db
+    .select()
+    .from(conceptsTable)
+    .orderBy(asc(conceptsTable.topoOrder), asc(conceptsTable.id));
+  if (allConcepts.length === 0) {
+    throw new EngineError("No concepts configured yet", 500, "NO_CONCEPTS");
+  }
 
-  if (req.text) {
-    const textLower = req.text.toLowerCase();
-    if (textLower.includes("part") || textLower.includes("whole") || textLower.includes("shade")) {
-      conceptId = "MATH-FRAC-PART";
-    } else if (textLower.includes("line")) {
-      conceptId = "MATH-FRAC-NUMLINE";
-    } else if (textLower.includes("equiv") || textLower.includes("equal")) {
-      conceptId = "MATH-FRAC-EQUIV";
-    } else if (textLower.includes("simplify") || textLower.includes("lowest")) {
-      conceptId = "MATH-FRAC-SIMPLIFY";
-    } else if (
-      textLower.includes("compare") ||
-      textLower.includes("greater") ||
-      textLower.includes("smaller")
-    ) {
-      conceptId = "MATH-FRAC-COMPARE";
-    } else if (textLower.includes("mixed") || textLower.includes("improper")) {
-      conceptId = "MATH-FRAC-MIXED";
-    } else if (
-      textLower.includes("multiply") ||
-      textLower.includes("times") ||
-      textLower.includes("product") ||
-      textLower.includes("×") ||
-      textLower.includes("*")
-    ) {
-      conceptId = "MATH-FRAC-MULT";
-    } else if (
-      textLower.includes("divide") ||
-      textLower.includes("division") ||
-      textLower.includes("÷") ||
-      textLower.includes("divided by")
-    ) {
-      conceptId = "MATH-FRAC-DIV";
-    } else if (
-      textLower.includes("add") ||
-      textLower.includes("plus") ||
-      textLower.includes("+") ||
-      textLower.includes("sum")
-    ) {
-      conceptId = "MATH-FRAC-ADDUNLIKE";
-    } else if (
-      textLower.includes("word") ||
-      textLower.includes("problem") ||
-      textLower.includes("share") ||
-      textLower.includes("roti")
-    ) {
-      conceptId = "MATH-FRAC-WORD";
-    } else if (textLower.includes("decimal")) {
-      conceptId = "MATH-FRAC-DEC";
+  let chosenConcept =
+    (req.conceptId ? allConcepts.find((c) => c.id === req.conceptId) : undefined) ?? undefined;
+
+  if (!chosenConcept && req.text) {
+    const matchedCuratedId = matchCuratedConceptByProblemText(req.text);
+    if (matchedCuratedId) {
+      chosenConcept = allConcepts.find((c) => c.id === matchedCuratedId);
     }
   }
 
-  const conceptMeta = CONCEPTS_BY_ID[conceptId] ?? CONCEPTS[0]!;
-  const explanation = EXPLANATIONS[conceptId] ?? EXPLANATIONS["MATH-FRAC-PART"];
+  if (!chosenConcept && req.text) {
+    const tokens = req.text
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 3);
+    let bestScore = 0;
+    for (const c of allConcepts) {
+      const hay = `${c.title} ${c.studentTitle} ${c.description}`.toLowerCase();
+      let score = 0;
+      for (const tok of tokens) {
+        if (hay.includes(tok)) score++;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        chosenConcept = c;
+      }
+    }
+  }
 
+  if (!chosenConcept) {
+    const studentWorlds = await listStudentWorlds(db, studentId);
+    const focusId = studentWorlds.find((w) => w.world.focusConceptId)?.world.focusConceptId;
+    chosenConcept =
+      (focusId ? allConcepts.find((c) => c.id === focusId) : undefined) ?? allConcepts[0]!;
+  }
+
+  const expObj = EXPLANATIONS[chosenConcept.id] ?? buildGenericExplanation(chosenConcept);
+
+  const threadId = `slv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const initialStep: StepDto = {
     kind: "explanation",
     stepSeq: 1,
     route: "picture",
-    body: [...explanation.picture] as RichTextDto,
+    body: [...expObj.picture] as RichTextDto,
     visual: undefined,
     source: "authored",
     then: "continue",
@@ -716,51 +1133,14 @@ export async function initSolveWithMe(
 
   return {
     threadId,
-    conceptId,
-    conceptTitle: conceptMeta.studentTitle,
+    conceptId: chosenConcept.id,
+    conceptTitle: chosenConcept.studentTitle,
     restated: req.text
       ? `Let's work through: "${req.text}"`
-      : `Let's understand: ${conceptMeta.studentTitle}`,
+      : `Let's understand: ${chosenConcept.studentTitle}`,
     problemType: req.problemType ?? "arithmetic",
     initialStep,
   };
-}
-
-export async function getConceptsOverview(
-  studentId: string,
-  db: DbClient = getDb(),
-): Promise<ConceptsResponse> {
-  const studentRepo = createStudentRepo(studentId, db);
-  const beliefs = await studentRepo.getConceptBeliefs();
-  const beliefMap = new Map<ConceptId, (typeof beliefs)[0]>();
-  for (const b of beliefs) {
-    beliefMap.set(b.conceptId as ConceptId, b);
-  }
-
-  const chaptersWithConcepts = CHAPTERS.map((ch) => {
-    const chConcepts = CONCEPTS.filter((c) => c.chapterId === ch.id).map((c) => {
-      const b = beliefMap.get(c.id as ConceptId);
-      return {
-        id: c.id as ConceptId,
-        chapterId: ch.id,
-        title: c.title,
-        studentTitle: c.studentTitle,
-        description: c.description,
-        topoOrder: c.topoOrder,
-        status: (b?.status as ConceptItemDto["status"]) ?? "not_assessed",
-      };
-    });
-
-    return {
-      id: ch.id,
-      strand: ch.strand,
-      title: ch.title,
-      ord: ch.ord,
-      concepts: chConcepts,
-    };
-  });
-
-  return { chapters: chaptersWithConcepts };
 }
 
 export async function startLearningSession(
@@ -771,36 +1151,83 @@ export async function startLearningSession(
   if (options.mode === "quest") {
     return startDailyQuestSession(studentId, db);
   }
-  if (options.mode === "boss") {
-    const chapterId =
-      (options.focusConceptId && CONCEPTS_BY_ID[options.focusConceptId]?.chapterId) || "A";
-    return startBossBattle(studentId, chapterId, db);
-  }
   if (options.mode === "quick_check") {
-    return startQuickCheckSession(studentId, db);
+    if (!options.worldId) {
+      throw new EngineError("worldId is required for quick_check", 400, "WORLD_ID_REQUIRED");
+    }
+    return startWorldQuickCheck(studentId, options.worldId, db);
+  }
+  if (options.mode === "boss") {
+    if (!options.worldId) {
+      throw new EngineError("worldId is required for boss battles", 400, "WORLD_ID_REQUIRED");
+    }
+    const worldRow = await getStudentWorld(db, studentId, options.worldId);
+    if (!worldRow) throw new WorldNotFoundEngineError();
+    const graph = await loadCourseGraph(worldRow.course.id, db);
+    const requestedConcept = options.conceptId ?? options.focusConceptId;
+    const matchedConcept = requestedConcept
+      ? graph.ownConcepts.find((c) => c.id === requestedConcept)
+      : undefined;
+    const bosses = await getWorldBosses(studentId, options.worldId, db);
+    const unitId =
+      matchedConcept?.unitId ?? bosses.find((b) => b.unlocked)?.unitId ?? bosses[0]?.unitId;
+    if (!unitId) {
+      throw new EngineError("No eligible boss unit in this world", 404, "BOSS_NOT_FOUND");
+    }
+    return startUnitBossBattle(studentId, unitId, options.worldId, db);
   }
 
   const studentRepo = createStudentRepo(studentId, db);
-
-  // Abandon any previous active learning session (invariant: only 1 active session)
   await studentRepo.abandonActiveSessions();
 
   if (options.mode === "diagnostic") {
-    const rawGrade = await getStudentGrade(db, studentId);
-    const grade: 6 | 7 | 8 = rawGrade === 7 || rawGrade === 8 ? rawGrade : 6;
-    const existingBeliefsList = await studentRepo.getConceptBeliefs();
-    const existingBeliefs: Partial<Record<ConceptId, Belief["status"]>> = {};
-    for (const b of existingBeliefsList) {
-      existingBeliefs[b.conceptId as ConceptId] = b.status as Belief["status"];
+    const studentWorlds = await listStudentWorlds(db, studentId);
+    const targetWorld =
+      (options.worldId ? await getStudentWorld(db, studentId, options.worldId) : undefined) ??
+      studentWorlds.find((w) => w.world.status === "active" && w.course.status === "ready");
+    if (!targetWorld) {
+      throw new EngineError(
+        "Add a world first to run a diagnostic check.",
+        400,
+        "NO_ACTIVE_WORLDS",
+      );
     }
 
-    const diag = createDiagnostic({ grade, existingBeliefs });
-    const focusConceptId: ConceptId = diag.currentConceptId ?? "MATH-FRAC-PART";
+    const [graph, existingBeliefsList, studentLevel] = await Promise.all([
+      loadCourseGraph(targetWorld.course.id, db),
+      studentRepo.getConceptBeliefs(),
+      deriveStudentLevel(db, studentId),
+    ]);
+    const domainConcepts = toDomainConcepts(graph);
+    const existingBeliefs: Partial<Record<ConceptId, Belief["status"]>> = {};
+    for (const b of existingBeliefsList) {
+      existingBeliefs[b.conceptId] = b.status as Belief["status"];
+    }
 
-    const { step } = await createStepFromItem(db, focusConceptId, 1, undefined, "diagnostic");
+    const diag = createDiagnostic({
+      level: studentLevel,
+      existingBeliefs,
+      concepts: domainConcepts,
+    });
+    const focusConceptId = diag.currentConceptId ?? graph.ownConcepts[0]?.id;
+    if (!focusConceptId) {
+      throw new EngineError("World course has no concepts yet", 400, "EMPTY_COURSE");
+    }
+
+    await markWorldOpened(studentId, targetWorld.world.id, db);
+    const { step } = await createStepFromItem(
+      db,
+      focusConceptId,
+      1,
+      undefined,
+      "diagnostic",
+      undefined,
+      studentId,
+    );
     const sessionId = generateDomainId("session");
     const createdSession = await studentRepo.createSession({
       id: sessionId,
+      worldId: targetWorld.world.id,
       mode: "diagnostic",
       focusConceptId,
       status: "active",
@@ -808,42 +1235,111 @@ export async function startLearningSession(
       stepSeq: 1,
       currentStep: serializeForDb(step) as Record<string, unknown>,
       counters: {
+        worldId: targetWorld.world.id,
+        courseId: targetWorld.course.id,
         diagnosticState: diag,
         completedSteps: 0,
         correctN: 0,
       },
     });
 
-    const sessionDto: LearningSessionDto = {
-      id: createdSession.id,
-      studentId: createdSession.studentId,
-      mode: "diagnostic",
-      focusConceptId,
-      status: "active",
-      budgetS: createdSession.budgetS,
-      stepSeq: createdSession.stepSeq,
-      startedAt: createdSession.startedAt.toISOString(),
-    };
-
     return {
-      session: sessionDto,
+      session: {
+        id: createdSession.id,
+        studentId: createdSession.studentId,
+        worldId: createdSession.worldId,
+        mode: "diagnostic",
+        focusConceptId,
+        status: "active",
+        budgetS: createdSession.budgetS,
+        stepSeq: createdSession.stepSeq,
+        startedAt: createdSession.startedAt.toISOString(),
+      },
       initialStep: step,
     };
   }
 
-  // Determine focus concept
-  let focusConceptId = options.focusConceptId;
-  if (!focusConceptId) {
-    focusConceptId = (await readDefaultWorldFocus(db, studentId)) ?? "MATH-FRAC-PART";
+  // learn / review / solve_followup require a valid worldId owned by the student
+  if ((options.mode === "learn" || options.mode === "review") && !options.worldId) {
+    throw new EngineError(
+      `worldId is required for ${options.mode} sessions`,
+      400,
+      "WORLD_ID_REQUIRED",
+    );
   }
 
-  // Generate initial step
+  const worldId = options.worldId;
+  if (!worldId) {
+    throw new EngineError("worldId is required", 400, "WORLD_ID_REQUIRED");
+  }
+
+  const worldRow = await getStudentWorld(db, studentId, worldId);
+  if (!worldRow) {
+    throw new WorldNotFoundEngineError();
+  }
+  if (worldRow.world.status === "archived") {
+    throw new EngineError("World is archived", 409, "WORLD_ARCHIVED");
+  }
+  if (worldRow.course.status !== "ready") {
+    throw new EngineError(
+      worldRow.course.status === "preparing"
+        ? "This world is still getting ready. Check back in a moment."
+        : "This world is currently unavailable.",
+      409,
+      "COURSE_NOT_READY",
+    );
+  }
+
+  const [graph, beliefRows, studentLevel] = await Promise.all([
+    loadCourseGraph(worldRow.course.id, db),
+    studentRepo.getConceptBeliefs(),
+    deriveStudentLevel(db, studentId),
+  ]);
+
+  if (graph.ownConcepts.length === 0) {
+    throw new EngineError("This world has no concepts yet", 400, "EMPTY_COURSE");
+  }
+
+  const requestedConceptId = options.conceptId ?? options.focusConceptId;
+  let focusConceptId: ConceptId;
+
+  if (requestedConceptId) {
+    if (!graph.conceptIds.has(requestedConceptId)) {
+      throw new EngineError(
+        `Concept ${requestedConceptId} does not belong to this world`,
+        400,
+        "CONCEPT_NOT_IN_WORLD",
+      );
+    }
+    focusConceptId = requestedConceptId;
+  } else {
+    const domainConcepts = toDomainConcepts(graph);
+    const beliefMap = dbBeliefsToDomainMap(beliefRows);
+    const computed = focusConcept(
+      { level: studentLevel, startConceptId: worldRow.world.startConceptId },
+      beliefMap,
+      domainConcepts,
+    );
+    focusConceptId = computed === "COURSE_COMPLETE" ? graph.ownConcepts[0]!.id : computed;
+  }
+
+  await markWorldOpened(studentId, worldId, db);
+
   const context = options.mode === "review" ? "review" : "learn";
-  const { step } = await createStepFromItem(db, focusConceptId, 1, undefined, context);
+  const { step } = await createStepFromItem(
+    db,
+    focusConceptId,
+    1,
+    undefined,
+    context,
+    undefined,
+    studentId,
+  );
 
   const sessionId = generateDomainId("session");
   const createdSession = await studentRepo.createSession({
     id: sessionId,
+    worldId,
     mode: options.mode,
     focusConceptId,
     status: "active",
@@ -851,6 +1347,8 @@ export async function startLearningSession(
     stepSeq: 1,
     currentStep: serializeForDb(step) as Record<string, unknown>,
     counters: {
+      worldId,
+      courseId: worldRow.course.id,
       completedSteps: 0,
       correctN: 0,
       consecutiveIndependentCorrect: 0,
@@ -864,6 +1362,7 @@ export async function startLearningSession(
   const sessionDto: LearningSessionDto = {
     id: createdSession.id,
     studentId: createdSession.studentId,
+    worldId: createdSession.worldId,
     mode: createdSession.mode as LearningSessionDto["mode"],
     focusConceptId: (createdSession.focusConceptId as ConceptId) ?? null,
     status: "active",
@@ -886,8 +1385,6 @@ export async function processSessionAttempt(
 ): Promise<SubmitAttemptResponse> {
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
-    // Serialize all mutations to this session so duplicate/concurrent attempts
-    // and concurrent help/tutor updates never double-count or lose state (R19, R22).
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext('session'), hashtext(${sessionId}))`,
     );
@@ -899,9 +1396,7 @@ export async function processSessionAttempt(
       throw new EngineError("Learning session not found", 404, "SESSION_NOT_FOUND");
     }
 
-    // 1. Idempotency check FIRST (even if the session completed on first delivery):
-    // if clientAttemptId was already recorded for this session, return the stored
-    // result without re-scoring or double-counting (R19).
+    // 1. Idempotency check FIRST
     const existingAttempt = await db
       .select()
       .from(attempts)
@@ -918,8 +1413,6 @@ export async function processSessionAttempt(
       if (cached && Object.keys(cached).length > 0) {
         return cached as unknown as SubmitAttemptResponse;
       }
-      // Defensive fallback if a legacy row exists without a cached response:
-      // never replay or double-count it.
       const sparksTotal = await studentRepo.getSparksTotal();
       const storedStep = (session.currentStep as StepDto | null) ?? null;
       const reconstructed: SubmitAttemptResponse = {
@@ -946,13 +1439,9 @@ export async function processSessionAttempt(
       throw new EngineError("Learning session is no longer active", 400, "SESSION_INACTIVE");
     }
 
-    // 2. Validate that payload.itemInstanceId matches the session's current active item (R19).
+    // 2. Validate active item matches payload
     const currentStepObj = session.currentStep as { kind?: string; item?: ItemViewDto } | null;
-    const currentStepItem =
-      currentStepObj &&
-      (currentStepObj.kind === "item" || currentStepObj.kind === "feedback_then_retry")
-        ? currentStepObj.item
-        : currentStepObj?.item;
+    const currentStepItem = currentStepObj?.item;
     if (!currentStepItem?.id) {
       throw new EngineError("No active item in current step", 409, "NO_ACTIVE_ITEM");
     }
@@ -964,7 +1453,6 @@ export async function processSessionAttempt(
       );
     }
 
-    // Fetch Item Instance
     const item = await getItemInstance(db, payload.itemInstanceId);
     if (!item) {
       throw new EngineError("Item instance not found", 404, "ITEM_NOT_FOUND");
@@ -974,9 +1462,6 @@ export async function processSessionAttempt(
     const answerSpec = deserializeAnswerSpec(item.answer);
     const misconceptions = deserializeMisconceptions(item.misconceptionAnswers);
 
-    // 3. Derive attempt progression (tryNo) authoritatively on the server (R19).
-    // Only prior substantive ("incorrect") tries on this step & item count toward tries used;
-    // format retries ("unparseable" / "not_simplified") do not consume a try (R20).
     const isDiagnostic = session.mode === "diagnostic";
     const isBoss = session.mode === "boss";
     const isQuickCheck = session.mode === "quick_check";
@@ -1001,7 +1486,7 @@ export async function processSessionAttempt(
     }
     const effectiveTryNo: 1 | 2 = priorSubstantiveIncorrect === 0 ? 1 : 2;
 
-    // 4. Exact Verification (BigInt Rational) & Misconception Detection
+    // 4. Exact verification & content-injected heuristic misconception matching
     const verifyResult = verify(answerSpec, payload.rawAnswer, misconceptions);
     const outcome = verifyResult.outcome;
 
@@ -1021,6 +1506,8 @@ export async function processSessionAttempt(
     let correctVal: MisconceptionValue = rational(1n, 1n);
     if (answerSpec.kind === "order") {
       correctVal = answerSpec.value[0] ?? payload.rawAnswer;
+    } else if (answerSpec.kind === "choice") {
+      correctVal = answerSpec.value;
     } else {
       correctVal = answerSpec.value;
     }
@@ -1039,6 +1526,7 @@ export async function processSessionAttempt(
                 : undefined,
             })),
             payload.rawAnswer,
+            getConceptHeuristicMisconceptions,
           )
         : {
             primaryMisconceptionId: null,
@@ -1053,16 +1541,20 @@ export async function processSessionAttempt(
         ? (detection.primaryMisconceptionId ?? verifyResult.misconceptionId ?? null)
         : null;
 
-    // R20: unparseable and not_simplified never consume a question or try (SPEC §19.2, §25 G09).
     const isFormatRetry = outcome === "unparseable" || outcome === "not_simplified";
     const isResolved =
       !isFormatRetry &&
       (isDiagnostic || isBoss || isQuickCheck || outcome === "correct" || effectiveTryNo >= 2);
     const tryAgain = !isResolved;
 
-    // 5. Server-derived assistance level (never trust client-supplied assistanceLevel alone)
-    const sessionCounters = (session.counters as Record<string, unknown>) ?? {};
-    const itemAssistanceMap = (sessionCounters.itemAssistance as Record<string, number>) ?? {};
+    const currentCounters = (session.counters as Record<string, unknown> | null) ?? {};
+    const questSlotsForAttempt = (currentCounters.slots as QuestSlot[] | undefined) ?? [];
+    const slotIndexForAttempt = (currentCounters.slotIndex as number | undefined) ?? 0;
+    const attemptWorldId = isQuest
+      ? (questSlotsForAttempt[slotIndexForAttempt]?.worldId ?? session.worldId ?? null)
+      : (session.worldId ?? null);
+
+    const itemAssistanceMap = (currentCounters.itemAssistance as Record<string, number>) ?? {};
     const serverItemAssistance = itemAssistanceMap[item.id] ?? 0;
     const effectiveAssistance = Math.max(serverItemAssistance, payload.assistanceLevel ?? 0) as
       0 | 1 | 2 | 3;
@@ -1071,6 +1563,7 @@ export async function processSessionAttempt(
     await studentRepo.recordAttempt({
       id: attemptId,
       sessionId,
+      worldId: attemptWorldId,
       clientAttemptId: payload.clientAttemptId,
       stepSeq: session.stepSeq,
       itemInstanceId: item.id,
@@ -1087,15 +1580,13 @@ export async function processSessionAttempt(
       latencyMs: payload.latencyMs,
     });
 
-    // 5. Update Belief State (only on resolved attempts per SPEC §19)
+    // 5. Update Belief State (authoritative pure beliefReducer over stored evidence)
     let updatedBelief: ReturnType<typeof toPublicBelief> | undefined;
     let comebackCardDto: ComebackCardDto | null = null;
     let sparksAwarded = 0;
     let reconciledMisconceptions: readonly MisconceptionId[] = [];
 
     if (isResolved && !isDiagnostic && !isBoss) {
-      // Replay authoritative transitions for this concept over all stored attempts,
-      // joining item_instances so every historical attempt retains its true templateId (R2).
       const storedConceptAttempts = await db
         .select({
           attemptId: attempts.id,
@@ -1138,13 +1629,13 @@ export async function processSessionAttempt(
         at: row.at.toISOString(),
       }));
 
+      const staticCount = TEMPLATES.filter((t) => t.conceptId === conceptId).length;
       const transitionHistory = replayTransitions(conceptId, updatedAttempts, {
-        templatesForConcept: 3,
+        templatesForConcept: staticCount > 0 ? Math.min(3, staticCount) : 1,
       });
       const newState = transitionHistory.state;
       updatedBelief = toPublicBelief(newState);
 
-      // Persist updated belief
       const existingBelief = await studentRepo.getConceptBelief(conceptId);
       reconciledMisconceptions = reconcileActiveMisconceptions(
         (existingBelief?.activeMisconceptionIds as MisconceptionId[]) ?? [],
@@ -1172,14 +1663,11 @@ export async function processSessionAttempt(
         independentCorrectN: eligibleIndependent.filter((a) => a.outcome === "correct").length,
       });
 
-      // Check Sparks
-      // +2 for first try correct
       if (outcome === "correct" && effectiveTryNo === 1 && effectiveAssistance === 0) {
         const spk = await studentRepo.awardSparks(attemptId, "first_try_correct", 2);
         if (spk.awarded) sparksAwarded += 2;
       }
 
-      // +20 for newly demonstrated mastery
       if (
         newState.status === "demonstrated" &&
         existingBelief?.status !== "demonstrated" &&
@@ -1188,7 +1676,6 @@ export async function processSessionAttempt(
         const spk = await studentRepo.awardSparks(attemptId, "mastery_demonstrated", 20);
         if (spk.awarded) sparksAwarded += 20;
 
-        // Schedule reviews (+2d warmup, +7d retention)
         const now = new Date();
         await studentRepo.scheduleReview({
           id: `rev_warmup_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1203,15 +1690,12 @@ export async function processSessionAttempt(
           dueAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
         });
 
-        // Check Comeback Card trigger
-        const conceptMeta = CONCEPTS.find((c) => c.id === conceptId);
-        // Derive achievedAt from the stored attempt evidence so Postgres vs Node
-        // clock skew never excludes the triggering attempt in buildComebackCard.
+        const conceptRow = await getConceptDbRecord(db, conceptId);
         const achievedAt =
           newState.demonstratedAt ?? newState.lastEvidenceAt ?? new Date().toISOString();
         const comebackData = buildComebackCard({
           conceptId,
-          studentTitle: conceptMeta?.studentTitle ?? conceptId,
+          studentTitle: conceptRow?.studentTitle ?? conceptId,
           status: newState.status,
           firstNeedsSupportAt: newState.firstNeedsSupportAt,
           achievedAt,
@@ -1253,7 +1737,6 @@ export async function processSessionAttempt(
     let nextStep: StepDto | null = null;
     let sessionCompleted = false;
 
-    const currentCounters = (session.counters as Record<string, unknown> | null) ?? {};
     const completedSteps = isResolved
       ? ((currentCounters.completedSteps as number) ?? 0) + 1
       : ((currentCounters.completedSteps as number) ?? 0);
@@ -1284,7 +1767,6 @@ export async function processSessionAttempt(
     }
     const prereqRouteTaken = (currentCounters.prereqRouteTaken as boolean) ?? false;
 
-    // Feedback student copy (never "wrong" or "failed", says "not yet!")
     let feedback = "Spot on! That's correct.";
     if (outcome === "not_simplified") {
       feedback = "Not yet! That fraction is equivalent, but can be simplified further.";
@@ -1300,34 +1782,66 @@ export async function processSessionAttempt(
       }
     }
 
+    const sessionWorldId = (currentCounters.worldId as string | undefined) ?? session.worldId;
+    const loadSessionGraph = async (): Promise<{
+      graph: LoadedCourseGraph | null;
+      domainConcepts: readonly ConceptNode[];
+    }> => {
+      if (sessionWorldId) {
+        const wRow = await getStudentWorld(db, studentId, sessionWorldId);
+        if (wRow) {
+          const g = await loadCourseGraph(wRow.course.id, db);
+          return { graph: g, domainConcepts: toDomainConcepts(g) };
+        }
+      }
+      if (typeof currentCounters.courseId === "string") {
+        const g = await loadCourseGraph(currentCounters.courseId, db);
+        return { graph: g, domainConcepts: toDomainConcepts(g) };
+      }
+      return { graph: null, domainConcepts: [] };
+    };
+
     if (tryAgain) {
       teachingAction = isFormatRetry ? "ASK_CLARIFICATION" : "GIVE_HINT";
-      const currentItem = currentStepItem;
       nextStep = {
         kind: "feedback_then_retry",
         stepSeq: session.stepSeq,
         message: [{ t: "text", v: feedback }],
-        item: currentItem,
+        item: currentStepItem,
       };
       await studentRepo.updateSession(sessionId, {
         currentStep: serializeForDb(nextStep) as Record<string, unknown>,
       });
     } else if (isDiagnostic) {
       const rawDiag = currentCounters.diagnosticState as DiagnosticState;
-      const nextDiagState = stepDiagnostic(rawDiag, {
-        correct: outcome === "correct",
-        misconceptionId: misconceptionId ?? undefined,
-      });
+      const { graph, domainConcepts } = await loadSessionGraph();
+      const nextDiagState = stepDiagnostic(
+        rawDiag,
+        {
+          correct: outcome === "correct",
+          misconceptionId: misconceptionId ?? undefined,
+        },
+        domainConcepts,
+      );
 
       if (nextDiagState.done) {
         teachingAction = "ADVANCE";
         sessionCompleted = true;
         nextStep = null;
 
-        // Non-negotiable 1 & R3: diagnostic completion only updates the recommended
-        // starting focus; it never overwrites concept_beliefs outside beliefReducer.
-        const recStart: ConceptId = nextDiagState.recommendedStartConceptId ?? "MATH-FRAC-PART";
-        await writeDefaultWorldFocus(db, studentId, recStart, recStart);
+        const recStart =
+          nextDiagState.recommendedStartConceptId ?? graph?.ownConcepts[0]?.id ?? null;
+        if (sessionWorldId && recStart) {
+          const { worlds } = await import("@gaps/db");
+          await db
+            .update(worlds)
+            .set({
+              focusConceptId: recStart,
+              startConceptId: recStart,
+              lastOpenedAt: new Date(),
+            })
+            .where(and(eq(worlds.id, sessionWorldId), eq(worlds.studentId, studentId)));
+        }
 
         await studentRepo.updateSession(sessionId, {
           status: "completed",
@@ -1341,13 +1855,16 @@ export async function processSessionAttempt(
         });
       } else {
         const nextSeq = session.stepSeq + 1;
-        const nextConcept: ConceptId = nextDiagState.currentConceptId ?? "MATH-FRAC-PART";
+        const nextConcept =
+          nextDiagState.currentConceptId ?? graph?.ownConcepts[0]?.id ?? conceptId;
         const { step } = await createStepFromItem(
           db,
           nextConcept,
           nextSeq,
           undefined,
           "diagnostic",
+          undefined,
+          studentId,
         );
         nextStep = step;
         teachingAction = outcome === "correct" ? "ADVANCE" : "REVIEW_PREREQUISITE";
@@ -1366,8 +1883,9 @@ export async function processSessionAttempt(
     } else if (isBoss) {
       teachingAction = outcome === "correct" ? "ADVANCE" : "GIVE_HINT";
       const bossId = currentCounters.bossId as string;
-      const chapterId = (currentCounters.chapterId as string) || "A";
-      const config = CHAPTER_BOSSES[chapterId]!;
+      const unitId = (currentCounters.unitId as string) || "";
+      const bossName = (currentCounters.bossName as string) || "The Boss";
+      const bossConceptIds = (currentCounters.conceptIds as string[] | undefined) ?? [conceptId];
       const correctCount =
         ((currentCounters.correctN as number) ?? 0) + (outcome === "correct" ? 1 : 0);
       const totalCount = ((currentCounters.totalN as number) ?? 0) + 1;
@@ -1391,11 +1909,16 @@ export async function processSessionAttempt(
           correctN: correctCount,
         });
 
-        const uniqueMissed = Array.from(new Set(missedConceptIds)) as ConceptId[];
-        const suggestions = uniqueMissed.map((c) => CONCEPTS_BY_ID[c]?.studentTitle ?? c);
+        const uniqueMissed = Array.from(new Set(missedConceptIds));
+        const dbConceptNames: string[] = [];
+        for (const cid of uniqueMissed) {
+          const row = await getConceptDbRecord(db, cid);
+          dbConceptNames.push(row?.studentTitle ?? cid);
+        }
+
         const note = isDefeated
-          ? `Victory! You defeated ${config.name} with ${correctCount}/8 correct!`
-          : `Good effort! You answered ${correctCount}/8 correctly. Practise ${suggestions.join(", ")} before challenging again.`;
+          ? `Victory! You defeated ${bossName} with ${correctCount}/8 correct!`
+          : `Good effort! You answered ${correctCount}/8 correctly. Practise ${dbConceptNames.join(", ")} before challenging again.`;
 
         nextStep = {
           kind: "summary",
@@ -1421,7 +1944,7 @@ export async function processSessionAttempt(
         });
       } else {
         const nextSeq = session.stepSeq + 1;
-        const nextConcept = config.conceptIds[totalCount % config.conceptIds.length]!;
+        const nextConcept = bossConceptIds[totalCount % bossConceptIds.length]!;
         const { itemInstanceId, step } = await createStepFromItem(
           db,
           nextConcept,
@@ -1429,10 +1952,11 @@ export async function processSessionAttempt(
           undefined,
           "boss",
           2,
+          studentId,
         );
         nextStep = step;
 
-        const currentBoss = await studentRepo.getBossBattle(chapterId);
+        const currentBoss = await studentRepo.getBossBattle(unitId, sessionWorldId ?? undefined);
         if (currentBoss) {
           await studentRepo.updateBossBattle(bossId, {
             itemIds: [...(currentBoss.itemIds ?? []), itemInstanceId],
@@ -1480,7 +2004,9 @@ export async function processSessionAttempt(
           summary: {
             itemsAttempted: questSlots.length,
             sparksEarned: sparksAwarded,
-            conceptsUpdated: [conceptId],
+            conceptsUpdated: Array.from(
+              new Set(questSlots.map((s) => s.conceptId).filter((c): c is ConceptId => Boolean(c))),
+            ),
             comebackUnlocked: false,
             note: "Brilliant! You completed today's Daily Quest and earned +20 Sparks!",
           },
@@ -1499,10 +2025,20 @@ export async function processSessionAttempt(
         const nextSeq = session.stepSeq + 1;
         const nextSlot = questSlots[nextSlotIndex]!;
         const nextConcept = nextSlot.conceptId ?? conceptId;
-        const { step } = await createStepFromItem(db, nextConcept, nextSeq, undefined, "quest");
+        const { step } = await createStepFromItem(
+          db,
+          nextConcept,
+          nextSeq,
+          undefined,
+          "quest",
+          undefined,
+          studentId,
+        );
         nextStep = step;
 
         await studentRepo.updateSession(sessionId, {
+          worldId: nextSlot.worldId ?? session.worldId,
+          focusConceptId: nextConcept,
           stepSeq: nextSeq,
           currentStep: serializeForDb(step) as Record<string, unknown>,
           counters: {
@@ -1514,144 +2050,108 @@ export async function processSessionAttempt(
       }
     } else if (isQuickCheck) {
       teachingAction = outcome === "correct" ? "ADVANCE" : "REVIEW_PREREQUISITE";
-      const qcState = (currentCounters.quickCheckState as {
-        grade: 6 | 7 | 8;
-        tested: ConceptId[];
-        itemCount: number;
-        lowestMiss: ConceptId | null;
-        highestHit: ConceptId | null;
-        currentConceptId: ConceptId;
-      }) ?? {
-        grade: 6,
+      const { graph, domainConcepts } = await loadSessionGraph();
+      const rawQcState = currentCounters.quickCheckState as QuickCheckState | undefined;
+      const qcState: QuickCheckState = rawQcState ?? {
+        level: "6",
         tested: [conceptId],
-        itemCount: 0,
         lowestMiss: null,
         highestHit: null,
         currentConceptId: conceptId,
+        done: false,
+        startConceptId: null,
       };
 
-      const isHit = outcome === "correct";
-      const currentConceptMeta = CONCEPTS_BY_ID[conceptId];
-      const currentTopo = currentConceptMeta?.topoOrder ?? 1;
+      const nextQc = stepQuickCheck(qcState, outcome === "correct", domainConcepts);
 
-      let lowestMiss = qcState.lowestMiss;
-      let highestHit = qcState.highestHit;
-
-      if (isHit) {
-        if (!highestHit || (CONCEPTS_BY_ID[highestHit]?.topoOrder ?? 0) < currentTopo) {
-          highestHit = conceptId;
-        }
-      } else {
-        if (!lowestMiss || (CONCEPTS_BY_ID[lowestMiss]?.topoOrder ?? 999) > currentTopo) {
-          lowestMiss = conceptId;
-        }
-      }
-
-      const itemCount = qcState.itemCount + 1;
-      const tested = [...qcState.tested, conceptId];
-
-      let nextConceptId: ConceptId | null = null;
-      if (itemCount < 5) {
-        if (isHit) {
-          const candidate = CONCEPTS.find(
-            (c) => c.topoOrder === currentTopo + 2 && !tested.includes(c.id as ConceptId),
-          );
-          nextConceptId = candidate ? (candidate.id as ConceptId) : null;
-        } else {
-          const prereqEdge = EDGES.find(
-            (e) => e.conceptId === conceptId && !tested.includes(e.prereqId as ConceptId),
-          );
-          nextConceptId = prereqEdge ? (prereqEdge.prereqId as ConceptId) : null;
-        }
-      }
-
-      if (nextConceptId && itemCount < 5) {
+      if (!nextQc.done && nextQc.currentConceptId) {
         const nextSeq = session.stepSeq + 1;
         const { step } = await createStepFromItem(
           db,
-          nextConceptId,
+          nextQc.currentConceptId,
           nextSeq,
           undefined,
           "quick_check",
           2,
+          studentId,
         );
         nextStep = step;
 
         await studentRepo.updateSession(sessionId, {
           stepSeq: nextSeq,
+          focusConceptId: nextQc.currentConceptId,
           currentStep: serializeForDb(step) as Record<string, unknown>,
           counters: {
             ...currentCounters,
-            quickCheckState: {
-              grade: qcState.grade,
-              tested,
-              itemCount,
-              lowestMiss,
-              highestHit,
-              currentConceptId: nextConceptId,
-            },
+            quickCheckState: nextQc,
+            completedSteps,
+            correctN,
           },
         });
       } else {
         sessionCompleted = true;
-        const gradeEntry: Record<6 | 7 | 8, ConceptId> = {
-          6: "MATH-FRAC-PART",
-          7: "MATH-FRAC-EQUIV",
-          8: "MATH-FRAC-ADDUNLIKE",
-        };
-        const recStart: ConceptId =
-          lowestMiss ?? highestHit ?? gradeEntry[qcState.grade] ?? "MATH-FRAC-PART";
+        const recStart = nextQc.startConceptId ?? graph?.ownConcepts[0]?.id ?? conceptId;
+        const now = new Date();
+        if (sessionWorldId) {
+          const { worlds } = await import("@gaps/db");
+          await db
+            .update(worlds)
+            .set({
+              focusConceptId: recStart,
+              startConceptId: recStart,
+              quickCheckDoneAt: now,
+              lastOpenedAt: now,
+            })
+            .where(and(eq(worlds.id, sessionWorldId), eq(worlds.studentId, studentId)));
+        }
 
-        await writeDefaultWorldFocus(db, studentId, recStart, recStart);
-
+        const recMeta = await getConceptDbRecord(db, recStart);
         nextStep = {
           kind: "summary",
           stepSeq: session.stepSeq + 1,
           summary: {
-            itemsAttempted: itemCount,
+            itemsAttempted: nextQc.tested.length,
             sparksEarned: sparksAwarded,
             conceptsUpdated: [recStart],
             comebackUnlocked: false,
-            note: `Quick Check complete! We found your starting point: ${CONCEPTS_BY_ID[recStart]?.studentTitle ?? recStart}.`,
+            note: `Quick Check complete! We found your starting point: ${recMeta?.studentTitle ?? recStart}.`,
           },
         };
 
         await studentRepo.updateSession(sessionId, {
           status: "completed",
-          endedAt: new Date(),
+          endedAt: now,
           counters: {
             ...currentCounters,
-            quickCheckState: {
-              ...qcState,
-              itemCount,
-              lowestMiss,
-              highestHit,
-            },
+            quickCheckState: nextQc,
+            completedSteps,
+            correctN,
           },
         });
       }
     } else {
-      // Adaptive Question Selection (Workstream C & D)
+      // Adaptive Question Selection inside this world (including bridge prerequisites for R7)
       const existingBeliefs = await studentRepo.getConceptBeliefs();
-      const beliefMap = new Map<ConceptId, (typeof existingBeliefs)[0]>();
-      for (const b of existingBeliefs) {
-        beliefMap.set(b.conceptId as ConceptId, b);
-      }
+      const beliefMap = new Map(existingBeliefs.map((b) => [b.conceptId, b]));
 
-      const prereqEdges = EDGES.filter((e) => e.conceptId === conceptId);
-      const prerequisiteBeliefs: Belief[] = prereqEdges.map((e) => {
-        const b = beliefMap.get(e.prereqId as ConceptId);
+      const prereqRows = await db
+        .select({ prereqId: conceptEdges.prereqId })
+        .from(conceptEdges)
+        .where(eq(conceptEdges.conceptId, conceptId));
+
+      const prerequisiteBeliefs: Belief[] = prereqRows.map((e) => {
+        const b = beliefMap.get(e.prereqId);
         return {
-          conceptId: e.prereqId as ConceptId,
+          conceptId: e.prereqId,
           status: (b?.status as Belief["status"]) ?? "not_assessed",
           estimate: b?.estimate ? Number(b.estimate) : null,
-          reliability: (b?.reliability as Belief["reliability"]) ?? "unsupported",
+          reliability: (b?.reliability as Belief["reliability"]) ?? "missing",
           demonstratedAt: b?.demonstratedAt ? b.demonstratedAt.toISOString() : null,
           retainedAt: b?.retainedAt ? b.retainedAt.toISOString() : null,
           firstNeedsSupportAt: b?.firstNeedsSupportAt ? b.firstNeedsSupportAt.toISOString() : null,
           activeMisconceptionIds: (b?.activeMisconceptionIds as MisconceptionId[]) ?? [],
           policyVersion: POLICY_VERSION,
-          version: 1,
+          version: b?.version ?? 1,
         };
       });
 
@@ -1669,7 +2169,7 @@ export async function processSessionAttempt(
         reliability:
           updatedBelief?.reliability ??
           (beliefMap.get(conceptId)?.reliability as Belief["reliability"]) ??
-          "unsupported",
+          "missing",
         demonstratedAt:
           updatedBelief?.demonstratedAt ??
           (beliefMap.get(conceptId)?.demonstratedAt
@@ -1691,11 +2191,17 @@ export async function processSessionAttempt(
       };
 
       const rng = createRng(Date.now() ^ 0xa5a5a5a5);
-      const candidateTemplates = findTemplatesForConcept(conceptId).map((t) => ({
-        id: t.id,
-        difficulty: t.difficulty,
-        reviewed: t.review.status === "reviewed",
-      }));
+      const staticTpls = TEMPLATES.filter(
+        (t) => t.conceptId === conceptId && isTemplateServable(t),
+      );
+      const candidateTemplates =
+        staticTpls.length > 0
+          ? staticTpls.map((t) => ({
+              id: t.id,
+              difficulty: t.difficulty,
+              reviewed: t.review.status === "reviewed",
+            }))
+          : [{ id: item.templateId, difficulty: 2 as const, reviewed: false }];
 
       const adaptiveDecision = selectAdaptiveActivity(
         {
@@ -1703,7 +2209,7 @@ export async function processSessionAttempt(
           belief: currentBeliefObj,
           prerequisiteBeliefs,
           recentAttempts: conceptAttempts.map((a) => ({
-            conceptId: a.conceptId as ConceptId,
+            conceptId: a.conceptId,
             outcome: a.outcome as "correct" | "incorrect" | "unparseable" | "not_simplified",
             assistance: a.assistanceLevel ?? 0,
             tryNo: a.tryNo ?? 1,
@@ -1743,7 +2249,13 @@ export async function processSessionAttempt(
         teachingAction = "EXPLAIN";
         remediationCount += 1;
         const route = adaptiveDecision.explanationRoute ?? "picture";
-        const exp = EXPLANATIONS[conceptId] ?? EXPLANATIONS["MATH-FRAC-PART"];
+        const authoredExp = EXPLANATIONS[conceptId];
+        const conceptDb = authoredExp ? null : await getConceptDbRecord(db, conceptId);
+        const exp =
+          authoredExp ??
+          buildGenericExplanation(
+            conceptDb ?? { studentTitle: conceptId, description: "Review the key concept." },
+          );
         const nextSeq = session.stepSeq + 1;
         nextStep = {
           kind: "explanation",
@@ -1773,16 +2285,12 @@ export async function processSessionAttempt(
         teachingAction = "WORKED_EXAMPLE";
         remediationCount += 1;
         const nextSeq = session.stepSeq + 1;
-        const stepsArr =
-          (item.workedExample as { steps?: RichTextDto[]; result?: RichTextDto })?.steps ?? [];
-        const resultObj = (item.workedExample as { steps?: RichTextDto[]; result?: RichTextDto })
-          ?.result ?? [{ t: "text", v: "Complete the steps." }];
-
+        const we = item.workedExample as { steps?: RichTextDto[]; result?: RichTextDto } | null;
         nextStep = {
           kind: "worked_example",
           stepSeq: nextSeq,
-          steps: stepsArr,
-          result: resultObj,
+          steps: we?.steps ?? [],
+          result: we?.result ?? [{ t: "text", v: "Complete the steps." }],
         };
 
         await studentRepo.updateSession(sessionId, {
@@ -1810,6 +2318,7 @@ export async function processSessionAttempt(
           adaptiveDecision.preferredTemplateId,
           "learn",
           adaptiveDecision.targetDifficulty,
+          studentId,
         );
         nextStep = step;
 
@@ -1828,7 +2337,6 @@ export async function processSessionAttempt(
           },
         });
       } else {
-        // INDEPENDENT_PRACTICE
         teachingAction = "INDEPENDENT_PRACTICE";
         const nextSeq = session.stepSeq + 1;
         const { step } = await createStepFromItem(
@@ -1838,6 +2346,7 @@ export async function processSessionAttempt(
           adaptiveDecision.preferredTemplateId,
           "learn",
           adaptiveDecision.targetDifficulty,
+          studentId,
         );
         nextStep = step;
 
@@ -1880,7 +2389,6 @@ export async function processSessionAttempt(
       sessionCompleted,
     };
 
-    // Cache response on attempt record inside the same transaction for atomic idempotency (R19)
     await db
       .update(attempts)
       .set({ response: serializeForDb(response) as Record<string, unknown> })
@@ -1898,8 +2406,6 @@ export async function requestSessionHelp(
 ): Promise<RequestHelpResponse> {
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
-    // Serialize with processSessionAttempt and handleTutorTurn so concurrent
-    // help writes never clobber session progress or lose assistance provenance (R22).
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext('session'), hashtext(${sessionId}))`,
     );
@@ -1926,9 +2432,9 @@ export async function requestSessionHelp(
 
     if (req.kind === "hint") {
       const hints = (item.hints as unknown[]) ?? [];
-      const rungIndex = Math.min(Math.max((req.rung ?? 1) - 1, 0), hints.length - 1);
+      const rungIndex = Math.min(Math.max((req.rung ?? 1) - 1, 0), Math.max(hints.length - 1, 0));
       const hintContent = hints[rungIndex] ?? [{ t: "text", v: "Read the prompt carefully." }];
-      computedAssistanceLevel = rungIndex + 1;
+      computedAssistanceLevel = Math.min(3, rungIndex + 1);
       responsePayload = {
         kind: "hint",
         content: hintContent,
@@ -1942,8 +2448,14 @@ export async function requestSessionHelp(
         assistanceLevel: 3,
       };
     } else if (req.kind === "explanation") {
-      const conceptId = item.conceptId as ConceptId;
-      const explanation = EXPLANATIONS[conceptId] ?? EXPLANATIONS["MATH-FRAC-PART"];
+      const conceptId = item.conceptId;
+      const authored = EXPLANATIONS[conceptId];
+      const dbConcept = authored ? null : await getConceptDbRecord(db, conceptId);
+      const explanation =
+        authored ??
+        buildGenericExplanation(
+          dbConcept ?? { studentTitle: conceptId, description: "Review the core idea." },
+        );
       const route = req.route ?? "picture";
       const content = explanation[route];
       computedAssistanceLevel = 2;
@@ -1956,7 +2468,6 @@ export async function requestSessionHelp(
       throw new EngineError("Unsupported help kind", 400);
     }
 
-    // Authoritatively merge assistance on current item into fresh session counters
     const counters = (session.counters as Record<string, unknown>) ?? {};
     const itemAssistance = (counters.itemAssistance as Record<string, number>) ?? {};
     const currentAssistance = itemAssistance[item.id] ?? 0;
@@ -1979,65 +2490,30 @@ export async function requestSessionHelp(
   });
 }
 
-export async function getDailyQuest(studentId: string, db: DbClient = getDb()): Promise<QuestDto> {
-  const studentRepo = createStudentRepo(studentId, db);
-  const today = toIstDateString(new Date().toISOString());
-
-  const existingQuest = await studentRepo.getQuest(today);
-  if (existingQuest) {
-    return {
-      id: existingQuest.id,
-      questDate: existingQuest.questDate,
-      status: existingQuest.status as QuestDto["status"],
-      slots: existingQuest.slots as QuestSlot[],
-      completedAt: existingQuest.completedAt?.toISOString() ?? null,
-    };
+function buildWeekRhythm(attemptDates: readonly Date[], now: Date = new Date()) {
+  const activeDates = new Set(attemptDates.map((d) => toIstDateString(d.toISOString())));
+  const labels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+  const days: Array<{ date: string; label: string; active: boolean }> = [];
+  for (let offset = 6; offset >= 0; offset--) {
+    const dt = new Date(now.getTime() - offset * 24 * 60 * 60 * 1000);
+    const istDate = toIstDateString(dt.toISOString());
+    const [y, m, d] = istDate.split("-").map((n) => Number.parseInt(n, 10));
+    const utcDay = new Date(Date.UTC(y!, (m ?? 1) - 1, d ?? 1)).getUTCDay();
+    days.push({
+      date: istDate,
+      label: labels[utcDay] ?? "Day",
+      active: activeDates.has(istDate),
+    });
   }
-
-  // Create today's quest
-  const questId = generateDomainId("quest");
-  const defaultSlots: QuestSlot[] = [
-    {
-      slotId: "slot_1_warmup",
-      title: "Warmup: Review Previous Skills",
-      kind: "review",
-      conceptId: "MATH-FRAC-PART",
-      completed: false,
-    },
-    {
-      slotId: "slot_2_focus",
-      title: "Today's Target: Master Fractions",
-      kind: "learn",
-      conceptId: "MATH-FRAC-EQUIV",
-      completed: false,
-    },
-    {
-      slotId: "slot_3_challenge",
-      title: "Daily Practice Sprint",
-      kind: "challenge",
-      completed: false,
-    },
-  ];
-
-  const created = await studentRepo.createQuest({
-    id: questId,
-    questDate: today,
-    status: "in_progress",
-    slots: defaultSlots as unknown as Record<string, unknown>[],
-  });
-
-  return {
-    id: created.id,
-    questDate: created.questDate,
-    status: "in_progress",
-    slots: defaultSlots,
-  };
+  return days;
 }
 
-export async function getHomeDashboard(
+/** Worlds-first Home payload for students (continue card, mixed quest, active worlds, suggestions if < 3 active). */
+export async function getWorldsHome(
   studentId: string,
   db: DbClient = getDb(),
-): Promise<HomeDashboardResponse> {
+  env: Record<string, string | undefined> = process.env,
+): Promise<WorldsHomeResponse> {
   const studentRepo = createStudentRepo(studentId, db);
   const profile = await studentRepo.getProfile();
   if (!profile) {
@@ -2045,140 +2521,124 @@ export async function getHomeDashboard(
   }
 
   const state = await studentRepo.ensureStudentState();
-  const focusConceptId = (await readDefaultWorldFocus(db, studentId)) ?? "MATH-FRAC-PART";
-  const conceptMeta = CONCEPTS.find((c) => c.id === focusConceptId) ?? CONCEPTS[0]!;
+  const [
+    worldRows,
+    beliefRows,
+    dueReviews,
+    cards,
+    activeSessionRow,
+    dailyQuest,
+    allAttempts,
+    recentSparksRows,
+    studentLevel,
+    aiPermission,
+    cohortRow,
+  ] = await Promise.all([
+    listStudentWorlds(db, studentId),
+    studentRepo.getConceptBeliefs(),
+    studentRepo.getDueReviews(),
+    studentRepo.getComebackCards(),
+    studentRepo.getActiveSession(),
+    getDailyQuest(studentId, db),
+    studentRepo.getAllAttempts(),
+    db.select().from(sparksLedger).where(eq(sparksLedger.studentId, studentId)),
+    deriveStudentLevel(db, studentId),
+    checkStudentAiPermission(studentId, db, env),
+    profile.cohortId
+      ? db
+          .select({ name: cohorts.name })
+          .from(cohorts)
+          .where(eq(cohorts.id, profile.cohortId))
+          .limit(1)
+      : Promise.resolve([]),
+  ]);
 
-  const belief = await studentRepo.getConceptBelief(focusConceptId);
-  const dailyQuest = await getDailyQuest(studentId, db);
-  const dueReviews = await studentRepo.getDueReviews();
+  const dueConceptSet = new Set(dueReviews.map((r) => r.conceptId));
+  const graphs = await Promise.all(
+    Array.from(new Set(worldRows.map((w) => w.course.id))).map(
+      async (cid) => [cid, await loadCourseGraph(cid, db)] as const,
+    ),
+  );
+  const graphByCourse = new Map(graphs);
 
-  const dueReviewItems: DueReviewItem[] = dueReviews.map((r) => {
-    const meta = CONCEPTS.find((c) => c.id === r.conceptId);
-    return {
-      id: r.id,
-      conceptId: r.conceptId as ConceptId,
-      conceptTitle: meta?.studentTitle ?? r.conceptId,
-      kind: r.kind as DueReviewItem["kind"],
-      dueAt: r.dueAt.toISOString(),
-    };
-  });
+  const worldSummaries = worldRows.map((row) =>
+    buildWorldSummaryDto(
+      row,
+      graphByCourse.get(row.course.id)!,
+      beliefRows,
+      dueConceptSet,
+      studentLevel,
+    ),
+  );
 
-  // Most recent comeback card
-  const cards = await studentRepo.getComebackCards();
-  const recentCard = cards[0]
-    ? {
-        id: cards[0].id,
-        conceptId: cards[0].conceptId as ConceptId,
-        message: cards[0].message as ComebackCardDto["message"],
-        pastAttemptIds: cards[0].pastAttemptIds,
-        presentAttemptIds: cards[0].presentAttemptIds,
-        seenAt: cards[0].seenAt?.toISOString() ?? null,
-        createdAt: cards[0].createdAt.toISOString(),
-      }
-    : null;
+  const activeWorlds = worldSummaries.filter((w) => w.status === "active");
+  const continueWorld =
+    activeWorlds.find((w) => w.courseStatus === "ready") ?? activeWorlds[0] ?? null;
 
-  const activeSessionRow = await studentRepo.getActiveSession();
   const activeSessionCounters =
     (activeSessionRow?.counters as Record<string, unknown> | null) ?? {};
   const activeSessionLessonId =
     activeSessionRow?.mode === "lesson" && typeof activeSessionCounters.lessonId === "string"
       ? activeSessionCounters.lessonId
       : null;
+
   const activeSession = activeSessionRow
     ? {
         id: activeSessionRow.id,
         mode: activeSessionRow.mode,
-        focusConceptId: (activeSessionRow.focusConceptId as ConceptId) ?? null,
+        focusConceptId: activeSessionRow.focusConceptId ?? null,
         lessonId: activeSessionLessonId,
         stepSeq: activeSessionRow.stepSeq,
       }
     : null;
 
+  const suggestions =
+    activeWorlds.length < 3
+      ? (await getCatalogSuggestions(studentId, studentLevel, db, env)).suggestions
+      : undefined;
+
+  const todayIst = toIstDateString(new Date().toISOString());
+  const recentAwarded = recentSparksRows
+    .filter((s) => toIstDateString(s.createdAt.toISOString()) === todayIst)
+    .reduce((acc, s) => acc + s.amount, 0);
+
   return {
     student: {
       id: profile.id,
       displayName: profile.displayName,
+      cohortName: cohortRow[0]?.name ?? null,
       sparksTotal: state.sparksTotal,
       onboardedAt: state.onboardedAt ? state.onboardedAt.toISOString() : null,
       learnerLevel: state.learnerLevel ?? null,
     },
-    focusConcept: {
-      id: focusConceptId,
-      title: conceptMeta.title,
-      studentTitle: conceptMeta.studentTitle,
-      status: belief?.status ?? "not_assessed",
-    },
-    dailyQuest,
-    dueReviews: dueReviewItems,
-    recentComebackCard: recentCard,
-    activeSession,
-  };
-}
-
-export async function getGapMapData(
-  studentId: string,
-  db: DbClient = getDb(),
-): Promise<GapMapResponse> {
-  const studentRepo = createStudentRepo(studentId, db);
-  const storedBeliefs = await studentRepo.getConceptBeliefs();
-  const beliefMap = new Map(storedBeliefs.map((b) => [b.conceptId, b]));
-
-  // Prerequisite map
-  const prereqMap = new Map<ConceptId, ConceptId[]>();
-  for (const edge of EDGES) {
-    if (!prereqMap.has(edge.conceptId)) {
-      prereqMap.set(edge.conceptId, []);
-    }
-    prereqMap.get(edge.conceptId)!.push(edge.prereqId);
-  }
-
-  let demonstratedCount = 0;
-  let retainedCount = 0;
-  let needsSupportCount = 0;
-  let developingCount = 0;
-  let notAssessedCount = 0;
-
-  const concepts: GapMapConceptNode[] = CONCEPTS.map((c) => {
-    const b = beliefMap.get(c.id);
-    const status = (b?.status as GapMapConceptNode["status"]) ?? "not_assessed";
-
-    if (status === "demonstrated") demonstratedCount++;
-    else if (status === "retained") retainedCount++;
-    else if (status === "needs_support") needsSupportCount++;
-    else if (status === "developing") developingCount++;
-    else notAssessedCount++;
-
-    return {
+    continue: continueWorld
+      ? {
+          worldId: continueWorld.id,
+          worldTitle: continueWorld.title,
+          worldIcon: continueWorld.icon,
+          worldColour: continueWorld.colour,
+          next: continueWorld.next,
+          activeSession,
+        }
+      : null,
+    quest: dailyQuest,
+    worlds: worldSummaries,
+    ...(suggestions !== undefined ? { suggestions } : {}),
+    aiAllowed: aiPermission.allowed,
+    comebackCards: cards.slice(0, 3).map((c) => ({
       id: c.id,
-      chapterId: c.chapterId,
-      title: c.title,
-      studentTitle: c.studentTitle,
-      description: c.description,
-      topoOrder: c.topoOrder,
-      status,
-      reliability: (b?.reliability as GapMapConceptNode["reliability"]) ?? "missing",
-      independentN: b?.independentN ?? 0,
-      independentCorrectN: b?.independentCorrectN ?? 0,
-      prereqIds: prereqMap.get(c.id) ?? [],
-    };
-  });
-
-  return {
-    chapters: CHAPTERS.map((ch) => ({
-      id: ch.id,
-      strand: ch.strand,
-      title: ch.title,
-      ord: ch.ord,
+      conceptId: c.conceptId,
+      message: c.message as ComebackCardDto["message"],
+      pastAttemptIds: c.pastAttemptIds,
+      presentAttemptIds: c.presentAttemptIds,
+      seenAt: c.seenAt?.toISOString() ?? null,
+      createdAt: c.createdAt.toISOString(),
     })),
-    concepts,
-    summary: {
-      totalConcepts: CONCEPTS.length,
-      demonstratedCount,
-      retainedCount,
-      needsSupportCount,
-      developingCount,
-      notAssessedCount,
+    sparks: {
+      total: state.sparksTotal,
+      recentAwarded,
     },
+    weekRhythm: buildWeekRhythm(allAttempts.map((a) => a.createdAt)),
   };
 }
 
@@ -2199,7 +2659,25 @@ export async function advanceLearningSessionStep(
       throw new EngineError("Active session not found", 404);
     }
 
-    const conceptId = (session.focusConceptId as ConceptId) || "MATH-FRAC-PART";
+    let conceptId = session.focusConceptId;
+    if (!conceptId && session.worldId) {
+      const worldRow = await getStudentWorld(db, studentId, session.worldId);
+      if (worldRow) {
+        const graph = await loadCourseGraph(worldRow.course.id, db);
+        conceptId = graph.ownConcepts[0]?.id ?? null;
+      }
+    }
+    if (!conceptId) {
+      const firstCourses = await listCourses(db, { status: "ready" });
+      if (firstCourses[0]) {
+        const graph = await loadCourseGraph(firstCourses[0].id, db);
+        conceptId = graph.ownConcepts[0]?.id ?? null;
+      }
+    }
+    if (!conceptId) {
+      throw new EngineError("No concept available to advance session", 400, "CONCEPT_NOT_FOUND");
+    }
+
     const nextSeq = session.stepSeq + 1;
     const { step } = await createStepFromItem(
       db,
@@ -2207,6 +2685,8 @@ export async function advanceLearningSessionStep(
       nextSeq,
       undefined,
       session.mode as "learn",
+      undefined,
+      studentId,
     );
 
     await studentRepo.updateSession(sessionId, {

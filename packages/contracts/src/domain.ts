@@ -1,41 +1,8 @@
 import { z } from "zod";
 
-export const ConceptIdSchema = z.enum([
-  "MATH-FRAC-PART",
-  "MATH-FRAC-NUMLINE",
-  "MATH-NUM-HCF",
-  "MATH-FRAC-EQUIV",
-  "MATH-FRAC-SIMPLIFY",
-  "MATH-FRAC-COMPARE",
-  "MATH-FRAC-MIXED",
-  "MATH-NUM-LCM",
-  "MATH-FRAC-ADDLIKE",
-  "MATH-FRAC-ADDUNLIKE",
-  "MATH-FRAC-MULT",
-  "MATH-FRAC-DIV",
-  "MATH-FRAC-DEC",
-  "MATH-FRAC-WORD",
-  "SCI-ELEC-CIRCUITS",
-  "SCI-ELEC-CONDUCTORS",
-]);
+export const ConceptIdSchema = z.string().min(1).max(120);
 
-export const MisconceptionIdSchema = z.enum([
-  "MC-PART-RATIO",
-  "MC-NUMLINE-TICKS",
-  "MC-EQUIV-ADDITIVE",
-  "MC-NUMERATOR-ONLY",
-  "MC-BIGGER-DENOM",
-  "MC-MIXED-ADD-PARTS",
-  "MC-MIXED-WRONG-PRODUCT",
-  "MC-ADD-ACROSS",
-  "MC-ADD-DENOMS-LIKE",
-  "MC-SUB-ACROSS",
-  "MC-MULT-SAME-DENOM",
-  "MC-FRACTION-OF-UNIT",
-  "MC-DIV-FLIP-FIRST",
-  "MC-DIV-NO-FLIP",
-  "MC-DEC-DIGITS",
-]);
+export const MisconceptionIdSchema = z.string().min(1).max(120);
 
 export const TeachingActionSchema = z.enum([
   "DIAGNOSE",
@@ -105,6 +72,7 @@ export const PrefixedUlidSchema = (prefix: string) => {
 
 export const AttemptIdSchema = PrefixedUlidSchema("att_");
 export const StudentIdSchema = PrefixedUlidSchema("stu_");
+export const WorldIdSchema = PrefixedUlidSchema("wld_");
 export const SessionIdSchema = PrefixedUlidSchema("ses_");
 export const ItemInstanceIdSchema = PrefixedUlidSchema("itm_");
 export const DecisionIdSchema = PrefixedUlidSchema("dec_");

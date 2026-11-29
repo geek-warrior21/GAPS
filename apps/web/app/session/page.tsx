@@ -3,11 +3,11 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type {
-  GapMapResponse,
-  HomeDashboardResponse,
   LearningSessionDto,
   StartSessionResponse,
   StepDto,
+  WorldMapResponse,
+  WorldsHomeResponse,
 } from "@gaps/contracts";
 import type { ConceptId } from "@gaps/domain";
 import { SessionPlayer } from "@/components/session/SessionPlayer";
@@ -22,12 +22,14 @@ function SessionContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionIdParam = searchParams.get("sessionId");
+  const worldIdParam = searchParams.get("worldId");
   const conceptId = searchParams.get("conceptId") as ConceptId | null;
   const modeParam = (searchParams.get("mode") || "learn") as
     "learn" | "review" | "diagnostic" | "quick_check" | "quest" | "boss";
 
   const [session, setSession] = useState<LearningSessionDto | null>(null);
   const [initialStep, setInitialStep] = useState<StepDto | null>(null);
+  const [resolvedWorldId, setResolvedWorldId] = useState<string | null>(worldIdParam);
   const [initialStatuses, setInitialStatuses] = useState<Record<string, StatusType>>({});
   const [recommendedNextConceptId, setRecommendedNextConceptId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -54,20 +56,18 @@ function SessionContent() {
       let redirecting = false;
 
       try {
-        const [homeRes, gapmapRes] = await Promise.all([
-          fetch("/api/v1/home"),
-          fetch("/api/v1/gapmap"),
-        ]);
+        const homeRes = await fetch("/api/v1/home");
         if (cancelled) return;
 
-        if (homeRes.status === 401 || gapmapRes.status === 401) {
+        if (homeRes.status === 401) {
           redirecting = true;
           router.push("/login");
           return;
         }
 
+        let targetWorldId = worldIdParam ?? undefined;
         if (homeRes.ok) {
-          const homeJson = (await homeRes.json()) as HomeDashboardResponse;
+          const homeJson = (await homeRes.json()) as WorldsHomeResponse;
           if (homeJson.student.onboardedAt === null) {
             redirecting = true;
             router.replace("/welcome");
@@ -79,18 +79,31 @@ function SessionContent() {
               sparksTotal: homeJson.student.sparksTotal ?? 0,
             });
           }
-          if (homeJson.focusConcept?.id) {
-            setRecommendedNextConceptId(homeJson.focusConcept.id);
+          if (!targetWorldId) {
+            targetWorldId =
+              homeJson.continue?.worldId ??
+              homeJson.worlds.find((w) => w.status === "active")?.id ??
+              homeJson.worlds[0]?.id;
+          }
+          const matchingWorld = homeJson.worlds.find((w) => w.id === targetWorldId);
+          if (matchingWorld?.next?.conceptId) {
+            setRecommendedNextConceptId(matchingWorld.next.conceptId);
+          } else if (homeJson.continue?.next?.conceptId) {
+            setRecommendedNextConceptId(homeJson.continue.next.conceptId);
           }
         }
+        setResolvedWorldId(targetWorldId ?? null);
 
-        if (gapmapRes.ok) {
-          const mapJson = (await gapmapRes.json()) as GapMapResponse;
-          const statusMap: Record<string, StatusType> = {};
-          for (const c of mapJson.concepts) {
-            statusMap[c.id] = c.status;
+        if (targetWorldId) {
+          const mapRes = await fetch(`/api/v1/worlds/${encodeURIComponent(targetWorldId)}/map`);
+          if (!cancelled && mapRes.ok) {
+            const mapJson = (await mapRes.json()) as WorldMapResponse;
+            const statusMap: Record<string, StatusType> = {};
+            for (const n of mapJson.nodes) {
+              statusMap[n.id] = n.status;
+            }
+            setInitialStatuses(statusMap);
           }
-          setInitialStatuses(statusMap);
         }
 
         // Resume existing session by ID without abandoning in-progress steps (R6).
@@ -142,7 +155,8 @@ function SessionContent() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             mode: modeParam,
-            focusConceptId: conceptId ?? undefined,
+            worldId: targetWorldId ?? undefined,
+            conceptId: conceptId ?? undefined,
             budgetS: 900,
           }),
         });
@@ -194,7 +208,7 @@ function SessionContent() {
     return () => {
       cancelled = true;
     };
-  }, [router, sessionIdParam, conceptId, modeParam]);
+  }, [router, sessionIdParam, worldIdParam, conceptId, modeParam]);
 
   if (isLoading) {
     return (
@@ -251,9 +265,11 @@ function SessionContent() {
           onSparksAwarded={(awarded) => setSparksEarnedLive((prev) => prev + awarded)}
           onSessionComplete={() => router.push(session.mode === "boss" ? "/play" : "/home")}
           onExit={() => router.push(session.mode === "boss" ? "/play" : "/home")}
-          onPracticeConcept={(cid) =>
-            router.push(`/session?conceptId=${encodeURIComponent(cid)}&mode=learn`)
-          }
+          onPracticeConcept={(cid) => {
+            const wid = session.worldId ?? resolvedWorldId;
+            const wp = wid ? `worldId=${encodeURIComponent(wid)}&` : "";
+            router.push(`/session?${wp}conceptId=${encodeURIComponent(cid)}&mode=learn`);
+          }}
         />
       </main>
     </StudentShell>

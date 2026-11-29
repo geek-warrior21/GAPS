@@ -1,4 +1,4 @@
-import { GRADE_ENTRY, type Grade, STRAND_CONCEPTS, getConceptNode } from "./policy/l1";
+import { type LearnerLevelInput, courseOwnConcepts, entryConcept } from "./policy/l1";
 import type { BeliefStatus, ConceptId, ConceptNode } from "./types";
 
 export const DEFAULT_DIAGNOSTIC_MAX_ITEMS = 5;
@@ -10,7 +10,7 @@ export interface DiagnosticItemResult {
 }
 
 export interface DiagnosticState {
-  readonly grade: Grade;
+  readonly level: LearnerLevelInput;
   readonly currentConceptId: ConceptId | null;
   readonly itemSeq: number;
   readonly maxItems: number;
@@ -23,53 +23,60 @@ export interface DiagnosticState {
 }
 
 export interface CreateDiagnosticOptions {
-  readonly grade: Grade;
+  readonly level?: LearnerLevelInput;
+  readonly grade?: number;
   readonly maxItems?: number;
   readonly existingBeliefs?: Partial<Record<ConceptId, BeliefStatus>>;
-  readonly concepts?: readonly ConceptNode[];
+  readonly concepts: readonly ConceptNode[];
 }
 
-function minByTopo(a: ConceptId | null, b: ConceptId): ConceptId {
+function minByTopo(a: ConceptId | null, b: ConceptId, own: readonly ConceptNode[]): ConceptId {
   if (a === null) return b;
-  return getConceptNode(a).topoOrder <= getConceptNode(b).topoOrder ? a : b;
+  const nodeA = own.find((c) => c.id === a);
+  const nodeB = own.find((c) => c.id === b);
+  if (!nodeA || !nodeB) return b;
+  return nodeA.topoOrder <= nodeB.topoOrder ? a : b;
 }
 
-function maxByTopo(a: ConceptId | null, b: ConceptId): ConceptId {
+function maxByTopo(a: ConceptId | null, b: ConceptId, own: readonly ConceptNode[]): ConceptId {
   if (a === null) return b;
-  return getConceptNode(a).topoOrder >= getConceptNode(b).topoOrder ? a : b;
+  const nodeA = own.find((c) => c.id === a);
+  const nodeB = own.find((c) => c.id === b);
+  if (!nodeA || !nodeB) return b;
+  return nodeA.topoOrder >= nodeB.topoOrder ? a : b;
 }
 
 /**
- * Initializes a new diagnostic assessment tailored to student grade and prior knowledge.
+ * Initializes a diagnostic assessment tailored to learner level and prior knowledge
+ * over a course's non-bridge concept graph.
  */
 export function createDiagnostic(options: CreateDiagnosticOptions): DiagnosticState {
   const {
+    level,
     grade,
     maxItems = DEFAULT_DIAGNOSTIC_MAX_ITEMS,
     existingBeliefs = {},
-    concepts = STRAND_CONCEPTS,
+    concepts,
   } = options;
+  const resolvedLevel = level ?? grade ?? null;
+  const own = courseOwnConcepts(concepts);
 
-  // Determine starting concept: grade entry point, unless already demonstrated
-  let startId: ConceptId = GRADE_ENTRY[grade];
-  const startStatus = existingBeliefs[startId];
-
-  if (startStatus === "demonstrated" || startStatus === "retained") {
-    // Pick the first unassessed concept after the startId in topo order
-    const unassessed = concepts
-      .filter((c) => {
+  let startId: ConceptId | null = entryConcept(own, resolvedLevel);
+  if (startId) {
+    const startStatus = existingBeliefs[startId];
+    if (startStatus === "demonstrated" || startStatus === "retained") {
+      const unassessed = own.find((c) => {
         const s = existingBeliefs[c.id];
         return !s || s === "not_assessed";
-      })
-      .sort((a, b) => a.topoOrder - b.topoOrder);
-
-    if (unassessed.length > 0) {
-      startId = unassessed[0]!.id;
+      });
+      if (unassessed) {
+        startId = unassessed.id;
+      }
     }
   }
 
   return {
-    grade,
+    level: resolvedLevel,
     currentConceptId: startId,
     itemSeq: 1,
     maxItems,
@@ -77,29 +84,37 @@ export function createDiagnostic(options: CreateDiagnosticOptions): DiagnosticSt
     testedConceptIds: [],
     gaps: [],
     strengths: [],
-    done: false,
+    done: startId === null,
     recommendedStartConceptId: null,
   };
 }
 
 /**
- * Advance diagnostic state by evaluating a student response.
- * Adaptive rule:
- * - If correct: advance along DAG to downstream concepts (or topo + 2).
- * - If incorrect: step back to an unassessed prerequisite in the DAG!
+ * Advance diagnostic state by evaluating a student response over the course's graph.
  */
 export function stepDiagnostic(
   state: DiagnosticState,
   result: { correct: boolean; misconceptionId?: string },
-  concepts: readonly ConceptNode[] = STRAND_CONCEPTS,
+  concepts: readonly ConceptNode[],
 ): DiagnosticState {
   if (state.done || state.currentConceptId === null) {
     return state;
   }
 
-  const current = getConceptNode(state.currentConceptId);
-  const correct = result.correct;
+  const own = courseOwnConcepts(concepts);
+  const ownIds = new Set(own.map((c) => c.id));
+  const currentIdx = own.findIndex((c) => c.id === state.currentConceptId);
+  const current = currentIdx >= 0 ? own[currentIdx] : undefined;
+  if (!current) {
+    return {
+      ...state,
+      currentConceptId: null,
+      done: true,
+      recommendedStartConceptId: entryConcept(own, state.level),
+    };
+  }
 
+  const correct = result.correct;
   const itemResult: DiagnosticItemResult = {
     conceptId: current.id,
     correct,
@@ -113,44 +128,32 @@ export function stepDiagnostic(
   const gaps = correct ? state.gaps : [...state.gaps, current.id];
   const strengths = correct ? [...state.strengths, current.id] : state.strengths;
 
-  // Adaptive next concept selection
   let nextConceptId: ConceptId | null = null;
-
   if (correct) {
-    // 1. Try a direct dependent child in DAG that hasn't been tested
-    const dependent = concepts.find(
-      (c) => c.prerequisites.includes(current.id) && !testedSet.has(c.id),
-    );
+    const dependent = own.find((c) => c.prerequisites.includes(current.id) && !testedSet.has(c.id));
     if (dependent) {
       nextConceptId = dependent.id;
     } else {
-      // 2. Try topoOrder + 2 candidate
-      const candidate = concepts.find(
-        (c) => c.topoOrder >= current.topoOrder + 2 && !testedSet.has(c.id),
-      );
-      if (candidate) {
-        nextConceptId = candidate.id;
+      const skipTwo = own[currentIdx + 2];
+      if (skipTwo && !testedSet.has(skipTwo.id)) {
+        nextConceptId = skipTwo.id;
       } else {
-        // 3. Any untested concept with higher topo order
-        const forward = concepts.find(
-          (c) => c.topoOrder > current.topoOrder && !testedSet.has(c.id),
-        );
+        const forward = own.find((c) => c.topoOrder > current.topoOrder && !testedSet.has(c.id));
         if (forward) {
           nextConceptId = forward.id;
         }
       }
     }
   } else {
-    // Incorrect: step back to an unassessed prerequisite in the DAG!
-    const untestedPrereq = current.prerequisites.find((pid) => !testedSet.has(pid));
+    const untestedPrereq = current.prerequisites.find(
+      (pid) => ownIds.has(pid) && !testedSet.has(pid),
+    );
     if (untestedPrereq !== undefined) {
       nextConceptId = untestedPrereq;
     } else {
-      // If direct prerequisites are tested, check any unassessed concept with lower topo order
-      const earlier = concepts
+      const earlier = own
         .filter((c) => c.topoOrder < current.topoOrder && !testedSet.has(c.id))
-        .sort((a, b) => b.topoOrder - a.topoOrder); // closest earlier
-
+        .sort((a, b) => b.topoOrder - a.topoOrder);
       if (earlier.length > 0) {
         nextConceptId = earlier[0]!.id;
       }
@@ -159,31 +162,28 @@ export function stepDiagnostic(
 
   const isDone = testedConceptIds.length >= state.maxItems || nextConceptId === null;
 
-  // Compute recommended start concept on completion
   let recommendedStartConceptId: ConceptId | null = null;
   if (isDone) {
     if (gaps.length > 0) {
-      // Lowest miss by topo order
       recommendedStartConceptId = gaps.reduce<ConceptId>(
-        (lowest, curr) => minByTopo(lowest, curr),
+        (lowest, curr) => minByTopo(lowest, curr, own),
         gaps[0]!,
       );
     } else if (strengths.length > 0) {
-      // Highest hit: recommend the next concept after highest hit
       const highestHit = strengths.reduce<ConceptId>(
-        (highest, curr) => maxByTopo(highest, curr),
+        (highest, curr) => maxByTopo(highest, curr, own),
         strengths[0]!,
       );
-      const nextTopo = getConceptNode(highestHit).topoOrder + 1;
-      const next = concepts.find((c) => c.topoOrder === nextTopo);
+      const hitIdx = own.findIndex((c) => c.id === highestHit);
+      const next = hitIdx >= 0 ? own[hitIdx + 1] : undefined;
       recommendedStartConceptId = next?.id ?? highestHit;
     } else {
-      recommendedStartConceptId = GRADE_ENTRY[state.grade];
+      recommendedStartConceptId = entryConcept(own, state.level);
     }
   }
 
   return {
-    grade: state.grade,
+    level: state.level,
     currentConceptId: isDone ? null : nextConceptId,
     itemSeq: state.itemSeq + 1,
     maxItems: state.maxItems,
@@ -197,23 +197,18 @@ export function stepDiagnostic(
 }
 
 /**
- * Projects initial concept belief statuses from diagnostic results:
- * - Gaps (incorrect answers) -> "needs_support"
- * - Strengths (correct answers) -> "developing" (evidence towards mastery)
- * - Untested concepts -> "not_assessed" (insufficient evidence explicitly preserved)
+ * Projects initial concept belief statuses from diagnostic results over a course graph.
  */
 export function projectDiagnosticBeliefs(
   state: DiagnosticState,
-  concepts: readonly ConceptNode[] = STRAND_CONCEPTS,
+  concepts: readonly ConceptNode[],
 ): Record<ConceptId, { status: BeliefStatus; reliability: "missing" | "supported" }> {
-  const result = {} as Record<
-    ConceptId,
-    { status: BeliefStatus; reliability: "missing" | "supported" }
-  >;
+  const result: Record<ConceptId, { status: BeliefStatus; reliability: "missing" | "supported" }> =
+    {};
   const gapSet = new Set(state.gaps);
   const strengthSet = new Set(state.strengths);
 
-  for (const c of concepts) {
+  for (const c of courseOwnConcepts(concepts)) {
     if (gapSet.has(c.id)) {
       result[c.id] = { status: "needs_support", reliability: "supported" };
     } else if (strengthSet.has(c.id)) {

@@ -474,8 +474,11 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     const partAns = await readPartAnswer(page);
     const mcNumRaw = BigInt(partAns.num);
     const mcDenRaw = BigInt(partAns.den);
-    const mcWrongDenRaw =
+    let mcWrongDenRaw =
       mcDenRaw - mcNumRaw === mcNumRaw ? mcDenRaw - mcNumRaw + 1n : mcDenRaw - mcNumRaw;
+    if (mcWrongDenRaw <= 0n || mcWrongDenRaw === mcDenRaw) {
+      mcWrongDenRaw = mcDenRaw + 1n;
+    }
     const mcGcd = gcdBigInt(mcNumRaw, mcWrongDenRaw);
     await enterAndCheckFraction(page, String(mcNumRaw / mcGcd), String(mcWrongDenRaw / mcGcd));
     await page.getByTestId("feedback-not-yet").waitFor({ state: "visible" });

@@ -23,3 +23,23 @@ export const CHAPTERS: readonly ChapterDefinition[] = [
     ord: 3,
   },
 ] as const;
+
+export interface UnitBossPersona {
+  readonly name: string;
+  readonly title: string;
+}
+
+export const UNIT_BOSS_PERSONAS: Readonly<Record<string, UnitBossPersona>> = {
+  A: {
+    name: "The Equal Splitter",
+    title: "Meet the fractions Boss: The Equal Splitter",
+  },
+  B: {
+    name: "The Cross Multiplier",
+    title: "Fraction operations Boss: The Cross Multiplier",
+  },
+  C: {
+    name: "The Real-World Riddle",
+    title: "Fractions in the world Boss: The Real-World Riddle",
+  },
+} as const;
