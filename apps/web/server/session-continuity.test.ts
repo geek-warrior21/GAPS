@@ -56,8 +56,6 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
     await db.insert(studentState).values({
       studentId: id,
       stateVersion: 1,
-      focusConceptId: "MATH-FRAC-PART",
-      startConceptId: "MATH-FRAC-PART",
       sparksTotal: 0,
     });
 

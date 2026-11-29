@@ -118,8 +118,6 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
     await db.insert(studentState).values({
       studentId: studentNoSolveId,
       stateVersion: 1,
-      focusConceptId: "MATH-FRAC-PART",
-      startConceptId: "MATH-FRAC-PART",
       sparksTotal: 0,
     });
   });

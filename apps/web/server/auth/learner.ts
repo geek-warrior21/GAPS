@@ -33,8 +33,6 @@ import { createAuthSession } from "./session";
 
 const MAX_FAILED_PASSWORD_LOGINS = 5;
 const PASSWORD_LOCK_MS = 15 * 60 * 1000;
-// Where a new learner starts, matching students added by staff.
-export const DEFAULT_START_CONCEPT_ID = "MATH-FRAC-PART";
 
 /** Cryptographic randomness behind the shared ULID helpers. */
 export const cryptoRng: Rng = {
@@ -171,15 +169,12 @@ export async function insertSelfSignupLearnerWithConsent(
   return row;
 }
 
-/** Sets default starting concept state for a newly created adult learner. */
+/** Initializes student_state for a newly self-signed-up learner (starts with 0 worlds). */
 export async function ensureDefaultLearnerState(
   userId: string,
   db: DbClient = getDb(),
 ): Promise<void> {
-  await createStudentRepo(userId, db).ensureStudentState({
-    focusConceptId: DEFAULT_START_CONCEPT_ID,
-    startConceptId: DEFAULT_START_CONCEPT_ID,
-  });
+  await createStudentRepo(userId, db).ensureStudentState({});
 }
 
 /** Creates an auth session and returns its cookie header alongside token metadata. */

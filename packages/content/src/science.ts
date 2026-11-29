@@ -3,9 +3,10 @@ import type { ChapterDefinition, ConceptDefinition } from "./types";
 export const SCIENCE_CHAPTERS: readonly ChapterDefinition[] = [
   {
     id: "SCI-ELEC",
+    courseId: "SCI-ELECTRICITY",
     strand: "electricity",
     title: "Electricity & Circuits",
-    ord: 101,
+    ord: 1,
   },
 ] as const;
 

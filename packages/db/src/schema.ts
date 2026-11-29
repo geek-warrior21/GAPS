@@ -152,9 +152,43 @@ export const featureFlags = pgTable("feature_flags", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-// Chapters
+// Categories (World catalog groupings: school subjects + explore areas)
+export const categories = pgTable("categories", {
+  id: text("id").primaryKey(),
+  group: text("group").notNull(), // school | explore
+  title: text("title").notNull(),
+  icon: text("icon").notNull(),
+  colour: text("colour").notNull(),
+  ord: integer("ord").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Courses (Curated and generated topic courses)
+export const courses = pgTable("courses", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(), // curated | generated
+  categoryId: text("category_id")
+    .notNull()
+    .references(() => categories.id),
+  subjectId: text("subject_id"), // nullable (MATH, SCI, ...; null for explore)
+  title: text("title").notNull(),
+  studentTitle: text("student_title").notNull(),
+  description: varchar("description", { length: 140 }).notNull(),
+  icon: text("icon").notNull(),
+  gradeMin: integer("grade_min"),
+  gradeMax: integer("grade_max"),
+  status: text("status").notNull(), // ready | preparing | unavailable
+  generatedTopicRef: text("generated_topic_ref"),
+  contentVersion: integer("content_version").default(1).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Chapters (Units within a course; kept table name chapters to avoid churning existing references)
 export const chapters = pgTable("chapters", {
   id: text("id").primaryKey(),
+  courseId: text("course_id")
+    .notNull()
+    .references(() => courses.id),
   strand: text("strand").notNull(),
   title: text("title").notNull(),
   ord: integer("ord").notNull(),
@@ -175,6 +209,34 @@ export const concepts = pgTable("concepts", {
   topoOrder: integer("topo_order").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+// Worlds (Student-owned instances of a course)
+export const worlds = pgTable(
+  "worlds",
+  {
+    id: text("id").primaryKey(), // wld_ ULID
+    studentId: text("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => courses.id),
+    status: text("status").default("active").notNull(), // active | paused | archived
+    origin: text("origin").notNull(), // suggested | typed | browsed | first_run | migrated | seeded
+    pinned: boolean("pinned").default(false).notNull(),
+    focusConceptId: text("focus_concept_id").references(() => concepts.id),
+    startConceptId: text("start_concept_id").references(() => concepts.id),
+    quickCheckDoneAt: timestamp("quick_check_done_at", { withTimezone: true }),
+    lastOpenedAt: timestamp("last_opened_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("worlds_student_course_active_idx")
+      .on(t.studentId, t.courseId)
+      .where(sql`status <> 'archived'`),
+    index("worlds_student_status_opened_idx").on(t.studentId, t.status, t.lastOpenedAt.desc()),
+  ],
+);
 
 // Concept Edges
 export const conceptEdges = pgTable(
@@ -249,6 +311,7 @@ export const learningSessions = pgTable("learning_sessions", {
   studentId: text("student_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
+  worldId: text("world_id").references(() => worlds.id, { onDelete: "set null" }),
   mode: text("mode").notNull(), // learn | review | quest | boss | quick_check | solve_followup
   focusConceptId: text("focus_concept_id").references(() => concepts.id),
   status: text("status").default("active").notNull(), // active | completed | abandoned
@@ -273,6 +336,7 @@ export const attempts = pgTable(
     studentId: text("student_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    worldId: text("world_id").references(() => worlds.id, { onDelete: "set null" }),
     clientAttemptId: text("client_attempt_id").notNull(),
     stepSeq: integer("step_seq").notNull(),
     itemInstanceId: text("item_instance_id")
@@ -342,9 +406,6 @@ export const studentState = pgTable("student_state", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   stateVersion: integer("state_version").default(0).notNull(),
-  focusConceptId: text("focus_concept_id").references(() => concepts.id),
-  startConceptId: text("start_concept_id").references(() => concepts.id),
-  quickCheckDoneAt: timestamp("quick_check_done_at", { withTimezone: true }),
   learnerLevel: text("learner_level"),
   onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
   sparksTotal: integer("sparks_total").default(0).notNull(),
@@ -417,9 +478,10 @@ export const bossBattles = pgTable("boss_battles", {
   studentId: text("student_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  chapterId: text("chapter_id")
+  unitId: text("unit_id")
     .notNull()
     .references(() => chapters.id),
+  worldId: text("world_id").references(() => worlds.id, { onDelete: "set null" }),
   sessionId: text("session_id")
     .notNull()
     .references(() => learningSessions.id),

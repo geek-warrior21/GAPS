@@ -36,6 +36,7 @@ export interface Template<P = unknown> {
 
 export interface ChapterDefinition {
   readonly id: string;
+  readonly courseId: string;
   readonly strand: string;
   readonly title: string;
   readonly ord: number;

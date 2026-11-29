@@ -2,10 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   closeSqlClients,
   createStudentRepo,
+  eq,
   getDb,
   getItemInstance,
   seedDatabase,
   syncContent,
+  worlds,
 } from "@gaps/db";
 import {
   advanceLearningSessionStep,
@@ -470,9 +472,9 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       const beliefs = await repo.getConceptBeliefs();
       expect(beliefs.length).toBeGreaterThan(0);
 
-      // Verify student state update
-      const state = await repo.getStudentState();
-      expect(state?.focusConceptId).toBeTruthy();
+      // Verify world focus update
+      const studentWorlds = await db.select().from(worlds).where(eq(worlds.studentId, aaravId));
+      expect(studentWorlds[0]?.focusConceptId).toBeTruthy();
     });
 
     it("triggers EXPLAIN step with visual model on repeated struggle and advances via advance step", async () => {

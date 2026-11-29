@@ -3,12 +3,13 @@ import { ID_PREFIXES, isValidPrefixedId, makeId, makeUlid } from "./ids";
 import { createRng } from "./rng";
 
 describe("ids", () => {
-  it("supports all 12 spec prefixes", () => {
-    expect(Object.keys(ID_PREFIXES)).toHaveLength(12);
+  it("supports all 13 spec prefixes including wld_", () => {
+    expect(Object.keys(ID_PREFIXES)).toHaveLength(13);
     expect(Object.values(ID_PREFIXES)).toEqual([
       "usr_",
       "stu_",
       "coh_",
+      "wld_",
       "ses_",
       "att_",
       "evt_",

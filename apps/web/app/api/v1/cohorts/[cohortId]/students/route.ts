@@ -2,7 +2,18 @@ import { NextResponse } from "next/server";
 import { AddStudentRequestSchema } from "@gaps/contracts";
 import { errorResponse } from "@/server/api";
 import { assertCanAccessCohort, requirePrincipal } from "@/server/auth/guard";
-import { and, createStudentRepo, eq, getDb, hashPin, users } from "@gaps/db";
+import {
+  and,
+  createOrUnarchiveWorld,
+  createStudentRepo,
+  eq,
+  getCourseById,
+  getDb,
+  hashPin,
+  users,
+} from "@gaps/db";
+import { makeId } from "@gaps/domain";
+import { cryptoRng } from "@/server/auth/learner";
 
 export async function POST(req: Request, { params }: { params: Promise<{ cohortId: string }> }) {
   try {
@@ -58,11 +69,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ cohortI
     // Initialize student state (staff-created students never see first-run onboarding)
     const studentRepo = createStudentRepo(studentId, db);
     await studentRepo.ensureStudentState({
-      focusConceptId: "MATH-FRAC-PART",
-      startConceptId: "MATH-FRAC-PART",
       learnerLevel: String(cohort.grade),
       onboardedAt: new Date(),
     });
+    const fractionsCourse = await getCourseById(db, "MATH-FRACTIONS");
+    if (fractionsCourse) {
+      await createOrUnarchiveWorld(db, {
+        id: makeId("world", Date.now(), cryptoRng),
+        studentId,
+        courseId: fractionsCourse.id,
+        origin: "seeded",
+        focusConceptId: "MATH-FRAC-PART",
+        startConceptId: "MATH-FRAC-PART",
+      });
+    }
 
     return NextResponse.json(
       {

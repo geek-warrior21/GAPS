@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { and, eq, inArray, ne } from "drizzle-orm";
+import { backfillWorlds, deterministicWorldId } from "./backfill";
 import { closeSqlClients, getDb, type DbClient } from "./client";
 import { syncContent } from "./content-sync";
 import { hashPassword, hashPin } from "./crypto";
@@ -22,6 +23,7 @@ import {
   studentState,
   teacherCohorts,
   users,
+  worlds,
 } from "./schema";
 
 export interface SeedResult {
@@ -110,9 +112,13 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
   await db.delete(learningSessions).where(inArray(learningSessions.studentId, nonSeedStudentIds));
   await db.delete(sparksLedger).where(inArray(sparksLedger.studentId, nonSeedStudentIds));
   await db.delete(events).where(inArray(events.studentId, nonSeedStudentIds));
+  await db.delete(worlds).where(inArray(worlds.studentId, nonSeedStudentIds));
 
   // Clean non-seed sessions, attempts and extra beliefs for Ravi
   const raviSeedSessionId = "ses_01J00000000000000000000002";
+  await db
+    .delete(worlds)
+    .where(and(eq(worlds.studentId, raviId), ne(worlds.courseId, "MATH-FRACTIONS")));
   await db
     .delete(attempts)
     .where(and(eq(attempts.studentId, raviId), ne(attempts.sessionId, raviSeedSessionId)));
@@ -130,6 +136,9 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
 
   // Also clean non-seed sessions, attempts and extra beliefs for Meera
   const meeraSeedSessionId = "ses_01J00000000000000000000001";
+  await db
+    .delete(worlds)
+    .where(and(eq(worlds.studentId, meeraId), ne(worlds.courseId, "MATH-FRACTIONS")));
   await db
     .delete(attempts)
     .where(and(eq(attempts.studentId, meeraId), ne(attempts.sessionId, meeraSeedSessionId)));
@@ -502,17 +511,22 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     })
     .onConflictDoNothing();
 
-  // 6. Student State
+  // 6. Student State & Seeded Worlds (DEMO7A starts with Fractions world; self-signed-up learners have 0 worlds)
   const seededOnboardedAt = new Date("2026-11-01T00:00:00.000Z");
+  const meeraWorldId = deterministicWorldId(`seeded-world:${meeraId}:MATH-FRACTIONS`);
+  const aaravWorldId = deterministicWorldId(`seeded-world:${aaravId}:MATH-FRACTIONS`);
+  const ananyaWorldId = deterministicWorldId(`seeded-world:${ananyaId}:MATH-FRACTIONS`);
+  const kabirWorldId = deterministicWorldId(`seeded-world:${kabirId}:MATH-FRACTIONS`);
+  const rohanWorldId = deterministicWorldId(`seeded-world:${rohanId}:MATH-FRACTIONS`);
+  const priyaWorldId = deterministicWorldId(`seeded-world:${priyaId}:MATH-FRACTIONS`);
+  const ashaWorldId = deterministicWorldId(`seeded-world:${ashaId}:MATH-FRACTIONS`);
+  const raviWorldId = deterministicWorldId(`seeded-world:${raviId}:MATH-FRACTIONS`);
 
   await db
     .insert(studentState)
     .values({
       studentId: meeraId,
       stateVersion: 3,
-      focusConceptId: "MATH-FRAC-EQUIV",
-      startConceptId: "MATH-FRAC-PART",
-      quickCheckDoneAt: new Date("2026-11-06T09:30:00.000Z"),
       learnerLevel: "7",
       onboardedAt: seededOnboardedAt,
       sparksTotal: 40,
@@ -520,9 +534,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .onConflictDoUpdate({
       target: studentState.studentId,
       set: {
-        focusConceptId: "MATH-FRAC-EQUIV",
-        startConceptId: "MATH-FRAC-PART",
-        quickCheckDoneAt: new Date("2026-11-06T09:30:00.000Z"),
         learnerLevel: "7",
         onboardedAt: seededOnboardedAt,
         sparksTotal: 40,
@@ -534,9 +545,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .values({
       studentId: aaravId,
       stateVersion: 1,
-      focusConceptId: "MATH-FRAC-PART",
-      startConceptId: "MATH-FRAC-PART",
-      quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
       learnerLevel: "7",
       onboardedAt: seededOnboardedAt,
       sparksTotal: 10,
@@ -544,8 +552,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .onConflictDoUpdate({
       target: studentState.studentId,
       set: {
-        focusConceptId: "MATH-FRAC-PART",
-        startConceptId: "MATH-FRAC-PART",
         learnerLevel: "7",
         onboardedAt: seededOnboardedAt,
         sparksTotal: 10,
@@ -557,9 +563,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .values({
       studentId: ananyaId,
       stateVersion: 1,
-      focusConceptId: "MATH-FRAC-PART",
-      startConceptId: "MATH-FRAC-PART",
-      quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
       learnerLevel: "7",
       onboardedAt: seededOnboardedAt,
       sparksTotal: 10,
@@ -567,8 +570,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .onConflictDoUpdate({
       target: studentState.studentId,
       set: {
-        focusConceptId: "MATH-FRAC-PART",
-        startConceptId: "MATH-FRAC-PART",
         learnerLevel: "7",
         onboardedAt: seededOnboardedAt,
         sparksTotal: 10,
@@ -597,9 +598,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .values({
       studentId: rohanId,
       stateVersion: 1,
-      focusConceptId: "MATH-FRAC-PART",
-      startConceptId: "MATH-FRAC-PART",
-      quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
       learnerLevel: "7",
       onboardedAt: seededOnboardedAt,
       sparksTotal: 10,
@@ -607,8 +605,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .onConflictDoUpdate({
       target: studentState.studentId,
       set: {
-        focusConceptId: "MATH-FRAC-PART",
-        startConceptId: "MATH-FRAC-PART",
         learnerLevel: "7",
         onboardedAt: seededOnboardedAt,
         sparksTotal: 10,
@@ -620,9 +616,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .values({
       studentId: priyaId,
       stateVersion: 1,
-      focusConceptId: "MATH-FRAC-PART",
-      startConceptId: "MATH-FRAC-PART",
-      quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
       learnerLevel: "7",
       onboardedAt: seededOnboardedAt,
       sparksTotal: 10,
@@ -630,8 +623,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .onConflictDoUpdate({
       target: studentState.studentId,
       set: {
-        focusConceptId: "MATH-FRAC-PART",
-        startConceptId: "MATH-FRAC-PART",
         learnerLevel: "7",
         onboardedAt: seededOnboardedAt,
         sparksTotal: 10,
@@ -643,7 +634,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .values({
       studentId: ashaId,
       stateVersion: 0,
-      focusConceptId: "MATH-FRAC-PART",
       learnerLevel: "7",
       onboardedAt: seededOnboardedAt,
       sparksTotal: 0,
@@ -652,9 +642,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       target: studentState.studentId,
       set: {
         stateVersion: 0,
-        focusConceptId: "MATH-FRAC-PART",
-        startConceptId: null,
-        quickCheckDoneAt: null,
         learnerLevel: "7",
         onboardedAt: seededOnboardedAt,
         sparksTotal: 0,
@@ -669,9 +656,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .values({
       studentId: raviId,
       stateVersion: 2,
-      focusConceptId: "MATH-FRAC-ADDUNLIKE",
-      startConceptId: "MATH-FRAC-PART",
-      quickCheckDoneAt: raviSupportDate,
       learnerLevel: "7",
       onboardedAt: seededOnboardedAt,
       sparksTotal: 15,
@@ -680,9 +664,6 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       target: studentState.studentId,
       set: {
         stateVersion: 2,
-        focusConceptId: "MATH-FRAC-ADDUNLIKE",
-        startConceptId: "MATH-FRAC-PART",
-        quickCheckDoneAt: raviSupportDate,
         learnerLevel: "7",
         onboardedAt: seededOnboardedAt,
         sparksTotal: 15,
@@ -692,12 +673,146 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
   // 7. Seeded Session, Item Instances, Attempts, Events for Meera
   // Meera demonstrated MATH-FRAC-EQUIV 8 days ago
   const demonstratedDate = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+
+  // Upsert seeded Fractions worlds for DEMO7A cohort students.
+  // Clear prior non-seeded Fractions world rows for deterministic seed repeatability when id differs (e.g. post-migration)
+  for (const wSeed of [
+    {
+      id: meeraWorldId,
+      studentId: meeraId,
+      focusConceptId: "MATH-FRAC-EQUIV",
+      startConceptId: "MATH-FRAC-PART",
+      quickCheckDoneAt: new Date("2026-11-06T09:30:00.000Z"),
+      lastOpenedAt: new Date(demonstratedDate.getTime() + 8 * 60 * 1000),
+    },
+    {
+      id: aaravWorldId,
+      studentId: aaravId,
+      focusConceptId: "MATH-FRAC-PART",
+      startConceptId: "MATH-FRAC-PART",
+      quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
+      lastOpenedAt: new Date("2026-11-13T09:30:00.000Z"),
+    },
+    {
+      id: ananyaWorldId,
+      studentId: ananyaId,
+      focusConceptId: "MATH-FRAC-PART",
+      startConceptId: "MATH-FRAC-PART",
+      quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
+      lastOpenedAt: new Date("2026-11-13T09:30:00.000Z"),
+    },
+    {
+      id: kabirWorldId,
+      studentId: kabirId,
+      focusConceptId: null,
+      startConceptId: null,
+      quickCheckDoneAt: null,
+      lastOpenedAt: null,
+    },
+    {
+      id: rohanWorldId,
+      studentId: rohanId,
+      focusConceptId: "MATH-FRAC-PART",
+      startConceptId: "MATH-FRAC-PART",
+      quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
+      lastOpenedAt: new Date("2026-11-13T09:30:00.000Z"),
+    },
+    {
+      id: priyaWorldId,
+      studentId: priyaId,
+      focusConceptId: "MATH-FRAC-PART",
+      startConceptId: "MATH-FRAC-PART",
+      quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
+      lastOpenedAt: new Date("2026-11-13T09:30:00.000Z"),
+    },
+    {
+      id: ashaWorldId,
+      studentId: ashaId,
+      focusConceptId: "MATH-FRAC-PART",
+      startConceptId: null,
+      quickCheckDoneAt: null,
+      lastOpenedAt: null,
+    },
+    {
+      id: raviWorldId,
+      studentId: raviId,
+      focusConceptId: "MATH-FRAC-ADDUNLIKE",
+      startConceptId: "MATH-FRAC-PART",
+      quickCheckDoneAt: raviSupportDate,
+      lastOpenedAt: new Date(raviRecentDate.getTime() + 2 * 60 * 1000),
+    },
+  ]) {
+    // Check if student already has a non-archived MATH-FRACTIONS world (e.g. migrated row with different ID)
+    const [existingWorld] = await db
+      .select()
+      .from(worlds)
+      .where(
+        and(
+          eq(worlds.studentId, wSeed.studentId),
+          eq(worlds.courseId, "MATH-FRACTIONS"),
+          ne(worlds.status, "archived"),
+        ),
+      )
+      .limit(1);
+    if (existingWorld) {
+      await db
+        .update(worlds)
+        .set({
+          origin: "seeded",
+          focusConceptId: wSeed.focusConceptId,
+          startConceptId: wSeed.startConceptId,
+          quickCheckDoneAt: wSeed.quickCheckDoneAt,
+          lastOpenedAt: wSeed.lastOpenedAt,
+        })
+        .where(eq(worlds.id, existingWorld.id));
+    } else {
+      await db.insert(worlds).values({
+        id: wSeed.id,
+        studentId: wSeed.studentId,
+        courseId: "MATH-FRACTIONS",
+        status: "active",
+        origin: "seeded",
+        pinned: false,
+        focusConceptId: wSeed.focusConceptId,
+        startConceptId: wSeed.startConceptId,
+        quickCheckDoneAt: wSeed.quickCheckDoneAt,
+        lastOpenedAt: wSeed.lastOpenedAt,
+      });
+    }
+  }
+
+  const [meeraWorld] = await db
+    .select()
+    .from(worlds)
+    .where(
+      and(
+        eq(worlds.studentId, meeraId),
+        eq(worlds.courseId, "MATH-FRACTIONS"),
+        ne(worlds.status, "archived"),
+      ),
+    )
+    .limit(1);
+  const [raviWorld] = await db
+    .select()
+    .from(worlds)
+    .where(
+      and(
+        eq(worlds.studentId, raviId),
+        eq(worlds.courseId, "MATH-FRACTIONS"),
+        ne(worlds.status, "archived"),
+      ),
+    )
+    .limit(1);
+  const activeMeeraWorldId = meeraWorld?.id ?? meeraWorldId;
+  const activeRaviWorldId = raviWorld?.id ?? raviWorldId;
+
   const sessionId = "ses_01J00000000000000000000001";
   await db
     .insert(learningSessions)
     .values({
       id: sessionId,
       studentId: meeraId,
+      worldId: activeMeeraWorldId,
       mode: "learn",
       focusConceptId: "MATH-FRAC-EQUIV",
       status: "completed",
@@ -762,6 +877,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         id: att1Id,
         sessionId,
         studentId: meeraId,
+        worldId: activeMeeraWorldId,
         clientAttemptId: "11111111-1111-4111-8111-000000000001",
         stepSeq: 1,
         itemInstanceId: item1Id,
@@ -780,6 +896,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         id: att2Id,
         sessionId,
         studentId: meeraId,
+        worldId: activeMeeraWorldId,
         clientAttemptId: "11111111-1111-4111-8111-000000000002",
         stepSeq: 2,
         itemInstanceId: item2Id,
@@ -798,6 +915,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         id: att3Id,
         sessionId,
         studentId: meeraId,
+        worldId: activeMeeraWorldId,
         clientAttemptId: "11111111-1111-4111-8111-000000000003",
         stepSeq: 3,
         itemInstanceId: item3Id,
@@ -909,9 +1027,27 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       studentId: meeraId,
       questDate: todayStr,
       slots: [
-        { slotId: "slot_1", kind: "review", conceptId: "MATH-FRAC-EQUIV", completed: false },
-        { slotId: "slot_2", kind: "practice", conceptId: "MATH-FRAC-EQUIV", completed: false },
-        { slotId: "slot_3", kind: "practice", conceptId: "MATH-FRAC-SIMPLIFY", completed: false },
+        {
+          slotId: "slot_1",
+          kind: "review",
+          conceptId: "MATH-FRAC-EQUIV",
+          worldId: activeMeeraWorldId,
+          completed: false,
+        },
+        {
+          slotId: "slot_2",
+          kind: "practice",
+          conceptId: "MATH-FRAC-EQUIV",
+          worldId: activeMeeraWorldId,
+          completed: false,
+        },
+        {
+          slotId: "slot_3",
+          kind: "practice",
+          conceptId: "MATH-FRAC-SIMPLIFY",
+          worldId: activeMeeraWorldId,
+          completed: false,
+        },
       ],
       status: "in_progress",
     })
@@ -923,6 +1059,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .values({
       id: raviSeedSessionId,
       studentId: raviId,
+      worldId: activeRaviWorldId,
       mode: "learn",
       focusConceptId: "MATH-FRAC-ADDUNLIKE",
       status: "completed",
@@ -988,6 +1125,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         id: "att_01J00000000000000000000011",
         sessionId: raviSeedSessionId,
         studentId: raviId,
+        worldId: activeRaviWorldId,
         clientAttemptId: "22222222-2222-4222-8222-000000000001",
         stepSeq: 1,
         itemInstanceId: raviItems[0]!.id,
@@ -1006,6 +1144,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         id: "att_01J00000000000000000000012",
         sessionId: raviSeedSessionId,
         studentId: raviId,
+        worldId: activeRaviWorldId,
         clientAttemptId: "22222222-2222-4222-8222-000000000002",
         stepSeq: 2,
         itemInstanceId: raviItems[1]!.id,
@@ -1024,6 +1163,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         id: "att_01J00000000000000000000013",
         sessionId: raviSeedSessionId,
         studentId: raviId,
+        worldId: activeRaviWorldId,
         clientAttemptId: "22222222-2222-4222-8222-000000000003",
         stepSeq: 3,
         itemInstanceId: raviItems[2]!.id,
@@ -1042,6 +1182,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         id: "att_01J00000000000000000000014",
         sessionId: raviSeedSessionId,
         studentId: raviId,
+        worldId: activeRaviWorldId,
         clientAttemptId: "22222222-2222-4222-8222-000000000004",
         stepSeq: 4,
         itemInstanceId: raviItems[3]!.id,
@@ -1124,6 +1265,9 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         updatedAt: new Date(),
       },
     });
+
+  // 12. Idempotent Worlds Backfill (links any open-topic sessions, attempts, quests, boss battles)
+  await backfillWorlds(db);
 
   return {
     orgId,

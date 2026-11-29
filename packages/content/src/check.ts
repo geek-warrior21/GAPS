@@ -1,15 +1,31 @@
 import { pathToFileURL } from "node:url";
-import { type AnswerSpec, type ConceptId, type Rational, type RichText, eq } from "@gaps/domain";
+import { type AnswerSpec, type Rational, type RichText, eq } from "@gaps/domain";
+import { CATEGORIES, type CategoryDefinition } from "./categories";
 import { CHAPTERS } from "./chapters";
-import { CONCEPTS, CONCEPTS_BY_ID } from "./concepts";
+import { CONCEPTS } from "./concepts";
+import { CURATED_COURSES, type CourseDefinition } from "./courses";
 import { EDGES } from "./edges";
 import { EXPLANATIONS } from "./explanations";
+import { ICON_SET } from "./icons";
 import { generateItem } from "./index";
+import { CURRICULUM_TOPICS, LESSON_REGISTRY } from "./lessons";
 import { MISCONCEPTIONS, MISCONCEPTIONS_BY_ID } from "./misconceptions";
+import { SCIENCE_CHAPTERS, SCIENCE_CONCEPTS } from "./science";
+import {
+  LEARNER_LEVEL_KEYS,
+  SUGGESTIONS_BY_LEVEL,
+  type LearnerLevelKey,
+  type SuggestionPick,
+} from "./suggestions";
 import { TEMPLATES, TEMPLATES_BY_CONCEPT } from "./templates";
-import type { Template } from "./types";
+import type {
+  ChapterDefinition,
+  ConceptDefinition,
+  ConceptExplanation,
+  EdgeDefinition,
+  Template,
+} from "./types";
 import { LessonPlanSchema } from "@gaps/contracts";
-import { LESSON_REGISTRY } from "./lessons";
 
 export interface CheckFailure {
   readonly templateId?: string;
@@ -72,20 +88,137 @@ export function extractAnswerNumbers(ans: AnswerSpec): string[] {
   }
 }
 
-export function checkGraphAcyclicity(): CheckFailure[] {
-  const failures: CheckFailure[] = [];
+export interface CatalogCheckInput {
+  readonly icons?: readonly string[];
+  readonly categories?: readonly CategoryDefinition[];
+  readonly courses?: readonly CourseDefinition[];
+  readonly units?: readonly ChapterDefinition[];
+  readonly concepts?: readonly ConceptDefinition[];
+  readonly edges?: readonly EdgeDefinition[];
+  readonly explanations?: Readonly<Record<string, ConceptExplanation>>;
+  readonly suggestionsByLevel?: Readonly<Record<LearnerLevelKey, readonly SuggestionPick[]>>;
+}
 
-  // Chapters check
-  if (CHAPTERS.length !== 3) {
+export function checkCatalog(input: CatalogCheckInput = {}): CheckFailure[] {
+  const failures: CheckFailure[] = [];
+  const icons = input.icons ?? ICON_SET;
+  const categories = input.categories ?? CATEGORIES;
+  const courses = input.courses ?? CURATED_COURSES;
+  const units = input.units ?? [...CHAPTERS, ...SCIENCE_CHAPTERS];
+  const concepts = input.concepts ?? [...CONCEPTS, ...SCIENCE_CONCEPTS];
+  const edges = input.edges ?? EDGES;
+  const explanations = input.explanations ?? EXPLANATIONS;
+  const suggestionsByLevel = input.suggestionsByLevel ?? SUGGESTIONS_BY_LEVEL;
+
+  const iconSet = new Set<string>(icons);
+  if (iconSet.size === 0 || iconSet.size !== icons.length) {
     failures.push({
-      check: "chapter-count",
-      message: `Expected 3 chapters, found ${CHAPTERS.length}`,
+      check: "icon-set",
+      message: "Icon set must be non-empty with unique ids.",
     });
   }
 
-  // Explanations check
-  for (const c of CONCEPTS) {
-    const exp = EXPLANATIONS[c.id];
+  // Categories check
+  const categoriesById = new Map<string, CategoryDefinition>();
+  for (const cat of categories) {
+    if (categoriesById.has(cat.id)) {
+      failures.push({
+        check: "category-unique",
+        message: `Duplicate category id ${cat.id}`,
+      });
+    }
+    categoriesById.set(cat.id, cat);
+    if (!iconSet.has(cat.icon)) {
+      failures.push({
+        check: "category-icon",
+        message: `Category ${cat.id} references unknown icon '${cat.icon}'`,
+      });
+    }
+    if (!cat.colour || cat.colour.trim().length === 0) {
+      failures.push({
+        check: "category-colour",
+        message: `Category ${cat.id} is missing a design token colour`,
+      });
+    }
+  }
+
+  // Courses check
+  const coursesById = new Map<string, CourseDefinition>();
+  for (const course of courses) {
+    if (coursesById.has(course.id)) {
+      failures.push({
+        check: "course-unique",
+        message: `Duplicate course id ${course.id}`,
+      });
+    }
+    coursesById.set(course.id, course);
+    if (!categoriesById.has(course.categoryId)) {
+      failures.push({
+        check: "course-category",
+        message: `Course ${course.id} references unknown category '${course.categoryId}'`,
+      });
+    }
+    if (!iconSet.has(course.icon)) {
+      failures.push({
+        check: "course-icon",
+        message: `Course ${course.id} references unknown icon '${course.icon}'`,
+      });
+    }
+    if (course.description.length > 140) {
+      failures.push({
+        check: "course-description",
+        message: `Course ${course.id} description exceeds 140 characters (${course.description.length})`,
+      });
+    }
+  }
+
+  // Units (chapters table) check
+  const unitsById = new Map<string, ChapterDefinition>();
+  for (const unit of units) {
+    if (unitsById.has(unit.id)) {
+      failures.push({
+        check: "unit-unique",
+        message: `Duplicate unit id ${unit.id}`,
+      });
+    }
+    unitsById.set(unit.id, unit);
+    if (!coursesById.has(unit.courseId)) {
+      failures.push({
+        check: "unit-course",
+        message: `Unit ${unit.id} references unknown course '${unit.courseId}'`,
+      });
+    }
+    if (unit.ord < 1) {
+      failures.push({
+        check: "unit-order",
+        message: `Unit ${unit.id} must have ord >= 1`,
+      });
+    }
+  }
+
+  // Concepts -> exactly one unit -> existing course, explanations & activity coverage
+  const lessonConceptIds = new Set(CURRICULUM_TOPICS.map((t) => t.conceptId));
+  const conceptsById = new Map<string, ConceptDefinition>();
+  for (const c of concepts) {
+    if (conceptsById.has(c.id)) {
+      failures.push({
+        conceptId: c.id,
+        check: "concept-unique",
+        message: `Concept ${c.id} appears more than once`,
+      });
+    }
+    conceptsById.set(c.id, c);
+
+    const unit = unitsById.get(c.chapterId);
+    if (!unit || !coursesById.has(unit.courseId)) {
+      failures.push({
+        conceptId: c.id,
+        check: "concept-course",
+        message: `Concept ${c.id} does not belong to an existing unit of an existing course (unit=${c.chapterId})`,
+      });
+    }
+
+    const exp = explanations[c.id];
     if (!exp || exp.picture.length === 0 || exp.everyday.length === 0 || exp.steps.length === 0) {
       failures.push({
         conceptId: c.id,
@@ -95,66 +228,100 @@ export function checkGraphAcyclicity(): CheckFailure[] {
     }
 
     const tList = TEMPLATES_BY_CONCEPT[c.id] ?? [];
-    if (tList.length < 2) {
+    if (tList.length > 0 && tList.length < 2) {
       failures.push({
         conceptId: c.id,
         check: "template-count",
         message: `Concept ${c.id} has only ${tList.length} templates (minimum 2 required)`,
       });
+    } else if (tList.length === 0 && !lessonConceptIds.has(c.id)) {
+      failures.push({
+        conceptId: c.id,
+        check: "template-count",
+        message: `Concept ${c.id} has neither >= 2 templates nor an interactive lesson`,
+      });
     }
   }
 
-  // 1. Concept count
-  if (CONCEPTS.length !== 14) {
-    failures.push({
-      check: "concept-count",
-      message: `Expected exactly 14 concepts, found ${CONCEPTS.length}`,
-    });
+  // Suggestions check
+  for (const level of LEARNER_LEVEL_KEYS) {
+    const picks = suggestionsByLevel[level] ?? [];
+    const explorePicks = picks.filter((p) => p.kind === "explore_topic");
+    if (explorePicks.length < 3 || explorePicks.length > 6) {
+      failures.push({
+        check: "suggestion-count",
+        message: `Level ${level} expected 3-6 explore suggestions, found ${explorePicks.length}`,
+      });
+    }
+    for (const pick of picks) {
+      if (pick.kind === "course") {
+        if (!coursesById.has(pick.courseId)) {
+          failures.push({
+            check: "suggestion-course",
+            message: `Suggestion ${pick.id} references unknown course '${pick.courseId}'`,
+          });
+        }
+      } else {
+        if (!categoriesById.has(pick.categoryId)) {
+          failures.push({
+            check: "suggestion-category",
+            message: `Suggestion ${pick.id} references unknown category '${pick.categoryId}'`,
+          });
+        }
+        if (!iconSet.has(pick.icon)) {
+          failures.push({
+            check: "suggestion-icon",
+            message: `Suggestion ${pick.id} references unknown icon '${pick.icon}'`,
+          });
+        }
+        if (pick.description.length > 140) {
+          failures.push({
+            check: "suggestion-description",
+            message: `Suggestion ${pick.id} description exceeds 140 characters`,
+          });
+        }
+      }
+    }
   }
 
-  // 2. Check all edge endpoints exist
-  for (const edge of EDGES) {
-    if (!CONCEPTS_BY_ID[edge.prereqId]) {
+  // Edges + topological ordering + acyclicity across all concepts
+  for (const edge of edges) {
+    if (!conceptsById.has(edge.prereqId)) {
       failures.push({
         check: "edge-validity",
         message: `Edge prerequisite ${edge.prereqId} not found in concepts`,
       });
     }
-    if (!CONCEPTS_BY_ID[edge.conceptId]) {
+    if (!conceptsById.has(edge.conceptId)) {
       failures.push({
         check: "edge-validity",
         message: `Edge target ${edge.conceptId} not found in concepts`,
       });
     }
-  }
-
-  // 3. Topological order respecting every edge
-  for (const edge of EDGES) {
-    const prereq = CONCEPTS_BY_ID[edge.prereqId];
-    const concept = CONCEPTS_BY_ID[edge.conceptId];
-    if (prereq && concept) {
-      if (prereq.topoOrder >= concept.topoOrder) {
-        failures.push({
-          check: "topo-order",
-          message: `Prerequisite ${edge.prereqId} (topoOrder ${prereq.topoOrder}) must precede ${edge.conceptId} (topoOrder ${concept.topoOrder})`,
-        });
-      }
+    const prereq = conceptsById.get(edge.prereqId);
+    const concept = conceptsById.get(edge.conceptId);
+    if (prereq && concept && prereq.topoOrder >= concept.topoOrder) {
+      failures.push({
+        check: "topo-order",
+        message: `Prerequisite ${edge.prereqId} (topoOrder ${prereq.topoOrder}) must precede ${edge.conceptId} (topoOrder ${concept.topoOrder})`,
+      });
     }
   }
 
-  // 4. Cycle detection (Kahn's algorithm)
-  const inDegree = new Map<ConceptId, number>();
-  const adj = new Map<ConceptId, ConceptId[]>();
-  for (const c of CONCEPTS) {
+  const inDegree = new Map<string, number>();
+  const adj = new Map<string, string[]>();
+  for (const c of concepts) {
     inDegree.set(c.id, 0);
     adj.set(c.id, []);
   }
-  for (const e of EDGES) {
-    inDegree.set(e.conceptId, (inDegree.get(e.conceptId) ?? 0) + 1);
-    adj.get(e.prereqId)?.push(e.conceptId);
+  for (const e of edges) {
+    if (inDegree.has(e.conceptId) && adj.has(e.prereqId)) {
+      inDegree.set(e.conceptId, (inDegree.get(e.conceptId) ?? 0) + 1);
+      adj.get(e.prereqId)?.push(e.conceptId);
+    }
   }
 
-  const queue: ConceptId[] = [];
+  const queue: string[] = [];
   for (const [id, deg] of inDegree.entries()) {
     if (deg === 0) queue.push(id);
   }
@@ -170,22 +337,27 @@ export function checkGraphAcyclicity(): CheckFailure[] {
     }
   }
 
-  if (visited !== CONCEPTS.length) {
+  if (visited !== concepts.length) {
     failures.push({
       check: "graph-acyclicity",
-      message: `Cycle detected in prerequisite graph! Visited ${visited} of ${CONCEPTS.length} concepts`,
+      message: `Cycle detected in prerequisite graph! Visited ${visited} of ${concepts.length} concepts`,
     });
   }
 
   return failures;
 }
 
+export function checkGraphAcyclicity(): CheckFailure[] {
+  return checkCatalog();
+}
+
 export function checkMisconceptionsCatalog(): CheckFailure[] {
   const failures: CheckFailure[] = [];
+  const allConceptIds = new Set([...CONCEPTS, ...SCIENCE_CONCEPTS].map((c) => c.id));
 
   for (const mc of MISCONCEPTIONS) {
     for (const cid of mc.conceptIds) {
-      if (!CONCEPTS_BY_ID[cid]) {
+      if (!allConceptIds.has(cid)) {
         failures.push({
           check: "misconception-concept",
           message: `Misconception ${mc.id} references non-existent concept ${cid}`,

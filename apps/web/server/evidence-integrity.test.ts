@@ -13,6 +13,7 @@ import {
   syncContent,
   users,
   verifyStudentReplay,
+  worlds,
 } from "@gaps/db";
 import { TEMPLATES, generateItem } from "@gaps/content";
 import { format, type AnswerSpec, type ConceptId } from "@gaps/domain";
@@ -73,8 +74,6 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     await db.insert(studentState).values({
       studentId: id,
       stateVersion: 1,
-      focusConceptId: "MATH-FRAC-PART",
-      startConceptId: "MATH-FRAC-PART",
       sparksTotal: 0,
     });
 
@@ -368,9 +367,9 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     );
     expect(afterEquiv?.status).toBe("developing");
 
-    // Recommended focus concept is updated in student_state
-    const state = await repo.getStudentState();
-    expect(state?.focusConceptId).toBeTruthy();
+    // Recommended focus concept is updated in the student's Fractions world
+    const studentWorlds = await db.select().from(worlds).where(eq(worlds.studentId, studentId));
+    expect(studentWorlds[0]?.focusConceptId).toBeTruthy();
 
     // Authoritative replay verification still matches 100%
     const replay = await verifyStudentReplay(studentId, db);

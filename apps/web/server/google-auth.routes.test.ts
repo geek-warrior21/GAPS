@@ -15,6 +15,7 @@ import {
   syncContent,
   userIdentities,
   users,
+  worlds,
 } from "@gaps/db";
 import { formatSignupConsentRef, todayInKolkata } from "@gaps/contracts";
 import { GET as googleStatusHandler } from "@/app/api/v1/auth/google/status/route";
@@ -532,8 +533,10 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
       .select()
       .from(studentState)
       .where(eq(studentState.studentId, created!.id));
-    expect(stateRow?.focusConceptId).toBe("MATH-FRAC-PART");
+    expect(stateRow).toBeTruthy();
     expect(stateRow?.onboardedAt).toBeNull();
+    const learnerWorlds = await db.select().from(worlds).where(eq(worlds.studentId, created!.id));
+    expect(learnerWorlds).toHaveLength(0);
 
     // Session authenticates GET /api/v1/me
     const meRes = await meHandler(

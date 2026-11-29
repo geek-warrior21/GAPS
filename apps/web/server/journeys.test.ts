@@ -31,8 +31,6 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
     await db.insert(studentState).values({
       studentId: testStudentId,
       stateVersion: 1,
-      focusConceptId: "MATH-FRAC-PART",
-      startConceptId: "MATH-FRAC-PART",
       sparksTotal: 0,
     });
 

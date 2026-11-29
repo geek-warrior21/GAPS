@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import {
+  CATEGORIES,
   CHAPTERS,
   CONCEPTS,
+  CURATED_COURSES,
   EDGES,
   MISCONCEPTIONS,
   SCIENCE_CHAPTERS,
@@ -9,26 +11,99 @@ import {
   TEMPLATES,
 } from "@gaps/content";
 import { getDb, type DbClient } from "./client";
-import { chapters, conceptEdges, concepts, misconceptions, templates } from "./schema";
+import {
+  categories,
+  chapters,
+  conceptEdges,
+  concepts,
+  courses,
+  misconceptions,
+  templates,
+} from "./schema";
 
 export function computeContentHash(data: unknown): string {
   return createHash("sha256").update(JSON.stringify(data)).digest("hex").slice(0, 16);
 }
 
 export async function syncContent(db: DbClient = getDb()): Promise<{
+  categoriesCount: number;
+  coursesCount: number;
   chaptersCount: number;
   conceptsCount: number;
   edgesCount: number;
   misconceptionsCount: number;
   templatesCount: number;
 }> {
-  // 1. Chapters (Maths + Science)
+  // 0a. Categories
+  for (const cat of CATEGORIES) {
+    await db
+      .insert(categories)
+      .values({
+        id: cat.id,
+        group: cat.group,
+        title: cat.title,
+        icon: cat.icon,
+        colour: cat.colour,
+        ord: cat.ord,
+      })
+      .onConflictDoUpdate({
+        target: categories.id,
+        set: {
+          group: cat.group,
+          title: cat.title,
+          icon: cat.icon,
+          colour: cat.colour,
+          ord: cat.ord,
+        },
+      });
+  }
+
+  // 0b. Curated Courses
+  for (const course of CURATED_COURSES) {
+    await db
+      .insert(courses)
+      .values({
+        id: course.id,
+        kind: course.kind,
+        categoryId: course.categoryId,
+        subjectId: course.subjectId,
+        title: course.title,
+        studentTitle: course.studentTitle,
+        description: course.description,
+        icon: course.icon,
+        gradeMin: course.gradeMin,
+        gradeMax: course.gradeMax,
+        status: course.status,
+        generatedTopicRef: course.generatedTopicRef,
+        contentVersion: course.contentVersion,
+      })
+      .onConflictDoUpdate({
+        target: courses.id,
+        set: {
+          kind: course.kind,
+          categoryId: course.categoryId,
+          subjectId: course.subjectId,
+          title: course.title,
+          studentTitle: course.studentTitle,
+          description: course.description,
+          icon: course.icon,
+          gradeMin: course.gradeMin,
+          gradeMax: course.gradeMax,
+          status: course.status,
+          generatedTopicRef: course.generatedTopicRef,
+          contentVersion: course.contentVersion,
+        },
+      });
+  }
+
+  // 1. Units (chapters table: Maths + Science)
   const allChapters = [...CHAPTERS, ...SCIENCE_CHAPTERS];
   for (const c of allChapters) {
     await db
       .insert(chapters)
       .values({
         id: c.id,
+        courseId: c.courseId,
         strand: c.strand,
         title: c.title,
         ord: c.ord,
@@ -36,6 +111,7 @@ export async function syncContent(db: DbClient = getDb()): Promise<{
       .onConflictDoUpdate({
         target: chapters.id,
         set: {
+          courseId: c.courseId,
           strand: c.strand,
           title: c.title,
           ord: c.ord,
@@ -142,8 +218,10 @@ export async function syncContent(db: DbClient = getDb()): Promise<{
   }
 
   return {
-    chaptersCount: CHAPTERS.length,
-    conceptsCount: CONCEPTS.length,
+    categoriesCount: CATEGORIES.length,
+    coursesCount: CURATED_COURSES.length,
+    chaptersCount: allChapters.length,
+    conceptsCount: allConcepts.length,
     edgesCount: EDGES.length,
     misconceptionsCount: MISCONCEPTIONS.length,
     templatesCount: TEMPLATES.length,

@@ -38,10 +38,13 @@ import {
   type IdEntity,
 } from "@gaps/domain";
 import {
+  createOrUnarchiveWorld,
   createStudentRepo,
   findOrCreateItemInstance,
   getDb,
   getItemInstance,
+  listStudentWorlds,
+  updateStudentWorld,
   type DbClient,
   attempts,
   cohorts,
@@ -50,6 +53,42 @@ import {
   learningSessions,
   users,
 } from "@gaps/db";
+
+const DEFAULT_WORLD_COURSE_ID = "MATH-FRACTIONS";
+
+async function readDefaultWorldFocus(db: DbClient, studentId: string): Promise<ConceptId | null> {
+  const worlds = await listStudentWorlds(db, studentId);
+  const target = worlds.find((w) => w.course.id === DEFAULT_WORLD_COURSE_ID) ?? worlds[0];
+  return (target?.world.focusConceptId as ConceptId | null | undefined) ?? null;
+}
+
+async function writeDefaultWorldFocus(
+  db: DbClient,
+  studentId: string,
+  focusConceptId: ConceptId,
+  startConceptId?: ConceptId,
+): Promise<string | null> {
+  const worlds = await listStudentWorlds(db, studentId);
+  const existing = worlds.find((w) => w.course.id === DEFAULT_WORLD_COURSE_ID) ?? worlds[0];
+  if (existing) {
+    await updateStudentWorld(db, studentId, existing.world.id, {
+      focusConceptId,
+      ...(startConceptId ? { startConceptId } : {}),
+      lastOpenedAt: new Date(),
+    });
+    return existing.world.id;
+  }
+  const { world } = await createOrUnarchiveWorld(db, {
+    id: generateDomainId("world"),
+    studentId,
+    courseId: DEFAULT_WORLD_COURSE_ID,
+    origin: "migrated",
+    focusConceptId,
+    startConceptId: startConceptId ?? focusConceptId,
+    lastOpenedAt: new Date(),
+  });
+  return world.id;
+}
 import { and, asc, eq, sql } from "drizzle-orm";
 import type {
   BossBattleInfoDto,
@@ -399,7 +438,7 @@ export async function startBossBattle(
 
   await studentRepo.createBossBattle({
     id: bossId,
-    chapterId,
+    unitId: chapterId,
     sessionId,
     itemIds: [itemInstanceId],
     correctN: 0,
@@ -795,8 +834,7 @@ export async function startLearningSession(
   // Determine focus concept
   let focusConceptId = options.focusConceptId;
   if (!focusConceptId) {
-    const state = await studentRepo.ensureStudentState();
-    focusConceptId = (state.focusConceptId as ConceptId) || "MATH-FRAC-PART";
+    focusConceptId = (await readDefaultWorldFocus(db, studentId)) ?? "MATH-FRAC-PART";
   }
 
   // Generate initial step
@@ -1289,10 +1327,7 @@ export async function processSessionAttempt(
         // Non-negotiable 1 & R3: diagnostic completion only updates the recommended
         // starting focus; it never overwrites concept_beliefs outside beliefReducer.
         const recStart: ConceptId = nextDiagState.recommendedStartConceptId ?? "MATH-FRAC-PART";
-        await studentRepo.updateStudentState({
-          focusConceptId: recStart,
-          startConceptId: recStart,
-        });
+        await writeDefaultWorldFocus(db, studentId, recStart, recStart);
 
         await studentRepo.updateSession(sessionId, {
           status: "completed",
@@ -1567,10 +1602,7 @@ export async function processSessionAttempt(
         const recStart: ConceptId =
           lowestMiss ?? highestHit ?? gradeEntry[qcState.grade] ?? "MATH-FRAC-PART";
 
-        await studentRepo.updateStudentState({
-          focusConceptId: recStart,
-          startConceptId: recStart,
-        });
+        await writeDefaultWorldFocus(db, studentId, recStart, recStart);
 
         nextStep = {
           kind: "summary",
@@ -2013,7 +2045,7 @@ export async function getHomeDashboard(
   }
 
   const state = await studentRepo.ensureStudentState();
-  const focusConceptId = (state.focusConceptId as ConceptId) || "MATH-FRAC-PART";
+  const focusConceptId = (await readDefaultWorldFocus(db, studentId)) ?? "MATH-FRAC-PART";
   const conceptMeta = CONCEPTS.find((c) => c.id === focusConceptId) ?? CONCEPTS[0]!;
 
   const belief = await studentRepo.getConceptBelief(focusConceptId);

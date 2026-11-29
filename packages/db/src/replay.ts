@@ -1,10 +1,16 @@
 import { pathToFileURL } from "node:url";
-import { CONCEPTS } from "@gaps/content";
+import { CONCEPTS, SCIENCE_CONCEPTS } from "@gaps/content";
 import { type CheckedAttempt, type ConceptId, replayBeliefs, toPublicBelief } from "@gaps/domain";
 import { asc, eq } from "drizzle-orm";
 import { closeSqlClients, getDb, type DbClient } from "./client";
 import { loadRootEnv } from "./env";
-import { attempts, conceptBeliefs, itemInstances } from "./schema";
+import {
+  attempts,
+  conceptBeliefs,
+  concepts as conceptsTable,
+  itemInstances,
+  templates,
+} from "./schema";
 
 export interface ReplayVerificationResult {
   readonly studentId: string;
@@ -72,10 +78,26 @@ export async function verifyStudentReplay(
 
   const storedBeliefMap = new Map(storedBeliefs.map((b) => [b.conceptId, b]));
 
-  // 3. For every concept, replay and compare
-  for (const c of CONCEPTS) {
-    const conceptId = c.id;
-    const finalState = replayBeliefs(conceptId, checkedAttempts, { templatesForConcept: 3 });
+  // 3. For every synced concept across courses (fallback to static catalog if empty), replay and compare
+  const dbConcepts = await db.select({ id: conceptsTable.id }).from(conceptsTable);
+  const conceptIds =
+    dbConcepts.length > 0
+      ? dbConcepts.map((c) => c.id)
+      : [...CONCEPTS, ...SCIENCE_CONCEPTS].map((c) => c.id);
+
+  const dbTemplates = await db
+    .select({ conceptId: templates.conceptId, id: templates.id })
+    .from(templates);
+  const templateCountByConcept = new Map<string, number>();
+  for (const t of dbTemplates) {
+    templateCountByConcept.set(t.conceptId, (templateCountByConcept.get(t.conceptId) ?? 0) + 1);
+  }
+
+  for (const conceptId of conceptIds) {
+    const templatesForConcept = templateCountByConcept.get(conceptId) ?? 3;
+    const finalState = replayBeliefs(conceptId as ConceptId, checkedAttempts, {
+      templatesForConcept,
+    });
     const publicBelief = toPublicBelief(finalState);
     const stored = storedBeliefMap.get(conceptId);
 
@@ -106,7 +128,7 @@ export async function verifyStudentReplay(
   return {
     studentId,
     ok: mismatches.length === 0,
-    conceptsChecked: CONCEPTS.length,
+    conceptsChecked: conceptIds.length,
     mismatches,
   };
 }

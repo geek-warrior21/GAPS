@@ -744,7 +744,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
 
     await db
       .delete(bossBattles)
-      .where(and(eq(bossBattles.studentId, AARAV_ID), eq(bossBattles.chapterId, "A")));
+      .where(and(eq(bossBattles.studentId, AARAV_ID), eq(bossBattles.unitId, "A")));
     await page.goto("/session?conceptId=MATH-FRAC-PART&mode=boss");
     for (let q = 0; q < 8; q++) {
       await submitBossFromDb(q >= 3);

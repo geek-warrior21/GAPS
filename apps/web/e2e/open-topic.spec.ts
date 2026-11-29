@@ -64,7 +64,6 @@ async function ensureAiEnabledLearner() {
     .insert(studentState)
     .values({
       studentId: STUDENT_ID,
-      focusConceptId: "MATH-FRAC-PART",
       learnerLevel: "7",
       onboardedAt: new Date("2026-11-01T00:00:00.000Z"),
     })

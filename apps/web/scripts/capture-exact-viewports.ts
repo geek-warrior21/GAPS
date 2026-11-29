@@ -482,11 +482,11 @@ async function captureStudentRoutesForViewport(
       });
     await db
       .delete(bossBattles)
-      .where(and(eq(bossBattles.studentId, aaravId), eq(bossBattles.chapterId, "C")));
+      .where(and(eq(bossBattles.studentId, aaravId), eq(bossBattles.unitId, "C")));
     await db.insert(bossBattles).values({
       id: `bos_preview_${viewportTag}`,
       studentId: aaravId,
-      chapterId: "C",
+      unitId: "C",
       sessionId: "ses_01J00000000000000000000001",
       itemIds: ["itm_1", "itm_2", "itm_3", "itm_4", "itm_5", "itm_6", "itm_7", "itm_8"],
       correctN: 7,
@@ -525,7 +525,7 @@ async function captureStudentRoutesForViewport(
     // Boss Retreated end screen
     await db
       .delete(bossBattles)
-      .where(and(eq(bossBattles.studentId, aaravId), eq(bossBattles.chapterId, "A")));
+      .where(and(eq(bossBattles.studentId, aaravId), eq(bossBattles.unitId, "A")));
     await page.goto(`${BASE_URL}/session?conceptId=MATH-FRAC-PART&mode=boss`, {
       waitUntil: "networkidle",
     });

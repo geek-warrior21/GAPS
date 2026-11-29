@@ -282,7 +282,6 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     });
     await db.insert(studentState).values({
       studentId: stuId,
-      focusConceptId: "MATH-FRAC-PART",
       learnerLevel: "7",
       onboardedAt: new Date("2026-11-01T00:00:00.000Z"),
     });
@@ -412,10 +411,16 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
       .set({ value: { enabled: true } })
       .where(eq(featureFlags.key, "individual_ai_enabled"));
 
-    // Ambiguous 18th birthday month (born same month 18 years ago -> conservative minor)
+    // Minor / ambiguous 18th-birthday month (conservatively treated as minor under adult_only).
+    // On the last day of a month, the same-month birth 18 years ago is already 18, so step 1 month forward.
+    const monthEnd = new Date(Date.UTC(today.year - 18, today.month, 0)).getUTCDate();
+    const isLastDayOfMonth = today.day >= monthEnd;
+    const minorBirthYear =
+      isLastDayOfMonth && today.month === 12 ? today.year - 17 : today.year - 18;
+    const minorBirthMonth = isLastDayOfMonth ? (today.month % 12) + 1 : today.month;
     const ambiguous = await signupViaApi({
-      birthYear: today.year - 18,
-      birthMonth: today.month,
+      birthYear: minorBirthYear,
+      birthMonth: minorBirthMonth,
       birthDay: 1,
     });
     expect(

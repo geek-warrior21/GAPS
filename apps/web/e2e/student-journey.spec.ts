@@ -2122,7 +2122,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
       await db.insert(bossBattles).values({
         id: "bos_01TESTC0000000000000000001",
         studentId: aaravId,
-        chapterId: "C",
+        unitId: "C",
         sessionId: "ses_01J00000000000000000000001",
         itemIds: ["itm_1", "itm_2", "itm_3", "itm_4", "itm_5", "itm_6", "itm_7", "itm_8"],
         correctN: 7,
@@ -2187,7 +2187,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
       // 3. Clear Ch A boss & run Retreated scenario (0/8 right -> Good try + 2 StatusChips + Practise)
       await db
         .delete(bossBattles)
-        .where(and(eq(bossBattles.studentId, aaravId), eq(bossBattles.chapterId, "A")));
+        .where(and(eq(bossBattles.studentId, aaravId), eq(bossBattles.unitId, "A")));
       await page.goto("/session?conceptId=MATH-FRAC-PART&mode=boss");
       for (let q = 0; q < 8; q++) {
         await submitItemUsingServerLookup(true);

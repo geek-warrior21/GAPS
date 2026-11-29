@@ -95,8 +95,6 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     await db.insert(studentState).values({
       studentId: id,
       stateVersion: 1,
-      focusConceptId: "MATH-FRAC-PART",
-      startConceptId: "MATH-FRAC-PART",
       sparksTotal: 0,
     });
 

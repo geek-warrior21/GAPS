@@ -77,8 +77,8 @@ export interface StudentRepo {
     data: Omit<typeof comebackCards.$inferInsert, "studentId">,
   ): Promise<typeof comebackCards.$inferSelect>;
   markComebackCardSeen(cardId: string): Promise<boolean>;
-  getBossBattle(chapterId: string): Promise<typeof bossBattles.$inferSelect | null>;
-  listBossBattles(): Promise<(typeof bossBattles.$inferSelect)[]>;
+  getBossBattle(unitId: string, worldId?: string): Promise<typeof bossBattles.$inferSelect | null>;
+  listBossBattles(worldId?: string): Promise<(typeof bossBattles.$inferSelect)[]>;
   createBossBattle(
     data: Omit<typeof bossBattles.$inferInsert, "studentId">,
   ): Promise<typeof bossBattles.$inferSelect>;
@@ -489,21 +489,25 @@ export function createStudentRepo(studentId: string, db: DbClient): StudentRepo 
       return Boolean(updated);
     },
 
-    async getBossBattle(chapterId: string) {
+    async getBossBattle(unitId: string, worldId?: string) {
+      const conds = [eq(bossBattles.studentId, studentId), eq(bossBattles.unitId, unitId)];
+      if (worldId) conds.push(eq(bossBattles.worldId, worldId));
       const rows = await db
         .select()
         .from(bossBattles)
-        .where(and(eq(bossBattles.studentId, studentId), eq(bossBattles.chapterId, chapterId)))
+        .where(and(...conds))
         .orderBy(desc(bossBattles.createdAt))
         .limit(1);
       return rows[0] ?? null;
     },
 
-    async listBossBattles() {
+    async listBossBattles(worldId?: string) {
+      const conds = [eq(bossBattles.studentId, studentId)];
+      if (worldId) conds.push(eq(bossBattles.worldId, worldId));
       return db
         .select()
         .from(bossBattles)
-        .where(eq(bossBattles.studentId, studentId))
+        .where(and(...conds))
         .orderBy(desc(bossBattles.createdAt));
     },
 

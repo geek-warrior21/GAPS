@@ -4,6 +4,7 @@ export const ID_PREFIXES = {
   user: "usr_",
   student: "stu_",
   cohort: "coh_",
+  world: "wld_",
   session: "ses_",
   attempt: "att_",
   event: "evt_",
