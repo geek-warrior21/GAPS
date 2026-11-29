@@ -19,7 +19,7 @@ async function clearAaravSessionsAndQuest() {
 }
 
 async function signInAsAarav(page: Page) {
-  await page.goto("/login");
+  await page.goto("/login?tab=class");
   await page.fill("#joinCode", "DEMO7A");
   await page.fill("#username", "aarav");
   await page.fill("#pin", "121212");

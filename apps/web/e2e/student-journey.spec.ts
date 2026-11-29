@@ -9,6 +9,7 @@ import {
   itemInstances,
   learningSessions,
   quests,
+  reviewSchedule,
   sparksLedger,
   events,
   and,
@@ -23,6 +24,7 @@ async function resetStudentEvidence(studentIds: string[]) {
     await db.delete(comebackCards).where(inArray(comebackCards.studentId, studentIds));
     await db.delete(bossBattles).where(inArray(bossBattles.studentId, studentIds));
     await db.delete(quests).where(inArray(quests.studentId, studentIds));
+    await db.delete(reviewSchedule).where(inArray(reviewSchedule.studentId, studentIds));
     await db.delete(conceptBeliefs).where(inArray(conceptBeliefs.studentId, studentIds));
     await db.delete(attempts).where(inArray(attempts.studentId, studentIds));
     await db.delete(learningSessions).where(inArray(learningSessions.studentId, studentIds));
@@ -46,7 +48,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // 1. Visit login page
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await expect(page.locator("h1")).toContainText("Hi! Let's find your class.");
 
     // 2. Fill credentials for Meera
@@ -87,7 +89,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // 1. Sign in as Aarav (active student practicing MATH-FRAC-PART)
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "aarav");
     await page.fill("#pin", "121212");
@@ -137,7 +139,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
 
   test("S3: Consent gating blocks student missing core consent (Kabir)", async ({ page }) => {
     // 1. Sign in as Kabir (pending consent)
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "kabir");
     await page.fill("#pin", "444444");
@@ -159,7 +161,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
   }) => {
     await resetStudentEvidence(["stu_01J00000000000000000000007"]);
     // 1. Sign in as Asha (first visit) and start Quick check (3 min)
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "asha");
     await page.fill("#pin", "111111");
@@ -186,7 +188,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
   }) => {
     await resetStudentEvidence(["stu_01J00000000000000000000004"]);
     // 1. Sign in as Ananya
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "ananya");
     await page.fill("#pin", "555555");
@@ -230,7 +232,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // 1. Sign in as Meera
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "meera");
     await page.fill("#pin", "333333");
@@ -266,7 +268,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // Sign in as Meera
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "meera");
     await page.fill("#pin", "333333");
@@ -304,7 +306,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
 
   test("S8: Play page displays Daily Quest and Chapter Boss unlock rules", async ({ page }) => {
     // Sign in as Meera
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "meera");
     await page.fill("#pin", "333333");
@@ -335,7 +337,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // Sign in as Meera
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "meera");
     await page.fill("#pin", "333333");
@@ -370,7 +372,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // Sign in as Aarav (starts a session)
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "aarav");
     await page.fill("#pin", "121212");
@@ -402,7 +404,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // 1. Sign in as Meera
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "meera");
     await page.fill("#pin", "333333");
@@ -467,7 +469,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // 1. Sign in as Aarav
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "aarav");
     await page.fill("#pin", "121212");
@@ -554,7 +556,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // 1. Sign in as Meera
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "meera");
     await page.fill("#pin", "333333");
@@ -608,7 +610,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // 1. Sign in as Aarav
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "aarav");
     await page.fill("#pin", "121212");
@@ -718,7 +720,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     page,
   }) => {
     // 1. Sign in as Ananya
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "ananya");
     await page.fill("#pin", "555555");
@@ -800,7 +802,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await resetStudentEvidence(["stu_01J00000000000000000000004"]);
 
     // 1. Sign in as Ananya (has active status & consent)
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "ananya");
     await page.fill("#pin", "555555");
@@ -884,7 +886,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await resetStudentEvidence([studentId]);
 
     // 1. Login
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", username);
     await page.fill("#pin", pin);
@@ -1006,7 +1008,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
   };
 
   const signIn = async (page: Page, username: string, pin: string) => {
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", username);
     await page.fill("#pin", pin);
@@ -1476,7 +1478,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     context,
   }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
 
     // Zero horizontal overflow on 320px narrow screen and stacked fields (<360px)
     const noOverflow320 = await page.evaluate(
@@ -1524,7 +1526,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await context.setOffline(false);
 
     // Keyboard-only flow with paste & backspace into masked 6-digit PIN input
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.locator("#joinCode").focus();
     await page.keyboard.type("demo7a");
     await expect(page.locator("#joinCode")).toHaveValue("DEMO7A");
@@ -1555,7 +1557,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
   }) => {
     await resetStudentEvidence(["stu_01J00000000000000000000007"]);
     // 1. Asha: first visit
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "asha");
     await page.fill("#pin", "111111");
@@ -1612,7 +1614,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await resetStudentEvidence(["stu_01J00000000000000000000007"]);
 
     // 1. Asha: all grey state
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "asha");
     await page.fill("#pin", "111111");
@@ -1693,7 +1695,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     const aaravId = "stu_01J00000000000000000000003";
     await resetStudentEvidence([aaravId]);
 
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "aarav");
     await page.fill("#pin", "121212");
@@ -1828,7 +1830,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
 
     // 1. Correct with hints ("Got it. Now try one without help.")
     await resetStudentEvidence([aaravId]);
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "aarav");
     await page.fill("#pin", "121212");
@@ -1962,6 +1964,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     } finally {
       await resetStudentEvidence([aaravId]);
       await db.delete(comebackCards).where(eq(comebackCards.studentId, raviId));
+      await db.delete(reviewSchedule).where(eq(reviewSchedule.studentId, raviId));
       await db.delete(sparksLedger).where(eq(sparksLedger.studentId, raviId));
       await db.delete(events).where(eq(events.studentId, raviId));
       await db
@@ -2128,7 +2131,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
       });
 
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.goto("/login");
+      await page.goto("/login?tab=class");
       await page.fill("#joinCode", "DEMO7A");
       await page.fill("#username", "aarav");
       await page.fill("#pin", "121212");

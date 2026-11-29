@@ -32,10 +32,16 @@ export default async function HomePage() {
 
         <div className="mt-5 flex flex-wrap gap-3">
           <a
-            href="/login"
+            href="/signup"
             className="px-5 py-3 rounded-xl bg-primary text-white font-extrabold text-sm hover:bg-primary-deep active:scale-98 transition-all shadow-sm"
           >
-            Student sign in
+            Create account
+          </a>
+          <a
+            href="/login"
+            className="px-5 py-3 rounded-xl bg-surface-2 border border-line text-ink font-bold text-sm hover:bg-line active:scale-98 transition-all"
+          >
+            Sign in
           </a>
           <a
             href="/home"

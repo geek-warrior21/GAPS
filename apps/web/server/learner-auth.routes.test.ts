@@ -1,0 +1,267 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  and,
+  closeSqlClients,
+  consentRecords,
+  eq,
+  getDb,
+  seedDatabase,
+  sql,
+  syncContent,
+  users,
+} from "@gaps/db";
+import { todayInKolkata } from "@gaps/contracts";
+import { POST as signupHandler } from "@/app/api/v1/auth/signup/route";
+import { POST as learnerLoginHandler } from "@/app/api/v1/auth/login/route";
+import { GET as meHandler } from "@/app/api/v1/me/route";
+import { GET as homeHandler } from "@/app/api/v1/home/route";
+import { learnerLoginLimiter, signupLimiter } from "./auth/rate-limit";
+
+const today = todayInKolkata();
+const uniqueEmail = (label: string) =>
+  `${label}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}@learner.test`;
+
+function adultBody(email: string, overrides: Record<string, unknown> = {}) {
+  return {
+    displayName: "Riya",
+    email,
+    password: "learning is fun",
+    birthYear: today.year - 25,
+    birthMonth: 6,
+    birthDay: 15,
+    agreeToTerms: true,
+    ...overrides,
+  };
+}
+
+function post(path: string, body: unknown, headers: Record<string, string> = {}) {
+  return new Request(`http://localhost${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+function sessionCookie(res: Response): string {
+  const header = res.headers.get("Set-Cookie") ?? "";
+  const match = /gaps_session=([^;]+)/.exec(header);
+  if (!match?.[1]) throw new Error("No session cookie set");
+  return `gaps_session=${match[1]}`;
+}
+
+describe("Learner sign-up and email login", () => {
+  const db = getDb();
+
+  beforeAll(async () => {
+    await syncContent(db);
+    await seedDatabase(db);
+  });
+
+  beforeEach(() => {
+    signupLimiter.reset();
+    learnerLoginLimiter.reset();
+  });
+
+  afterAll(async () => {
+    await closeSqlClients();
+  });
+
+  it("refuses learners under 18 without storing anything", async () => {
+    const email = uniqueEmail("minor");
+    const res = await signupHandler(
+      post("/api/v1/auth/signup", adultBody(email, { birthYear: today.year - 15 })),
+    );
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe("PARENT_CONSENT_REQUIRED");
+    expect(res.headers.get("Set-Cookie")).toBeNull();
+
+    const rows = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`LOWER(${users.email}) = ${email}`);
+    expect(rows).toHaveLength(0);
+  });
+
+  it("creates an active learner with no class, self consent and a salted password", async () => {
+    const email = uniqueEmail("adult");
+    const res = await signupHandler(post("/api/v1/auth/signup", adultBody(email)));
+    expect(res.status).toBe(201);
+
+    const body = await res.json();
+    expect(body.sessionToken).toBeUndefined();
+    expect(body.user).toMatchObject({
+      role: "student",
+      status: "active",
+      email,
+      cohortId: null,
+      consents: ["core_learning"],
+    });
+    expect(res.headers.get("Set-Cookie")).toContain("HttpOnly");
+
+    const [row] = await db.select().from(users).where(eq(users.id, body.user.id));
+    expect(row?.passwordHash?.startsWith("scrypt$")).toBe(true);
+    expect(row?.birthYear).toBe(today.year - 25);
+    expect(row?.birthMonth).toBe(6);
+    expect(row?.orgId).toBeNull();
+
+    const [consent] = await db
+      .select()
+      .from(consentRecords)
+      .where(
+        and(eq(consentRecords.studentId, body.user.id), eq(consentRecords.scope, "core_learning")),
+      );
+    expect(consent?.method).toBe("self_online");
+    expect(consent?.recordedBy).toBe(body.user.id);
+
+    // The new session works and passes the learning consent gate.
+    const cookie = sessionCookie(res);
+    const meRes = await meHandler(
+      new Request("http://localhost/api/v1/me", { headers: { cookie } }),
+    );
+    expect(meRes.status).toBe(200);
+    expect((await meRes.json()).user.email).toBe(email);
+    const homeRes = await homeHandler(
+      new Request("http://localhost/api/v1/home", { headers: { cookie } }),
+    );
+    expect(homeRes.status).toBe(200);
+  });
+
+  it("allows someone whose 18th birthday is today and refuses one whose is tomorrow", async () => {
+    const birthdayToday = adultBody(uniqueEmail("eighteen"), {
+      birthYear: today.year - 18,
+      birthMonth: today.month,
+      birthDay: today.day,
+    });
+    expect((await signupHandler(post("/api/v1/auth/signup", birthdayToday))).status).toBe(201);
+
+    const tomorrow = new Date(Date.UTC(today.year - 18, today.month - 1, today.day + 1));
+    const birthdayTomorrow = adultBody(uniqueEmail("almost"), {
+      birthYear: tomorrow.getUTCFullYear(),
+      birthMonth: tomorrow.getUTCMonth() + 1,
+      birthDay: tomorrow.getUTCDate(),
+    });
+    expect((await signupHandler(post("/api/v1/auth/signup", birthdayTomorrow))).status).toBe(403);
+  });
+
+  it("refuses a second account for the same email, whatever its case", async () => {
+    const email = uniqueEmail("twice");
+    expect((await signupHandler(post("/api/v1/auth/signup", adultBody(email)))).status).toBe(201);
+    const again = await signupHandler(post("/api/v1/auth/signup", adultBody(email.toUpperCase())));
+    expect(again.status).toBe(409);
+    expect((await again.json()).error.code).toBe("EMAIL_TAKEN");
+  });
+
+  it("rejects invalid sign-up input with 400", async () => {
+    const email = uniqueEmail("invalid");
+    const noAgreement = await signupHandler(
+      post("/api/v1/auth/signup", adultBody(email, { agreeToTerms: false })),
+    );
+    expect(noAgreement.status).toBe(400);
+    const impossibleDate = await signupHandler(
+      post("/api/v1/auth/signup", adultBody(email, { birthMonth: 2, birthDay: 30 })),
+    );
+    expect(impossibleDate.status).toBe(400);
+    const notJson = await signupHandler(
+      new Request("http://localhost/api/v1/auth/signup", { method: "POST", body: "{" }),
+    );
+    expect(notJson.status).toBe(400);
+  });
+
+  it("signs in with email and password, with one generic answer for any mismatch", async () => {
+    const email = uniqueEmail("login");
+    await signupHandler(post("/api/v1/auth/signup", adultBody(email)));
+
+    const ok = await learnerLoginHandler(
+      post("/api/v1/auth/login", { email: email.toUpperCase(), password: "learning is fun" }),
+    );
+    expect(ok.status).toBe(200);
+    const okBody = await ok.json();
+    expect(okBody.sessionToken).toBeUndefined();
+    expect(okBody.user.consents).toContain("core_learning");
+    expect(ok.headers.get("Set-Cookie")).toContain("gaps_session=");
+
+    const badPassword = await learnerLoginHandler(
+      post("/api/v1/auth/login", { email, password: "not my password" }),
+    );
+    const unknownEmail = await learnerLoginHandler(
+      post("/api/v1/auth/login", { email: uniqueEmail("nobody"), password: "whatever1" }),
+    );
+    expect(badPassword.status).toBe(401);
+    expect(unknownEmail.status).toBe(401);
+    expect((await badPassword.json()).error).toEqual((await unknownEmail.json()).error);
+  });
+
+  it("locks after 5 misses, and an expired lock starts the count again", async () => {
+    const email = uniqueEmail("lockout");
+    const signup = await signupHandler(post("/api/v1/auth/signup", adultBody(email)));
+    const userId = (await signup.json()).user.id as string;
+    const miss = () =>
+      learnerLoginHandler(post("/api/v1/auth/login", { email, password: "not my password" }));
+
+    for (let i = 0; i < 4; i++) expect((await miss()).status).toBe(401);
+    expect((await miss()).status).toBe(423);
+    const locked = await learnerLoginHandler(
+      post("/api/v1/auth/login", { email, password: "learning is fun" }),
+    );
+    expect(locked.status).toBe(423);
+
+    // Let the lock run out.
+    await db
+      .update(users)
+      .set({ lockedUntil: new Date(Date.now() - 1000) })
+      .where(eq(users.id, userId));
+    expect((await miss()).status).toBe(401);
+    const recovered = await learnerLoginHandler(
+      post("/api/v1/auth/login", { email, password: "learning is fun" }),
+    );
+    expect(recovered.status).toBe(200);
+    const [row] = await db.select().from(users).where(eq(users.id, userId));
+    expect(row?.status).toBe("active");
+    expect(row?.failedLogins).toBe(0);
+  });
+
+  it("email login is for learners only: teacher and staff accounts get the generic answer", async () => {
+    const teacher = await learnerLoginHandler(
+      post("/api/v1/auth/login", { email: "teacher@demo.gaps", password: "TeacherDemo2026!" }),
+    );
+    expect(teacher.status).toBe(401);
+    const staff = await learnerLoginHandler(
+      post("/api/v1/auth/login", { email: "admin@demo.gaps", password: "AdminDemo2026!" }),
+    );
+    expect(staff.status).toBe(401);
+  });
+
+  it("refuses requests sent from another site", async () => {
+    const fromElsewhere = { origin: "https://evil.example" };
+    const signup = await signupHandler(
+      post("/api/v1/auth/signup", adultBody(uniqueEmail("csrf")), fromElsewhere),
+    );
+    expect(signup.status).toBe(403);
+    expect((await signup.json()).error.code).toBe("ORIGIN_NOT_ALLOWED");
+    const login = await learnerLoginHandler(
+      post("/api/v1/auth/login", { email: "x@y.co", password: "whatever1" }, fromElsewhere),
+    );
+    expect(login.status).toBe(403);
+
+    const sameSite = await signupHandler(
+      post("/api/v1/auth/signup", adultBody(uniqueEmail("same")), { origin: "http://localhost" }),
+    );
+    expect(sameSite.status).toBe(201);
+  });
+
+  it("limits sign-up attempts per network address", async () => {
+    const headers = { "x-forwarded-for": "198.51.100.23" };
+    const minor = adultBody(uniqueEmail("limit"), { birthYear: today.year - 12 });
+    for (let i = 0; i < 30; i++) {
+      expect((await signupHandler(post("/api/v1/auth/signup", minor, headers))).status).toBe(403);
+    }
+    const limited = await signupHandler(post("/api/v1/auth/signup", minor, headers));
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error.code).toBe("RATE_LIMITED");
+
+    const otherAddress = await signupHandler(
+      post("/api/v1/auth/signup", minor, { "x-forwarded-for": "198.51.100.99" }),
+    );
+    expect(otherAddress.status).toBe(403);
+  });
+});

@@ -102,6 +102,9 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .delete(bossBattles)
     .where(inArray(bossBattles.studentId, [...nonSeedStudentIds, raviId]));
   await db.delete(quests).where(inArray(quests.studentId, [...nonSeedStudentIds, raviId]));
+  await db
+    .delete(reviewSchedule)
+    .where(inArray(reviewSchedule.studentId, [...nonSeedStudentIds, raviId]));
   await db.delete(conceptBeliefs).where(inArray(conceptBeliefs.studentId, nonSeedStudentIds));
   await db.delete(attempts).where(inArray(attempts.studentId, nonSeedStudentIds));
   await db.delete(learningSessions).where(inArray(learningSessions.studentId, nonSeedStudentIds));

@@ -320,7 +320,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     );
 
     // 1. Login: empty, PIN half-entered, wrong credentials, locked
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.locator("#joinCode").waitFor({ state: "visible" });
     await assertNoSeriousOrCriticalAxe(page, "Login empty");
 
@@ -771,7 +771,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     );
 
     // Check interactive targets across main screens
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.locator("#joinCode").waitFor({ state: "visible" });
     await assertInteractiveTargetsMin44(page, "Login");
 
@@ -941,7 +941,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     );
 
     // 1. Focus ring visibility check on /login
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.locator("#joinCode").waitFor({ state: "visible" });
     await page.keyboard.press("Tab");
     const focusedRing = await page.evaluate(() => {
@@ -1141,7 +1141,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
       });
     };
 
-    await page.goto("/login");
+    await page.goto("/login?tab=class");
     await page.locator("#joinCode").waitFor({ state: "visible" });
     await snap("login");
 

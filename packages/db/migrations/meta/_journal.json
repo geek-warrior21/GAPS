@@ -8,6 +8,13 @@
       "when": 1794615174836,
       "tag": "0000_robust_zzzax",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795902948455,
+      "tag": "0001_learner_signup",
+      "breakpoints": true
     }
   ]
 }

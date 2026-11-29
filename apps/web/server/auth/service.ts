@@ -7,7 +7,7 @@ import {
   isNull,
   sql,
   users,
-  verifyPassword,
+  verifyPasswordHash,
   verifyPin,
   type DbClient,
 } from "@gaps/db";
@@ -39,7 +39,7 @@ export class AuthError extends Error {
   }
 }
 
-function buildSessionCookie(token: string, maxAgeSeconds: number): string {
+export function buildSessionCookie(token: string, maxAgeSeconds: number): string {
   const isSecure =
     process.env.NODE_ENV === "production" &&
     process.env.COOKIE_INSECURE !== "true" &&
@@ -241,7 +241,7 @@ export async function loginStaff(
     throw new AuthError("Staff user has no password configured", 401, "NO_PASSWORD_CONFIGURED");
   }
 
-  const isPasswordValid = verifyPassword(req.password, user.passwordHash);
+  const isPasswordValid = await verifyPasswordHash(req.password, user.passwordHash);
 
   if (!isPasswordValid) {
     const newFailed = user.failedLogins + 1;

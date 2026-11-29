@@ -64,12 +64,14 @@ export default function ProfilePage() {
   const handleLogoutToLogin = async () => {
     if (isSigningOut) return;
     setIsSigningOut(true);
+    // Classroom students return directly to the class-code tab on shared devices.
+    const loginPath = user?.cohortId ? "/login?tab=class" : "/login";
     try {
       await fetch("/api/v1/auth/logout", { method: "POST" });
     } catch {
       // Ignore network errors while clearing session
     } finally {
-      router.push("/login");
+      router.push(loginPath);
       router.refresh();
     }
   };

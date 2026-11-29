@@ -2279,3 +2279,30 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 ### 5. Assumptions & Deferred / Blocked Items
 
 - **Deferred (`Solve With Me` AI Chat Mode):** `/solve` guided mode (`app/solve/page.tsx`) is restyled, token-aligned, and QA-verified; the Prompt 6 AI chat mode (`solve.message`, `solve.confirm`, `solve.composer`, `solve.guided_picker` when AI cohort toggle is enabled) was deferred without modifying backend routes/contracts because `/api/v1/solve/{id}/confirm`, `/messages`, `/follow-up`, server `canReveal`, and AI-allowed `GET /api/v1/me` flag do not exist in the frozen server contract (`initSolveWithMe` only returns `SolveInitResponse`).
+
+## 2026-11-29: Learner self sign-up (18+) and email sign-in
+
+### Built
+
+- `POST /api/v1/auth/signup`: name, email, password, full date of birth, agreement to the sign-up notice. Learners under 18 (age on today's Asia/Kolkata date) are refused with `403 PARENT_CONSENT_REQUIRED` before any database access. Adults get a `student` account with no org/cohort, `status = active`, a `core_learning` consent (`method = self_online`, `evidenceRef = signup-notice-v1`, recorded by themselves), student state at `MATH-FRAC-PART`, and a session cookie. Duplicate emails (any case) answer `409 EMAIL_TAKEN`.
+- `POST /api/v1/auth/login`: email + password for learners only (teacher/staff accounts get the generic `401`). 5 misses lock for 15 minutes; an expired lock restarts the count (fixes the R23 pattern for this path). Legacy hashes are upgraded on successful sign-in. Unknown emails are checked against a dummy hash so timing does not reveal accounts.
+- Both routes: same-origin check (`ORIGIN_NOT_ALLOWED`), per-address rate limits (sign-up 30/hour, login 60/15 min, `429 RATE_LIMITED`), session token only in the httpOnly cookie (not in the JSON body), invalid JSON answers 400.
+- Passwords: `hashPasswordSalted` / `verifyPasswordHash` (scrypt, random 16-byte salt per password, N=2^15, r=8, p=3). Legacy static-salt hashes still verify.
+- UI: `/signup` (birth date first, under-18 screen, details + notice), `/login` with Email (default) and Class code tabs, landing page links.
+- Step 0 integration fixes (`intel/prep`): removed `transition-colors` on `/login` tab buttons to eliminate hydration contrast transitions under `axe`; updated `/profile` sign-out to return cohort-backed students to `/login?tab=class`; cleared stale `review_schedule` rows for non-seed/Ravi accounts in `seedDatabase` and E2E cleanup; refreshed `/login` desktop & mobile visual snapshots; added `GAPS_INTELLIGENCE_LAYER.md` to `.prettierignore`.
+
+### Checks + results
+
+- `pnpm verify` against PostgreSQL 16 (`typecheck`, `lint`, `format:check`, `content:check`, `db:migrate`, `db:seed`, `vitest run` **77 files / 605 tests**, `next build`, and `playwright test` **96 tests** across Desktop Chrome, Mobile Chrome, and Dev Server): all passed.
+
+### Assumptions
+
+- "Eligible" means 18 or older until the parent consent flow exists (DPDP Act: verifiable parental consent for under-18s).
+- Full date of birth is asked so the age check is exact; only year and month are stored.
+- scrypt from Node core instead of argon2id (SPEC §11) to avoid a new dependency; parameters follow an OWASP-listed scrypt equivalent.
+- Email login is learners-only; staff keep `/api/v1/auth/staff-login`.
+- Self-signed-up learners have no cohort, so class-gated features (AI help, Solve With Me) stay off for them.
+
+### Follow-ups
+
+- Email verification and password reset (need an email provider); parent consent flow; terms/privacy pages for the sign-up notice; apply the same salted hashing, cookie-only token and origin checks to the existing student/staff login routes.

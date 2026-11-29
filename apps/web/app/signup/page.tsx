@@ -1,0 +1,402 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { CalendarDate } from "@gaps/contracts";
+import { Button } from "@/components/ui/Button";
+import { Mascot } from "@/components/ui/Mascot";
+import {
+  MONTH_NAMES,
+  SIGNUP_COPY,
+  birthYearOptions,
+  checkBirthDate,
+  firstDetailsProblem,
+  resolveSignupOutcome,
+} from "@/components/common/signup-helpers";
+
+type Step = "birth" | "under_18" | "details";
+
+const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+const FIELD_CLASS =
+  "ui-focus-ring h-[52px] w-full min-w-0 rounded-[14px] border-2 border-line bg-surface px-3.5 font-body text-[18px] text-ink placeholder:text-muted/50 focus:border-primary";
+const LABEL_CLASS = "mb-1.5 block font-body text-[14px] font-semibold text-text";
+const LINK_BUTTON_CLASS =
+  "inline-flex min-h-[56px] w-full items-center justify-center rounded-[var(--radius-md)] bg-primary px-7 py-3 font-body text-[19px] font-bold leading-none text-surface ui-btn-primary";
+
+export default function SignupPage() {
+  const router = useRouter();
+  const [step, setStep] = useState<Step>("birth");
+  const [day, setDay] = useState("");
+  const [month, setMonth] = useState("");
+  const [year, setYear] = useState("");
+  const [birth, setBirth] = useState<CalendarDate | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [agree, setAgree] = useState(false);
+  const [isPersonalDevice, setIsPersonalDevice] = useState(true);
+  const [message, setMessage] = useState<string | null>(null);
+  const [offerSignIn, setOfferSignIn] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const years = useMemo(() => birthYearOptions(), []);
+
+  // Someone already signed in goes straight to their dashboard.
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v1/me")
+      .then((res) => {
+        if (active && res.ok) router.replace("/home");
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const showMessage = (text: string | null, withSignIn = false) => {
+    setMessage(text);
+    setOfferSignIn(withSignIn);
+  };
+
+  const handleBirthSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const check = checkBirthDate(day, month, year);
+    if (check.kind === "incomplete") return showMessage(SIGNUP_COPY.birthIncomplete);
+    if (check.kind === "not_real") return showMessage(SIGNUP_COPY.birthNotReal);
+    showMessage(null);
+    if (check.kind === "under_18") {
+      // Nothing about a younger learner leaves the device.
+      setDay("");
+      setMonth("");
+      setYear("");
+      setStep("under_18");
+      return;
+    }
+    setBirth(check.birth);
+    setStep("details");
+  };
+
+  const handleDetailsSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isLoading || !birth) return;
+    const problem = firstDetailsProblem({ displayName, email, password, agreeToTerms: agree });
+    if (problem) return showMessage(problem);
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      return showMessage(SIGNUP_COPY.offlineMessage);
+    }
+
+    showMessage(null);
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/v1/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName: displayName.trim(),
+          email: email.trim(),
+          password,
+          birthYear: birth.year,
+          birthMonth: birth.month,
+          birthDay: birth.day,
+          agreeToTerms: true,
+          deviceKind: isPersonalDevice ? "personal" : "shared",
+        }),
+      });
+      const data =
+        res.status === 201
+          ? null
+          : ((await res.json().catch(() => null)) as {
+              error?: { code?: string; message?: string };
+            } | null);
+      const outcome = resolveSignupOutcome(res.status, data?.error);
+      if (outcome.kind === "created") {
+        router.push("/home");
+        router.refresh();
+        return;
+      }
+      setIsLoading(false);
+      if (outcome.kind === "under_18") {
+        setStep("under_18");
+        return;
+      }
+      showMessage(outcome.message, Boolean(outcome.offerSignIn));
+    } catch {
+      setIsLoading(false);
+      showMessage(SIGNUP_COPY.offlineMessage);
+    }
+  };
+
+  const heading =
+    step === "birth"
+      ? SIGNUP_COPY.birthHeading
+      : step === "under_18"
+        ? SIGNUP_COPY.parentHeading
+        : SIGNUP_COPY.detailsHeading;
+  const subheading =
+    step === "birth"
+      ? SIGNUP_COPY.birthSubheading
+      : step === "details"
+        ? SIGNUP_COPY.detailsSubheading
+        : null;
+
+  const alert = message ? (
+    <div
+      role="alert"
+      className="flex flex-col gap-1 rounded-[14px] border-2 border-feedback-line bg-feedback-bg px-3.5 py-3 font-body text-[15px] font-semibold leading-[1.35] text-orange-ink"
+    >
+      <p>{message}</p>
+      {offerSignIn ? (
+        <Link
+          href="/login"
+          className="ui-focus-ring w-fit rounded-[6px] text-primary-deep underline"
+        >
+          {SIGNUP_COPY.signInLink}
+        </Link>
+      ) : null}
+    </div>
+  ) : null;
+
+  return (
+    <main className="min-h-screen bg-ground paper flex flex-col items-center justify-center px-4 py-8">
+      <div className="w-full max-w-[420px]">
+        <header className="mb-6 flex flex-col items-center text-center">
+          <div
+            className="mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-tangerine-soft shadow-[0_0_0_8px_var(--tangerine-halo)]"
+            aria-hidden="true"
+          >
+            <Mascot mood={step === "under_18" ? "thinking" : "happy"} size={76} />
+          </div>
+          <p className="font-display font-extrabold text-[30px] leading-none tracking-[-0.02em] text-primary">
+            {SIGNUP_COPY.wordmark}
+          </p>
+          <h1 className="mt-2 font-display font-bold text-[28px] leading-[1.15] text-ink">
+            {heading}
+          </h1>
+          {subheading ? (
+            <p className="mt-1.5 font-body text-[17px] leading-[1.45] text-muted">{subheading}</p>
+          ) : null}
+        </header>
+
+        <div className="w-full rounded-[32px] bg-surface px-5 py-[22px] shadow-[0_2px_0_var(--line),0_16px_40px_var(--card-shadow)]">
+          {step === "birth" ? (
+            <form onSubmit={handleBirthSubmit} className="flex flex-col gap-4" noValidate>
+              <fieldset>
+                <legend className="sr-only">{SIGNUP_COPY.birthLegend}</legend>
+                <div className="grid grid-cols-[1fr_1.6fr_1.3fr] gap-2">
+                  <div className="min-w-0">
+                    <label htmlFor="birthDay" className={LABEL_CLASS}>
+                      {SIGNUP_COPY.dayLabel}
+                    </label>
+                    <select
+                      id="birthDay"
+                      value={day}
+                      onChange={(e) => setDay(e.target.value)}
+                      autoComplete="bday-day"
+                      className={FIELD_CLASS}
+                    >
+                      <option value="">–</option>
+                      {DAYS.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="min-w-0">
+                    <label htmlFor="birthMonth" className={LABEL_CLASS}>
+                      {SIGNUP_COPY.monthLabel}
+                    </label>
+                    <select
+                      id="birthMonth"
+                      value={month}
+                      onChange={(e) => setMonth(e.target.value)}
+                      autoComplete="bday-month"
+                      className={FIELD_CLASS}
+                    >
+                      <option value="">–</option>
+                      {MONTH_NAMES.map((name, i) => (
+                        <option key={name} value={i + 1}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="min-w-0">
+                    <label htmlFor="birthYear" className={LABEL_CLASS}>
+                      {SIGNUP_COPY.yearLabel}
+                    </label>
+                    <select
+                      id="birthYear"
+                      value={year}
+                      onChange={(e) => setYear(e.target.value)}
+                      autoComplete="bday-year"
+                      className={FIELD_CLASS}
+                    >
+                      <option value="">–</option>
+                      {years.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </fieldset>
+              {alert}
+              <Button type="submit" variant="primary" size="lg" className="w-full">
+                {SIGNUP_COPY.continueLabel}
+              </Button>
+            </form>
+          ) : null}
+
+          {step === "under_18" ? (
+            <div className="flex flex-col gap-4">
+              <p className="font-body text-[17px] leading-[1.45] text-text">
+                {SIGNUP_COPY.parentBody}
+              </p>
+              <p className="font-body text-[17px] leading-[1.45] text-text">
+                {SIGNUP_COPY.parentClassCode}
+              </p>
+              <Link href="/login?tab=class" className={LINK_BUTTON_CLASS}>
+                {SIGNUP_COPY.parentClassCodeButton}
+              </Link>
+            </div>
+          ) : null}
+
+          {step === "details" ? (
+            <form onSubmit={handleDetailsSubmit} className="flex flex-col gap-4" noValidate>
+              <div>
+                <label htmlFor="displayName" className={LABEL_CLASS}>
+                  {SIGNUP_COPY.nameLabel}
+                </label>
+                <input
+                  id="displayName"
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder={SIGNUP_COPY.namePlaceholder}
+                  autoComplete="given-name"
+                  maxLength={64}
+                  className={FIELD_CLASS}
+                />
+              </div>
+              <div>
+                <label htmlFor="email" className={LABEL_CLASS}>
+                  {SIGNUP_COPY.emailLabel}
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  inputMode="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={SIGNUP_COPY.emailPlaceholder}
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={254}
+                  className={FIELD_CLASS}
+                />
+              </div>
+              <div>
+                <label htmlFor="password" className={LABEL_CLASS}>
+                  {SIGNUP_COPY.passwordLabel}
+                </label>
+                <div className="relative">
+                  <input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="new-password"
+                    aria-describedby="passwordHint"
+                    maxLength={128}
+                    className={`${FIELD_CLASS} pr-20`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-pressed={showPassword}
+                    className="ui-focus-ring absolute right-2 top-1/2 min-h-[44px] -translate-y-1/2 rounded-[10px] px-3 font-body text-[15px] font-bold text-primary"
+                  >
+                    {showPassword ? SIGNUP_COPY.hidePasswordLabel : SIGNUP_COPY.showPasswordLabel}
+                  </button>
+                </div>
+                <p id="passwordHint" className="mt-1.5 font-body text-[14px] text-muted">
+                  {SIGNUP_COPY.passwordHint}
+                </p>
+              </div>
+
+              <section
+                aria-labelledby="noticeHeading"
+                className="rounded-[14px] border-2 border-line bg-surface-2 px-3.5 py-3"
+              >
+                <h2 id="noticeHeading" className="font-body text-[15px] font-bold text-ink">
+                  {SIGNUP_COPY.noticeHeading}
+                </h2>
+                <p className="mt-1 font-body text-[15px] leading-[1.4] text-text">
+                  {SIGNUP_COPY.noticeBody}
+                </p>
+                <label
+                  htmlFor="agree"
+                  className="mt-2 flex min-h-[44px] cursor-pointer items-center gap-3 select-none"
+                >
+                  <input
+                    id="agree"
+                    type="checkbox"
+                    checked={agree}
+                    onChange={(e) => setAgree(e.target.checked)}
+                    className="ui-focus-ring h-[22px] w-[22px] shrink-0 rounded-[6px] border-2 border-line accent-primary"
+                  />
+                  <span className="font-body text-[15px] leading-[1.35] text-text">
+                    {SIGNUP_COPY.agreeLabel}
+                  </span>
+                </label>
+              </section>
+
+              <label
+                htmlFor="personalDevice"
+                className="flex min-h-[44px] cursor-pointer items-center gap-3 select-none"
+              >
+                <input
+                  id="personalDevice"
+                  type="checkbox"
+                  checked={isPersonalDevice}
+                  onChange={(e) => setIsPersonalDevice(e.target.checked)}
+                  className="ui-focus-ring h-[22px] w-[22px] shrink-0 rounded-[6px] border-2 border-line accent-primary"
+                />
+                <span className="font-body text-[15px] leading-[1.35] text-text">
+                  {SIGNUP_COPY.personalDeviceLabel}
+                </span>
+              </label>
+
+              {alert}
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                disabled={isLoading}
+                aria-busy={isLoading}
+                className="w-full"
+              >
+                {SIGNUP_COPY.submitLabel}
+              </Button>
+            </form>
+          ) : null}
+        </div>
+
+        {step !== "under_18" ? (
+          <p className="mt-5 text-center font-body text-[15px] leading-[1.4] text-muted">
+            {SIGNUP_COPY.haveAccountPrompt}{" "}
+            <Link href="/login" className="ui-focus-ring rounded-[6px] font-bold text-primary">
+              {SIGNUP_COPY.signInLink}
+            </Link>
+          </p>
+        ) : null}
+      </div>
+    </main>
+  );
+}

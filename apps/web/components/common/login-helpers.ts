@@ -14,6 +14,22 @@ export const LOGIN_COPY = {
   wrongDetailsMessage: "That didn't match. Check your class code, name and PIN, then try again.",
   lockedMessage: "Let's take a short break. You can try again in 15 minutes, or ask your teacher.",
   offlineMessage: "You're offline. Connect to the internet to sign in.",
+  rateLimitedMessage:
+    "Lots of sign-ins from this network. Please wait a few minutes and try again.",
+  emailTabLabel: "Email",
+  classTabLabel: "Class code",
+  tabListLabel: "How do you want to sign in?",
+  emailHeading: "Welcome back!",
+  emailSubheading: "Sign in to keep learning.",
+  emailLabel: "Email",
+  emailPlaceholder: "you@example.com",
+  passwordLabel: "Password",
+  showPasswordLabel: "Show",
+  hidePasswordLabel: "Hide",
+  emailWrongDetailsMessage: "That email and password didn't match. Try again.",
+  emailLockedMessage: "Let's take a short break. You can try again in 15 minutes.",
+  newHerePrompt: "New to Gaps?",
+  createAccountLink: "Create an account",
 } as const;
 
 export const CONSENT_PENDING_COPY = {
@@ -22,7 +38,8 @@ export const CONSENT_PENDING_COPY = {
   switchLabel: "Not you? Switch student",
 } as const;
 
-export type LoginFeedbackKind = "wrong_details" | "locked" | "offline";
+export type LoginFeedbackKind = "wrong_details" | "locked" | "offline" | "rate_limited";
+export type LoginMode = "email" | "class";
 
 export interface LoginFeedback {
   kind: LoginFeedbackKind;
@@ -38,15 +55,32 @@ export function sanitizePinInput(raw: string): string {
 export function resolveLoginFeedback({
   status,
   networkOffline,
+  mode = "class",
 }: {
   status?: number;
   networkOffline?: boolean;
+  mode?: LoginMode;
 }): LoginFeedback {
   if (networkOffline) {
     return { kind: "offline", message: LOGIN_COPY.offlineMessage };
   }
-  if (status === 423) {
-    return { kind: "locked", message: LOGIN_COPY.lockedMessage };
+  if (status === 429) {
+    return { kind: "rate_limited", message: LOGIN_COPY.rateLimitedMessage };
   }
-  return { kind: "wrong_details", message: LOGIN_COPY.wrongDetailsMessage };
+  if (status === 423) {
+    return {
+      kind: "locked",
+      message: mode === "email" ? LOGIN_COPY.emailLockedMessage : LOGIN_COPY.lockedMessage,
+    };
+  }
+  return {
+    kind: "wrong_details",
+    message:
+      mode === "email" ? LOGIN_COPY.emailWrongDetailsMessage : LOGIN_COPY.wrongDetailsMessage,
+  };
+}
+
+/** The sign-in tab named in the address (?tab=class), defaulting to email. */
+export function loginModeFromSearch(search: string): LoginMode {
+  return new URLSearchParams(search).get("tab") === "class" ? "class" : "email";
 }

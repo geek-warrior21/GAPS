@@ -56,6 +56,9 @@ export const users = pgTable(
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
     avatar: jsonb("avatar").default({}).notNull(),
     settings: jsonb("settings").default({}).notNull(),
+    // Self sign-up only: month and year of birth, kept to show the age check that was made.
+    birthYear: smallint("birth_year"),
+    birthMonth: smallint("birth_month"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

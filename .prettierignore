@@ -7,6 +7,7 @@ next-env.d.ts
 README.md
 docs/SPEC.md
 GAPS_V0.1_SPEC.md
+GAPS_INTELLIGENCE_LAYER.md
 AGENTS.md
 CLAUDE.md
 *.docx

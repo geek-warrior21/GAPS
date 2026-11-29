@@ -8,6 +8,15 @@
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → Gem commits `61252e6..b59aa39` + UI primitives milestone.
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
 
+## Learner self sign-up (2026-11-29)
+
+Landed and verified on `intel/prep`:
+
+- **What:** adults (18+) can create their own account at `/signup` and sign in with email + password at `/login` (new default tab; class code is the second tab, `/login?tab=class`). Under-18s get a "bring in a grown-up" screen; nothing they enter is sent or stored. Self-signed-up learners have no org or cohort, `status = active`, and a `core_learning` consent with `method = self_online` recorded by themselves.
+- **Files:** `packages/contracts/src/auth.ts` (+test), `packages/db/src/{crypto.ts,crypto.test.ts,schema.ts,seed.ts}`, migration `packages/db/migrations/0001_learner_signup.sql` (+ `meta/0001_snapshot.json`, journal), `apps/web/server/auth/{learner,rate-limit,origin}.ts` (+tests), `apps/web/server/auth/service.ts` (exports `buildSessionCookie`; staff login verifies with `verifyPasswordHash`), routes `apps/web/app/api/v1/auth/{signup,login}/route.ts`, `apps/web/server/learner-auth.routes.test.ts`, `apps/web/app/{signup,login,profile}/page.tsx`, `apps/web/app/page.tsx`, `apps/web/components/common/{login-helpers,signup-helpers}.ts`, `apps/web/components/common/signup.test.ts`, refreshed `/login` snapshots and e2e specs on `/login?tab=class`.
+- **Checks run:** `pnpm verify` passed in full on PostgreSQL 16 (77 Vitest files / 605 tests, 96 Playwright tests across Desktop Chrome, Mobile Chrome, and Dev Server).
+- **Open follow-ups:** email verification and password reset (need an email provider), parent consent flow for under-18s, real terms/privacy pages behind the sign-up notice, AI and Solve With Me stay off for cohort-less learners (both are class-gated).
+
 ## Product direction and invariants (preserve this)
 
 **Open-topic teaching for Class 6–8 maths and science.** A learner enters any maths or science topic in their own words; the server resolves authored coverage or approved sources when available, plans an interactive opening using tested UI components (never generated widgets/code/markup), persists the session, and adapts step-by-step from learner responses and questions. See [docs/SPEC.md](SPEC.md) (Appendices F & G) and [AGENTS.md](../AGENTS.md). Spec precedence: `§10, §12 > §14–27 > §7–13 > §1–6`.
@@ -133,5 +142,5 @@ pnpm dev                        # local server on :3000
   - Core/DB/Auth: `DATABASE_URL`, `SESSION_SECRET`, `APP_BASE_URL`, `COOKIE_INSECURE`, `NEXT_DIST_DIR`, `PLAYWRIGHT_TEST`.
   - AI/Providers: `LLM_PROVIDER` (`disabled`|`mock`|`openai`|`groq`), `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `GROQ_API_KEY`, `GROQ_BASE_URL`, `GROQ_MODEL`, `LLM_MODEL_TUTOR`, `LLM_MODEL_PARSE`, `LLM_TIMEOUT_MS`, `LLM_DAILY_CALLS_PER_STUDENT`, `LLM_PRICE_IN_PER_MTOK_INR`, `LLM_PRICE_OUT_PER_MTOK_INR`, `AI_ZDR_CONFIRMED`.
   - Flags/Demo: `FEATURE_SOLVE_WITH_ME`, `CONTENT_SERVE_DRAFTS`, `SEED_DEMO`, `DEV_TOOLS_ENABLED`, `OPEN_TOPIC_STUDENT_ENTRY`.
-- **Database migrations:** single schema migration (`packages/db/migrations/0000_robust_zzzax.sql`).
+- **Database migrations:** `0000_robust_zzzax.sql`, plus uncommitted `0001_learner_signup.sql` (adds nullable `users.birth_year`, `users.birth_month`).
 - **Observed state on 2026-11-26:** PostgreSQL 16 container (`gaps-postgres`) running on port 5432; no web dev servers left running on ports 3000/3100/3101.
