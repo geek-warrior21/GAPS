@@ -2306,3 +2306,35 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 ### Follow-ups
 
 - Email verification and password reset (need an email provider); parent consent flow; terms/privacy pages for the sign-up notice; apply the same salted hashing, cookie-only token and origin checks to the existing student/staff login routes.
+
+## 2026-11-29: Sign in with Google for adult learners
+
+### Built
+
+- Migration `0002_young_vulture.sql` (`packages/db/src/schema.ts`): added nullable `users.email_verified_at timestamptz` and `user_identities` (`id` `idn_` + ULID, cascading FK + index on `user_id`, unique `(provider, provider_subject)`).
+- Dependency: added `jose` to `apps/web` for RS256 Google ID token verification against Google JWKS (`createRemoteJWKSet` + `jwtVerify`; tests use `createLocalJWKSet`).
+- Contracts (`packages/contracts/src/auth.ts`): added `GoogleStartRequestSchema` (discriminated union on `intent`: `signin` | `signup` with real calendar date & `agreeToTerms`), `GoogleStartResponseSchema`, `GoogleStatusResponseSchema`, and `GoogleAuthResultSchema`.
+- Server modules (`apps/web/server/auth/google/`):
+  - `config.ts`: off by default (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` required plus `>= 32`-byte `SESSION_SECRET`; logs one warning without secrets if misconfigured); pinned Google OIDC endpoints (`accounts.google.com/o/oauth2/v2/auth`, `oauth2.googleapis.com/token`, `www.googleapis.com/oauth2/v3/certs`, issuers).
+  - `oauth-state.ts`: AES-256-GCM + HKDF-SHA256 (`gaps` / `oauth-state-v1`) sealed `gaps_oauth` cookie (`HttpOnly`, `SameSite=Lax`, `Path=/api/v1/auth/google`, `Max-Age=600`) carrying PKCE verifier, `state`, `nonce`, `intent`, verified birth date, and `deviceKind`, reusing `formatHttpOnlyCookie` from `server/auth/service.ts`.
+  - `oidc-client.ts`: 5s-timeout code exchange + `jwtVerify` checking `iss`, `aud`, `exp`, `nonce`, `sub` (<= 255), `email_verified === true`, lowercased email, and minimal display name (`given_name`, else `name`, trimmed to 64 chars, else `"Learner"`).
+  - `service.ts`: `startGoogleAuth` (enforces 18+ age check in `Asia/Kolkata` before creating state/calling Google) and `completeGoogleAuth` (single transaction with unique-violation retry covering existing `(google, sub)` sign-in + lock reset, email linking per R6 clearing unverified password/revoking prior sessions/writing `google_linked` `audit_log`, non-student/deleted/no-account refusals, and adult Google-only account creation reusing `server/auth/learner.ts` helpers); added `googleStartLimiter` (`60 / 15 min`) in `server/auth/rate-limit.ts`.
+- API routes: `GET /api/v1/auth/google/status`, `POST /api/v1/auth/google/start`, and `GET /api/v1/auth/google/callback` (404 when disabled; callback always clears `gaps_oauth` and issues 303 to fixed internal paths).
+- UI & docs: `GoogleMark.tsx` (brand-mark SVG isolated from hex scans), `GoogleSignInButton.tsx` (custom light button, `>= 44px`, focus ring, status check once), `/login` Email tab (Google button + `"or"` divider + `"Signed up with Google?"` hint + `?google=` notice cleaned via `history.replaceState`; Class code tab unchanged), `/signup` details step (notice & agreement above both Google and email + `?google=no_account` banner on birth step), `.env.example`, and `README.md` `"Setting up Google sign-in"`.
+- Tests: `oauth-state.test.ts`, `oidc-client.test.ts`, expanded `packages/contracts/src/auth.test.ts`, `login.test.ts`, `signup.test.ts`, `learn.test.ts` (brand-mark hex exclusion for `GoogleMark.tsx`), `google-auth.routes.test.ts` against PostgreSQL 16 + local RSA JWKS, and `apps/web/e2e/google-auth.spec.ts` (Desktop & Mobile Chrome stubbed OAuth + `@axe-core/playwright`).
+
+### Checks + results
+
+- `pnpm verify` (`typecheck`, `lint`, `format:check`, `content:check`, `db:migrate`, `db:seed`, `vitest run` **80 files / 626 tests**, `next build`, and `playwright test` **102 tests** across Desktop Chrome, Mobile Chrome, and Dev Server): all passed.
+
+### Assumptions
+
+- Used the server-side authorization code + PKCE (`S256`) + OIDC ID token flow instead of the Google Identity Services JavaScript SDK so no third-party script runs on student pages and the 18+ age check (`R1`) travels in the server-sealed `gaps_oauth` cookie before any account is created.
+- Added `jose` in `apps/web` for RS256 ID token verification against Google JWKS instead of hand-written JWK/signature verification (`AGENTS.md` non-negotiable 11).
+- Pinned Google's OIDC authorization, token, JWKS, and issuer endpoints as constants in `apps/web/server/auth/google/config.ts` from `https://accounts.google.com/.well-known/openid-configuration` rather than fetching discovery metadata at runtime.
+- Configured dummy E2E-only Google credentials and `APP_BASE_URL=http://127.0.0.1:3100` in `apps/web/playwright.config.ts` for the standalone Playwright server so browser tests can verify Google button visibility, PKCE redirect parameters against a stubbed consent route, `?google=` banners, and `axe` without contacting Google.
+
+### Follow-ups
+
+- Google sign-in for parents alongside the future under-18 parent-consent flow.
+- Google Auth Platform brand verification and a separate Google Cloud production project with HTTPS callback URIs before production launch.

@@ -1,3 +1,5 @@
+import { GoogleAuthResultSchema } from "@gaps/contracts";
+
 export const LOGIN_COPY = {
   wordmark: "gaps",
   heading: "Hi! Let's find your class.",
@@ -30,6 +32,14 @@ export const LOGIN_COPY = {
   emailLockedMessage: "Let's take a short break. You can try again in 15 minutes.",
   newHerePrompt: "New to Gaps?",
   createAccountLink: "Create an account",
+  googleButtonLabel: "Continue with Google",
+  orDividerLabel: "or",
+  googleCancelledMessage: "Google sign-in was cancelled. You can try again or use your email.",
+  googleExpiredMessage: "That took a little too long. Please try again.",
+  googleNotAvailableMessage: "We couldn't sign you in with Google just now. Please try again.",
+  googleStaffAccountMessage:
+    "This email belongs to a teacher or staff account, so it can't sign in here.",
+  googleSignedUpHint: "Signed up with Google? Use Continue with Google.",
 } as const;
 
 export const CONSENT_PENDING_COPY = {
@@ -38,7 +48,8 @@ export const CONSENT_PENDING_COPY = {
   switchLabel: "Not you? Switch student",
 } as const;
 
-export type LoginFeedbackKind = "wrong_details" | "locked" | "offline" | "rate_limited";
+export type LoginFeedbackKind =
+  "wrong_details" | "locked" | "offline" | "rate_limited" | "google_notice";
 export type LoginMode = "email" | "class";
 
 export interface LoginFeedback {
@@ -83,4 +94,23 @@ export function resolveLoginFeedback({
 /** The sign-in tab named in the address (?tab=class), defaulting to email. */
 export function loginModeFromSearch(search: string): LoginMode {
   return new URLSearchParams(search).get("tab") === "class" ? "class" : "email";
+}
+
+/** Maps a `?google=` redirect parameter on `/login` to its feedback banner copy. */
+export function resolveGoogleLoginFeedback(search: string): LoginFeedback | null {
+  const raw = new URLSearchParams(search).get("google");
+  const parsed = GoogleAuthResultSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  switch (parsed.data) {
+    case "cancelled":
+      return { kind: "google_notice", message: LOGIN_COPY.googleCancelledMessage };
+    case "expired":
+      return { kind: "google_notice", message: LOGIN_COPY.googleExpiredMessage };
+    case "failed":
+      return { kind: "google_notice", message: LOGIN_COPY.googleNotAvailableMessage };
+    case "staff_account":
+      return { kind: "google_notice", message: LOGIN_COPY.googleStaffAccountMessage };
+    case "no_account":
+      return null;
+  }
 }

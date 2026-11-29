@@ -2,9 +2,9 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-11-26, Asia/Kolkata.
-- **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `codex/gem-open-topic`.
-- **Verified code/test baseline:** `codex/gem-open-topic` with complete student UI redesign (`Prompts 0–10` + Part A/B polish) and full QA/Accessibility/Contrast/Performance/Visual-Regression pass verified via `pnpm verify`, `pnpm test:e2e`, `pnpm content:check`, and Mobile Lighthouse 13.6.0 on 2026-11-26.
+- Updated: 2026-11-29, Asia/Kolkata.
+- **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `intel/prep`.
+- **Verified code/test baseline:** `intel/prep` on top of `codex/gem-open-topic` with adult learner self sign-up (`0001_learner_signup.sql`) and adult learner Sign in with Google (`0002_young_vulture.sql`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → Gem commits `61252e6..b59aa39` + UI primitives milestone.
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
 
@@ -16,6 +16,12 @@ Landed and verified on `intel/prep`:
 - **Files:** `packages/contracts/src/auth.ts` (+test), `packages/db/src/{crypto.ts,crypto.test.ts,schema.ts,seed.ts}`, migration `packages/db/migrations/0001_learner_signup.sql` (+ `meta/0001_snapshot.json`, journal), `apps/web/server/auth/{learner,rate-limit,origin}.ts` (+tests), `apps/web/server/auth/service.ts` (exports `buildSessionCookie`; staff login verifies with `verifyPasswordHash`), routes `apps/web/app/api/v1/auth/{signup,login}/route.ts`, `apps/web/server/learner-auth.routes.test.ts`, `apps/web/app/{signup,login,profile}/page.tsx`, `apps/web/app/page.tsx`, `apps/web/components/common/{login-helpers,signup-helpers}.ts`, `apps/web/components/common/signup.test.ts`, refreshed `/login` snapshots and e2e specs on `/login?tab=class`.
 - **Checks run:** `pnpm verify` passed in full on PostgreSQL 16 (77 Vitest files / 605 tests, 96 Playwright tests across Desktop Chrome, Mobile Chrome, and Dev Server).
 - **Open follow-ups:** email verification and password reset (need an email provider), parent consent flow for under-18s, real terms/privacy pages behind the sign-up notice, AI and Solve With Me stay off for cohort-less learners (both are class-gated).
+
+## Sign in with Google for adult learners (2026-11-29)
+
+- **What:** adults (18+) can create accounts and sign in with Google via server-side OAuth 2.0 Authorization Code + PKCE (`S256`) + OIDC (`jose` JWKS verification). Off by default unless `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and a `>= 32`-byte `SESSION_SECRET` are configured. Under-18s are refused on `/start` (`403 PARENT_CONSENT_REQUIRED`) before any cookie or Google redirect (`R1`), staff emails are refused (`R2`), identities bind by Google `sub` (`R3`), unknown accounts on sign-in go to `/signup?google=no_account` without creating rows (`R4`), only minimal data is stored (`R5`), and linking an unverified password learner clears `password_hash`, revokes active sessions, and logs `google_linked` in `audit_log` (`R6`).
+- **Key files:** migration `packages/db/migrations/0002_young_vulture.sql`, `packages/db/src/schema.ts` (`users.emailVerifiedAt`, `userIdentities`), `packages/contracts/src/auth.ts`, `apps/web/server/auth/google/{config,oauth-state,oidc-client,service}.ts`, routes `apps/web/app/api/v1/auth/google/{status,start,callback}/route.ts`, `apps/web/components/common/{GoogleMark,GoogleSignInButton}.tsx`, `/login` Email tab and `/signup` details step, `.env.example`, `README.md`, `apps/web/server/google-auth.routes.test.ts`, `apps/web/e2e/google-auth.spec.ts`.
+- **Checks run:** `pnpm verify` against PostgreSQL 16 (80 Vitest files / 626 tests, 102 Playwright E2E tests including stubbed Google consent navigation and `@axe-core/playwright`).
 
 ## Product direction and invariants (preserve this)
 
@@ -139,8 +145,8 @@ pnpm dev                        # local server on :3000
 ```
 
 - **Environment variables read in repo:**
-  - Core/DB/Auth: `DATABASE_URL`, `SESSION_SECRET`, `APP_BASE_URL`, `COOKIE_INSECURE`, `NEXT_DIST_DIR`, `PLAYWRIGHT_TEST`.
+  - Core/DB/Auth: `DATABASE_URL`, `SESSION_SECRET` (`>= 32` bytes required when Google sign-in is enabled), `APP_BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `COOKIE_INSECURE`, `NEXT_DIST_DIR`, `PLAYWRIGHT_TEST`.
   - AI/Providers: `LLM_PROVIDER` (`disabled`|`mock`|`openai`|`groq`), `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `GROQ_API_KEY`, `GROQ_BASE_URL`, `GROQ_MODEL`, `LLM_MODEL_TUTOR`, `LLM_MODEL_PARSE`, `LLM_TIMEOUT_MS`, `LLM_DAILY_CALLS_PER_STUDENT`, `LLM_PRICE_IN_PER_MTOK_INR`, `LLM_PRICE_OUT_PER_MTOK_INR`, `AI_ZDR_CONFIRMED`.
   - Flags/Demo: `FEATURE_SOLVE_WITH_ME`, `CONTENT_SERVE_DRAFTS`, `SEED_DEMO`, `DEV_TOOLS_ENABLED`, `OPEN_TOPIC_STUDENT_ENTRY`.
-- **Database migrations:** `0000_robust_zzzax.sql`, plus uncommitted `0001_learner_signup.sql` (adds nullable `users.birth_year`, `users.birth_month`).
-- **Observed state on 2026-11-26:** PostgreSQL 16 container (`gaps-postgres`) running on port 5432; no web dev servers left running on ports 3000/3100/3101.
+- **Database migrations:** `0000_robust_zzzax.sql`, `0001_learner_signup.sql` (`users.birth_year`, `users.birth_month`), `0002_young_vulture.sql` (`users.email_verified_at`, `user_identities`).
+- **Observed state on 2026-11-29:** PostgreSQL 16 container (`gaps-postgres`) running on port 5432 with `0002_young_vulture` applied; no persistent web servers left running on ports 3000/3100/3101.

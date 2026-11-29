@@ -39,22 +39,52 @@ export class AuthError extends Error {
   }
 }
 
-export function buildSessionCookie(token: string, maxAgeSeconds: number): string {
-  const isSecure =
+export function isSecureCookieEnv(): boolean {
+  return (
     process.env.NODE_ENV === "production" &&
     process.env.COOKIE_INSECURE !== "true" &&
-    process.env.PLAYWRIGHT_TEST !== "1";
-  const secureFlag = isSecure ? "; Secure" : "";
-  return `gaps_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secureFlag}`;
+    process.env.PLAYWRIGHT_TEST !== "1"
+  );
+}
+
+export function formatHttpOnlyCookie(
+  name: string,
+  value: string,
+  options: {
+    readonly path?: string;
+    readonly maxAge?: number;
+    readonly sameSite?: "Lax" | "Strict";
+  } = {},
+): string {
+  const parts = [
+    `${name}=${value}`,
+    `Path=${options.path ?? "/"}`,
+    "HttpOnly",
+    `SameSite=${options.sameSite ?? "Lax"}`,
+  ];
+  if (options.maxAge !== undefined) {
+    parts.push(`Max-Age=${options.maxAge}`);
+  }
+  if (isSecureCookieEnv()) {
+    parts.push("Secure");
+  }
+  return parts.join("; ");
+}
+
+export function buildSessionCookie(token: string, maxAgeSeconds: number): string {
+  return formatHttpOnlyCookie("gaps_session", token, {
+    path: "/",
+    maxAge: maxAgeSeconds,
+    sameSite: "Lax",
+  });
 }
 
 export function buildClearCookie(): string {
-  const isSecure =
-    process.env.NODE_ENV === "production" &&
-    process.env.COOKIE_INSECURE !== "true" &&
-    process.env.PLAYWRIGHT_TEST !== "1";
-  const secureFlag = isSecure ? "; Secure" : "";
-  return `gaps_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag}`;
+  return formatHttpOnlyCookie("gaps_session", "", {
+    path: "/",
+    maxAge: 0,
+    sameSite: "Lax",
+  });
 }
 
 export async function loginStudent(

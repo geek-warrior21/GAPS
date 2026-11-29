@@ -91,6 +91,19 @@ export function isAdultOn(birth: CalendarDate, on: CalendarDate): boolean {
 }
 
 const emailSchema = z.string().trim().toLowerCase().max(254).email("Enter a valid email address");
+const deviceKindSchema = z.enum(["personal", "shared"]).default("personal");
+
+const signupBirthFields = {
+  birthYear: z.number().int().min(1900).max(2100),
+  birthMonth: z.number().int().min(1).max(12),
+  birthDay: z.number().int().min(1).max(31),
+  agreeToTerms: z.literal(true, "Agree to the notice to create an account"),
+  deviceKind: deviceKindSchema,
+};
+
+function hasRealBirthDate(d: { birthYear: number; birthMonth: number; birthDay: number }): boolean {
+  return isRealCalendarDate({ year: d.birthYear, month: d.birthMonth, day: d.birthDay });
+}
 
 export const SignupRequestSchema = z
   .object({
@@ -100,13 +113,9 @@ export const SignupRequestSchema = z
       .string()
       .min(8, "Password must be at least 8 characters")
       .max(128, "Password must be at most 128 characters"),
-    birthYear: z.number().int().min(1900).max(2100),
-    birthMonth: z.number().int().min(1).max(12),
-    birthDay: z.number().int().min(1).max(31),
-    agreeToTerms: z.literal(true, "Agree to the notice to create an account"),
-    deviceKind: z.enum(["personal", "shared"]).default("personal"),
+    ...signupBirthFields,
   })
-  .refine((d) => isRealCalendarDate({ year: d.birthYear, month: d.birthMonth, day: d.birthDay }), {
+  .refine(hasRealBirthDate, {
     message: "Enter a real date of birth",
     path: ["birthDay"],
   });
@@ -115,9 +124,49 @@ export type SignupRequest = z.infer<typeof SignupRequestSchema>;
 export const LearnerLoginRequestSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(128),
-  deviceKind: z.enum(["personal", "shared"]).default("personal"),
+  deviceKind: deviceKindSchema,
 });
 export type LearnerLoginRequest = z.infer<typeof LearnerLoginRequestSchema>;
+
+const GoogleStartSigninSchema = z.object({
+  intent: z.literal("signin"),
+  deviceKind: deviceKindSchema,
+});
+
+const GoogleStartSignupSchema = z
+  .object({
+    intent: z.literal("signup"),
+    ...signupBirthFields,
+  })
+  .refine(hasRealBirthDate, {
+    message: "Enter a real date of birth",
+    path: ["birthDay"],
+  });
+
+export const GoogleStartRequestSchema = z.discriminatedUnion("intent", [
+  GoogleStartSigninSchema,
+  GoogleStartSignupSchema,
+]);
+export type GoogleStartRequest = z.infer<typeof GoogleStartRequestSchema>;
+
+export const GoogleStartResponseSchema = z.object({
+  url: z.string().url(),
+});
+export type GoogleStartResponse = z.infer<typeof GoogleStartResponseSchema>;
+
+export const GoogleStatusResponseSchema = z.object({
+  enabled: z.boolean(),
+});
+export type GoogleStatusResponse = z.infer<typeof GoogleStatusResponseSchema>;
+
+export const GoogleAuthResultSchema = z.enum([
+  "cancelled",
+  "expired",
+  "failed",
+  "no_account",
+  "staff_account",
+]);
+export type GoogleAuthResult = z.infer<typeof GoogleAuthResultSchema>;
 
 export const UserProfileDtoSchema = z.object({
   id: z.string(),

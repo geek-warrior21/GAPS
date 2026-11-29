@@ -15,6 +15,13 @@
       "when": 1795902948455,
       "tag": "0001_learner_signup",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795950550418,
+      "tag": "0002_young_vulture",
+      "breakpoints": true
     }
   ]
 }

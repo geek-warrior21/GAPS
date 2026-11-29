@@ -1,0 +1,347 @@
+import { timingSafeEqual } from "node:crypto";
+import {
+  and,
+  auditLog,
+  authSessions,
+  eq,
+  getDb,
+  isNull,
+  sql,
+  userIdentities,
+  users,
+  type DbClient,
+} from "@gaps/db";
+import { GoogleStartRequestSchema, isAdultOn, todayInKolkata } from "@gaps/contracts";
+import { makeUlid } from "@gaps/domain";
+import { log } from "../../log";
+import {
+  assertAdultBirthDate,
+  cryptoRng,
+  ensureDefaultLearnerState,
+  insertAdultLearnerWithConsent,
+  isUniqueViolation,
+  issueSessionCookieForUser,
+} from "../learner";
+import { AuthError } from "../service";
+import {
+  getGoogleConfig,
+  GOOGLE_AUTHORIZATION_ENDPOINT,
+  GOOGLE_SCOPES,
+  type GoogleConfig,
+} from "./config";
+import {
+  buildClearOAuthStateCookie,
+  buildOAuthStateCookie,
+  generateOAuthSecrets,
+  sealOAuthState,
+  unsealOAuthState,
+  type OAuthStatePayload,
+} from "./oauth-state";
+import {
+  createGoogleOidcClient,
+  GoogleOidcError,
+  type GoogleOidcClient,
+  type GoogleVerifiedClaims,
+} from "./oidc-client";
+
+const GOOGLE_PROVIDER = "google" as const;
+
+export interface GoogleStartServiceResult {
+  readonly url: string;
+  readonly setCookies: readonly string[];
+}
+
+export interface GoogleCallbackServiceResult {
+  readonly redirectTo: string;
+  readonly setCookies: readonly string[];
+}
+
+export interface GoogleServiceDeps {
+  readonly db?: DbClient;
+  readonly now?: () => Date;
+  readonly oidcClient?: GoogleOidcClient;
+  readonly config?: GoogleConfig | null;
+}
+
+function safeStateEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Validates the start request, enforces the 18+ age gate on sign-up before creating any cookie
+ * or calling Google, seals PKCE + state + nonce in `gaps_oauth`, and builds the Google auth URL.
+ */
+export function startGoogleAuth(
+  rawInput: unknown,
+  deps: Pick<GoogleServiceDeps, "now" | "config"> = {},
+): GoogleStartServiceResult {
+  const config = deps.config !== undefined ? deps.config : getGoogleConfig();
+  if (!config) {
+    throw new AuthError("Not found", 404, "NOT_FOUND");
+  }
+
+  const input = GoogleStartRequestSchema.parse(rawInput);
+  const now = (deps.now ?? (() => new Date()))();
+
+  let birth: { year: number; month: number; day: number } | undefined;
+  if (input.intent === "signup") {
+    birth = { year: input.birthYear, month: input.birthMonth, day: input.birthDay };
+    assertAdultBirthDate(birth, now);
+  }
+
+  const { state, codeVerifier, nonce, codeChallenge } = generateOAuthSecrets();
+  const payload: OAuthStatePayload = {
+    v: 1,
+    state,
+    codeVerifier,
+    nonce,
+    intent: input.intent,
+    ...(birth ? { birth } : {}),
+    deviceKind: input.deviceKind,
+    issuedAt: now.getTime(),
+  };
+
+  const sealed = sealOAuthState(payload, config.sessionSecret);
+  const authUrl = new URL(GOOGLE_AUTHORIZATION_ENDPOINT);
+  authUrl.searchParams.set("client_id", config.clientId);
+  authUrl.searchParams.set("redirect_uri", config.redirectUri);
+  authUrl.searchParams.set("response_type", "code");
+  authUrl.searchParams.set("scope", GOOGLE_SCOPES);
+  authUrl.searchParams.set("state", state);
+  authUrl.searchParams.set("nonce", nonce);
+  authUrl.searchParams.set("code_challenge", codeChallenge);
+  authUrl.searchParams.set("code_challenge_method", "S256");
+  authUrl.searchParams.set("prompt", "select_account");
+
+  return {
+    url: authUrl.toString(),
+    setCookies: [buildOAuthStateCookie(sealed)],
+  };
+}
+
+async function runWithUniqueRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      return await fn();
+    }
+    throw err;
+  }
+}
+
+async function settleGoogleIdentityTx(
+  tx: DbClient,
+  claims: GoogleVerifiedClaims,
+  payload: OAuthStatePayload,
+  now: Date,
+): Promise<
+  | { readonly kind: "signed_in"; readonly sessionCookie: string }
+  | { readonly kind: "redirect"; readonly path: string; readonly reason?: string }
+> {
+  // 1. Existing identity for (google, sub)
+  const [identity] = await tx
+    .select()
+    .from(userIdentities)
+    .where(
+      and(
+        eq(userIdentities.provider, GOOGLE_PROVIDER),
+        eq(userIdentities.providerSubject, claims.sub),
+      ),
+    )
+    .limit(1);
+
+  if (identity) {
+    const [existingUser] = await tx
+      .select()
+      .from(users)
+      .where(eq(users.id, identity.userId))
+      .limit(1);
+    if (!existingUser || existingUser.role !== "student" || existingUser.deletedAt !== null) {
+      return { kind: "redirect", path: "/login?google=failed", reason: "IDENTITY_INELIGIBLE" };
+    }
+
+    await tx
+      .update(userIdentities)
+      .set({ lastUsedAt: now })
+      .where(eq(userIdentities.id, identity.id));
+    await tx
+      .update(users)
+      .set({ failedLogins: 0, lockedUntil: null })
+      .where(eq(users.id, existingUser.id));
+
+    const { cookieHeader } = await issueSessionCookieForUser(
+      existingUser.id,
+      payload.deviceKind,
+      tx,
+      now,
+    );
+    return { kind: "signed_in", sessionCookie: cookieHeader };
+  }
+
+  // 2. Match existing account by verified email (case-insensitive)
+  const [userByEmail] = await tx
+    .select()
+    .from(users)
+    .where(sql`LOWER(${users.email}) = ${claims.email}`)
+    .limit(1);
+
+  if (userByEmail) {
+    if (userByEmail.deletedAt !== null) {
+      return { kind: "redirect", path: "/login?google=failed", reason: "ACCOUNT_DELETED" };
+    }
+    if (userByEmail.role !== "student") {
+      return {
+        kind: "redirect",
+        path: "/login?google=staff_account",
+        reason: "NON_STUDENT_EMAIL",
+      };
+    }
+
+    await tx.insert(userIdentities).values({
+      id: `idn_${makeUlid(now.getTime(), cryptoRng)}`,
+      userId: userByEmail.id,
+      provider: GOOGLE_PROVIDER,
+      providerSubject: claims.sub,
+      createdAt: now,
+      lastUsedAt: now,
+    });
+
+    // R6: unverified account linking clears password, revokes prior sessions and audits.
+    if (userByEmail.emailVerifiedAt === null) {
+      const passwordCleared = userByEmail.passwordHash !== null;
+      await tx
+        .update(users)
+        .set({
+          emailVerifiedAt: now,
+          passwordHash: null,
+          failedLogins: 0,
+          lockedUntil: null,
+        })
+        .where(eq(users.id, userByEmail.id));
+      await tx
+        .update(authSessions)
+        .set({ revokedAt: now })
+        .where(and(eq(authSessions.userId, userByEmail.id), isNull(authSessions.revokedAt)));
+      await tx.insert(auditLog).values({
+        id: `aud_${makeUlid(now.getTime(), cryptoRng)}`,
+        actorId: userByEmail.id,
+        action: "google_linked",
+        targetType: "user",
+        targetId: userByEmail.id,
+        metadata: { passwordCleared },
+      });
+    }
+
+    const { cookieHeader } = await issueSessionCookieForUser(
+      userByEmail.id,
+      payload.deviceKind,
+      tx,
+      now,
+    );
+    return { kind: "signed_in", sessionCookie: cookieHeader };
+  }
+
+  // 3. No identity and no account matching this email
+  if (payload.intent === "signin") {
+    return { kind: "redirect", path: "/signup?google=no_account" };
+  }
+
+  // Defense-in-depth age verification on callback before creating account
+  if (!payload.birth || !isAdultOn(payload.birth, todayInKolkata(now))) {
+    return { kind: "redirect", path: "/login?google=failed", reason: "BIRTH_VERIFICATION_FAILED" };
+  }
+
+  const created = await insertAdultLearnerWithConsent(tx, {
+    displayName: claims.displayName,
+    email: claims.email,
+    passwordHash: null,
+    birthYear: payload.birth.year,
+    birthMonth: payload.birth.month,
+    emailVerifiedAt: now,
+    now,
+  });
+
+  await tx.insert(userIdentities).values({
+    id: `idn_${makeUlid(now.getTime(), cryptoRng)}`,
+    userId: created.id,
+    provider: GOOGLE_PROVIDER,
+    providerSubject: claims.sub,
+    createdAt: now,
+    lastUsedAt: now,
+  });
+
+  await ensureDefaultLearnerState(created.id, tx);
+
+  const { cookieHeader } = await issueSessionCookieForUser(created.id, payload.deviceKind, tx, now);
+  return { kind: "signed_in", sessionCookie: cookieHeader };
+}
+
+/**
+ * Handles the OAuth callback from Google, always clears `gaps_oauth`, and always returns an
+ * internal redirect target. Returns `null` when Google sign-in is disabled so the route answers 404.
+ */
+export async function completeGoogleAuth(
+  query: URLSearchParams,
+  cookieValue: string | null,
+  deps: GoogleServiceDeps = {},
+): Promise<GoogleCallbackServiceResult | null> {
+  const config = deps.config !== undefined ? deps.config : getGoogleConfig();
+  if (!config) {
+    return null;
+  }
+
+  const clearOAuth = buildClearOAuthStateCookie();
+  const now = (deps.now ?? (() => new Date()))();
+
+  if (query.get("error")) {
+    return { redirectTo: "/login?google=cancelled", setCookies: [clearOAuth] };
+  }
+
+  const stateParam = query.get("state") ?? "";
+  const payload = cookieValue
+    ? unsealOAuthState(cookieValue, config.sessionSecret, now.getTime())
+    : null;
+  if (!payload || !stateParam || !safeStateEqual(stateParam, payload.state)) {
+    return { redirectTo: "/login?google=expired", setCookies: [clearOAuth] };
+  }
+
+  const code = query.get("code")?.trim() ?? "";
+  if (!code) {
+    log.warn("auth.google.callback_failed", { reason: "MISSING_CODE" });
+    return { redirectTo: "/login?google=failed", setCookies: [clearOAuth] };
+  }
+
+  const oidcClient = deps.oidcClient ?? createGoogleOidcClient(config);
+  let claims: GoogleVerifiedClaims;
+  try {
+    const { idToken } = await oidcClient.exchangeCode(code, payload.codeVerifier);
+    claims = await oidcClient.verifyIdToken(idToken, payload.nonce);
+  } catch (err) {
+    const reason = err instanceof GoogleOidcError ? err.reasonCode : "OIDC_ERROR";
+    log.warn("auth.google.callback_failed", { reason });
+    return { redirectTo: "/login?google=failed", setCookies: [clearOAuth] };
+  }
+
+  const db = deps.db ?? getDb();
+  try {
+    const settled = await runWithUniqueRetry(() =>
+      db.transaction((tx) =>
+        settleGoogleIdentityTx(tx as unknown as DbClient, claims, payload, now),
+      ),
+    );
+
+    if (settled.kind === "signed_in") {
+      return { redirectTo: "/home", setCookies: [settled.sessionCookie, clearOAuth] };
+    }
+    if (settled.reason) {
+      log.warn("auth.google.callback_rejected", { reason: settled.reason });
+    }
+    return { redirectTo: settled.path, setCookies: [clearOAuth] };
+  } catch {
+    log.error("auth.google.callback_failed", { reason: "DB_ERROR" });
+    return { redirectTo: "/login?google=failed", setCookies: [clearOAuth] };
+  }
+}

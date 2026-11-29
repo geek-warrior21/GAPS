@@ -62,6 +62,7 @@ export function clientAddress(req: Request): string {
 // Generous per-address limits: a whole school can share one address.
 export const signupLimiter = createRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
 export const learnerLoginLimiter = createRateLimiter({ limit: 60, windowMs: 15 * 60 * 1000 });
+export const googleStartLimiter = createRateLimiter({ limit: 60, windowMs: 15 * 60 * 1000 });
 
 export function enforceRateLimit(limiter: RateLimiter, req: Request): void {
   const result = limiter.hit(clientAddress(req));

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   date,
+  index,
   integer,
   jsonb,
   numeric,
@@ -59,12 +60,32 @@ export const users = pgTable(
     // Self sign-up only: month and year of birth, kept to show the age check that was made.
     birthYear: smallint("birth_year"),
     birthMonth: smallint("birth_month"),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex("users_cohort_username_idx").on(t.cohortId, t.username),
     uniqueIndex("users_lower_email_idx").on(t.email),
+  ],
+);
+
+// Federated / External Sign-In Identities (e.g. Google OIDC `sub`)
+export const userIdentities = pgTable(
+  "user_identities",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    providerSubject: text("provider_subject").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("user_identities_provider_subject_idx").on(t.provider, t.providerSubject),
+    index("user_identities_user_id_idx").on(t.userId),
   ],
 );
 

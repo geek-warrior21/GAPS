@@ -7,6 +7,7 @@ import {
   birthYearOptions,
   checkBirthDate,
   firstDetailsProblem,
+  resolveGoogleSignupBanner,
   resolveSignupOutcome,
 } from "./signup-helpers";
 
@@ -77,11 +78,16 @@ describe("email sign-in helpers", () => {
       kind: "rate_limited",
       message: LOGIN_COPY.rateLimitedMessage,
     });
+    expect(resolveGoogleSignupBanner("?google=no_account")).toBe(
+      SIGNUP_COPY.googleNoAccountMessage,
+    );
+    expect(resolveGoogleSignupBanner("?google=other")).toBeNull();
   });
 
   it("keeps the sign-up sources free of raw hex colours and forbidden copy", () => {
     const files = [
       path.resolve(import.meta.dirname, "../../app/signup/page.tsx"),
+      path.resolve(import.meta.dirname, "./GoogleSignInButton.tsx"),
       path.resolve(import.meta.dirname, "./signup-helpers.ts"),
     ];
     for (const filePath of files) {

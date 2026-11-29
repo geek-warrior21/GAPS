@@ -43,6 +43,7 @@ export const SIGNUP_COPY = {
     "Lots of sign-ups from this network. Please wait a few minutes and try again.",
   offlineMessage: "You're offline. Connect to the internet to create your account.",
   genericMessage: "Something went off track. Please try again in a moment.",
+  googleNoAccountMessage: "There's no Gaps account for that Google account yet. Let's create one.",
 } as const;
 
 export const MONTH_NAMES = [
@@ -123,4 +124,11 @@ export function resolveSignupOutcome(
   if (status === 429) return { kind: "message", message: SIGNUP_COPY.rateLimitedMessage };
   if (status === 400 && error?.message) return { kind: "message", message: error.message };
   return { kind: "message", message: SIGNUP_COPY.genericMessage };
+}
+
+/** Reads `?google=no_account` on `/signup` to explain why the user landed here. */
+export function resolveGoogleSignupBanner(search: string): string | null {
+  return new URLSearchParams(search).get("google") === "no_account"
+    ? SIGNUP_COPY.googleNoAccountMessage
+    : null;
 }

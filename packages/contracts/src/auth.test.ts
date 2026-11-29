@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   fullYearsBetween,
+  GoogleAuthResultSchema,
+  GoogleStartRequestSchema,
+  GoogleStartResponseSchema,
+  GoogleStatusResponseSchema,
   isAdultOn,
   isRealCalendarDate,
   LearnerLoginRequestSchema,
@@ -76,5 +80,64 @@ describe("age helpers", () => {
       month: 11,
       day: 29,
     });
+  });
+});
+
+describe("Google start and status contracts", () => {
+  it("accepts minimal signin payloads and defaults deviceKind", () => {
+    const parsed = GoogleStartRequestSchema.parse({ intent: "signin" });
+    expect(parsed).toEqual({ intent: "signin", deviceKind: "personal" });
+
+    const shared = GoogleStartRequestSchema.parse({ intent: "signin", deviceKind: "shared" });
+    expect(shared).toEqual({ intent: "signin", deviceKind: "shared" });
+  });
+
+  it("requires real birth date and terms agreement on signup intent", () => {
+    const ok = GoogleStartRequestSchema.parse({
+      intent: "signup",
+      birthYear: 1998,
+      birthMonth: 7,
+      birthDay: 14,
+      agreeToTerms: true,
+    });
+    expect(ok).toEqual({
+      intent: "signup",
+      birthYear: 1998,
+      birthMonth: 7,
+      birthDay: 14,
+      agreeToTerms: true,
+      deviceKind: "personal",
+    });
+
+    expect(
+      GoogleStartRequestSchema.safeParse({
+        intent: "signup",
+        birthYear: 1998,
+        birthMonth: 2,
+        birthDay: 30,
+        agreeToTerms: true,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      GoogleStartRequestSchema.safeParse({
+        intent: "signup",
+        birthYear: 1998,
+        birthMonth: 7,
+        birthDay: 14,
+        agreeToTerms: false,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates status, start response and callback result enums", () => {
+    expect(GoogleStatusResponseSchema.parse({ enabled: true })).toEqual({ enabled: true });
+    expect(
+      GoogleStartResponseSchema.parse({ url: "https://accounts.google.com/o/oauth2/v2/auth" }),
+    ).toEqual({ url: "https://accounts.google.com/o/oauth2/v2/auth" });
+    for (const v of ["cancelled", "expired", "failed", "no_account", "staff_account"]) {
+      expect(GoogleAuthResultSchema.parse(v)).toBe(v);
+    }
+    expect(GoogleAuthResultSchema.safeParse("unknown").success).toBe(false);
   });
 });

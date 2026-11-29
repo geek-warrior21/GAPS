@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import type { CalendarDate } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { Mascot } from "@/components/ui/Mascot";
+import { GoogleSignInButton } from "@/components/common/GoogleSignInButton";
 import {
   MONTH_NAMES,
   SIGNUP_COPY,
   birthYearOptions,
   checkBirthDate,
   firstDetailsProblem,
+  resolveGoogleSignupBanner,
   resolveSignupOutcome,
 } from "@/components/common/signup-helpers";
 
@@ -45,6 +47,25 @@ export default function SignupPage() {
   // Someone already signed in goes straight to their dashboard.
   useEffect(() => {
     let active = true;
+
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("google")) {
+        const googleBanner = resolveGoogleSignupBanner(url.search);
+        url.searchParams.delete("google");
+        const cleaned = url.searchParams.toString();
+        window.history.replaceState(
+          null,
+          "",
+          cleaned ? `${url.pathname}?${cleaned}` : url.pathname,
+        );
+        if (googleBanner) {
+          setMessage(googleBanner);
+        }
+      }
+    });
+
     fetch("/api/v1/me")
       .then((res) => {
         if (active && res.ok) router.replace("/home");
@@ -266,69 +287,7 @@ export default function SignupPage() {
           ) : null}
 
           {step === "details" ? (
-            <form onSubmit={handleDetailsSubmit} className="flex flex-col gap-4" noValidate>
-              <div>
-                <label htmlFor="displayName" className={LABEL_CLASS}>
-                  {SIGNUP_COPY.nameLabel}
-                </label>
-                <input
-                  id="displayName"
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder={SIGNUP_COPY.namePlaceholder}
-                  autoComplete="given-name"
-                  maxLength={64}
-                  className={FIELD_CLASS}
-                />
-              </div>
-              <div>
-                <label htmlFor="email" className={LABEL_CLASS}>
-                  {SIGNUP_COPY.emailLabel}
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  inputMode="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={SIGNUP_COPY.emailPlaceholder}
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  maxLength={254}
-                  className={FIELD_CLASS}
-                />
-              </div>
-              <div>
-                <label htmlFor="password" className={LABEL_CLASS}>
-                  {SIGNUP_COPY.passwordLabel}
-                </label>
-                <div className="relative">
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="new-password"
-                    aria-describedby="passwordHint"
-                    maxLength={128}
-                    className={`${FIELD_CLASS} pr-20`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-pressed={showPassword}
-                    className="ui-focus-ring absolute right-2 top-1/2 min-h-[44px] -translate-y-1/2 rounded-[10px] px-3 font-body text-[15px] font-bold text-primary"
-                  >
-                    {showPassword ? SIGNUP_COPY.hidePasswordLabel : SIGNUP_COPY.showPasswordLabel}
-                  </button>
-                </div>
-                <p id="passwordHint" className="mt-1.5 font-body text-[14px] text-muted">
-                  {SIGNUP_COPY.passwordHint}
-                </p>
-              </div>
-
+            <div className="flex flex-col gap-4">
               <section
                 aria-labelledby="noticeHeading"
                 className="rounded-[14px] border-2 border-line bg-surface-2 px-3.5 py-3"
@@ -347,7 +306,12 @@ export default function SignupPage() {
                     id="agree"
                     type="checkbox"
                     checked={agree}
-                    onChange={(e) => setAgree(e.target.checked)}
+                    onChange={(e) => {
+                      setAgree(e.target.checked);
+                      if (e.target.checked && message === SIGNUP_COPY.agreeMissing) {
+                        showMessage(null);
+                      }
+                    }}
                     className="ui-focus-ring h-[22px] w-[22px] shrink-0 rounded-[6px] border-2 border-line accent-primary"
                   />
                   <span className="font-body text-[15px] leading-[1.35] text-text">
@@ -374,17 +338,96 @@ export default function SignupPage() {
 
               {alert}
 
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                disabled={isLoading}
-                aria-busy={isLoading}
-                className="w-full"
-              >
-                {SIGNUP_COPY.submitLabel}
-              </Button>
-            </form>
+              <GoogleSignInButton
+                intent="signup"
+                birth={birth}
+                deviceKind={isPersonalDevice ? "personal" : "shared"}
+                agreed={agree}
+                onErrorMessage={(msg) => showMessage(msg)}
+                onUnder18={() => {
+                  setDay("");
+                  setMonth("");
+                  setYear("");
+                  setBirth(null);
+                  setStep("under_18");
+                }}
+              />
+
+              <form onSubmit={handleDetailsSubmit} className="flex flex-col gap-4" noValidate>
+                <div>
+                  <label htmlFor="displayName" className={LABEL_CLASS}>
+                    {SIGNUP_COPY.nameLabel}
+                  </label>
+                  <input
+                    id="displayName"
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder={SIGNUP_COPY.namePlaceholder}
+                    autoComplete="given-name"
+                    maxLength={64}
+                    className={FIELD_CLASS}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="email" className={LABEL_CLASS}>
+                    {SIGNUP_COPY.emailLabel}
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    inputMode="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={SIGNUP_COPY.emailPlaceholder}
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={254}
+                    className={FIELD_CLASS}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="password" className={LABEL_CLASS}>
+                    {SIGNUP_COPY.passwordLabel}
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="new-password"
+                      aria-describedby="passwordHint"
+                      maxLength={128}
+                      className={`${FIELD_CLASS} pr-20`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-pressed={showPassword}
+                      className="ui-focus-ring absolute right-2 top-1/2 min-h-[44px] -translate-y-1/2 rounded-[10px] px-3 font-body text-[15px] font-bold text-primary"
+                    >
+                      {showPassword ? SIGNUP_COPY.hidePasswordLabel : SIGNUP_COPY.showPasswordLabel}
+                    </button>
+                  </div>
+                  <p id="passwordHint" className="mt-1.5 font-body text-[14px] text-muted">
+                    {SIGNUP_COPY.passwordHint}
+                  </p>
+                </div>
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  disabled={isLoading}
+                  aria-busy={isLoading}
+                  className="w-full"
+                >
+                  {SIGNUP_COPY.submitLabel}
+                </Button>
+              </form>
+            </div>
           ) : null}
         </div>
 

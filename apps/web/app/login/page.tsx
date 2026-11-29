@@ -5,11 +5,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Mascot } from "@/components/ui/Mascot";
+import { GoogleSignInButton } from "@/components/common/GoogleSignInButton";
 import {
   LOGIN_COPY,
   type LoginFeedback,
   type LoginMode,
   loginModeFromSearch,
+  resolveGoogleLoginFeedback,
   resolveLoginFeedback,
   sanitizePinInput,
 } from "@/components/common/login-helpers";
@@ -76,10 +78,29 @@ export default function StudentLoginPage() {
   const [feedback, setFeedback] = useState<LoginFeedback | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [demoAdminAvailable, setDemoAdminAvailable] = useState(false);
+  const [googleAvailable, setGoogleAvailable] = useState(false);
   const pinInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
+
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("google")) {
+        const googleNotice = resolveGoogleLoginFeedback(url.search);
+        url.searchParams.delete("google");
+        const cleaned = url.searchParams.toString();
+        window.history.replaceState(
+          null,
+          "",
+          cleaned ? `${url.pathname}?${cleaned}` : url.pathname,
+        );
+        if (googleNotice) {
+          setFeedback(googleNotice);
+        }
+      }
+    });
 
     const syncOnlineStatus = () => {
       if (!active) return;
@@ -329,96 +350,111 @@ export default function StudentLoginPage() {
           className="w-full rounded-[32px] bg-surface px-5 py-[22px] shadow-[0_2px_0_var(--line),0_16px_40px_var(--card-shadow)]"
         >
           {mode === "email" ? (
-            <form onSubmit={handleEmailSubmit} className="flex flex-col gap-4" noValidate>
-              <div>
-                <label
-                  htmlFor="email"
-                  className="mb-1.5 block font-body text-[14px] font-semibold text-text"
-                >
-                  {LOGIN_COPY.emailLabel}
-                </label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  inputMode="email"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setFeedback((prev) => (prev?.kind === "wrong_details" ? null : prev));
-                  }}
-                  placeholder={LOGIN_COPY.emailPlaceholder}
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  className={FIELD_CLASS}
-                />
-              </div>
+            <div className="flex flex-col gap-4">
+              <GoogleSignInButton
+                intent="signin"
+                deviceKind={isPersonalDevice ? "personal" : "shared"}
+                onErrorMessage={(message) => setFeedback({ kind: "google_notice", message })}
+                onAvailabilityChange={setGoogleAvailable}
+              />
 
-              <div>
-                <label
-                  htmlFor="password"
-                  className="mb-1.5 block font-body text-[14px] font-semibold text-text"
-                >
-                  {LOGIN_COPY.passwordLabel}
-                </label>
-                <div className="relative">
+              <form onSubmit={handleEmailSubmit} className="flex flex-col gap-4" noValidate>
+                <div>
+                  <label
+                    htmlFor="email"
+                    className="mb-1.5 block font-body text-[14px] font-semibold text-text"
+                  >
+                    {LOGIN_COPY.emailLabel}
+                  </label>
                   <input
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
+                    id="email"
+                    name="email"
+                    type="email"
+                    inputMode="email"
+                    value={email}
                     onChange={(e) => {
-                      setPassword(e.target.value);
+                      setEmail(e.target.value);
                       setFeedback((prev) => (prev?.kind === "wrong_details" ? null : prev));
                     }}
-                    autoComplete="current-password"
+                    placeholder={LOGIN_COPY.emailPlaceholder}
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     required
-                    className={`${FIELD_CLASS} pr-20`}
+                    className={FIELD_CLASS}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-pressed={showPassword}
-                    className="ui-focus-ring absolute right-2 top-1/2 min-h-[44px] -translate-y-1/2 rounded-[10px] px-3 font-body text-[15px] font-bold text-primary"
-                  >
-                    {showPassword ? LOGIN_COPY.hidePasswordLabel : LOGIN_COPY.showPasswordLabel}
-                  </button>
                 </div>
-              </div>
 
-              <label
-                htmlFor="personalDevice"
-                className="flex min-h-[44px] cursor-pointer items-center gap-3 select-none"
-              >
-                <input
-                  id="personalDevice"
-                  type="checkbox"
-                  checked={isPersonalDevice}
-                  onChange={(e) => setIsPersonalDevice(e.target.checked)}
-                  className="ui-focus-ring h-[22px] w-[22px] shrink-0 rounded-[6px] border-2 border-line accent-primary"
-                />
-                <span className="font-body text-[15px] leading-[1.35] text-text">
-                  {LOGIN_COPY.personalDeviceLabel}
-                </span>
-              </label>
+                <div>
+                  <label
+                    htmlFor="password"
+                    className="mb-1.5 block font-body text-[14px] font-semibold text-text"
+                  >
+                    {LOGIN_COPY.passwordLabel}
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setFeedback((prev) => (prev?.kind === "wrong_details" ? null : prev));
+                      }}
+                      autoComplete="current-password"
+                      required
+                      className={`${FIELD_CLASS} pr-20`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-pressed={showPassword}
+                      className="ui-focus-ring absolute right-2 top-1/2 min-h-[44px] -translate-y-1/2 rounded-[10px] px-3 font-body text-[15px] font-bold text-primary"
+                    >
+                      {showPassword ? LOGIN_COPY.hidePasswordLabel : LOGIN_COPY.showPasswordLabel}
+                    </button>
+                  </div>
+                </div>
 
-              {feedbackBanner}
+                <label
+                  htmlFor="personalDevice"
+                  className="flex min-h-[44px] cursor-pointer items-center gap-3 select-none"
+                >
+                  <input
+                    id="personalDevice"
+                    type="checkbox"
+                    checked={isPersonalDevice}
+                    onChange={(e) => setIsPersonalDevice(e.target.checked)}
+                    className="ui-focus-ring h-[22px] w-[22px] shrink-0 rounded-[6px] border-2 border-line accent-primary"
+                  />
+                  <span className="font-body text-[15px] leading-[1.35] text-text">
+                    {LOGIN_COPY.personalDeviceLabel}
+                  </span>
+                </label>
 
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                disabled={!hydrated || isLoading}
-                aria-busy={isLoading}
-                data-hydrated={hydrated ? "true" : "false"}
-                leadingIcon={isLoading ? <LoginSpinner /> : undefined}
-                className="w-full"
-              >
-                {LOGIN_COPY.submitLabel}
-              </Button>
-            </form>
+                {feedbackBanner}
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  disabled={!hydrated || isLoading}
+                  aria-busy={isLoading}
+                  data-hydrated={hydrated ? "true" : "false"}
+                  leadingIcon={isLoading ? <LoginSpinner /> : undefined}
+                  className="w-full"
+                >
+                  {LOGIN_COPY.submitLabel}
+                </Button>
+              </form>
+
+              {googleAvailable ? (
+                <p className="text-center font-body text-[14px] leading-[1.4] text-muted">
+                  {LOGIN_COPY.googleSignedUpHint}
+                </p>
+              ) : null}
+            </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
               <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">

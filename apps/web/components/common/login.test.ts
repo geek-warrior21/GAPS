@@ -7,6 +7,7 @@ import { ConsentPendingScreen } from "./ConsentPendingScreen";
 import {
   CONSENT_PENDING_COPY,
   LOGIN_COPY,
+  resolveGoogleLoginFeedback,
   resolveLoginFeedback,
   sanitizePinInput,
 } from "./login-helpers";
@@ -46,10 +47,33 @@ describe("Student login & consent-pending UI helpers", () => {
     expect(html).toContain('aria-hidden="true"');
   });
 
+  it("maps ?google= callback parameters to user-facing messages", () => {
+    expect(resolveGoogleLoginFeedback("?google=cancelled")).toEqual({
+      kind: "google_notice",
+      message: LOGIN_COPY.googleCancelledMessage,
+    });
+    expect(resolveGoogleLoginFeedback("?google=expired")).toEqual({
+      kind: "google_notice",
+      message: LOGIN_COPY.googleExpiredMessage,
+    });
+    expect(resolveGoogleLoginFeedback("?google=failed")).toEqual({
+      kind: "google_notice",
+      message: LOGIN_COPY.googleNotAvailableMessage,
+    });
+    expect(resolveGoogleLoginFeedback("?google=staff_account")).toEqual({
+      kind: "google_notice",
+      message: LOGIN_COPY.googleStaffAccountMessage,
+    });
+    expect(resolveGoogleLoginFeedback("?google=no_account")).toBeNull();
+    expect(resolveGoogleLoginFeedback("?google=unexpected")).toBeNull();
+    expect(resolveGoogleLoginFeedback("")).toBeNull();
+  });
+
   it("contains zero raw hex literals and zero forbidden copy in login and consent sources", () => {
     const files = [
       path.resolve(import.meta.dirname, "../../app/login/page.tsx"),
       path.resolve(import.meta.dirname, "./ConsentPendingScreen.tsx"),
+      path.resolve(import.meta.dirname, "./GoogleSignInButton.tsx"),
       path.resolve(import.meta.dirname, "./login-helpers.ts"),
     ];
     const hexRe = /#[0-9a-fA-F]{3,8}\b/;

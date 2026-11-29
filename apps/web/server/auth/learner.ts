@@ -32,10 +32,10 @@ import { createAuthSession } from "./session";
 const MAX_FAILED_PASSWORD_LOGINS = 5;
 const PASSWORD_LOCK_MS = 15 * 60 * 1000;
 // Where a new learner starts, matching students added by staff.
-const DEFAULT_START_CONCEPT_ID = "MATH-FRAC-PART";
+export const DEFAULT_START_CONCEPT_ID = "MATH-FRAC-PART";
 
 /** Cryptographic randomness behind the shared ULID helpers. */
-const cryptoRng: Rng = {
+export const cryptoRng: Rng = {
   next: () => randomInt(0, 2 ** 48) / 2 ** 48,
   int: (min, max) => randomInt(min, max + 1),
   pick: <T>(items: readonly T[]): T => {
@@ -60,7 +60,7 @@ function dummyHash(): Promise<string> {
   return dummyHashPromise;
 }
 
-function isUniqueViolation(err: unknown): boolean {
+export function isUniqueViolation(err: unknown): boolean {
   const codeOf = (value: unknown) =>
     value && typeof value === "object" ? (value as { code?: unknown }).code : undefined;
   return (
@@ -70,11 +70,11 @@ function isUniqueViolation(err: unknown): boolean {
   );
 }
 
-function sessionMaxAgeSeconds(expiresAt: Date, now: Date): number {
+export function sessionMaxAgeSeconds(expiresAt: Date, now: Date): number {
   return Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000));
 }
 
-function toProfile(
+export function toProfile(
   user: typeof users.$inferSelect,
   consents: readonly ConsentScope[],
 ): UserProfileDto {
@@ -96,6 +96,96 @@ function toProfile(
 const emailTaken = () =>
   new AuthError("An account with this email already exists. Try signing in.", 409, "EMAIL_TAKEN");
 
+/** Validates an explicit date of birth and enforces the 18+ rule before touching the DB. */
+export function assertAdultBirthDate(
+  birth: { readonly year: number; readonly month: number; readonly day: number },
+  now: Date = new Date(),
+): void {
+  const today = todayInKolkata(now);
+  if (birth.year > today.year || birth.year < today.year - 120) {
+    throw new AuthError("Enter a real date of birth", 400, "VALIDATION_ERROR");
+  }
+  if (!isAdultOn(birth, today)) {
+    throw new AuthError(
+      "Learners under 18 need a parent or guardian to set up their account.",
+      403,
+      "PARENT_CONSENT_REQUIRED",
+    );
+  }
+}
+
+export interface CreateAdultLearnerInput {
+  readonly displayName: string;
+  readonly email: string;
+  readonly passwordHash: string | null;
+  readonly birthYear: number;
+  readonly birthMonth: number;
+  readonly emailVerifiedAt: Date | null;
+  readonly now: Date;
+}
+
+/** Inserts an adult self-signed-up student user and their self_online core consent in `tx`. */
+export async function insertAdultLearnerWithConsent(
+  tx: DbClient,
+  input: CreateAdultLearnerInput,
+): Promise<typeof users.$inferSelect> {
+  const userId = makeId("student", input.now.getTime(), cryptoRng);
+  const [row] = await tx
+    .insert(users)
+    .values({
+      id: userId,
+      role: "student",
+      orgId: null,
+      cohortId: null,
+      displayName: input.displayName,
+      email: input.email,
+      passwordHash: input.passwordHash,
+      status: "active",
+      birthYear: input.birthYear,
+      birthMonth: input.birthMonth,
+      emailVerifiedAt: input.emailVerifiedAt,
+    })
+    .returning();
+  if (!row) throw new Error("Failed to create learner account");
+  // The adult learner agrees to the sign-up notice for themselves.
+  await tx.insert(consentRecords).values({
+    id: `con_${makeUlid(input.now.getTime(), cryptoRng)}`,
+    studentId: userId,
+    scope: "core_learning",
+    method: "self_online",
+    evidenceRef: SIGNUP_TERMS_VERSION,
+    recordedBy: userId,
+    grantedAt: input.now,
+  });
+  return row;
+}
+
+/** Sets default starting concept state for a newly created adult learner. */
+export async function ensureDefaultLearnerState(
+  userId: string,
+  db: DbClient = getDb(),
+): Promise<void> {
+  await createStudentRepo(userId, db).ensureStudentState({
+    focusConceptId: DEFAULT_START_CONCEPT_ID,
+    startConceptId: DEFAULT_START_CONCEPT_ID,
+  });
+}
+
+/** Creates an auth session and returns its cookie header alongside token metadata. */
+export async function issueSessionCookieForUser(
+  userId: string,
+  deviceKind: "personal" | "shared",
+  db: DbClient = getDb(),
+  now: Date = new Date(),
+): Promise<{ token: string; expiresAt: Date; cookieHeader: string }> {
+  const { token, expiresAt } = await createAuthSession(userId, deviceKind, db);
+  return {
+    token,
+    expiresAt,
+    cookieHeader: buildSessionCookie(token, sessionMaxAgeSeconds(expiresAt, now)),
+  };
+}
+
 /**
  * Creates a learner account for someone 18 or older. Younger learners are refused before
  * anything is stored: their data may only be processed with a parent's verifiable consent,
@@ -107,17 +197,7 @@ export async function signupLearner(
   now: Date = new Date(),
 ): Promise<AuthResult> {
   const birth = { year: req.birthYear, month: req.birthMonth, day: req.birthDay };
-  const today = todayInKolkata(now);
-  if (birth.year > today.year || req.birthYear < today.year - 120) {
-    throw new AuthError("Enter a real date of birth", 400, "VALIDATION_ERROR");
-  }
-  if (!isAdultOn(birth, today)) {
-    throw new AuthError(
-      "Learners under 18 need a parent or guardian to set up their account.",
-      403,
-      "PARENT_CONSENT_REQUIRED",
-    );
-  }
+  assertAdultBirthDate(birth, now);
 
   const [existing] = await db
     .select({ id: users.id })
@@ -127,54 +207,37 @@ export async function signupLearner(
   if (existing) throw emailTaken();
 
   const passwordHash = await hashPasswordSalted(req.password);
-  const userId = makeId("student", now.getTime(), cryptoRng);
 
   let created: typeof users.$inferSelect | undefined;
   try {
-    created = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(users)
-        .values({
-          id: userId,
-          role: "student",
-          orgId: null,
-          cohortId: null,
-          displayName: req.displayName,
-          email: req.email,
-          passwordHash,
-          status: "active",
-          birthYear: req.birthYear,
-          birthMonth: req.birthMonth,
-        })
-        .returning();
-      // The adult learner agrees to the sign-up notice for themselves.
-      await tx.insert(consentRecords).values({
-        id: `con_${makeUlid(now.getTime(), cryptoRng)}`,
-        studentId: userId,
-        scope: "core_learning",
-        method: "self_online",
-        evidenceRef: SIGNUP_TERMS_VERSION,
-        recordedBy: userId,
-        grantedAt: now,
-      });
-      return row;
-    });
+    created = await db.transaction(async (tx) =>
+      insertAdultLearnerWithConsent(tx as unknown as DbClient, {
+        displayName: req.displayName,
+        email: req.email,
+        passwordHash,
+        birthYear: req.birthYear,
+        birthMonth: req.birthMonth,
+        emailVerifiedAt: null,
+        now,
+      }),
+    );
   } catch (err) {
     if (isUniqueViolation(err)) throw emailTaken();
     throw err;
   }
-  if (!created) throw new Error("Failed to create learner account");
 
-  await createStudentRepo(userId, db).ensureStudentState({
-    focusConceptId: DEFAULT_START_CONCEPT_ID,
-    startConceptId: DEFAULT_START_CONCEPT_ID,
-  });
+  await ensureDefaultLearnerState(created.id, db);
 
-  const { token, expiresAt } = await createAuthSession(userId, req.deviceKind, db);
+  const { token, cookieHeader } = await issueSessionCookieForUser(
+    created.id,
+    req.deviceKind,
+    db,
+    now,
+  );
   return {
     user: toProfile(created, ["core_learning"]),
     sessionToken: token,
-    cookieHeader: buildSessionCookie(token, sessionMaxAgeSeconds(expiresAt, now)),
+    cookieHeader,
   };
 }
 

@@ -99,6 +99,20 @@ Open [localhost:3000](http://localhost:3000). The seed command prints the demo
 accounts and class join code. These accounts are for local development.
 The health endpoint is available at `/api/v1/health`.
 
+### Setting up Google sign-in
+
+Google sign-in for adult learners (`18+`) is **off by default** and stays hidden
+whenever `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` is empty. To enable it locally:
+
+1. Create a Google Cloud project for local development (use a separate project later for production).
+2. Open **Google Auth Platform → Branding** and fill in your app name and support contact.
+3. Open **Audience**, choose **External**, and keep the publishing status on **Testing** (add test Gmail addresses under **Test users** while testing).
+4. Open **Data access** and include the scopes `openid`, `email`, and `profile`.
+5. Open **Clients → Create client → Web application** and add the authorized redirect URI:
+   `http://localhost:3000/api/v1/auth/google/callback`
+6. Copy the generated Client ID and Client Secret into your ignored `.env` file as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+7. Make sure `SESSION_SECRET` in `.env` is at least 32 random bytes (for example `openssl rand -hex 32`); Gaps uses it to seal the short-lived `gaps_oauth` state cookie and treats Google sign-in as disabled if `SESSION_SECRET` is missing or shorter than 32 bytes.
+
 ### Try the interactive preview without an API key
 
 Start the development server with the mock provider:

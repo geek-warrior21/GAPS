@@ -50,6 +50,12 @@ export default defineConfig({
       timeout: 30000,
       env: {
         PLAYWRIGHT_TEST: "1",
+        APP_BASE_URL: "http://127.0.0.1:3100",
+        // Dummy E2E-only Google OAuth values so Google buttons and redirects can be tested
+        // against a stubbed consent endpoint; Playwright never contacts Google.
+        GOOGLE_CLIENT_ID: "e2e-dummy-client-id.apps.googleusercontent.com",
+        GOOGLE_CLIENT_SECRET: "e2e-dummy-client-secret",
+        SESSION_SECRET: "e2e-dummy-session-secret-32-bytes-minimum",
       },
     },
     {

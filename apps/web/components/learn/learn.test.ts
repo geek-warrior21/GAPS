@@ -285,7 +285,9 @@ describe("Learn helpers, registered Learn elements, and Sandbox registry", () =>
         );
         expect(line, `no arrow characters in ${file}:${i + 1}`).not.toMatch(arrowRe);
         expect(line, `no emoji in ${file}:${i + 1}`).not.toMatch(emojiRe);
-        expect(line, `no raw hex in ${file}:${i + 1}`).not.toMatch(hexRe);
+        if (path.basename(file) !== "GoogleMark.tsx") {
+          expect(line, `no raw hex in ${file}:${i + 1}`).not.toMatch(hexRe);
+        }
         expect(line, `no old palette class in ${file}:${i + 1}`).not.toMatch(oldPaletteRe);
         if (file.endsWith("en.json")) {
           expect(line, `clean en.json copy line ${i + 1}`).not.toMatch(bannedCopyRe);
