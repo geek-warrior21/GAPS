@@ -2373,3 +2373,49 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 
 - Legal review of `SIGNUP_COPY.openNoticeBody` in `apps/web/components/common/signup-helpers.ts` before public launch.
 - Before May 14, 2027 (full India DPDP enforcement), either implement verifiable parental consent or flip `LEARNER_AGE_POLICY=adult_only` and process minor accounts identified by `pnpm --filter @gaps/db report:minor-learners`.
+
+---
+
+## 2026-11-29: First run: /welcome, learner_level, onboarded_at, AI help, topic safety check
+
+### Step 0 audit (open-lesson storage, prior safety checks, and gateway bypasses)
+
+- **Typed topic storage:** `POST /api/v1/open-lessons` (`createOpenLesson` in `apps/web/server/open-topic/session.ts`) stores open-topic lesson state (sanitized title/slug, steps, Q&A) inside `learning_sessions.counters.openTopicState`, alongside `decision_traces` and `events`. `apps/web/server/dynamic-curriculum/*` is stateless.
+- **Prior topic safety checks:** Only `OpenTopicEngine.isTopicFlagged` (`packages/ai` `provider.moderate`) and `planOpening`'s `"out_of_scope"` check ran before generation; no structured C3 topic gate, `topic_checks` outcome log, `restricted`/`blocked`/`not_a_topic`/`safety_concern` routing, or null-cohort safety flagging existed (and `GroqProvider.moderate` returns `{ ok: true, flagged: false }`).
+- **AI gateway bypasses found & closed:**
+  - `apps/web/server/tutor/service.ts` called `getLlmProvider()` directly and inserted into `llm_calls` outside `createModelCaller`; routed through `checkStudentAiPermission` + `createModelCaller`.
+  - `apps/web/server/dynamic-curriculum/{decomposition,item-generator,reasoning-evaluator}.ts` called `getLlmProvider()` directly (ignoring student/staff permission) and `reasoning-evaluator.ts` did not call `scrubPii(request.topic)`; routed through `server/dynamic-curriculum/gateway.ts` (`resolveDynamicModelCaller` via `checkStudentAiPermission` / `checkStaffAiPermission` + `createModelCaller`) and added `scrubPii(request.topic)`.
+
+### Built
+
+- **Schema, migration `0003`, & seed (`packages/db`):**
+  - Migration `packages/db/migrations/0003_wise_mimic.sql` (`meta/0003_snapshot.json`): added `student_state.learner_level` and `student_state.onboarded_at`, backfilled `onboarded_at` (`NOW()`) for all existing `role = 'student'` rows, made `flags.cohort_id` nullable so cohort-less safety flags stay in the staff queue only (never returned by `createTeacherRepo(...).listFlags()`), and created `topic_checks` (`id`, `outcome`, `canonical_title`, `created_at` with zero `student_id` or raw typed text).
+  - Updated `packages/db/src/seed.ts`: seeded DEMO7A accounts start onboarded (`onboarded_at` set, `learner_level: "7"`) and `feature_flags.individual_ai_enabled` is seeded from `INDIVIDUAL_LEARNER_AI === "true"` (default `false`). Staff-created students (`POST /api/v1/cohorts/[cohortId]/students`) also get `onboarded_at` and `learner_level` set on creation.
+- **Content & contracts (`packages/content`, `packages/contracts`):**
+  - `packages/content/src/first-run-suggestions.ts` (`FIRST_RUN_SUGGESTIONS`) and `packages/content/src/explore-policy.ts` (`EXPLORE_ALLOWED_TOPICS`, `EXPLORE_RESTRICTED_TOPICS`, `EXPLORE_BLOCKED_TOPICS`, `EXPLORE_CATEGORIES`, `TOPIC_GATE_REASON_CODES`).
+  - `packages/contracts/src/{auth,session,lesson}.ts`: `LearnerLevelSchema`, `LEARNER_LEVEL_OPTIONS`, `AI_NOTICE_VERSION` + `formatAiConsentRef`, `clampOpenTopicLevel` (`6..12`/`college`/`other` -> `6 | 7 | 8`), `WelcomeLevelRequestSchema`, `WelcomeCompleteRequestSchema`, `AiConsentToggleRequestSchema`, `TopicGateOutcomeSchema`, extended `UserProfileDtoSchema.ai`, `HomeDashboardResponseSchema.student`, and `OpenLessonResponseSchema` (`offerSolveWithMe`).
+- **AI gateway, topic safety gate, & prompts (`packages/ai`, `apps/web/server`):**
+  - Extended `checkStudentAiPermission` (`apps/web/server/ai/gateway.ts`) for cohort-less learners (`individual_ai_enabled`, active `self_online` `ai_free_text` consent, and `LEARNER_AGE_POLICY === "open"` for minors / ambiguous birth months; `minor_policy` refusal under non-`open`), plus `checkStaffAiPermission`, `isIndividualAiEnabled`, `isKillSwitchEnabled`, and `moderate()` on `ModelCaller`.
+  - Added `packages/ai/src/prompts/topic-gate.ts` (`TopicGateDecisionSchema`, `buildTopicGatePrompt`, `"topic_gate"` purpose) and `MockProvider` support (`mockTopicGate`, configurable `moderationResponse`).
+  - Created `apps/web/server/open-topic/topic-gate.ts` (`runTopicSafetyGate`) and wired into `createOpenLesson` (`POST /api/v1/open-lessons`): PII-scrubs typed topic -> runs provider moderation (short-circuiting gate model cleanly; `self-harm`/`violence` raises `safety_concern` + staff flag) -> calls C3 `topic_gate` prompt -> handles all 5 outcomes (`allowed`, `restricted`, `blocked`, `not_a_topic` with conditional `offerSolveWithMe`, `safety_concern` with scrubbed safety flag) and writes `topic_checks` without raw typed text or student ID.
+- **Onboarding & AI opt-in APIs and UI (`apps/web`):**
+  - Routes & helpers: `apps/web/server/auth/welcome.ts`, `GET /api/v1/welcome`, `POST /api/v1/welcome/level`, `POST /api/v1/welcome/complete`, `POST /api/v1/auth/ai-consent`, extended `GET /api/v1/me` and `getHomeDashboard`, plus `/welcome` redirects on `/signup`, `/login`, Google callback, and student pages (`/home`, `/learn`, `/play`, `/gapmap`, `/solve`, `/session`, `/lesson/[lessonId]`) while `onboardedAt === null` (`/profile` and sign-out stay reachable).
+  - Pages & copy: `apps/web/app/welcome/page.tsx`, `apps/web/components/welcome/welcome-helpers.ts`, `OpenTopicCard.tsx` (`offerSolveWithMe` link), and `/profile` (`apps/web/app/profile/page.tsx`) AI help on/off toggle for cohort-less learners (supersedable cleanly if prior `school_paper` consent existed) and school-managed message for class students.
+  - Updated `AGENTS.md` Non-negotiable 6, `docs/SPEC.md`, `.env.example`, and `README.md` (`"Run the local demo"`).
+- **Tests:**
+  - `apps/web/components/welcome/welcome.test.ts` (4 tests), `apps/web/server/first-run-and-ai.routes.test.ts` (5 integration tests against real PostgreSQL covering onboarding states, full gateway matrix, bypass regressions with `vi.spyOn`, all 5 topic-gate outcomes + moderation short-circuit + flag privacy/visibility, and welcome/consent routes), updated `google-auth.routes.test.ts`, `open-topic-ask.test.ts`, `e2e/open-topic.spec.ts`, plus new `apps/web/e2e/welcome.spec.ts` (Mobile + Desktop against standalone build) and `apps/web/e2e/welcome-ai.spec.ts` (dev mock AI + `@axe-core/playwright`).
+
+### Checks + results
+
+- `pnpm verify` (`typecheck`, `eslint` + `next lint`, `prettier --check`, `content:check`, `db:migrate`, `db:seed`, `vitest run` **84 files / 648 tests**, `next build`, and `playwright test` **110 tests** across Desktop Chrome, Mobile Chrome, and Dev Server with `@axe-core/playwright`): passed on local PostgreSQL 16 (`0003_wise_mimic`).
+
+### Assumptions
+
+- Reused `FIRST_RUN_SUGGESTIONS` resolution via `/api/v1/welcome/complete { action: "suggestion" }` -> `getPrimaryLessonIdForTopic` instead of mapping `sci-elec-conductors` inside `findAuthoredLesson`, so open-topic requests like `"conductors and insulators"` continue exercising source-grounded open-topic generation in `open-topic.test.ts`.
+- Treated `LLM_PROVIDER=disabled` / `AI_ZDR_CONFIRMED=false` alongside `feature_flags.individual_ai_enabled` cleanly on `/welcome`: learners with AI off/unavailable see curated suggestions + Skip and never see Step 3 or a dead free-text box.
+- Kept existing unit route mocks in `dynamic-curriculum.routes.test.ts` valid (since unpermitted students cleanly invoke deterministic fallbacks without model calls) while adding explicit permitted & unpermitted spy assertions in `first-run-and-ai.routes.test.ts`.
+
+### Follow-ups
+
+- Expose a staff admin queue screen to triage and resolve null-cohort `safety` flags raised by cohort-less learners.
+- Review teacher vs independent learner upgrade path when a cohort-less learner later joins a school class.

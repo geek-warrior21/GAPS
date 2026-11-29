@@ -17,6 +17,7 @@ export default function GapMapPage() {
     async function loadData() {
       setIsLoading(true);
       setError(null);
+      let redirecting = false;
       try {
         const [homeRes, gapRes] = await Promise.all([
           fetch("/api/v1/home"),
@@ -24,12 +25,18 @@ export default function GapMapPage() {
         ]);
 
         if (homeRes.status === 401 || gapRes.status === 401) {
+          redirecting = true;
           router.push("/login");
           return;
         }
 
         if (homeRes.ok) {
           const homeJson: HomeDashboardResponse = await homeRes.json();
+          if (homeJson.student.onboardedAt === null) {
+            redirecting = true;
+            router.replace("/welcome");
+            return;
+          }
           setHomeData(homeJson);
         }
 
@@ -42,7 +49,7 @@ export default function GapMapPage() {
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not load Your GapMap right now.");
       } finally {
-        setIsLoading(false);
+        if (!redirecting) setIsLoading(false);
       }
     }
 

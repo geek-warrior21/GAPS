@@ -1,15 +1,13 @@
-import { type LLMProvider, getLlmProvider, isAiRuntimeEnabled, scrubPii } from "@gaps/ai";
+import { scrubPii } from "@gaps/ai";
 import {
   type ReasoningEvaluation,
   type ReasoningEvaluationRequest,
   ReasoningEvaluationRequestSchema,
   ReasoningEvaluationSchema,
 } from "@gaps/contracts";
+import { type DynamicAiAccessOptions, resolveDynamicModelCaller } from "./gateway";
 
-export interface EvaluateReasoningOptions {
-  provider?: LLMProvider;
-  bypassAiDisabled?: boolean;
-}
+export type EvaluateReasoningOptions = DynamicAiAccessOptions;
 
 const REASONING_EVALUATION_SYSTEM_PROMPT = `You are the Semantic Reasoning Evaluator for Gaps, an adaptive learning system for Class 6–8 maths and science in India.
 Your job is to evaluate student explanations, predictions, and open conceptual reasoning against clear pedagogical rubrics.
@@ -37,19 +35,18 @@ export async function evaluateStudentReasoning(
   options: EvaluateReasoningOptions = {},
 ): Promise<ReasoningEvaluation> {
   const request = ReasoningEvaluationRequestSchema.parse(rawRequest);
+  const cleanTopic = scrubPii(request.topic).trim();
   const cleanResponse = scrubPii(request.studentResponse).trim();
   const cleanPrompt = scrubPii(request.questionPrompt).trim();
   const cleanGoal = scrubPii(request.learningGoal).trim();
 
-  const isEnabled = options.bypassAiDisabled || isAiRuntimeEnabled();
-  const provider = options.provider ?? (isEnabled ? getLlmProvider() : undefined);
-
-  if (!provider || provider.name === "disabled") {
+  const caller = await resolveDynamicModelCaller(options);
+  if (!caller) {
     return getFallbackReasoningEvaluation(cleanResponse, request);
   }
 
   const promptInput = JSON.stringify({
-    topic: request.topic,
+    topic: cleanTopic,
     learningGoal: cleanGoal,
     questionPrompt: cleanPrompt,
     studentResponse: cleanResponse,
@@ -57,7 +54,7 @@ export async function evaluateStudentReasoning(
     knownMisconceptions: request.knownMisconceptions,
   });
 
-  const result = await provider.generate<ReasoningEvaluation>({
+  const result = await caller.generate<ReasoningEvaluation>({
     purpose: "curriculum_evaluate_reasoning",
     system: REASONING_EVALUATION_SYSTEM_PROMPT,
     input: `Evaluate this student's conceptual reasoning: ${promptInput}`,

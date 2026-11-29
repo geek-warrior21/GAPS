@@ -1,4 +1,4 @@
-import { type LLMProvider, getLlmProvider, isAiRuntimeEnabled, scrubPii } from "@gaps/ai";
+import { scrubPii } from "@gaps/ai";
 import {
   type DynamicItemClientView,
   type DynamicItemGenerateRequest,
@@ -7,11 +7,9 @@ import {
   DynamicItemSpecSchema,
 } from "@gaps/contracts";
 import { evaluateArithmetic } from "../open-topic/arithmetic";
+import { type DynamicAiAccessOptions, resolveDynamicModelCaller } from "./gateway";
 
-export interface GenerateItemOptions {
-  provider?: LLMProvider;
-  bypassAiDisabled?: boolean;
-}
+export type GenerateItemOptions = DynamicAiAccessOptions;
 
 const ITEM_GENERATION_SYSTEM_PROMPT = `You are the Dynamic Item Generator for Gaps, an adaptive learning system for Class 6–8 maths and science in India.
 Your job is to generate interactive assessment items on the fly, replacing manual curriculum template files.
@@ -63,10 +61,8 @@ export async function generateDynamicItem(
   const cleanTopic = scrubPii(request.topic).trim();
   const cleanGoal = scrubPii(request.learningGoal).trim();
 
-  const isEnabled = options.bypassAiDisabled || isAiRuntimeEnabled();
-  const provider = options.provider ?? (isEnabled ? getLlmProvider() : undefined);
-
-  if (!provider || provider.name === "disabled") {
+  const caller = await resolveDynamicModelCaller(options);
+  if (!caller) {
     return getFallbackDynamicItem(cleanTopic, request);
   }
 
@@ -81,7 +77,7 @@ export async function generateDynamicItem(
     targetMisconceptions: request.targetMisconceptions,
   });
 
-  const result = await provider.generate<DynamicItemSpec>({
+  const result = await caller.generate<DynamicItemSpec>({
     purpose: "curriculum_generate_item",
     system: ITEM_GENERATION_SYSTEM_PROMPT,
     input: `Generate a dynamic interactive assessment item: ${promptInput}`,

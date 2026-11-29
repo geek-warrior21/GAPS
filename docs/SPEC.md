@@ -661,7 +661,9 @@ docs/                SPEC.md, BUILD_PLAN.md, BUILD_LOG.md, RUNBOOK.md, THREAT_MO
 5. Every DB access in a request is scoped by the authenticated principal. Each new endpoint gets an
    authorization test for every role.
 6. No personal data to any model. Only packages/ai calls models, only through the AI gateway, only when
-   the student's ai_free_text scope, the class flag, AI_ZDR_CONFIRMED and the kill switch all allow it.
+   AI_ZDR_CONFIRMED, the kill switch, daily budget, and the student's ai_free_text scope allow it —
+   alongside class aiEnabled for class students, or feature_flags.individual_ai_enabled (plus
+   self_online consent and non-adult_only minor policy) for learners without a class.
 7. The app must work end to end with LLM_PROVIDER=disabled. Every AI feature has a pre-authored fallback.
 8. Never send correct answers or misconception answers to the client before an item is resolved.
 9. Student copy says "not yet", never "wrong" or "failed". No ranking, no streak loss, no timers.
@@ -793,9 +795,9 @@ PostgreSQL, one schema. Text IDs with prefixes. Every table has created_at (time
 | cohorts | id, org_id→, name, grade smallint, join_code, ai_enabled bool=false, solve_enabled bool=true | grade between 6 and 8; join_code unique, 6 chars, no ambiguous letters |
 | users | id, role (student\|teacher\|staff_admin), org_id?, cohort_id?, display_name, username?, email?, password_hash?, pin_hash?, totp_secret_enc?, status (pending_consent\|active\|locked\|deleted), failed_logins, locked_until?, avatar jsonb, settings jsonb, deleted_at? | unique (cohort_id, username) for students; unique lower(email); display_name ≤ 30 chars, first name or nickname only |
 | teacher_cohorts | teacher_id→, cohort_id→ | PK (teacher_id, cohort_id) |
-| consent_records | id, student_id→, scope (core_learning\|ai_free_text\|research_use), method (school_paper\|school_digital), evidence_ref, recorded_by→, granted_at, revoked_at?, revoked_by? | partial unique (student_id, scope) where revoked_at is null |
+| consent_records | id, student_id→, scope (core_learning\|ai_free_text\|research_use), method (school_paper\|school_digital\|self_online), evidence_ref, recorded_by→, granted_at, revoked_at?, revoked_by? | partial unique (student_id, scope) where revoked_at is null |
 | auth_sessions | id (sha-256 of token), user_id→, expires_at, last_seen_at, device_kind (shared\|personal), revoked_at? | Index on user_id |
-| feature_flags | key, value jsonb, updated_by, updated_at | Keys: llm_kill_switch, solve_enabled_global |
+| feature_flags | key, value jsonb, updated_by, updated_at | Keys: llm_kill_switch, solve_enabled_global, individual_ai_enabled |
 | chapters / concepts / concept_edges | chapters(id, strand, title, ord); concepts(id, chapter_id, title, student_title, description, grade_min, grade_max, topo_order); edges(prereq_id, concept_id) | Synced from packages/content on seed; graph must be acyclic |
 | misconceptions | id, concept_ids text[], title, student_feedback, teacher_note | Synced from content |
 | templates | id, version, concept_id, difficulty 1–3, answer_kind, review_status, reviewed_by?, reviewed_at?, content_hash | PK (id, version) |
@@ -804,7 +806,7 @@ PostgreSQL, one schema. Text IDs with prefixes. Every table has created_at (time
 | attempts (append-only) | id, session_id→, student_id→, client_attempt_id uuid, step_seq, item_instance_id→, concept_id, raw_answer varchar(64), parsed jsonb, outcome (correct\|incorrect\|unparseable\|not_simplified), misconception_id?, assistance_level 0–3, try_no smallint, is_review bool, mode, verifier_version, latency_ms, response jsonb | unique (session_id, client_attempt_id); response stores the API reply for idempotent retries |
 | events (append-only) | id, student_id→, session_id?, type, payload jsonb | Types: session_started, item_served, hint_shown, explanation_shown, worked_example_shown, belief_changed, review_scheduled, sparks_awarded, quest_completed, boss_completed, comeback_created, flag_raised, consent_changed |
 | concept_beliefs | student_id, concept_id, status, estimate numeric?, reliability, independent_n, independent_correct_n, demonstrated_at?, retained_at?, first_needs_support_at?, last_evidence_at?, active_misconception_ids text[], policy_version, version int | PK (student_id, concept_id); projection only, rebuilt by replay |
-| student_state | student_id, state_version int, focus_concept_id?, start_concept_id?, quick_check_done_at?, sparks_total int | Row locked (FOR UPDATE) while processing a student's attempt |
+| student_state | student_id, state_version int, focus_concept_id?, start_concept_id?, learner_level?, onboarded_at?, quick_check_done_at?, sparks_total int | Row locked (FOR UPDATE) while processing a student's attempt |
 | decision_traces | id, student_id, session_id, trigger_event_id, context jsonb, result jsonb, policy_version, provider, fallback_used, latency_ms | Append-only |
 | review_schedule | id, student_id, concept_id, kind (warmup\|retention\|retry), due_at, status (due\|done\|cancelled) | partial unique (student_id, concept_id, kind) where status = due |
 | quests | id, student_id, quest_date date, slots jsonb, status, session_id?, completed_at? | unique (student_id, quest_date) |
@@ -812,7 +814,8 @@ PostgreSQL, one schema. Text IDs with prefixes. Every table has created_at (time
 | sparks_ledger | id, student_id, source_id, kind, amount int | unique (source_id, kind); amount > 0 |
 | comeback_cards | id, student_id, concept_id, transition_event_id, past_attempt_ids text[], present_attempt_ids text[], message jsonb, seen_at? | unique (student_id, transition_event_id) |
 | solve_threads / solve_messages | threads(id, student_id, status, restated, problem_type, concept_guess?, verified_answer jsonb?, student_tries, tutor_turns, purge_after); messages(id, thread_id, role, text, guard jsonb) | Text is stored scrubbed; purged after 30 days |
-| flags | id, cohort_id, student_id?, kind (needs_teacher\|safety\|content_error), source_type, source_id, summary, status (open\|resolved), resolved_by?, resolved_at?, resolution_note? | Index (cohort_id, status) |
+| flags | id, cohort_id?, student_id?, kind (needs_teacher\|safety\|content_error), source_type, source_id, summary, status (open\|resolved), resolved_by?, resolved_at?, resolution_note? | Index (cohort_id, status); cohort_id null routes to staff queue only |
+| topic_checks | id, outcome, canonical_title?, created_at | Aggregate C3 gate outcomes; zero student_id or raw typed text |
 | llm_calls | id, purpose (explain\|solve_parse\|solve_step\|moderation), provider, model, input_tokens, output_tokens, cost_micro_inr bigint, latency_ms, outcome (ok\|timeout\|error\|invalid\|guard_rejected\|budget_blocked\|disabled) | No prompts or outputs stored |
 | audit_log | id, actor_id, action, target_type, target_id, metadata jsonb | Every staff and teacher write |
 | deletion_requests | id, student_id, requested_by, status, completed_at? | Processed by the erasure job |
@@ -1063,7 +1066,7 @@ interface LLMProvider {
 
 ### AI gateway: the only path to a model
 
-1. Check permission: kill switch off, class ai_enabled, AI_ZDR_CONFIRMED true, student has ai_free_text consent, daily budget left. If any fails → fallback and llm_calls outcome "disabled" or "budget_blocked".
+1. Check permission: AI_ZDR_CONFIRMED true, kill switch off, daily budget left, active `ai_free_text` consent — plus class `ai_enabled` for class learners, or `feature_flags.individual_ai_enabled` with `self_online` consent and non-`adult_only` minor policy for cohort-less learners. If any fails → fallback and skip model call.
 2. Scrub PII: phone numbers, emails, URLs, and every display name and username in the student's school, replaced with [removed].
 3. Moderate student text. If flagged → no tutor call. Self-harm or violence categories also raise a safety flag and show the student the support message.
 4. Call the provider with the timeout and structured-output schema; request no storage at the provider where supported.

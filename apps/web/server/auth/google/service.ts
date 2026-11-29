@@ -7,6 +7,7 @@ import {
   getDb,
   isNull,
   sql,
+  studentState,
   userIdentities,
   users,
   type DbClient,
@@ -140,6 +141,15 @@ async function runWithUniqueRetry<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+async function isStudentOnboarded(tx: DbClient, userId: string): Promise<boolean> {
+  const [state] = await tx
+    .select({ onboardedAt: studentState.onboardedAt })
+    .from(studentState)
+    .where(eq(studentState.studentId, userId))
+    .limit(1);
+  return state?.onboardedAt != null;
+}
+
 async function settleGoogleIdentityTx(
   tx: DbClient,
   claims: GoogleVerifiedClaims,
@@ -147,7 +157,7 @@ async function settleGoogleIdentityTx(
   policy: SignupAgePolicy,
   now: Date,
 ): Promise<
-  | { readonly kind: "signed_in"; readonly sessionCookie: string }
+  | { readonly kind: "signed_in"; readonly sessionCookie: string; readonly onboarded: boolean }
   | { readonly kind: "redirect"; readonly path: string; readonly reason?: string }
 > {
   // 1. Existing identity for (google, sub)
@@ -181,13 +191,11 @@ async function settleGoogleIdentityTx(
       .set({ failedLogins: 0, lockedUntil: null })
       .where(eq(users.id, existingUser.id));
 
-    const { cookieHeader } = await issueSessionCookieForUser(
-      existingUser.id,
-      payload.deviceKind,
-      tx,
-      now,
-    );
-    return { kind: "signed_in", sessionCookie: cookieHeader };
+    const [{ cookieHeader }, onboarded] = await Promise.all([
+      issueSessionCookieForUser(existingUser.id, payload.deviceKind, tx, now),
+      isStudentOnboarded(tx, existingUser.id),
+    ]);
+    return { kind: "signed_in", sessionCookie: cookieHeader, onboarded };
   }
 
   // 2. Match existing account by verified email (case-insensitive)
@@ -244,13 +252,11 @@ async function settleGoogleIdentityTx(
       });
     }
 
-    const { cookieHeader } = await issueSessionCookieForUser(
-      userByEmail.id,
-      payload.deviceKind,
-      tx,
-      now,
-    );
-    return { kind: "signed_in", sessionCookie: cookieHeader };
+    const [{ cookieHeader }, onboarded] = await Promise.all([
+      issueSessionCookieForUser(userByEmail.id, payload.deviceKind, tx, now),
+      isStudentOnboarded(tx, userByEmail.id),
+    ]);
+    return { kind: "signed_in", sessionCookie: cookieHeader, onboarded };
   }
 
   // 3. No identity and no account matching this email
@@ -296,7 +302,7 @@ async function settleGoogleIdentityTx(
   await ensureDefaultLearnerState(created.id, tx);
 
   const { cookieHeader } = await issueSessionCookieForUser(created.id, payload.deviceKind, tx, now);
-  return { kind: "signed_in", sessionCookie: cookieHeader };
+  return { kind: "signed_in", sessionCookie: cookieHeader, onboarded: false };
 }
 
 /**
@@ -355,7 +361,10 @@ export async function completeGoogleAuth(
     );
 
     if (settled.kind === "signed_in") {
-      return { redirectTo: "/home", setCookies: [settled.sessionCookie, clearOAuth] };
+      return {
+        redirectTo: settled.onboarded ? "/home" : "/welcome",
+        setCookies: [settled.sessionCookie, clearOAuth],
+      };
     }
     if (settled.reason) {
       log.warn("auth.google.callback_rejected", { reason: settled.reason });

@@ -10,8 +10,19 @@ import type {
   OpenLessonRequest,
   OpenLessonResponse,
 } from "@gaps/contracts";
-import { checkAnswerLeak, isWithinWordLimit, readAiEnv, scrubPii } from "@gaps/ai";
-import { type AiDenialReason, checkStudentAiPermission, createModelCaller } from "../ai/gateway";
+import {
+  checkAnswerLeak,
+  isWithinWordLimit,
+  type LLMProvider,
+  readAiEnv,
+  scrubPii,
+} from "@gaps/ai";
+import {
+  type AiDenialReason,
+  type ModelCaller,
+  checkStudentAiPermission,
+  createModelCaller,
+} from "../ai/gateway";
 import { redactActivityForStudent } from "../lesson/redact";
 import { LessonServiceError, isLessonAvailable } from "../lesson/service";
 import { areDraftsServable, isReviewed } from "../runtime-policy";
@@ -35,6 +46,7 @@ import {
   resolveMissWithChoice,
   resolveOpenStep,
 } from "./machine";
+import { runTopicSafetyGate } from "./topic-gate";
 import { allowedSimulations, findAuthoredLesson, findSources, sanitizeTopic } from "./topics";
 import { getCompactLearnerContext } from "./learner-context";
 
@@ -66,18 +78,26 @@ export interface OpenTopicDeps {
     studentId: string,
     db: DbClient,
     sessionId?: string,
-  ) => Promise<{ engine: OpenTopicEngine } | { denied: AiDenialReason }>;
+  ) => Promise<{ engine: OpenTopicEngine; caller?: ModelCaller } | { denied: AiDenialReason }>;
+  /** Optional provider override routed through createModelCaller (preserves gateway + topic gate). */
+  provider?: LLMProvider;
+  /** Runs C3 topic gate automatically unless a legacy scripted resolveEngine test double is injected. */
+  enforceTopicGate?: boolean;
 }
 
 async function gatewayEngine(
   studentId: string,
   db: DbClient,
   sessionId?: string,
-): Promise<{ engine: OpenTopicEngine } | { denied: AiDenialReason }> {
+  provider?: LLMProvider,
+): Promise<
+  | { engine: OpenTopicEngine; caller: ReturnType<typeof createModelCaller> }
+  | { denied: AiDenialReason }
+> {
   const permission = await checkStudentAiPermission(studentId, db);
   if (!permission.allowed) return { denied: permission.reason };
-  const caller = createModelCaller({ db, studentId, sessionId });
-  return { engine: new OpenTopicEngine(caller, readAiEnv().timeoutMs) };
+  const caller = createModelCaller({ db, studentId, sessionId, provider });
+  return { engine: new OpenTopicEngine(caller, readAiEnv().timeoutMs), caller };
 }
 
 const DENIAL_MESSAGES: Readonly<Record<AiDenialReason, string>> = {
@@ -85,8 +105,9 @@ const DENIAL_MESSAGES: Readonly<Record<AiDenialReason, string>> = {
   kill_switch: "Learning any topic needs AI features, which are switched off right now.",
   class_not_enabled:
     "Learning any topic needs AI features, which are not switched on for your class.",
-  no_consent:
-    "Learning any topic needs permission from your parent or guardian for AI features. Ask your teacher about it.",
+  individual_not_enabled: "Learning any topic you type needs AI help, which is not enabled yet.",
+  minor_policy: "Typing your own topic with AI help is currently disabled under the age policy.",
+  no_consent: "Learning any topic needs permission to use AI help.",
   daily_limit: "You have used today's AI lessons. Come back tomorrow for more.",
 };
 
@@ -252,8 +273,15 @@ function unavailable(
   reason: Extract<OpenLessonResponse, { status: "unavailable" }>["reason"],
   message: string,
   retryable = false,
+  offerSolveWithMe?: boolean,
 ): OpenLessonResponse {
-  return { status: "unavailable", reason, message, retryable };
+  return {
+    status: "unavailable",
+    reason,
+    message,
+    retryable,
+    ...(offerSolveWithMe !== undefined ? { offerSolveWithMe } : {}),
+  };
 }
 
 function authoredContentStatus(lessonId: string): LessonContentStatus {
@@ -298,7 +326,9 @@ export async function createOpenLesson(
     return unavailable("preview_not_allowed", "Lessons on new topics are not available here yet.");
   }
 
-  const resolved = await (deps.resolveEngine ?? gatewayEngine)(studentId, db);
+  const resolved = deps.resolveEngine
+    ? await deps.resolveEngine(studentId, db)
+    : await gatewayEngine(studentId, db, undefined, deps.provider);
   if ("denied" in resolved) {
     return unavailable(
       resolved.denied === "daily_limit" ? "daily_limit_reached" : "ai_not_enabled",
@@ -307,7 +337,34 @@ export async function createOpenLesson(
   }
   const engine = resolved.engine;
 
-  if (await engine.isTopicFlagged(topic)) {
+  const shouldRunGate = deps.enforceTopicGate ?? !deps.resolveEngine;
+  const gateCaller = "caller" in resolved ? resolved.caller : undefined;
+  if (shouldRunGate && gateCaller) {
+    const gate = await runTopicSafetyGate(studentId, topic, request.level, db, {
+      caller: gateCaller,
+    });
+    if (gate.kind === "denied") {
+      return unavailable(
+        gate.reason === "daily_limit" ? "daily_limit_reached" : "ai_not_enabled",
+        DENIAL_MESSAGES[gate.reason],
+      );
+    }
+    if (gate.kind === "provider_error") {
+      return unavailable(
+        "generation_failed",
+        "We could not prepare this lesson just now. Please try again in a moment.",
+        true,
+      );
+    }
+    if (gate.outcome !== "allowed") {
+      return unavailable(
+        gate.outcome,
+        gate.message ?? "Let's pick a different topic.",
+        false,
+        gate.offerSolveWithMe ? true : undefined,
+      );
+    }
+  } else if (await engine.isTopicFlagged(topic)) {
     return unavailable(
       "out_of_scope",
       "That does not look like a school maths or science topic. Try another topic.",

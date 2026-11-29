@@ -413,6 +413,49 @@ export const OpenLessonRequestSchema = z.object({
 });
 export type OpenLessonRequest = z.infer<typeof OpenLessonRequestSchema>;
 
+export const TopicGateOutcomeSchema = z.enum([
+  "allowed",
+  "restricted",
+  "blocked",
+  "not_a_topic",
+  "safety_concern",
+]);
+export type TopicGateOutcome = z.infer<typeof TopicGateOutcomeSchema>;
+
+/** Clamps a learner's level (6..12, college, other) into the 6..8 open-topic range. */
+export function clampOpenTopicLevel(level: string | number | null | undefined): 6 | 7 | 8 {
+  if (typeof level === "number") {
+    if (level <= 6) return 6;
+    if (level >= 8) return 8;
+    return 7;
+  }
+  if (level === "6") return 6;
+  if (level === "7") return 7;
+  if (
+    level === "8" ||
+    level === "9" ||
+    level === "10" ||
+    level === "11" ||
+    level === "12" ||
+    level === "college"
+  ) {
+    return 8;
+  }
+  return 7;
+}
+
+export const WelcomeLevelRequestSchema = z.object({
+  learnerLevel: z.enum(["6", "7", "8", "9", "10", "11", "12", "college", "other"]),
+});
+export type WelcomeLevelRequest = z.infer<typeof WelcomeLevelRequestSchema>;
+
+export const WelcomeCompleteRequestSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("skip") }),
+  z.object({ action: z.literal("suggestion"), suggestionId: z.string().min(1).max(64) }),
+  z.object({ action: z.literal("open_lesson"), lessonId: z.string().min(1).max(128) }),
+]);
+export type WelcomeCompleteRequest = z.infer<typeof WelcomeCompleteRequestSchema>;
+
 export const OpenLessonResponseSchema = z.discriminatedUnion("status", [
   /** A session is stored and ready: open /lesson/{lessonId}. */
   z.object({
@@ -433,12 +476,17 @@ export const OpenLessonResponseSchema = z.discriminatedUnion("status", [
     reason: z.enum([
       "ai_not_enabled",
       "out_of_scope",
+      "restricted",
+      "blocked",
+      "not_a_topic",
+      "safety_concern",
       "generation_failed",
       "preview_not_allowed",
       "daily_limit_reached",
     ]),
     message: z.string(),
     retryable: z.boolean(),
+    offerSolveWithMe: z.boolean().optional(),
   }),
 ]);
 export type OpenLessonResponse = z.infer<typeof OpenLessonResponseSchema>;

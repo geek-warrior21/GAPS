@@ -7,6 +7,8 @@ export * from "./explanations";
 export * from "./templates";
 export * from "./lessons";
 export * from "./science";
+export * from "./first-run-suggestions";
+export * from "./explore-policy";
 
 import { createRng } from "@gaps/domain";
 import type { Template } from "./types";

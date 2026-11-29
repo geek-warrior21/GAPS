@@ -34,6 +34,13 @@ export { OpenAiProvider, type OpenAiProviderOptions } from "./providers/openai";
 
 export { getLlmProvider } from "./factory";
 
+export {
+  TopicGateDecisionSchema,
+  buildTopicGatePrompt,
+  type TopicGateModelDecision,
+  type TopicGatePromptParams,
+} from "./prompts/topic-gate";
+
 export type {
   GenerateFailureReason,
   GenerateRequest,

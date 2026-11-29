@@ -80,10 +80,18 @@ APP_BASE_URL=http://localhost:3000
 LLM_PROVIDER=disabled
 AI_ZDR_CONFIRMED=false
 OPEN_TOPIC_STUDENT_ENTRY=false
+INDIVIDUAL_LEARNER_AI=false
+LEARNER_AGE_POLICY=open
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
 ```
 
 Set a private `SESSION_SECRET` using a random value, for example the output of
 `openssl rand -hex 32`. Keep credentials in the ignored `.env` file.
+
+### Run the local demo
+
+Start PostgreSQL, apply migrations, seed demo accounts, and run the app:
 
 ```bash
 pnpm db:up
@@ -91,6 +99,20 @@ pnpm db:migrate
 pnpm db:seed
 pnpm dev
 ```
+
+To exercise first-run open-topic lessons and individual AI consent locally (with
+`mock` or a configured key such as `GROQ_API_KEY` / `OPENAI_API_KEY`), run with:
+
+```dotenv
+LLM_PROVIDER=mock            # or groq / openai with matching *_API_KEY
+AI_ZDR_CONFIRMED=true
+OPEN_TOPIC_STUDENT_ENTRY=true
+INDIVIDUAL_LEARNER_AI=true   # seeded into feature_flags on pnpm db:seed
+LEARNER_AGE_POLICY=open      # or adult_only (18+)
+```
+
+After changing `INDIVIDUAL_LEARNER_AI`, re-run `pnpm db:seed` so
+`feature_flags.individual_ai_enabled` is updated in PostgreSQL.
 
 If you already run PostgreSQL locally, set `DATABASE_URL` to that development
 database and skip `pnpm db:up`.

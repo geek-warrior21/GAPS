@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { TopicDecompositionRequestSchema } from "@gaps/contracts";
+import { getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { decomposeTopic } from "@/server/dynamic-curriculum";
@@ -25,7 +26,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await decomposeTopic(parsed.data);
+    const result = await decomposeTopic(parsed.data, {
+      studentId: principal.role === "student" ? principal.userId : undefined,
+      db: getDb(),
+    });
     return NextResponse.json(result);
   } catch (err) {
     return errorResponse(err);

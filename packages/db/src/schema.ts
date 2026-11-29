@@ -345,6 +345,8 @@ export const studentState = pgTable("student_state", {
   focusConceptId: text("focus_concept_id").references(() => concepts.id),
   startConceptId: text("start_concept_id").references(() => concepts.id),
   quickCheckDoneAt: timestamp("quick_check_done_at", { withTimezone: true }),
+  learnerLevel: text("learner_level"),
+  onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
   sparksTotal: integer("sparks_total").default(0).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -496,9 +498,8 @@ export const solveMessages = pgTable("solve_messages", {
 // Flags
 export const flags = pgTable("flags", {
   id: text("id").primaryKey(),
-  cohortId: text("cohort_id")
-    .notNull()
-    .references(() => cohorts.id, { onDelete: "cascade" }),
+  // Nullable for self-signed-up learners without a class; null-cohort flags go to staff queue only.
+  cohortId: text("cohort_id").references(() => cohorts.id, { onDelete: "cascade" }),
   studentId: text("student_id").references(() => users.id, { onDelete: "cascade" }),
   kind: text("kind").notNull(), // needs_teacher | safety | content_error
   sourceType: text("source_type").notNull(),
@@ -508,6 +509,14 @@ export const flags = pgTable("flags", {
   resolvedBy: text("resolved_by").references(() => users.id),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   resolutionNote: text("resolution_note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Topic Safety Checks (aggregate outcome log; never stores studentId or raw typed text)
+export const topicChecks = pgTable("topic_checks", {
+  id: text("id").primaryKey(),
+  outcome: text("outcome").notNull(), // allowed | restricted | blocked | not_a_topic | safety_concern
+  canonicalTitle: text("canonical_title"), // allowed only; null otherwise
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

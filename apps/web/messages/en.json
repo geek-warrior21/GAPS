@@ -92,6 +92,7 @@
     "completeBody": "This lesson was a generated preview, so it was practice only. It does not change your GapMap or count as mastery.",
     "endedHeading": "This lesson session has ended",
     "endedBody": "This session is no longer active, so it cannot accept more answers. Return to Learn to start a fresh lesson.",
-    "endedAction": "Return to Learn"
+    "endedAction": "Return to Learn",
+    "openSolveWithMe": "Open Solve With Me"
   }
 }

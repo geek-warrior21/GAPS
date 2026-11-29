@@ -117,6 +117,7 @@ export default function LearnPage() {
     async function loadData() {
       setIsLoading(true);
       setError(null);
+      let redirecting = false;
       try {
         try {
           const seen = window.localStorage.getItem(LEARN_VISITED_STORAGE_KEY);
@@ -133,8 +134,19 @@ export default function LearnPage() {
         ]);
 
         if (homeRes.status === 401 || conceptsRes.status === 401) {
+          redirecting = true;
           router.push("/login");
           return;
+        }
+
+        if (homeRes.ok) {
+          const homeJson: HomeDashboardResponse = await homeRes.json();
+          if (homeJson.student.onboardedAt === null) {
+            redirecting = true;
+            router.replace("/welcome");
+            return;
+          }
+          setHomeData(homeJson);
         }
 
         if (!conceptsRes.ok) {
@@ -143,15 +155,10 @@ export default function LearnPage() {
 
         const conceptsJson: ConceptsResponse = await conceptsRes.json();
         setConceptsData(conceptsJson);
-
-        if (homeRes.ok) {
-          const homeJson: HomeDashboardResponse = await homeRes.json();
-          setHomeData(homeJson);
-        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not load your lessons just now.");
       } finally {
-        setIsLoading(false);
+        if (!redirecting) setIsLoading(false);
       }
     }
 

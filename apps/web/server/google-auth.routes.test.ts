@@ -482,7 +482,7 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
       ),
     );
     expect(cbRes.status).toBe(303);
-    expect(cbRes.headers.get("location")).toBe("/home");
+    expect(cbRes.headers.get("location")).toBe("/welcome");
     const sessionCookie = extractCookiePair(cbRes, "gaps_session");
     expect(sessionCookie).toBeTruthy();
 
@@ -533,6 +533,7 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
       .from(studentState)
       .where(eq(studentState.studentId, created!.id));
     expect(stateRow?.focusConceptId).toBe("MATH-FRAC-PART");
+    expect(stateRow?.onboardedAt).toBeNull();
 
     // Session authenticates GET /api/v1/me
     const meRes = await meHandler(
@@ -560,7 +561,11 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
     expect(dupRes.status).toBe(409);
     expect((await dupRes.json()).error.code).toBe("EMAIL_TAKEN");
 
-    // Subsequent sign-in via Google identity updates last_used_at and clears password lock
+    // Once onboarded, subsequent sign-in via Google goes straight to /home and clears password lock
+    await db
+      .update(studentState)
+      .set({ onboardedAt: new Date() })
+      .where(eq(studentState.studentId, created!.id));
     await db
       .update(users)
       .set({ failedLogins: 4, lockedUntil: new Date(Date.now() + 60_000) })
@@ -641,7 +646,7 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
       ),
     );
     expect(cbRes.status).toBe(303);
-    expect(cbRes.headers.get("location")).toBe("/home");
+    expect(cbRes.headers.get("location")).toBe("/welcome");
     const newCookie = extractCookiePair(cbRes, "gaps_session")!;
     expect(newCookie).toBeTruthy();
     expect(newCookie).not.toBe(oldCookie);
@@ -722,7 +727,7 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
       ),
     );
     expect(cbRes.status).toBe(303);
-    expect(cbRes.headers.get("location")).toBe("/home");
+    expect(cbRes.headers.get("location")).toBe("/welcome");
 
     const [updated] = await db.select().from(users).where(eq(users.id, user.id));
     expect(updated!.passwordHash).toBeTruthy();
@@ -886,7 +891,7 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
       ),
     );
     expect(cbRes.status).toBe(303);
-    expect(cbRes.headers.get("location")).toBe("/home");
+    expect(cbRes.headers.get("location")).toBe("/welcome");
     expect(extractCookiePair(cbRes, "gaps_session")).toBeTruthy();
 
     const [createdMinor] = await db

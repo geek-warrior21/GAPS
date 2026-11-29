@@ -9,6 +9,7 @@ import {
   events,
   attempts,
   conceptBeliefs,
+  studentState,
   hashPin,
   eq,
 } from "@gaps/db";
@@ -59,6 +60,18 @@ async function ensureAiEnabledLearner() {
       settings: {},
     })
     .onConflictDoNothing();
+  await db
+    .insert(studentState)
+    .values({
+      studentId: STUDENT_ID,
+      focusConceptId: "MATH-FRAC-PART",
+      learnerLevel: "7",
+      onboardedAt: new Date("2026-11-01T00:00:00.000Z"),
+    })
+    .onConflictDoUpdate({
+      target: studentState.studentId,
+      set: { onboardedAt: new Date("2026-11-01T00:00:00.000Z") },
+    });
   for (const scope of ["core_learning", "ai_free_text"]) {
     await db
       .insert(consentRecords)

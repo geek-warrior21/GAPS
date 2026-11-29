@@ -4,9 +4,16 @@
 
 - Updated: 2026-11-29, Asia/Kolkata.
 - **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `intel/prep`.
-- **Verified code/test baseline:** `intel/prep` on top of `codex/gem-open-topic` with adult learner self sign-up (`0001_learner_signup.sql`) and adult learner Sign in with Google (`0002_young_vulture.sql`) verified via `pnpm verify`.
+- **Verified code/test baseline:** `intel/prep` on top of `codex/gem-open-topic` with adult learner self sign-up (`0001_learner_signup.sql`), Sign in with Google (`0002_young_vulture.sql`), open age policy, and first-run `/welcome` onboarding + cohort-less AI opt-in + C3 topic safety check (`0003_wise_mimic.sql`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → Gem commits `61252e6..b59aa39` + UI primitives milestone.
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## First run (/welcome), cohort-less AI opt-in, and topic safety check (2026-11-29)
+
+- **What:** Self-signed-up learners (email or Google) start with `student_state.onboarded_at = null`, land on `/welcome` (`level -> first topic -> optional AI help -> lesson`, with `"Skip for now"`), and redirect back to `/welcome` from other student routes except `/profile` and sign-out until onboarded. Seeded students and staff-created students start with `onboarded_at` set and never see `/welcome`.
+- **Cohort-less AI & C3 topic safety gate:** `checkStudentAiPermission` now supports cohort-less learners when `feature_flags.individual_ai_enabled` is true (default off; `INDIVIDUAL_LEARNER_AI=true` on `db:seed` enables it), active `self_online` `ai_free_text` consent exists (`ai-notice-v1+policy:<policy>`), and minors satisfy `LEARNER_AGE_POLICY === "open"`. `/profile` provides an on/off toggle; `POST /api/v1/open-lessons` (and tutor / dynamic-curriculum callers) always route through `checkStudentAiPermission` + `createModelCaller` and run `runTopicSafetyGate` (PII scrub -> moderation -> C3 `topic_gate`), logging aggregate `topic_checks` only and filing null-cohort `safety` flags to the staff queue (invisible to teachers).
+- **Key files:** migration `packages/db/migrations/0003_wise_mimic.sql`, `packages/content/src/{first-run-suggestions,explore-policy}.ts`, `packages/ai/src/prompts/topic-gate.ts`, `apps/web/server/{ai/gateway,auth/welcome,open-topic/topic-gate,dynamic-curriculum/gateway,tutor/service}.ts`, `apps/web/app/api/v1/{welcome,welcome/level,welcome/complete,auth/ai-consent}/route.ts`, `apps/web/app/{welcome,profile}/page.tsx`, `apps/web/components/welcome/*`, `apps/web/server/first-run-and-ai.routes.test.ts`, `apps/web/e2e/{welcome,welcome-ai}.spec.ts`.
+- **Checks run:** `pnpm verify` passed on PostgreSQL 16 (84 Vitest files / 648 tests, 110 Playwright E2E tests across Desktop Chrome, Mobile Chrome, and Dev Server with `@axe-core/playwright`).
 
 ## Learner self sign-up (2026-11-29)
 
@@ -155,6 +162,6 @@ pnpm dev                        # local server on :3000
 - **Environment variables read in repo:**
   - Core/DB/Auth: `DATABASE_URL`, `SESSION_SECRET` (`>= 32` bytes required when Google sign-in is enabled), `APP_BASE_URL`, `LEARNER_AGE_POLICY` (`open` default | `adult_only`, unknown fails closed to `adult_only`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `COOKIE_INSECURE`, `NEXT_DIST_DIR`, `PLAYWRIGHT_TEST`.
   - AI/Providers: `LLM_PROVIDER` (`disabled`|`mock`|`openai`|`groq`), `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `GROQ_API_KEY`, `GROQ_BASE_URL`, `GROQ_MODEL`, `LLM_MODEL_TUTOR`, `LLM_MODEL_PARSE`, `LLM_TIMEOUT_MS`, `LLM_DAILY_CALLS_PER_STUDENT`, `LLM_PRICE_IN_PER_MTOK_INR`, `LLM_PRICE_OUT_PER_MTOK_INR`, `AI_ZDR_CONFIRMED`.
-  - Flags/Demo: `FEATURE_SOLVE_WITH_ME`, `CONTENT_SERVE_DRAFTS`, `SEED_DEMO`, `DEV_TOOLS_ENABLED`, `OPEN_TOPIC_STUDENT_ENTRY`.
-- **Database migrations:** `0000_robust_zzzax.sql`, `0001_learner_signup.sql` (`users.birth_year`, `users.birth_month`), `0002_young_vulture.sql` (`users.email_verified_at`, `user_identities`).
-- **Observed state on 2026-11-29:** PostgreSQL 16 container (`gaps-postgres`) running on port 5432 with `0002_young_vulture` applied; no persistent web servers left running on ports 3000/3100/3101.
+  - Flags/Demo: `FEATURE_SOLVE_WITH_ME`, `CONTENT_SERVE_DRAFTS`, `SEED_DEMO`, `DEV_TOOLS_ENABLED`, `OPEN_TOPIC_STUDENT_ENTRY`, `INDIVIDUAL_LEARNER_AI`.
+- **Database migrations:** `0000_robust_zzzax.sql`, `0001_learner_signup.sql` (`users.birth_year`, `users.birth_month`), `0002_young_vulture.sql` (`users.email_verified_at`, `user_identities`), `0003_wise_mimic.sql` (`student_state.learner_level`, `student_state.onboarded_at`, nullable `flags.cohort_id`, `topic_checks`).
+- **Observed state on 2026-11-29:** PostgreSQL 16 container (`gaps-postgres`) running on port 5432 with `0003_wise_mimic` applied; no persistent web servers left running on ports 3000/3100/3101.

@@ -1,15 +1,13 @@
-import { type LLMProvider, getLlmProvider, isAiRuntimeEnabled, scrubPii } from "@gaps/ai";
+import { scrubPii } from "@gaps/ai";
 import {
   type TopicDecomposition,
   type TopicDecompositionRequest,
   TopicDecompositionRequestSchema,
   TopicDecompositionSchema,
 } from "@gaps/contracts";
+import { type DynamicAiAccessOptions, resolveDynamicModelCaller } from "./gateway";
 
-export interface DecomposeOptions {
-  provider?: LLMProvider;
-  bypassAiDisabled?: boolean;
-}
+export type DecomposeOptions = DynamicAiAccessOptions;
 
 const DECOMPOSITION_SYSTEM_PROMPT = `You are the Curriculum Understanding Engine for Gaps, an adaptive learning system for Class 6–8 maths and science in India.
 Your job is to deconstruct any school syllabus topic into an authentic, rigorous, bite-sized pedagogical learning progression.
@@ -65,11 +63,8 @@ export async function decomposeTopic(
   const request = TopicDecompositionRequestSchema.parse(rawRequest);
   const cleanTopic = scrubPii(request.topic).trim();
 
-  // If AI runtime is disabled and bypass is not set, use deterministic fallback
-  const isEnabled = options.bypassAiDisabled || isAiRuntimeEnabled();
-  const provider = options.provider ?? (isEnabled ? getLlmProvider() : undefined);
-
-  if (!provider || provider.name === "disabled") {
+  const caller = await resolveDynamicModelCaller(options);
+  if (!caller) {
     return getFallbackDecomposition(cleanTopic, request.level, request.subject);
   }
 
@@ -79,7 +74,7 @@ export async function decomposeTopic(
     subject: request.subject,
   });
 
-  const result = await provider.generate<TopicDecomposition>({
+  const result = await caller.generate<TopicDecomposition>({
     purpose: "curriculum_decompose",
     system: DECOMPOSITION_SYSTEM_PROMPT,
     input: `Deconstruct this curriculum topic into learning goals, prerequisites, and misconceptions: ${promptInput}`,

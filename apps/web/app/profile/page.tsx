@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { HomeDashboardResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
@@ -8,6 +9,12 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SparksStar } from "@/components/ui/SparksStar";
+import {
+  WELCOME_COPY,
+  type WelcomeAiStatus,
+  describeProfileAiUnavailable,
+  formatAiDailyLimitLine,
+} from "@/components/welcome/welcome-helpers";
 
 /** Authenticated learner's private self-view only (no public profiles or external sharing). */
 interface MeUser {
@@ -16,9 +23,14 @@ interface MeUser {
   displayName: string;
   username: string | null;
   email: string | null;
-  orgId: string;
+  orgId: string | null;
   cohortId: string | null;
   cohortName: string | null;
+  cohortGrade?: number | null;
+  learnerLevel?: string | null;
+  onboardedAt?: string | null;
+  isMinor?: boolean;
+  ai?: WelcomeAiStatus;
   status: string;
 }
 
@@ -28,6 +40,8 @@ export default function ProfilePage() {
   const [homeData, setHomeData] = useState<HomeDashboardResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [isUpdatingAi, setIsUpdatingAi] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -74,6 +88,36 @@ export default function ProfilePage() {
     } finally {
       router.push(loginPath);
       router.refresh();
+    }
+  };
+
+  const handleToggleAi = async (nextEnabled: boolean) => {
+    if (isUpdatingAi || !user) return;
+    setIsUpdatingAi(true);
+    setAiError(null);
+    try {
+      const res = await fetch("/api/v1/auth/ai-consent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
+        setAiError(body?.error?.message ?? WELCOME_COPY.genericError);
+        return;
+      }
+      const json = (await res.json()) as { status: { ai: WelcomeAiStatus } };
+      setUser((prev) => (prev ? { ...prev, ai: json.status.ai } : prev));
+    } catch {
+      setAiError(WELCOME_COPY.genericError);
+    } finally {
+      setIsUpdatingAi(false);
     }
   };
 
@@ -132,6 +176,98 @@ export default function ProfilePage() {
                 </div>
               )}
             </Card>
+
+            {user.onboardedAt === null && (
+              <Card tone="honey" className="flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h2 className="font-display font-bold text-[18px] leading-tight text-ink">
+                    Finish setting up your first lesson
+                  </h2>
+                  <p className="text-sm text-text">
+                    Pick your learning level and first topic in a quick step.
+                  </p>
+                </div>
+                <Link
+                  href="/welcome"
+                  data-testid="profile-continue-welcome"
+                  className="min-h-[44px] inline-flex items-center px-5 py-2.5 bg-primary hover:bg-primary-deep text-white rounded-xl text-sm font-bold ui-focus-ring"
+                >
+                  Continue setup
+                </Link>
+              </Card>
+            )}
+
+            {user.role === "student" && user.ai && (
+              <Card tone="surface" data-testid="profile-ai-card" className="space-y-4">
+                <div className="space-y-1">
+                  <h2 className="font-display font-bold text-[20px] leading-tight text-ink">
+                    {WELCOME_COPY.profileAiHeading}
+                  </h2>
+                  {user.cohortId ? (
+                    <p className="text-sm text-text leading-relaxed">
+                      {WELCOME_COPY.profileAiClassManaged}{" "}
+                      {user.ai.allowed
+                        ? WELCOME_COPY.profileAiOnStatus
+                        : WELCOME_COPY.profileAiOffStatus}
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-sm font-semibold text-ink" data-testid="profile-ai-status">
+                        {user.ai.allowed
+                          ? WELCOME_COPY.profileAiOnStatus
+                          : user.ai.consentMethod === "self_online"
+                            ? WELCOME_COPY.profileAiPausedStatus
+                            : WELCOME_COPY.profileAiOffStatus}
+                      </p>
+                      {(user.ai.consentMethod === "self_online" || user.ai.canOptIn) && (
+                        <p className="text-sm text-muted leading-relaxed">
+                          {WELCOME_COPY.aiStepWhatSent}{" "}
+                          {formatAiDailyLimitLine(user.ai.dailyCallsLimit)}
+                        </p>
+                      )}
+                      {!user.ai.canOptIn && user.ai.consentMethod !== "self_online" && (
+                        <p className="text-sm text-muted leading-relaxed">
+                          {describeProfileAiUnavailable(user.ai.denialReason)}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {aiError && (
+                  <p role="alert" className="text-sm font-semibold text-orange-ink">
+                    {aiError}
+                  </p>
+                )}
+
+                {!user.cohortId &&
+                  (user.ai.consentMethod === "self_online" || user.ai.canOptIn) && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      {user.ai.consentMethod === "self_online" ? (
+                        <Button
+                          variant="secondary"
+                          size="md"
+                          disabled={isUpdatingAi}
+                          onClick={() => void handleToggleAi(false)}
+                          data-testid="profile-ai-toggle"
+                        >
+                          {WELCOME_COPY.profileAiTurnOff}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          size="md"
+                          disabled={isUpdatingAi}
+                          onClick={() => void handleToggleAi(true)}
+                          data-testid="profile-ai-toggle"
+                        >
+                          {WELCOME_COPY.profileAiTurnOn}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+              </Card>
+            )}
 
             <Card tone="surface" className="space-y-4">
               <div className="space-y-1">

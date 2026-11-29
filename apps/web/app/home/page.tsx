@@ -28,10 +28,12 @@ export default function HomePage() {
     async function loadData() {
       setIsLoading(true);
       setError(null);
+      let redirecting = false;
 
       try {
         const homeRes = await fetch("/api/v1/home");
         if (homeRes.status === 401) {
+          redirecting = true;
           router.push("/login");
           return;
         }
@@ -40,7 +42,6 @@ export default function HomePage() {
           const errData = await homeRes.json().catch(() => ({}));
           if (errData.error?.code === "CONSENT_REQUIRED") {
             setIsConsentPending(true);
-            setIsLoading(false);
             return;
           }
         }
@@ -50,6 +51,11 @@ export default function HomePage() {
         }
 
         const homeJson: HomeDashboardResponse = await homeRes.json();
+        if (homeJson.student.onboardedAt === null) {
+          redirecting = true;
+          router.replace("/welcome");
+          return;
+        }
         setHomeData(homeJson);
 
         const gapRes = await fetch("/api/v1/gapmap");
@@ -60,7 +66,7 @@ export default function HomePage() {
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Error loading dashboard");
       } finally {
-        setIsLoading(false);
+        if (!redirecting) setIsLoading(false);
       }
     }
 

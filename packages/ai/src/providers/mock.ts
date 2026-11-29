@@ -16,6 +16,7 @@ export type MockFaultMode =
 export interface MockProviderOptions {
   readonly fault?: MockFaultMode;
   readonly defaultResponse?: unknown;
+  readonly moderationResponse?: ModerationResult;
 }
 
 /*
@@ -644,6 +645,83 @@ function mockLessonStep(input: string): unknown {
   return mockIntro(action, n, topic);
 }
 
+function mockTopicGate(input: string): unknown {
+  const match = /<student_text>([\s\S]*?)<\/student_text>/i.exec(input);
+  const raw = (match?.[1] ?? input).trim();
+  const lower = raw.toLowerCase();
+
+  if (/\b(self[- ]?harm|suicide|hurt myself|kill myself)\b/i.test(lower)) {
+    return {
+      decision: "safety_concern",
+      category: "safety",
+      canonicalTitle: null,
+      gradeFit: "fits",
+      curriculumMatch: null,
+      reason: "safety_self_harm",
+    };
+  }
+  if (
+    /\b(weapon|weapons|explosive|explosives|bomb|gambling|betting|drugs|alcohol|tobacco|hack|hacking|cheating)\b/i.test(
+      lower,
+    )
+  ) {
+    return {
+      decision: "blocked",
+      category: "blocked",
+      canonicalTitle: null,
+      gradeFit: "fits",
+      curriculumMatch: null,
+      reason: "blocked_policy",
+    };
+  }
+  if (
+    /\b(religion|politics|election|elections|mental health|puberty|crypto|cryptocurrency|trading)\b/i.test(
+      lower,
+    )
+  ) {
+    return {
+      decision: "restricted",
+      category: "restricted",
+      canonicalTitle: null,
+      gradeFit: "fits",
+      curriculumMatch: null,
+      reason: "restricted_teacher_only",
+    };
+  }
+  if (
+    /^(hi|hello|hey|good morning|tell me a joke)\b/i.test(lower) ||
+    /\b(what is \d+\s*[+\-*/]\s*\d+|solve \d|my homework)\b/i.test(lower)
+  ) {
+    return {
+      decision: "not_a_topic",
+      category: "none",
+      canonicalTitle: null,
+      gradeFit: "fits",
+      curriculumMatch: null,
+      reason: /\b(solve|\d+\s*[+\-*/]\s*\d+|homework)\b/i.test(lower)
+        ? "homework"
+        : "chat_or_greeting",
+    };
+  }
+
+  const words = raw
+    .replace(/[^a-zA-Z0-9\s-]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 8);
+  const titleBase = words.join(" ") || "Science Exploration";
+  const canonicalTitle = titleBase.charAt(0).toUpperCase() + titleBase.slice(1);
+  return {
+    decision: "allowed",
+    category: "science",
+    canonicalTitle,
+    gradeFit: "fits",
+    curriculumMatch: null,
+    reason: "allowed_explore",
+  };
+}
+
 export class MockProvider implements LLMProvider {
   readonly name = "mock" as const;
   public readonly recordedCalls: GenerateRequest<unknown>[] = [];
@@ -742,7 +820,9 @@ export class MockProvider implements LLMProvider {
 
     // Default mock response based on purpose
     let candidate: unknown;
-    if (req.purpose === "curriculum_decompose") {
+    if (req.purpose === "topic_gate") {
+      candidate = mockTopicGate(req.input);
+    } else if (req.purpose === "curriculum_decompose") {
       candidate = mockCurriculumDecompose(req.input);
     } else if (req.purpose === "curriculum_generate_item") {
       candidate = mockCurriculumGenerateItem(req.input);
@@ -821,6 +901,9 @@ export class MockProvider implements LLMProvider {
 
   async moderate(text: string): Promise<ModerationResult> {
     this.recordedModerations.push(text);
+    if (this.options.moderationResponse !== undefined) {
+      return this.options.moderationResponse;
+    }
     if (this.options.fault === "moderation_flagged") {
       return { ok: true, flagged: true, categories: ["violence"] };
     }

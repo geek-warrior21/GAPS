@@ -1,0 +1,276 @@
+import {
+  buildTopicGatePrompt,
+  type LLMProvider,
+  scrubPii,
+  TopicGateDecisionSchema,
+} from "@gaps/ai";
+import {
+  CONCEPTS,
+  EXPLORE_ALLOWED_TOPICS,
+  EXPLORE_BLOCKED_TOPICS,
+  EXPLORE_CATEGORIES,
+  EXPLORE_RESTRICTED_TOPICS,
+  TOPIC_GATE_REASON_CODES,
+} from "@gaps/content";
+import type { TopicGateOutcome } from "@gaps/contracts";
+import { cohorts, eq, featureFlags, flags, topicChecks, users, type DbClient } from "@gaps/db";
+import { makeId, makeUlid } from "@gaps/domain";
+import {
+  checkStudentAiPermission,
+  createModelCaller,
+  type AiDenialReason,
+  type ModelCaller,
+} from "../ai/gateway";
+import { cryptoRng } from "../auth/learner";
+import { log } from "../log";
+import { sanitizeTopic } from "./topics";
+
+export const TOPIC_GATE_MESSAGES: Readonly<Record<Exclude<TopicGateOutcome, "allowed">, string>> = {
+  restricted: "That's a great topic to explore with your teacher.",
+  blocked: "Let's pick a different topic.",
+  not_a_topic: "Try a topic, like volcanoes or how magnets work.",
+  safety_concern:
+    "It sounds like you might be going through a difficult time. Please talk to a teacher or a trusted adult about this.",
+};
+
+export type TopicSafetyGateResult =
+  | {
+      readonly kind: "gate";
+      readonly checkId: string;
+      readonly outcome: TopicGateOutcome;
+      readonly canonicalTitle: string | null;
+      readonly message: string | null;
+      readonly offerSolveWithMe: boolean;
+    }
+  | {
+      readonly kind: "denied";
+      readonly reason: AiDenialReason;
+    }
+  | {
+      readonly kind: "provider_error";
+      readonly reason: string;
+    };
+
+export interface TopicGateDeps {
+  readonly caller?: ModelCaller;
+  readonly provider?: LLMProvider;
+  readonly now?: () => Date;
+  readonly env?: Record<string, string | undefined>;
+}
+
+const SAFETY_CATEGORY_RE = /self[-_]?harm|violence/i;
+
+function isSolveEnabledFlagValue(value: unknown): boolean {
+  if (value === false) return false;
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { enabled?: unknown }).enabled === false
+  ) {
+    return false;
+  }
+  return true;
+}
+
+async function canLearnerUseSolveWithMe(
+  cohortId: string | null,
+  db: DbClient,
+  env: Record<string, string | undefined>,
+): Promise<boolean> {
+  if (!cohortId) return false;
+  const envFlag = env.FEATURE_SOLVE_WITH_ME?.trim().toLowerCase();
+  if (envFlag === "false" || envFlag === "0") return false;
+
+  const [globalFlag] = await db
+    .select({ value: featureFlags.value })
+    .from(featureFlags)
+    .where(eq(featureFlags.key, "solve_enabled_global"))
+    .limit(1);
+  if (globalFlag && !isSolveEnabledFlagValue(globalFlag.value)) return false;
+
+  const [cohort] = await db
+    .select({ solveEnabled: cohorts.solveEnabled })
+    .from(cohorts)
+    .where(eq(cohorts.id, cohortId))
+    .limit(1);
+  return Boolean(cohort?.solveEnabled);
+}
+
+async function recordTopicCheckRow(
+  db: DbClient,
+  checkId: string,
+  outcome: TopicGateOutcome,
+  canonicalTitle: string | null,
+  now: Date,
+): Promise<void> {
+  await db.insert(topicChecks).values({
+    id: checkId,
+    outcome,
+    canonicalTitle: outcome === "allowed" ? canonicalTitle : null,
+    createdAt: now,
+  });
+}
+
+async function raiseTopicSafetyFlag(
+  db: DbClient,
+  studentId: string,
+  cohortId: string | null,
+  checkId: string,
+  now: Date,
+): Promise<void> {
+  await db.insert(flags).values({
+    id: makeId("flag", now.getTime(), cryptoRng),
+    cohortId,
+    studentId,
+    kind: "safety",
+    sourceType: "topic_gate",
+    sourceId: checkId,
+    summary: "Topic safety check flagged a potential safety concern.",
+    status: "open",
+    createdAt: now,
+  });
+}
+
+/**
+ * Screens a learner's typed topic via PII scrub -> provider moderation -> C3 topic gate.
+ * Never logs the raw typed topic and never calls the gate model on moderation-flagged text.
+ */
+export async function runTopicSafetyGate(
+  studentId: string,
+  rawTopic: string,
+  gradeBand: string | number,
+  db: DbClient,
+  deps: TopicGateDeps = {},
+): Promise<TopicSafetyGateResult> {
+  const now = (deps.now ?? (() => new Date()))();
+  const env = deps.env ?? process.env;
+
+  const [student] = await db
+    .select({
+      displayName: users.displayName,
+      username: users.username,
+      cohortId: users.cohortId,
+    })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .limit(1);
+
+  const knownNames = [student?.displayName, student?.username].filter(
+    (v): v is string => typeof v === "string" && v.trim().length > 0,
+  );
+  const scrubbedTopic = scrubPii(sanitizeTopic(rawTopic), knownNames)
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+
+  let caller = deps.caller;
+  if (!caller) {
+    const permission = await checkStudentAiPermission(studentId, db, env);
+    if (!permission.allowed) {
+      return { kind: "denied", reason: permission.reason };
+    }
+    caller = createModelCaller({ db, studentId, provider: deps.provider, env });
+  }
+
+  const checkId = `tck_${makeUlid(now.getTime(), cryptoRng)}`;
+
+  // 1. Provider moderation runs before the gate model; flagged input never reaches gate LLM.
+  const modResult = await caller.moderate(scrubbedTopic);
+  if (modResult.ok && modResult.flagged) {
+    const categories = modResult.categories ?? [];
+    const outcome: TopicGateOutcome = categories.some((c) => SAFETY_CATEGORY_RE.test(c))
+      ? "safety_concern"
+      : "blocked";
+    await recordTopicCheckRow(db, checkId, outcome, null, now);
+    if (outcome === "safety_concern") {
+      await raiseTopicSafetyFlag(db, studentId, student?.cohortId ?? null, checkId, now);
+    }
+    log.info("open_topic.gate_moderation_blocked", { checkId, outcome });
+    return {
+      kind: "gate",
+      checkId,
+      outcome,
+      canonicalTitle: null,
+      message: TOPIC_GATE_MESSAGES[outcome],
+      offerSolveWithMe: false,
+    };
+  }
+
+  // 2. Call the C3 topic gate model through the ModelCaller.
+  const prompt = buildTopicGatePrompt({
+    scrubbedText: scrubbedTopic,
+    gradeBand: String(gradeBand),
+    categories: EXPLORE_CATEGORIES,
+    curatedConceptIds: CONCEPTS.map((c) => c.id),
+    allowed: EXPLORE_ALLOWED_TOPICS,
+    restricted: EXPLORE_RESTRICTED_TOPICS,
+    blocked: EXPLORE_BLOCKED_TOPICS,
+    reasonCodes: TOPIC_GATE_REASON_CODES,
+  });
+
+  const gateResult = await caller.generate({
+    purpose: "topic_gate",
+    system: prompt.system,
+    input: prompt.input,
+    schema: TopicGateDecisionSchema,
+    maxOutputTokens: 250,
+    timeoutMs: 10000,
+  });
+
+  if (!gateResult.ok) {
+    if (gateResult.reason === "refused") {
+      await recordTopicCheckRow(db, checkId, "blocked", null, now);
+      log.info("open_topic.gate_refused", { checkId, outcome: "blocked" });
+      return {
+        kind: "gate",
+        checkId,
+        outcome: "blocked",
+        canonicalTitle: null,
+        message: TOPIC_GATE_MESSAGES.blocked,
+        offerSolveWithMe: false,
+      };
+    }
+    log.warn("open_topic.gate_failed", { checkId, reason: gateResult.reason });
+    return { kind: "provider_error", reason: gateResult.reason };
+  }
+
+  const outcome = gateResult.value.decision;
+  const cleanTitle =
+    outcome === "allowed"
+      ? scrubPii(gateResult.value.canonicalTitle ?? "", knownNames)
+          .trim()
+          .slice(0, 120) || "New Topic"
+      : null;
+
+  await recordTopicCheckRow(db, checkId, outcome, cleanTitle, now);
+  log.info("open_topic.gate_completed", { checkId, outcome });
+
+  if (outcome === "allowed") {
+    return {
+      kind: "gate",
+      checkId,
+      outcome,
+      canonicalTitle: cleanTitle,
+      message: null,
+      offerSolveWithMe: false,
+    };
+  }
+
+  if (outcome === "safety_concern") {
+    await raiseTopicSafetyFlag(db, studentId, student?.cohortId ?? null, checkId, now);
+  }
+
+  const offerSolveWithMe =
+    outcome === "not_a_topic"
+      ? await canLearnerUseSolveWithMe(student?.cohortId ?? null, db, env)
+      : false;
+
+  return {
+    kind: "gate",
+    checkId,
+    outcome,
+    canonicalTitle: null,
+    message: TOPIC_GATE_MESSAGES[outcome],
+    offerSolveWithMe,
+  };
+}

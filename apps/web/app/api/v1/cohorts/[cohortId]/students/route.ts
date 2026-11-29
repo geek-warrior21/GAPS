@@ -55,11 +55,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ cohortI
       throw new Error("Failed to create student");
     }
 
-    // Initialize student state
+    // Initialize student state (staff-created students never see first-run onboarding)
     const studentRepo = createStudentRepo(studentId, db);
     await studentRepo.ensureStudentState({
       focusConceptId: "MATH-FRAC-PART",
       startConceptId: "MATH-FRAC-PART",
+      learnerLevel: String(cohort.grade),
+      onboardedAt: new Date(),
     });
 
     return NextResponse.json(

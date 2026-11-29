@@ -196,7 +196,22 @@ export default function StudentLoginPage() {
         return;
       }
 
-      router.push("/home");
+      let nextPath = "/home";
+      try {
+        const meRes = await fetch("/api/v1/me");
+        if (meRes.ok) {
+          const meData = (await meRes.json()) as {
+            user?: { role?: string; onboardedAt?: string | null };
+          };
+          if (meData.user?.role === "student" && meData.user.onboardedAt === null) {
+            nextPath = "/welcome";
+          }
+        }
+      } catch {
+        // Fallback to /home (which also redirects un-onboarded learners to /welcome)
+      }
+
+      router.push(nextPath);
       router.refresh();
     } catch {
       setFeedback(resolveLoginFeedback({ networkOffline: true }));
@@ -244,7 +259,22 @@ export default function StudentLoginPage() {
         return;
       }
 
-      router.push("/home");
+      let nextPath = "/home";
+      try {
+        const meRes = await fetch("/api/v1/me");
+        if (meRes.ok) {
+          const meData = (await meRes.json()) as {
+            user?: { role?: string; onboardedAt?: string | null };
+          };
+          if (meData.user?.role === "student" && meData.user.onboardedAt === null) {
+            nextPath = "/welcome";
+          }
+        }
+      } catch {
+        // Fallback to /home (which also redirects un-onboarded learners to /welcome)
+      }
+
+      router.push(nextPath);
       router.refresh();
     } catch {
       setFeedback(resolveLoginFeedback({ networkOffline: true }));

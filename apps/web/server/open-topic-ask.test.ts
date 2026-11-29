@@ -426,7 +426,7 @@ describe("Open-topic 'Ask a question' contextual flow", () => {
           // Using real gateway permissions
           {},
         ),
-      ).rejects.toThrow(/permission from your parent/);
+      ).rejects.toThrow(/permission to use AI help/);
 
       // 2. Kill switch active
       const studentFull = await createStudent("full");

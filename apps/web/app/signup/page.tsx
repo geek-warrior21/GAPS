@@ -73,8 +73,15 @@ export default function SignupPage() {
     });
 
     fetch("/api/v1/me")
-      .then((res) => {
-        if (active && res.ok) router.replace("/home");
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const me = (await res.json().catch(() => null)) as {
+          user?: { role?: string; onboardedAt?: string | null };
+        } | null;
+        if (!active) return;
+        const target =
+          me?.user?.role === "student" && me.user.onboardedAt === null ? "/welcome" : "/home";
+        router.replace(target);
       })
       .catch(() => {});
 
@@ -152,7 +159,7 @@ export default function SignupPage() {
             } | null);
       const outcome = resolveSignupOutcome(res.status, data?.error);
       if (outcome.kind === "created") {
-        router.push("/home");
+        router.push("/welcome");
         router.refresh();
         return;
       }

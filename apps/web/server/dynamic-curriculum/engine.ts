@@ -1,4 +1,3 @@
-import type { LLMProvider } from "@gaps/ai";
 import type {
   DynamicItemClientView,
   DynamicItemGenerateRequest,
@@ -9,13 +8,11 @@ import type {
   TopicDecompositionRequest,
 } from "@gaps/contracts";
 import { decomposeTopic, type DecomposeOptions } from "./decomposition";
+import type { DynamicAiAccessOptions } from "./gateway";
 import { generateDynamicItem, toClientItemView, type GenerateItemOptions } from "./item-generator";
 import { evaluateStudentReasoning, type EvaluateReasoningOptions } from "./reasoning-evaluator";
 
-export interface DynamicCurriculumOptions {
-  provider?: LLMProvider;
-  bypassAiDisabled?: boolean;
-}
+export type DynamicCurriculumOptions = DynamicAiAccessOptions;
 
 export interface DynamicCurriculumUnit {
   decomposition: TopicDecomposition;

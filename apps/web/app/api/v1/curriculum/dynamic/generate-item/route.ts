@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { DynamicItemGenerateRequestSchema } from "@gaps/contracts";
+import { getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { generateDynamicItem, toClientItemView } from "@/server/dynamic-curriculum";
@@ -25,7 +26,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const itemSpec = await generateDynamicItem(parsed.data);
+    const itemSpec = await generateDynamicItem(parsed.data, {
+      studentId: principal.role === "student" ? principal.userId : undefined,
+      db: getDb(),
+    });
 
     // If caller is student, return client view with answer keys redacted (Invariant #8)
     if (principal.role === "student") {

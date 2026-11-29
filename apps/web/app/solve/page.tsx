@@ -44,26 +44,43 @@ export default function SolvePage() {
   const [homeData, setHomeData] = useState<HomeDashboardResponse | null>(null);
   const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isCheckingOnboarding, setIsCheckingOnboarding] = useState(true);
   const [solveResult, setSolveResult] = useState<SolveInitResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     async function loadUser() {
+      let redirecting = false;
       try {
         const res = await fetch("/api/v1/home");
+        if (!active) return;
         if (res.status === 401) {
+          redirecting = true;
           router.push("/login");
           return;
         }
         if (res.ok) {
-          const data = await res.json();
+          const data = (await res.json()) as HomeDashboardResponse;
+          if (data.student.onboardedAt === null) {
+            redirecting = true;
+            router.replace("/welcome");
+            return;
+          }
           setHomeData(data);
         }
       } catch {
         // Ignore
+      } finally {
+        if (active && !redirecting) {
+          setIsCheckingOnboarding(false);
+        }
       }
     }
     loadUser();
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   const handleSolve = async (textToSolve?: string, preferredConceptId?: string) => {
@@ -100,6 +117,17 @@ export default function SolvePage() {
   const handleTryOneLikeIt = (conceptId: string) => {
     router.push(`/session?conceptId=${conceptId}&mode=learn`);
   };
+
+  if (isCheckingOnboarding) {
+    return (
+      <div className="min-h-screen bg-ground flex items-center justify-center p-4">
+        <div className="text-center space-y-2">
+          <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-bold text-muted">Loading Solve with me…</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <StudentShell

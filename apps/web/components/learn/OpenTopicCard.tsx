@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { OpenLessonResponse } from "@gaps/contracts";
 import messages from "@/messages/en.json";
@@ -18,7 +19,11 @@ export function OpenTopicCard() {
   const [topic, setTopic] = useState("");
   const [level, setLevel] = useState<(typeof LEVELS)[number]>(6);
   const [isStarting, setIsStarting] = useState(false);
-  const [message, setMessage] = useState<{ text: string; retryable: boolean } | null>(null);
+  const [message, setMessage] = useState<{
+    text: string;
+    retryable: boolean;
+    offerSolveWithMe?: boolean;
+  } | null>(null);
   const [clarify, setClarify] = useState<{ question: string; options: string[] } | null>(null);
 
   const start = async (clarification?: string) => {
@@ -50,7 +55,11 @@ export function OpenTopicCard() {
         return;
       }
       setClarify(null);
-      setMessage({ text: result.message, retryable: result.retryable });
+      setMessage({
+        text: result.message,
+        retryable: result.retryable,
+        offerSolveWithMe: result.offerSolveWithMe,
+      });
     } catch {
       setMessage({ text: t.genericError, retryable: true });
     } finally {
@@ -146,16 +155,27 @@ export function OpenTopicCard() {
           className="p-4 bg-feedback-bg border border-feedback-line text-orange-ink rounded-2xl text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-3"
         >
           <span>{message.text}</span>
-          {message.retryable && (
-            <button
-              type="button"
-              disabled={isStarting}
-              onClick={() => void start()}
-              className="min-h-[44px] px-4 py-2 bg-orange-ink hover:bg-ink text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50 ui-focus-ring"
-            >
-              {t.retry}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {message.offerSolveWithMe && (
+              <Link
+                href="/solve"
+                data-testid="open-topic-solve-link"
+                className="min-h-[44px] inline-flex items-center px-4 py-2 bg-primary hover:bg-primary-deep text-white rounded-xl text-xs font-bold ui-focus-ring"
+              >
+                {t.openSolveWithMe}
+              </Link>
+            )}
+            {message.retryable && (
+              <button
+                type="button"
+                disabled={isStarting}
+                onClick={() => void start()}
+                className="min-h-[44px] px-4 py-2 bg-orange-ink hover:bg-ink text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50 ui-focus-ring"
+              >
+                {t.retry}
+              </button>
+            )}
+          </div>
         </div>
       )}
     </section>

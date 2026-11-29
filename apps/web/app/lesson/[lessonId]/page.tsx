@@ -22,8 +22,27 @@ export default function LessonPage() {
     async function startLesson() {
       setIsLoading(true);
       setError(null);
+      let redirecting = false;
 
       try {
+        const meRes = await fetch("/api/v1/me");
+        if (cancelled) return;
+        if (meRes.status === 401) {
+          redirecting = true;
+          router.push("/login");
+          return;
+        }
+        if (meRes.ok) {
+          const meJson = (await meRes.json()) as {
+            user?: { role?: string; onboardedAt?: string | null };
+          };
+          if (meJson.user?.role === "student" && meJson.user.onboardedAt === null) {
+            redirecting = true;
+            router.replace("/welcome");
+            return;
+          }
+        }
+
         const res = await fetch(`/api/v1/lessons/${lessonId}/start`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -31,6 +50,7 @@ export default function LessonPage() {
         if (cancelled) return;
 
         if (res.status === 401) {
+          redirecting = true;
           router.push("/login");
           return;
         }
@@ -48,7 +68,7 @@ export default function LessonPage() {
           setError(err instanceof Error ? err.message : "Error initializing lesson");
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && !redirecting) {
           setIsLoading(false);
         }
       }

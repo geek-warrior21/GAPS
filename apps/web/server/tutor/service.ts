@@ -1,13 +1,12 @@
 import { z } from "zod";
 import {
+  type LLMProvider,
   checkAnswerLeak,
-  getLlmProvider,
-  isAiRuntimeEnabled,
   isWithinWordLimit,
   readAiEnv,
   scrubPii,
 } from "@gaps/ai";
-import { createStudentRepo, getDb, learningSessions, llmCalls, type DbClient } from "@gaps/db";
+import { createStudentRepo, getDb, learningSessions, type DbClient } from "@gaps/db";
 import { eq, and, sql } from "drizzle-orm";
 import type {
   TutorHistoryResponseDto,
@@ -15,6 +14,7 @@ import type {
   TutorRequestDto,
   TutorResponseDto,
 } from "@gaps/contracts";
+import { checkStudentAiPermission, createModelCaller } from "../ai/gateway";
 import { EngineError, generateDomainId, serializeForDb } from "../session/engine";
 import { buildTutorContext } from "./context";
 import { determineDeterministicTutorReply } from "./policy";
@@ -53,11 +53,16 @@ export async function getTutorHistory(
   };
 }
 
+export interface TutorTurnOptions {
+  readonly provider?: LLMProvider;
+}
+
 export async function handleTutorTurn(
   studentId: string,
   sessionId: string,
   req: TutorRequestDto,
   db: DbClient = getDb(),
+  options: TutorTurnOptions = {},
 ): Promise<TutorResponseDto> {
   const context = await buildTutorContext(studentId, sessionId, db);
   const studentRepo = createStudentRepo(studentId, db);
@@ -119,27 +124,23 @@ export async function handleTutorTurn(
   let newHintsCount = context.revealedHintsCount;
 
   const aiConfig = readAiEnv();
-  const provider = getLlmProvider();
-  const startTime = Date.now();
+  const permission = await checkStudentAiPermission(studentId, db);
 
-  let llmCalled = false;
-  let llmOutcome = "disabled";
-  let inputTokens = 0;
-  let outputTokens = 0;
-
-  // Try AI provider if enabled and intent is free_text or explain
-  if (isAiRuntimeEnabled() && provider.name !== "disabled") {
-    llmCalled = true;
+  // Try AI provider only through the AI gateway when all student AI controls allow it.
+  if (permission.allowed) {
     try {
-      // 1. Moderate student input
-      const mod = await provider.moderate(scrubbedInput);
-      if (mod.ok && mod.flagged) {
-        llmOutcome = "guard_rejected";
+      const caller = createModelCaller({
+        db,
+        studentId,
+        sessionId,
+        provider: options.provider,
+      });
+      const flagged = await caller.isFlagged(scrubbedInput);
+      if (flagged) {
         assistantReplyText =
           "Let's focus on our maths learning in a kind and safe way. How can I help with this question?";
         assistantActionType = "encouragement";
       } else {
-        // 2. Build system & input prompt
         const systemPrompt = `You are Gaps, a warm, patient maths tutor for Class 6–8 students in India.
 Help the student reason through the CONCEPT below.
 Rules:
@@ -155,7 +156,7 @@ OBJECTIVE: ${context.activeObjective}
 QUESTION CONTEXT: ${context.currentQuestion?.promptText ?? "None"}
 <student_text>${scrubbedInput}</student_text>`;
 
-        const result = await provider.generate({
+        const result = await caller.generate({
           purpose: "tutor",
           system: systemPrompt,
           input: userPrompt,
@@ -165,28 +166,18 @@ QUESTION CONTEXT: ${context.currentQuestion?.promptText ?? "None"}
         });
 
         if (result.ok) {
-          inputTokens = result.usage.inTok;
-          outputTokens = result.usage.outTok;
-
           const rawMsg = result.value.message;
           const forbidden = context.currentQuestion?.forbiddenAnswerStrings ?? [];
 
           // Guards: Answer Leak & Word Length
-          if (checkAnswerLeak(rawMsg, forbidden)) {
-            llmOutcome = "guard_rejected";
-          } else if (!isWithinWordLimit(rawMsg, 90)) {
-            llmOutcome = "guard_rejected";
-          } else {
-            llmOutcome = "ok";
+          if (!checkAnswerLeak(rawMsg, forbidden) && isWithinWordLimit(rawMsg, 90)) {
             assistantReplyText = rawMsg;
             assistantActionType = result.value.actionType;
           }
-        } else {
-          llmOutcome = result.reason;
         }
       }
     } catch {
-      llmOutcome = "error";
+      // Fall back to deterministic policy below
     }
   }
 
@@ -198,25 +189,6 @@ QUESTION CONTEXT: ${context.currentQuestion?.promptText ?? "None"}
     assistantVisual = policyResult.visual;
     if (policyResult.newHintsCount !== undefined) {
       newHintsCount = policyResult.newHintsCount;
-    }
-  }
-
-  // Record LLM call metadata if an attempt was made
-  if (llmCalled) {
-    try {
-      await db.insert(llmCalls).values({
-        id: `llm_${generateDomainId("decision")}`,
-        purpose: "tutor",
-        provider: provider.name,
-        model: process.env.LLM_MODEL_TUTOR ?? "gpt-4o-mini",
-        inputTokens,
-        outputTokens,
-        costMicroInr: "0",
-        latencyMs: Date.now() - startTime,
-        outcome: llmOutcome,
-      });
-    } catch {
-      // Non-fatal logging failure
     }
   }
 

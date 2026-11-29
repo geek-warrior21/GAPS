@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const DEV_TOOLS_SPEC = /(dev-tools|open-topic)\.spec\.ts/;
+const DEV_TOOLS_SPEC = /(dev-tools|open-topic|welcome-ai)\.spec\.ts/;
 // Next allows dev-server assets only from its own origin, which is localhost.
 const DEV_SERVER_URL = "http://localhost:3101";
 

@@ -23,6 +23,7 @@ export default function PlayPage() {
     async function loadPlayData() {
       setIsLoading(true);
       setError(null);
+      let redirecting = false;
       try {
         const [homeRes, questRes, bossesRes] = await Promise.all([
           fetch("/api/v1/home"),
@@ -32,12 +33,18 @@ export default function PlayPage() {
         if (!active) return;
 
         if (homeRes.status === 401 || questRes.status === 401 || bossesRes.status === 401) {
+          redirecting = true;
           router.push("/login");
           return;
         }
 
         if (homeRes.ok) {
           const homeJson = (await homeRes.json()) as HomeDashboardResponse;
+          if (homeJson.student.onboardedAt === null) {
+            redirecting = true;
+            router.replace("/welcome");
+            return;
+          }
           if (active) setHomeData(homeJson);
         }
 
@@ -55,7 +62,7 @@ export default function PlayPage() {
           setError(err instanceof Error ? err.message : "Could not load challenges.");
         }
       } finally {
-        if (active) setIsLoading(false);
+        if (active && !redirecting) setIsLoading(false);
       }
     }
 

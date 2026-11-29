@@ -9,6 +9,8 @@ export type LlmPurpose =
   | "lesson_open"
   /** Open-topic teaching: choose the next step from the learner's responses. */
   | "lesson_step"
+  /** Topic safety gate: screen typed topics against §A13 / C3 policy. */
+  | "topic_gate"
   /** Dynamic curriculum: decompose any topic into concepts and misconceptions. */
   | "curriculum_decompose"
   /** Dynamic curriculum: generate interactive assessment items on the fly. */

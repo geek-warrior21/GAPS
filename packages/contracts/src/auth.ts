@@ -49,6 +49,8 @@ export type StaffLoginRequest = z.infer<typeof StaffLoginRequestSchema>;
 export const ADULT_AGE_YEARS = 18;
 /** Version of the sign-up notice the learner agrees to; stored with the consent record. */
 export const SIGNUP_TERMS_VERSION = "signup-notice-v1";
+/** Version of the AI help notice for cohort-less learners; stored with ai_free_text consent. */
+export const AI_NOTICE_VERSION = "ai-notice-v1";
 
 /**
  * Server-configured age policy for self sign-up:
@@ -64,9 +66,43 @@ export const SignupPolicyResponseSchema = z.object({
 });
 export type SignupPolicyResponse = z.infer<typeof SignupPolicyResponseSchema>;
 
+/** Learning level values collected on first run (/welcome). */
+export const LearnerLevelSchema = z.enum([
+  "6",
+  "7",
+  "8",
+  "9",
+  "10",
+  "11",
+  "12",
+  "college",
+  "other",
+]);
+export type LearnerLevel = z.infer<typeof LearnerLevelSchema>;
+
+export const LEARNER_LEVEL_OPTIONS: readonly {
+  readonly value: LearnerLevel;
+  readonly label: string;
+}[] = [
+  { value: "6", label: "Class 6" },
+  { value: "7", label: "Class 7" },
+  { value: "8", label: "Class 8" },
+  { value: "9", label: "Class 9" },
+  { value: "10", label: "Class 10" },
+  { value: "11", label: "Class 11" },
+  { value: "12", label: "Class 12" },
+  { value: "college", label: "College" },
+  { value: "other", label: "Just curious" },
+] as const;
+
 /** Versioned evidence ref stored on consent_records.evidence_ref for self sign-up. */
 export function formatSignupConsentRef(policy: SignupAgePolicy): string {
   return `${SIGNUP_TERMS_VERSION}+policy:${policy}`;
+}
+
+/** Versioned evidence ref stored on consent_records.evidence_ref for self_online AI consent. */
+export function formatAiConsentRef(policy: SignupAgePolicy): string {
+  return `${AI_NOTICE_VERSION}+policy:${policy}`;
 }
 
 export interface CalendarDate {
@@ -251,11 +287,33 @@ export const UserProfileDtoSchema = z.object({
   orgId: z.string().nullable().optional(),
   cohortId: z.string().nullable().optional(),
   cohortName: z.string().nullable().optional(),
+  cohortGrade: z.number().int().nullable().optional(),
+  learnerLevel: LearnerLevelSchema.nullable().optional(),
+  onboardedAt: z.string().nullable().optional(),
+  isMinor: z.boolean().optional(),
   status: UserStatusSchema,
   consents: z.array(ConsentScopeSchema),
   avatar: z.record(z.string(), z.unknown()).default({}),
+  ai: z
+    .object({
+      allowed: z.boolean(),
+      denialReason: z.string().nullable().optional(),
+      canOptIn: z.boolean(),
+      consentMethod: ConsentRecordMethodSchema.nullable().optional(),
+      dailyCallsLimit: z.number().int().nonnegative(),
+      agePolicy: SignupAgePolicySchema,
+      openTopicAvailable: z.boolean(),
+      openTopicEntryEnabled: z.boolean().optional(),
+      solveEnabled: z.boolean(),
+    })
+    .optional(),
 });
 export type UserProfileDto = z.infer<typeof UserProfileDtoSchema>;
+
+export const AiConsentToggleRequestSchema = z.object({
+  enabled: z.boolean(),
+});
+export type AiConsentToggleRequest = z.infer<typeof AiConsentToggleRequestSchema>;
 
 export const LoginResponseSchema = z.object({
   user: UserProfileDtoSchema,

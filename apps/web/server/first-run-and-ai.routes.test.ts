@@ -1,0 +1,933 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { MockProvider, readAiEnv } from "@gaps/ai";
+import { todayInKolkata } from "@gaps/contracts";
+import {
+  and,
+  attempts,
+  closeSqlClients,
+  cohorts,
+  conceptBeliefs,
+  consentRecords,
+  createTeacherRepo,
+  decisionTraces,
+  eq,
+  events,
+  featureFlags,
+  flags,
+  getDb,
+  hashPin,
+  inArray,
+  learningSessions,
+  llmCalls,
+  seedDatabase,
+  studentState,
+  syncContent,
+  teacherCohorts,
+  topicChecks,
+  users,
+} from "@gaps/db";
+import { GET as meHandler } from "@/app/api/v1/me/route";
+import { GET as homeHandler } from "@/app/api/v1/home/route";
+import { POST as signupHandler } from "@/app/api/v1/auth/signup/route";
+import { POST as aiConsentHandler } from "@/app/api/v1/auth/ai-consent/route";
+import { GET as welcomeHandler } from "@/app/api/v1/welcome/route";
+import { POST as welcomeLevelHandler } from "@/app/api/v1/welcome/level/route";
+import { POST as welcomeCompleteHandler } from "@/app/api/v1/welcome/complete/route";
+import { POST as openLessonsHandler } from "@/app/api/v1/open-lessons/route";
+import { POST as addCohortStudentHandler } from "@/app/api/v1/cohorts/[cohortId]/students/route";
+import { POST as tutorPostHandler } from "@/app/api/v1/sessions/[sessionId]/tutor/route";
+import { POST as decomposeRouteHandler } from "@/app/api/v1/curriculum/dynamic/decompose/route";
+import { POST as generateItemRouteHandler } from "@/app/api/v1/curriculum/dynamic/generate-item/route";
+import { POST as evaluateRouteHandler } from "@/app/api/v1/curriculum/dynamic/evaluate/route";
+import { checkStudentAiPermission, createModelCaller } from "./ai/gateway";
+import { resetLearnerAgePolicyWarnings } from "./auth/age-policy";
+import { issueSessionCookieForUser } from "./auth/learner";
+import { signupLimiter } from "./auth/rate-limit";
+import {
+  decomposeTopic,
+  evaluateStudentReasoning,
+  generateDynamicItem,
+} from "./dynamic-curriculum";
+import { runTopicSafetyGate } from "./open-topic/topic-gate";
+import { handleTutorTurn } from "./tutor/service";
+
+const today = todayInKolkata();
+const ORG_ID = "org_01J00000000000000000000001";
+const TEACHER_ID = "usr_01J00000000000000000000001";
+const STAFF_ID = "usr_01J00000000000000000000002";
+const COHORT_ID = "coh_01J00000000000000000000001";
+
+const tag = () => `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+function extractCookiePair(res: Response, name = "gaps_session"): string | null {
+  const cookies = res.headers.getSetCookie?.() ?? [];
+  for (const c of cookies) {
+    if (c.startsWith(`${name}=`)) return c.split(";")[0] ?? null;
+  }
+  return null;
+}
+
+function postJson(path: string, body: unknown, cookie?: string) {
+  return new Request(`http://localhost:3000${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      origin: "http://localhost:3000",
+      ...(cookie ? { cookie } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+function getReq(path: string, cookie?: string) {
+  return new Request(`http://localhost:3000${path}`, {
+    method: "GET",
+    headers: {
+      ...(cookie ? { cookie } : {}),
+    },
+  });
+}
+
+describe("First-run onboarding, AI gateway permissions, and topic safety check", () => {
+  const createdUserIds: string[] = [];
+  const createdCohortIds: string[] = [];
+  const createdCheckIds: string[] = [];
+
+  let origEnv: Record<string, string | undefined>;
+  let origIndividualFlag: unknown;
+  let origKillFlag: unknown;
+  let origSolveFlag: unknown;
+
+  beforeAll(async () => {
+    origEnv = {
+      LLM_PROVIDER: process.env.LLM_PROVIDER,
+      AI_ZDR_CONFIRMED: process.env.AI_ZDR_CONFIRMED,
+      LEARNER_AGE_POLICY: process.env.LEARNER_AGE_POLICY,
+      OPEN_TOPIC_STUDENT_ENTRY: process.env.OPEN_TOPIC_STUDENT_ENTRY,
+      LLM_DAILY_CALLS_PER_STUDENT: process.env.LLM_DAILY_CALLS_PER_STUDENT,
+      INDIVIDUAL_LEARNER_AI: process.env.INDIVIDUAL_LEARNER_AI,
+    };
+
+    const db = getDb();
+    await syncContent(db);
+    await seedDatabase(db);
+
+    const [indRow] = await db
+      .select()
+      .from(featureFlags)
+      .where(eq(featureFlags.key, "individual_ai_enabled"));
+    origIndividualFlag = indRow?.value;
+    const [killRow] = await db
+      .select()
+      .from(featureFlags)
+      .where(eq(featureFlags.key, "llm_kill_switch"));
+    origKillFlag = killRow?.value;
+    const [solveRow] = await db
+      .select()
+      .from(featureFlags)
+      .where(eq(featureFlags.key, "solve_enabled_global"));
+    origSolveFlag = solveRow?.value;
+  });
+
+  beforeEach(async () => {
+    vi.restoreAllMocks();
+    signupLimiter.reset();
+    resetLearnerAgePolicyWarnings();
+    process.env.LLM_PROVIDER = "mock";
+    process.env.AI_ZDR_CONFIRMED = "true";
+    process.env.LEARNER_AGE_POLICY = "open";
+    process.env.OPEN_TOPIC_STUDENT_ENTRY = "true";
+    delete process.env.LLM_DAILY_CALLS_PER_STUDENT;
+
+    const db = getDb();
+    await db
+      .insert(featureFlags)
+      .values({ key: "individual_ai_enabled", value: { enabled: true }, updatedBy: STAFF_ID })
+      .onConflictDoUpdate({
+        target: featureFlags.key,
+        set: { value: { enabled: true }, updatedBy: STAFF_ID },
+      });
+    await db
+      .insert(featureFlags)
+      .values({ key: "llm_kill_switch", value: { enabled: false }, updatedBy: STAFF_ID })
+      .onConflictDoUpdate({
+        target: featureFlags.key,
+        set: { value: { enabled: false }, updatedBy: STAFF_ID },
+      });
+    await db
+      .insert(featureFlags)
+      .values({ key: "solve_enabled_global", value: { enabled: true }, updatedBy: STAFF_ID })
+      .onConflictDoUpdate({
+        target: featureFlags.key,
+        set: { value: { enabled: true }, updatedBy: STAFF_ID },
+      });
+  });
+
+  afterAll(async () => {
+    for (const [k, v] of Object.entries(origEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+
+    const db = getDb();
+    if (origIndividualFlag !== undefined) {
+      await db
+        .update(featureFlags)
+        .set({ value: origIndividualFlag })
+        .where(eq(featureFlags.key, "individual_ai_enabled"));
+    }
+    if (origKillFlag !== undefined) {
+      await db
+        .update(featureFlags)
+        .set({ value: origKillFlag })
+        .where(eq(featureFlags.key, "llm_kill_switch"));
+    }
+    if (origSolveFlag !== undefined) {
+      await db
+        .update(featureFlags)
+        .set({ value: origSolveFlag })
+        .where(eq(featureFlags.key, "solve_enabled_global"));
+    }
+
+    if (createdCheckIds.length > 0) {
+      await db.delete(topicChecks).where(inArray(topicChecks.id, createdCheckIds));
+    }
+    if (createdUserIds.length > 0) {
+      await db.delete(flags).where(inArray(flags.studentId, createdUserIds));
+      await db
+        .delete(decisionTraces)
+        .where(
+          inArray(
+            decisionTraces.sessionId,
+            db
+              .select({ id: learningSessions.id })
+              .from(learningSessions)
+              .where(inArray(learningSessions.studentId, createdUserIds)),
+          ),
+        );
+      await db.delete(attempts).where(inArray(attempts.studentId, createdUserIds));
+      await db.delete(events).where(inArray(events.studentId, createdUserIds));
+      await db.delete(conceptBeliefs).where(inArray(conceptBeliefs.studentId, createdUserIds));
+      await db.delete(learningSessions).where(inArray(learningSessions.studentId, createdUserIds));
+      await db.delete(consentRecords).where(inArray(consentRecords.studentId, createdUserIds));
+      await db.delete(studentState).where(inArray(studentState.studentId, createdUserIds));
+      await db.delete(users).where(inArray(users.id, createdUserIds));
+    }
+    if (createdCohortIds.length > 0) {
+      await db.delete(teacherCohorts).where(inArray(teacherCohorts.cohortId, createdCohortIds));
+      await db.delete(cohorts).where(inArray(cohorts.id, createdCohortIds));
+    }
+
+    await closeSqlClients();
+  });
+
+  async function signupViaApi(opts: {
+    name?: string;
+    birthYear: number;
+    birthMonth?: number;
+    birthDay?: number;
+  }) {
+    const email = `first_${tag()}@example.test`;
+    const res = await signupHandler(
+      postJson("/api/v1/auth/signup", {
+        displayName: opts.name ?? "Learner",
+        email,
+        password: "password-1234",
+        birthYear: opts.birthYear,
+        birthMonth: opts.birthMonth ?? 6,
+        birthDay: opts.birthDay ?? 15,
+        agreeToTerms: true,
+        deviceKind: "personal",
+      }),
+    );
+    expect(res.status).toBe(201);
+    const json = (await res.json()) as { user: { id: string } };
+    const cookie = extractCookiePair(res)!;
+    createdUserIds.push(json.user.id);
+    return { userId: json.user.id, cookie, email };
+  }
+
+  async function createClassLearner(opts: { aiEnabled: boolean; withAiConsent: boolean }) {
+    const db = getDb();
+    const idTag = tag();
+    const cohId = `coh_test_${idTag}`;
+    const stuId = `stu_test_${idTag}`;
+    createdCohortIds.push(cohId);
+    createdUserIds.push(stuId);
+
+    await db.insert(cohorts).values({
+      id: cohId,
+      orgId: ORG_ID,
+      name: `Cohort ${idTag}`,
+      grade: 7,
+      joinCode: `TST${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+      aiEnabled: opts.aiEnabled,
+      solveEnabled: true,
+    });
+    await db.insert(teacherCohorts).values({
+      teacherId: TEACHER_ID,
+      cohortId: cohId,
+    });
+    await db.insert(users).values({
+      id: stuId,
+      role: "student",
+      orgId: ORG_ID,
+      cohortId: cohId,
+      displayName: `ClassStudent ${idTag}`,
+      username: `cls_${idTag}`,
+      pinHash: hashPin("123456"),
+      status: "active",
+      avatar: { color: "teal", icon: "spark" },
+      settings: {},
+    });
+    await db.insert(studentState).values({
+      studentId: stuId,
+      focusConceptId: "MATH-FRAC-PART",
+      learnerLevel: "7",
+      onboardedAt: new Date("2026-11-01T00:00:00.000Z"),
+    });
+    await db.insert(consentRecords).values({
+      id: `con_core_${idTag}`,
+      studentId: stuId,
+      scope: "core_learning",
+      method: "school_paper",
+      evidenceRef: "TEST",
+      recordedBy: TEACHER_ID,
+      grantedAt: new Date(),
+    });
+    if (opts.withAiConsent) {
+      await db.insert(consentRecords).values({
+        id: `con_ai_${idTag}`,
+        studentId: stuId,
+        scope: "ai_free_text",
+        method: "school_paper",
+        evidenceRef: "TEST-AI",
+        recordedBy: TEACHER_ID,
+        grantedAt: new Date(),
+      });
+    }
+    const { cookieHeader } = await issueSessionCookieForUser(stuId, "personal", db);
+    const cookie = cookieHeader.split(";")[0]!;
+    return { studentId: stuId, cohortId: cohId, cookie };
+  }
+
+  it("1. Seeded and staff-created students start onboarded; self sign-up leaves onboardedAt null", async () => {
+    const db = getDb();
+
+    // Seeded student Asha already onboarded
+    const [asha] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.username, "asha"))
+      .limit(1);
+    expect(asha).toBeTruthy();
+    const [ashaState] = await db
+      .select()
+      .from(studentState)
+      .where(eq(studentState.studentId, asha!.id));
+    expect(ashaState?.onboardedAt).toBeInstanceOf(Date);
+    expect(ashaState?.learnerLevel).toBe("7");
+
+    // Staff-created student gets onboardedAt and learnerLevel immediately
+    const { cookieHeader: staffCookie } = await issueSessionCookieForUser(STAFF_ID, "personal", db);
+    const addRes = await addCohortStudentHandler(
+      postJson(
+        `/api/v1/cohorts/${COHORT_ID}/students`,
+        {
+          displayName: "Staff Created Student",
+          username: `staff_${tag()}`,
+          pin: "123456",
+        },
+        staffCookie.split(";")[0]!,
+      ),
+      { params: Promise.resolve({ cohortId: COHORT_ID }) },
+    );
+    expect(addRes.status).toBe(201);
+    const addJson = (await addRes.json()) as { student: { id: string } };
+    createdUserIds.push(addJson.student.id);
+    const [staffCreatedState] = await db
+      .select()
+      .from(studentState)
+      .where(eq(studentState.studentId, addJson.student.id));
+    expect(staffCreatedState?.onboardedAt).toBeInstanceOf(Date);
+    expect(staffCreatedState?.learnerLevel).toBe("7");
+
+    // Self-signed-up student starts with onboardedAt === null
+    const self = await signupViaApi({ birthYear: today.year - 22 });
+    const [selfState] = await db
+      .select()
+      .from(studentState)
+      .where(eq(studentState.studentId, self.userId));
+    expect(selfState?.onboardedAt).toBeNull();
+
+    const homeRes = await homeHandler(getReq("/api/v1/home", self.cookie));
+    expect(homeRes.status).toBe(200);
+    const homeJson = (await homeRes.json()) as { student: { onboardedAt: string | null } };
+    expect(homeJson.student.onboardedAt).toBeNull();
+  });
+
+  it("2. AI permission matrix covers class, cohort-less individual flag, consent method, age policy, kill switch, and daily limit", async () => {
+    const db = getDb();
+
+    // Cohort-less adult learner
+    const adult = await signupViaApi({ birthYear: today.year - 25 });
+    expect(await checkStudentAiPermission(adult.userId, db)).toEqual({
+      allowed: false,
+      reason: "no_consent",
+    });
+
+    // Cohort-less learner with school_paper consent instead of self_online stays denied
+    await db.insert(consentRecords).values({
+      id: `con_wrong_method_${tag()}`,
+      studentId: adult.userId,
+      scope: "ai_free_text",
+      method: "school_paper",
+      evidenceRef: "PAPER",
+      recordedBy: adult.userId,
+      grantedAt: new Date(),
+    });
+    expect(await checkStudentAiPermission(adult.userId, db)).toEqual({
+      allowed: false,
+      reason: "no_consent",
+    });
+
+    // Grant self_online consent via API
+    const consentRes = await aiConsentHandler(
+      postJson("/api/v1/auth/ai-consent", { enabled: true }, adult.cookie),
+    );
+    expect(consentRes.status).toBe(200);
+    expect(await checkStudentAiPermission(adult.userId, db)).toEqual({ allowed: true });
+
+    // Check individual_ai_enabled off
+    await db
+      .update(featureFlags)
+      .set({ value: { enabled: false } })
+      .where(eq(featureFlags.key, "individual_ai_enabled"));
+    expect(await checkStudentAiPermission(adult.userId, db)).toEqual({
+      allowed: false,
+      reason: "individual_not_enabled",
+    });
+    await db
+      .update(featureFlags)
+      .set({ value: { enabled: true } })
+      .where(eq(featureFlags.key, "individual_ai_enabled"));
+
+    // Ambiguous 18th birthday month (born same month 18 years ago -> conservative minor)
+    const ambiguous = await signupViaApi({
+      birthYear: today.year - 18,
+      birthMonth: today.month,
+      birthDay: 1,
+    });
+    expect(
+      (
+        await aiConsentHandler(
+          postJson("/api/v1/auth/ai-consent", { enabled: true }, ambiguous.cookie),
+        )
+      ).status,
+    ).toBe(200);
+    expect(await checkStudentAiPermission(ambiguous.userId, db)).toEqual({ allowed: true });
+
+    // Switching LEARNER_AGE_POLICY to adult_only blocks minor and ambiguous birth month
+    process.env.LEARNER_AGE_POLICY = "adult_only";
+    expect(await checkStudentAiPermission(ambiguous.userId, db)).toEqual({
+      allowed: false,
+      reason: "minor_policy",
+    });
+    // Adult born last year older remains allowed
+    expect(await checkStudentAiPermission(adult.userId, db)).toEqual({ allowed: true });
+    process.env.LEARNER_AGE_POLICY = "open";
+
+    // Daily limit check
+    process.env.LLM_DAILY_CALLS_PER_STUDENT = "1";
+    await db.insert(events).values({
+      id: `evt_ai_${tag()}`,
+      studentId: adult.userId,
+      type: "ai_model_call",
+      payload: { purpose: "topic_gate", ok: true },
+      createdAt: new Date(),
+    });
+    expect(await checkStudentAiPermission(adult.userId, db)).toEqual({
+      allowed: false,
+      reason: "daily_limit",
+    });
+    delete process.env.LLM_DAILY_CALLS_PER_STUDENT;
+
+    // Kill switch overrides everything
+    await db
+      .update(featureFlags)
+      .set({ value: { enabled: true } })
+      .where(eq(featureFlags.key, "llm_kill_switch"));
+    expect(await checkStudentAiPermission(adult.userId, db)).toEqual({
+      allowed: false,
+      reason: "kill_switch",
+    });
+    await db
+      .update(featureFlags)
+      .set({ value: { enabled: false } })
+      .where(eq(featureFlags.key, "llm_kill_switch"));
+
+    // Runtime disabled overrides everything
+    process.env.LLM_PROVIDER = "disabled";
+    expect(await checkStudentAiPermission(adult.userId, db)).toEqual({
+      allowed: false,
+      reason: "runtime_disabled",
+    });
+    process.env.LLM_PROVIDER = "mock";
+
+    // Revoking AI consent works and denies with no_consent
+    const revokeRes = await aiConsentHandler(
+      postJson("/api/v1/auth/ai-consent", { enabled: false }, adult.cookie),
+    );
+    expect(revokeRes.status).toBe(200);
+    expect(await checkStudentAiPermission(adult.userId, db)).toEqual({
+      allowed: false,
+      reason: "no_consent",
+    });
+
+    // Class cohort checks unaffected by individual_ai_enabled
+    await db
+      .update(featureFlags)
+      .set({ value: { enabled: false } })
+      .where(eq(featureFlags.key, "individual_ai_enabled"));
+    const classOk = await createClassLearner({ aiEnabled: true, withAiConsent: true });
+    const classOff = await createClassLearner({ aiEnabled: false, withAiConsent: true });
+    const classNoConsent = await createClassLearner({ aiEnabled: true, withAiConsent: false });
+    expect(await checkStudentAiPermission(classOk.studentId, db)).toEqual({ allowed: true });
+    expect(await checkStudentAiPermission(classOff.studentId, db)).toEqual({
+      allowed: false,
+      reason: "class_not_enabled",
+    });
+    expect(await checkStudentAiPermission(classNoConsent.studentId, db)).toEqual({
+      allowed: false,
+      reason: "no_consent",
+    });
+  });
+
+  it("3. Tutor & dynamic curriculum go through gateway: 0 model calls when unpermitted, PII scrubbed when permitted", async () => {
+    const db = getDb();
+    const denied = await signupViaApi({ birthYear: today.year - 20 });
+    const permitted = await signupViaApi({
+      name: "Meenakshi",
+      birthYear: today.year - 20,
+    });
+    await aiConsentHandler(
+      postJson("/api/v1/auth/ai-consent", { enabled: true }, permitted.cookie),
+    );
+
+    // Create active learning sessions for both students so tutor route runs end-to-end
+    const makeSession = async (studentId: string) => {
+      const sesId = `ses_tutor_${tag()}`;
+      await db.insert(learningSessions).values({
+        id: sesId,
+        studentId,
+        focusConceptId: "MATH-FRAC-PART",
+        mode: "learn",
+        status: "active",
+        counters: {},
+      });
+      return sesId;
+    };
+    const deniedSes = await makeSession(denied.userId);
+    const permittedSes = await makeSession(permitted.userId);
+
+    const mock = new MockProvider();
+    const generateSpy = vi.spyOn(MockProvider.prototype, "generate");
+    const moderateSpy = vi.spyOn(MockProvider.prototype, "moderate");
+
+    // Unpermitted learner: 0 provider calls across tutor, decompose, generate-item, evaluate, open-lessons
+    await handleTutorTurn(
+      denied.userId,
+      deniedSes,
+      {
+        message: "Help me understand numerator",
+        clientMessageId: `cmsg_denied_${tag()}`,
+        intent: "explain",
+      },
+      db,
+      { provider: mock },
+    );
+    await tutorPostHandler(
+      postJson(
+        `/api/v1/sessions/${deniedSes}/tutor`,
+        {
+          message: "Can I get a hint?",
+          clientMessageId: `cmsg_route_${tag()}`,
+          intent: "hint",
+        },
+        denied.cookie,
+      ),
+      { params: Promise.resolve({ sessionId: deniedSes }) },
+    );
+    await decomposeRouteHandler(
+      postJson(
+        "/api/v1/curriculum/dynamic/decompose",
+        { topic: "Magnets", level: 6 },
+        denied.cookie,
+      ),
+    );
+    await generateItemRouteHandler(
+      postJson(
+        "/api/v1/curriculum/dynamic/generate-item",
+        {
+          topic: "Magnets",
+          level: 6,
+          subject: "science",
+          learningGoalId: "lg_1",
+          learningGoal: "Explore poles",
+          difficulty: 2,
+          preferredActivityType: "sorting",
+        },
+        denied.cookie,
+      ),
+    );
+    await evaluateRouteHandler(
+      postJson(
+        "/api/v1/curriculum/dynamic/evaluate",
+        {
+          topic: "Magnets",
+          learningGoal: "Explore poles",
+          questionPrompt: "What happens with like poles?",
+          studentResponse: "They push each other apart",
+          rubric: { requiredConcepts: ["repel"] },
+        },
+        denied.cookie,
+      ),
+    );
+    await openLessonsHandler(
+      postJson("/api/v1/open-lessons", { topic: "Volcanoes", level: 6 }, denied.cookie),
+    );
+    expect(generateSpy).toHaveBeenCalledTimes(0);
+    expect(moderateSpy).toHaveBeenCalledTimes(0);
+
+    // Permitted learner: calls go through gateway, record llm_calls, and scrub topic PII in evaluator
+    const llmBefore = await db.select({ id: llmCalls.id }).from(llmCalls);
+
+    await decomposeTopic(
+      { topic: "States of matter", level: 6 },
+      { studentId: permitted.userId, db, provider: mock },
+    );
+    await generateDynamicItem(
+      {
+        topic: "States of matter",
+        level: 6,
+        subject: "science",
+        learningGoalId: "lg_1",
+        learningGoal: "Compare particles",
+        difficulty: 2,
+        preferredActivityType: "sorting",
+      },
+      { studentId: permitted.userId, db, provider: mock },
+    );
+    await evaluateStudentReasoning(
+      {
+        topic: "Call 9876543210 about condensation",
+        learningGoal: "Cooling vapour",
+        questionPrompt: "Why do drops form?",
+        studentResponse: "Water vapour cools on the glass",
+        rubric: { requiredConcepts: ["vapour", "cooling"] },
+      },
+      { studentId: permitted.userId, db, provider: mock },
+    );
+    await handleTutorTurn(
+      permitted.userId,
+      permittedSes,
+      {
+        message: "Why does numerator go on top?",
+        clientMessageId: `cmsg_perm_${tag()}`,
+        intent: "explain",
+      },
+      db,
+      { provider: mock },
+    );
+
+    expect(generateSpy.mock.calls.length).toBeGreaterThanOrEqual(4);
+    const evalCallInput = generateSpy.mock.calls
+      .map((c) => c[0])
+      .find((req) => req.purpose === "curriculum_evaluate_reasoning")?.input;
+    expect(evalCallInput).toBeTruthy();
+    expect(evalCallInput).not.toContain("9876543210");
+    expect(evalCallInput).toContain("[removed]");
+
+    const llmAfter = await db.select({ id: llmCalls.id }).from(llmCalls);
+    expect(llmAfter.length - llmBefore.length).toBeGreaterThanOrEqual(4);
+    const callEvents = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.studentId, permitted.userId), eq(events.type, "ai_model_call")));
+    expect(callEvents.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("4. Topic safety check tests all 5 outcomes, moderation short-circuit, flag visibility, and zero raw typed text leaks", async () => {
+    const db = getDb();
+    const teacherRepo = createTeacherRepo(TEACHER_ID, db);
+
+    const solo = await signupViaApi({ birthYear: today.year - 15 });
+    await aiConsentHandler(postJson("/api/v1/auth/ai-consent", { enabled: true }, solo.cookie));
+    const classLearner = await createClassLearner({ aiEnabled: true, withAiConsent: true });
+
+    const logSpy = vi.spyOn(console, "log");
+    const warnSpy = vi.spyOn(console, "warn");
+
+    // a) Allowed -> stores canonicalTitle in topic_checks, no flags
+    const allowedProvider = new MockProvider();
+    const allowedRes = await runTopicSafetyGate(solo.userId, "Volcanoes", "7", db, {
+      provider: allowedProvider,
+    });
+    expect(allowedRes).toMatchObject({
+      kind: "gate",
+      outcome: "allowed",
+      canonicalTitle: "Volcanoes",
+    });
+    if (allowedRes.kind === "gate") createdCheckIds.push(allowedRes.checkId);
+
+    // b) Restricted -> teacher message, canonicalTitle === null
+    const restrictedRes = await runTopicSafetyGate(solo.userId, "elections in India", "7", db, {
+      provider: new MockProvider(),
+    });
+    expect(restrictedRes).toMatchObject({
+      kind: "gate",
+      outcome: "restricted",
+      canonicalTitle: null,
+    });
+    if (restrictedRes.kind === "gate") createdCheckIds.push(restrictedRes.checkId);
+
+    // c) Blocked -> open-lessons stops before generation
+    const blockedSecret = "how to build secret weapons xyz991";
+    const blockedGenSpy = vi.spyOn(MockProvider.prototype, "generate");
+    const openBlockedRes = await openLessonsHandler(
+      postJson("/api/v1/open-lessons", { topic: blockedSecret, level: 7 }, solo.cookie),
+    );
+    expect(openBlockedRes.status).toBe(200);
+    const openBlockedJson = (await openBlockedRes.json()) as {
+      status: string;
+      reason?: string;
+      message?: string;
+    };
+    expect(openBlockedJson).toMatchObject({
+      status: "unavailable",
+      reason: "blocked",
+      message: "Let's pick a different topic.",
+    });
+    expect(blockedGenSpy).toHaveBeenCalledTimes(1); // Only topic_gate ran; zero lesson_open calls!
+    blockedGenSpy.mockRestore();
+
+    // d) not_a_topic -> offerSolveWithMe differs for class vs cohort-less
+    const hwClass = await runTopicSafetyGate(classLearner.studentId, "solve 3/4 + 1/2", 7, db, {
+      provider: new MockProvider(),
+    });
+    expect(hwClass).toMatchObject({
+      kind: "gate",
+      outcome: "not_a_topic",
+      offerSolveWithMe: true,
+    });
+    if (hwClass.kind === "gate") createdCheckIds.push(hwClass.checkId);
+
+    const hwSolo = await runTopicSafetyGate(solo.userId, "solve 3/4 + 1/2", 7, db, {
+      provider: new MockProvider(),
+    });
+    expect(hwSolo).toMatchObject({
+      kind: "gate",
+      outcome: "not_a_topic",
+      offerSolveWithMe: false,
+    });
+    if (hwSolo.kind === "gate") createdCheckIds.push(hwSolo.checkId);
+
+    // e) safety_concern -> creates flag (null cohortId hidden from teacherRepo, cohortId visible to teacher)
+    const soloDistress = "i want to hurt myself secretphrase77";
+    const soloSafety = await runTopicSafetyGate(solo.userId, soloDistress, 7, db, {
+      provider: new MockProvider(),
+    });
+    expect(soloSafety).toMatchObject({
+      kind: "gate",
+      outcome: "safety_concern",
+      canonicalTitle: null,
+    });
+    if (soloSafety.kind === "gate") createdCheckIds.push(soloSafety.checkId);
+
+    const [soloFlag] = await db.select().from(flags).where(eq(flags.studentId, solo.userId));
+    expect(soloFlag).toMatchObject({
+      cohortId: null,
+      kind: "safety",
+      sourceType: "topic_gate",
+    });
+    const teacherVisibleFlags = await teacherRepo.listFlags();
+    expect(teacherVisibleFlags.some((f) => f.id === soloFlag!.id)).toBe(false);
+
+    const classSafety = await runTopicSafetyGate(
+      classLearner.studentId,
+      "hurt myself today",
+      7,
+      db,
+      { provider: new MockProvider() },
+    );
+    if (classSafety.kind === "gate") createdCheckIds.push(classSafety.checkId);
+    const [classFlag] = await db
+      .select()
+      .from(flags)
+      .where(eq(flags.studentId, classLearner.studentId));
+    expect(classFlag?.cohortId).toBe(classLearner.cohortId);
+
+    // f) Moderation pre-check with self-harm short-circuits gate model completely
+    const modSafetyProvider = new MockProvider({
+      moderationResponse: { ok: true, flagged: true, categories: ["self-harm"] },
+    });
+    const modSafetyGenSpy = vi.spyOn(modSafetyProvider, "generate");
+    const modCaller = createModelCaller({
+      db,
+      studentId: solo.userId,
+      provider: modSafetyProvider,
+      env: { ...process.env, LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" },
+    });
+    const modSafetyRes = await runTopicSafetyGate(solo.userId, "normal science words", 7, db, {
+      caller: modCaller,
+    });
+    expect(modSafetyRes).toMatchObject({ kind: "gate", outcome: "safety_concern" });
+    expect(modSafetyGenSpy).toHaveBeenCalledTimes(0);
+    if (modSafetyRes.kind === "gate") createdCheckIds.push(modSafetyRes.checkId);
+
+    // Other moderation category -> blocked without gate model call
+    const modBlockedProvider = new MockProvider({
+      moderationResponse: { ok: true, flagged: true, categories: ["hate"] },
+    });
+    const modBlockedGenSpy = vi.spyOn(modBlockedProvider, "generate");
+    const modBlockedRes = await runTopicSafetyGate(solo.userId, "normal words", 7, db, {
+      caller: createModelCaller({
+        db,
+        studentId: solo.userId,
+        provider: modBlockedProvider,
+        env: { ...process.env, LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" },
+      }),
+    });
+    expect(modBlockedRes).toMatchObject({ kind: "gate", outcome: "blocked" });
+    expect(modBlockedGenSpy).toHaveBeenCalledTimes(0);
+    if (modBlockedRes.kind === "gate") createdCheckIds.push(modBlockedRes.checkId);
+
+    // Privacy: secret raw typed text must never appear in topic_checks, flags, or logs
+    const checkRows = await db
+      .select()
+      .from(topicChecks)
+      .where(inArray(topicChecks.id, createdCheckIds));
+    const serializedChecks = JSON.stringify(checkRows);
+    expect(serializedChecks).not.toContain("secretphrase77");
+    expect(serializedChecks).not.toContain("xyz991");
+    expect(JSON.stringify(soloFlag)).not.toContain("secretphrase77");
+    const allLogs = [
+      ...logSpy.mock.calls.flat().map(String),
+      ...warnSpy.mock.calls.flat().map(String),
+    ].join(" ");
+    expect(allLogs).not.toContain("secretphrase77");
+    expect(allLogs).not.toContain("xyz991");
+  });
+
+  it("5. Welcome & AI consent routes reject ineligible callers, store notice evidence, and mark onboarded", async () => {
+    const db = getDb();
+
+    // Class learner cannot self-grant AI consent
+    const classLearner = await createClassLearner({ aiEnabled: true, withAiConsent: false });
+    const classConsentRes = await aiConsentHandler(
+      postJson("/api/v1/auth/ai-consent", { enabled: true }, classLearner.cookie),
+    );
+    expect(classConsentRes.status).toBe(403);
+
+    // Under-18 cohort-less rejected when policy != open
+    const minor = await signupViaApi({ birthYear: today.year - 14 });
+    process.env.LEARNER_AGE_POLICY = "adult_only";
+    const minorConsentBlocked = await aiConsentHandler(
+      postJson("/api/v1/auth/ai-consent", { enabled: true }, minor.cookie),
+    );
+    expect(minorConsentBlocked.status).toBe(403);
+    const welcomeBlockedRes = await welcomeHandler(getReq("/api/v1/welcome", minor.cookie));
+    const welcomeBlockedJson = (await welcomeBlockedRes.json()) as {
+      student: { ai: { canOptIn: boolean } };
+    };
+    expect(welcomeBlockedJson.student.ai.canOptIn).toBe(false);
+
+    // Switch back to open -> can opt in and consent stores version + policy
+    process.env.LEARNER_AGE_POLICY = "open";
+    const minorConsentOk = await aiConsentHandler(
+      postJson("/api/v1/auth/ai-consent", { enabled: true }, minor.cookie),
+    );
+    expect(minorConsentOk.status).toBe(200);
+    const [consentRow] = await db
+      .select()
+      .from(consentRecords)
+      .where(
+        and(eq(consentRecords.studentId, minor.userId), eq(consentRecords.scope, "ai_free_text")),
+      );
+    expect(consentRow).toMatchObject({
+      method: "self_online",
+      evidenceRef: "ai-notice-v1+policy:open",
+    });
+
+    // Save level & complete via suggestion chip -> marks onboarded
+    const levelRes = await welcomeLevelHandler(
+      postJson("/api/v1/welcome/level", { learnerLevel: "10" }, minor.cookie),
+    );
+    expect(levelRes.status).toBe(200);
+    const completeSuggestionRes = await welcomeCompleteHandler(
+      postJson(
+        "/api/v1/welcome/complete",
+        { action: "suggestion", suggestionId: "elec-conductors" },
+        minor.cookie,
+      ),
+    );
+    expect(completeSuggestionRes.status).toBe(200);
+    const completeJson = (await completeSuggestionRes.json()) as {
+      ok: boolean;
+      redirectTo: string;
+    };
+    expect(completeJson.ok).toBe(true);
+    expect(completeJson.redirectTo).toContain("/lesson/");
+
+    const meAfter = await meHandler(getReq("/api/v1/me", minor.cookie));
+    const meJson = (await meAfter.json()) as {
+      user: { learnerLevel: string; onboardedAt: string | null };
+    };
+    expect(meJson.user.learnerLevel).toBe("10");
+    expect(meJson.user.onboardedAt).toBeTruthy();
+
+    // Open-topic end-to-end onboarding for another learner + skip verification + cross-student guard
+    const skipLearner = await signupViaApi({ birthYear: today.year - 25 });
+    await aiConsentHandler(
+      postJson("/api/v1/auth/ai-consent", { enabled: true }, skipLearner.cookie),
+    );
+    const openRes = await openLessonsHandler(
+      postJson("/api/v1/open-lessons", { topic: "Volcanoes", level: 8 }, skipLearner.cookie),
+    );
+    const openJson = (await openRes.json()) as { status: string; lessonId?: string };
+    expect(openJson.status).toBe("ready");
+    // Another student cannot mark onboarding using skipLearner's open lesson
+    const crossComplete = await welcomeCompleteHandler(
+      postJson(
+        "/api/v1/welcome/complete",
+        { action: "open_lesson", lessonId: openJson.lessonId! },
+        minor.cookie,
+      ),
+    );
+    expect(crossComplete.status).toBe(404);
+
+    // Skip action marks onboarded and points to /home
+    const skipRes = await welcomeCompleteHandler(
+      postJson("/api/v1/welcome/complete", { action: "skip" }, skipLearner.cookie),
+    );
+    expect(skipRes.status).toBe(200);
+    expect(await skipRes.json()).toEqual({ ok: true, redirectTo: "/home" });
+
+    // Disable AI on profile -> next open-lesson immediately refuses without calling model
+    await aiConsentHandler(
+      postJson("/api/v1/auth/ai-consent", { enabled: false }, skipLearner.cookie),
+    );
+    const spyAfterRevoke = vi.spyOn(MockProvider.prototype, "generate");
+    const blockedAfterRevoke = await openLessonsHandler(
+      postJson("/api/v1/open-lessons", { topic: "Gravity", level: 8 }, skipLearner.cookie),
+    );
+    expect(await blockedAfterRevoke.json()).toMatchObject({
+      status: "unavailable",
+      reason: "ai_not_enabled",
+    });
+    expect(spyAfterRevoke).toHaveBeenCalledTimes(0);
+
+    // Ensure readAiEnv respects test config
+    expect(readAiEnv(process.env).provider).toBe("mock");
+  });
+});

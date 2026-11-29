@@ -136,6 +136,8 @@ export const HomeDashboardResponseSchema = z.object({
     displayName: z.string(),
     cohortName: z.string().nullable().optional(),
     sparksTotal: z.number(),
+    onboardedAt: z.string().nullable().optional(),
+    learnerLevel: z.string().nullable().optional(),
   }),
   focusConcept: z.object({
     id: ConceptIdSchema,

@@ -503,6 +503,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .onConflictDoNothing();
 
   // 6. Student State
+  const seededOnboardedAt = new Date("2026-11-01T00:00:00.000Z");
+
   await db
     .insert(studentState)
     .values({
@@ -511,6 +513,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       focusConceptId: "MATH-FRAC-EQUIV",
       startConceptId: "MATH-FRAC-PART",
       quickCheckDoneAt: new Date("2026-11-06T09:30:00.000Z"),
+      learnerLevel: "7",
+      onboardedAt: seededOnboardedAt,
       sparksTotal: 40,
     })
     .onConflictDoUpdate({
@@ -519,6 +523,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         focusConceptId: "MATH-FRAC-EQUIV",
         startConceptId: "MATH-FRAC-PART",
         quickCheckDoneAt: new Date("2026-11-06T09:30:00.000Z"),
+        learnerLevel: "7",
+        onboardedAt: seededOnboardedAt,
         sparksTotal: 40,
       },
     });
@@ -531,6 +537,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       focusConceptId: "MATH-FRAC-PART",
       startConceptId: "MATH-FRAC-PART",
       quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
+      learnerLevel: "7",
+      onboardedAt: seededOnboardedAt,
       sparksTotal: 10,
     })
     .onConflictDoUpdate({
@@ -538,6 +546,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       set: {
         focusConceptId: "MATH-FRAC-PART",
         startConceptId: "MATH-FRAC-PART",
+        learnerLevel: "7",
+        onboardedAt: seededOnboardedAt,
         sparksTotal: 10,
       },
     });
@@ -550,6 +560,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       focusConceptId: "MATH-FRAC-PART",
       startConceptId: "MATH-FRAC-PART",
       quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
+      learnerLevel: "7",
+      onboardedAt: seededOnboardedAt,
       sparksTotal: 10,
     })
     .onConflictDoUpdate({
@@ -557,6 +569,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       set: {
         focusConceptId: "MATH-FRAC-PART",
         startConceptId: "MATH-FRAC-PART",
+        learnerLevel: "7",
+        onboardedAt: seededOnboardedAt,
         sparksTotal: 10,
       },
     });
@@ -566,9 +580,17 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .values({
       studentId: kabirId,
       stateVersion: 0,
+      learnerLevel: "7",
+      onboardedAt: seededOnboardedAt,
       sparksTotal: 0,
     })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: studentState.studentId,
+      set: {
+        learnerLevel: "7",
+        onboardedAt: seededOnboardedAt,
+      },
+    });
 
   await db
     .insert(studentState)
@@ -578,6 +600,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       focusConceptId: "MATH-FRAC-PART",
       startConceptId: "MATH-FRAC-PART",
       quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
+      learnerLevel: "7",
+      onboardedAt: seededOnboardedAt,
       sparksTotal: 10,
     })
     .onConflictDoUpdate({
@@ -585,6 +609,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       set: {
         focusConceptId: "MATH-FRAC-PART",
         startConceptId: "MATH-FRAC-PART",
+        learnerLevel: "7",
+        onboardedAt: seededOnboardedAt,
         sparksTotal: 10,
       },
     });
@@ -597,6 +623,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       focusConceptId: "MATH-FRAC-PART",
       startConceptId: "MATH-FRAC-PART",
       quickCheckDoneAt: new Date("2026-11-13T09:30:00.000Z"),
+      learnerLevel: "7",
+      onboardedAt: seededOnboardedAt,
       sparksTotal: 10,
     })
     .onConflictDoUpdate({
@@ -604,6 +632,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       set: {
         focusConceptId: "MATH-FRAC-PART",
         startConceptId: "MATH-FRAC-PART",
+        learnerLevel: "7",
+        onboardedAt: seededOnboardedAt,
         sparksTotal: 10,
       },
     });
@@ -614,6 +644,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       studentId: ashaId,
       stateVersion: 0,
       focusConceptId: "MATH-FRAC-PART",
+      learnerLevel: "7",
+      onboardedAt: seededOnboardedAt,
       sparksTotal: 0,
     })
     .onConflictDoUpdate({
@@ -623,6 +655,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         focusConceptId: "MATH-FRAC-PART",
         startConceptId: null,
         quickCheckDoneAt: null,
+        learnerLevel: "7",
+        onboardedAt: seededOnboardedAt,
         sparksTotal: 0,
       },
     });
@@ -638,6 +672,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       focusConceptId: "MATH-FRAC-ADDUNLIKE",
       startConceptId: "MATH-FRAC-PART",
       quickCheckDoneAt: raviSupportDate,
+      learnerLevel: "7",
+      onboardedAt: seededOnboardedAt,
       sparksTotal: 15,
     })
     .onConflictDoUpdate({
@@ -647,6 +683,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         focusConceptId: "MATH-FRAC-ADDUNLIKE",
         startConceptId: "MATH-FRAC-PART",
         quickCheckDoneAt: raviSupportDate,
+        learnerLevel: "7",
+        onboardedAt: seededOnboardedAt,
         sparksTotal: 15,
       },
     });
@@ -1070,6 +1108,22 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       },
     ])
     .onConflictDoNothing();
+
+  await db
+    .insert(featureFlags)
+    .values({
+      key: "individual_ai_enabled",
+      value: { enabled: process.env.INDIVIDUAL_LEARNER_AI === "true" },
+      updatedBy: adminId,
+    })
+    .onConflictDoUpdate({
+      target: featureFlags.key,
+      set: {
+        value: { enabled: process.env.INDIVIDUAL_LEARNER_AI === "true" },
+        updatedBy: adminId,
+        updatedAt: new Date(),
+      },
+    });
 
   return {
     orgId,

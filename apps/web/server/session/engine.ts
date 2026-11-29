@@ -2067,6 +2067,8 @@ export async function getHomeDashboard(
       id: profile.id,
       displayName: profile.displayName,
       sparksTotal: state.sparksTotal,
+      onboardedAt: state.onboardedAt ? state.onboardedAt.toISOString() : null,
+      learnerLevel: state.learnerLevel ?? null,
     },
     focusConcept: {
       id: focusConceptId,

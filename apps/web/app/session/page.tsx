@@ -51,6 +51,7 @@ function SessionContent() {
       loadedSessionIdRef.current = null;
       setIsLoading(true);
       setError(null);
+      let redirecting = false;
 
       try {
         const [homeRes, gapmapRes] = await Promise.all([
@@ -60,12 +61,18 @@ function SessionContent() {
         if (cancelled) return;
 
         if (homeRes.status === 401 || gapmapRes.status === 401) {
+          redirecting = true;
           router.push("/login");
           return;
         }
 
         if (homeRes.ok) {
           const homeJson = (await homeRes.json()) as HomeDashboardResponse;
+          if (homeJson.student.onboardedAt === null) {
+            redirecting = true;
+            router.replace("/welcome");
+            return;
+          }
           if (homeJson.student) {
             setStudentInfo({
               displayName: homeJson.student.displayName,
@@ -177,7 +184,7 @@ function SessionContent() {
           setError(err instanceof Error ? err.message : "Error starting session");
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && !redirecting) {
           setIsLoading(false);
         }
       }
