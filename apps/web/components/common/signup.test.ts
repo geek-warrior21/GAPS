@@ -7,6 +7,7 @@ import {
   birthYearOptions,
   checkBirthDate,
   firstDetailsProblem,
+  getSignupNoticeBody,
   resolveGoogleSignupBanner,
   resolveSignupOutcome,
 } from "./signup-helpers";
@@ -14,15 +15,35 @@ import {
 const today = { year: 2026, month: 11, day: 29 };
 
 describe("sign-up helpers", () => {
-  it("checks the birth date on the device: incomplete, impossible, future, under 18, adult", () => {
+  it("checks the birth date on the device under open and adult_only policies", () => {
     expect(checkBirthDate("", "5", "2000", today)).toEqual({ kind: "incomplete" });
     expect(checkBirthDate("31", "4", "2000", today)).toEqual({ kind: "not_real" });
     expect(checkBirthDate("30", "11", "2026", today)).toEqual({ kind: "not_real" });
-    expect(checkBirthDate("30", "11", "2008", today)).toEqual({ kind: "under_18" });
-    expect(checkBirthDate("29", "11", "2008", today)).toEqual({
-      kind: "adult",
-      birth: { year: 2008, month: 11, day: 29 },
+    expect(checkBirthDate("30", "11", "2008", today, "open")).toEqual({
+      kind: "eligible",
+      birth: { year: 2008, month: 11, day: 30 },
+      isMinor: true,
     });
+    expect(checkBirthDate("29", "11", "2008", today, "open")).toEqual({
+      kind: "eligible",
+      birth: { year: 2008, month: 11, day: 29 },
+      isMinor: false,
+    });
+    expect(checkBirthDate("30", "11", "2008", today, "adult_only")).toEqual({ kind: "under_18" });
+    expect(checkBirthDate("29", "11", "2008", today, "adult_only")).toEqual({
+      kind: "eligible",
+      birth: { year: 2008, month: 11, day: 29 },
+      isMinor: false,
+    });
+  });
+
+  it("chooses the plain-language open notice or the adult-only notice by policy", () => {
+    const openNotice = getSignupNoticeBody("open");
+    expect(openNotice).toBe(SIGNUP_COPY.openNoticeBody);
+    expect(openNotice).toContain("birth month and year");
+    expect(openNotice).toContain("ads");
+    expect(openNotice).toContain("deleted");
+    expect(getSignupNoticeBody("adult_only")).toBe(SIGNUP_COPY.noticeBody);
   });
 
   it("offers 101 birth years, newest first", () => {

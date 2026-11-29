@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { CalendarDate } from "@gaps/contracts";
+import {
+  SignupPolicyResponseSchema,
+  type CalendarDate,
+  type SignupAgePolicy,
+} from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { Mascot } from "@/components/ui/Mascot";
 import { GoogleSignInButton } from "@/components/common/GoogleSignInButton";
@@ -13,6 +17,7 @@ import {
   birthYearOptions,
   checkBirthDate,
   firstDetailsProblem,
+  getSignupNoticeBody,
   resolveGoogleSignupBanner,
   resolveSignupOutcome,
 } from "@/components/common/signup-helpers";
@@ -29,6 +34,7 @@ const LINK_BUTTON_CLASS =
 export default function SignupPage() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("birth");
+  const [policy, setPolicy] = useState<SignupAgePolicy | null>(null);
   const [day, setDay] = useState("");
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
@@ -71,6 +77,18 @@ export default function SignupPage() {
         if (active && res.ok) router.replace("/home");
       })
       .catch(() => {});
+
+    fetch("/api/v1/auth/signup/policy")
+      .then(async (res) => {
+        if (!res.ok) return "adult_only" as const;
+        const body: unknown = await res.json().catch(() => null);
+        const parsed = SignupPolicyResponseSchema.safeParse(body);
+        return parsed.success ? parsed.data.policy : ("adult_only" as const);
+      })
+      .catch(() => "adult_only" as const)
+      .then((resolved) => {
+        if (active) setPolicy(resolved);
+      });
     return () => {
       active = false;
     };
@@ -83,7 +101,8 @@ export default function SignupPage() {
 
   const handleBirthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const check = checkBirthDate(day, month, year);
+    if (policy === null) return;
+    const check = checkBirthDate(day, month, year, undefined, policy);
     if (check.kind === "incomplete") return showMessage(SIGNUP_COPY.birthIncomplete);
     if (check.kind === "not_real") return showMessage(SIGNUP_COPY.birthNotReal);
     showMessage(null);
@@ -266,7 +285,13 @@ export default function SignupPage() {
                 </div>
               </fieldset>
               {alert}
-              <Button type="submit" variant="primary" size="lg" className="w-full">
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                disabled={policy === null}
+                className="w-full"
+              >
                 {SIGNUP_COPY.continueLabel}
               </Button>
             </form>
@@ -296,7 +321,7 @@ export default function SignupPage() {
                   {SIGNUP_COPY.noticeHeading}
                 </h2>
                 <p className="mt-1 font-body text-[15px] leading-[1.4] text-text">
-                  {SIGNUP_COPY.noticeBody}
+                  {getSignupNoticeBody(policy ?? "adult_only")}
                 </p>
                 <label
                   htmlFor="agree"

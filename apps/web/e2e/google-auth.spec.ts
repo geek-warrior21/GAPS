@@ -112,21 +112,36 @@ test.describe("Sign in with Google (adult learners)", () => {
     await expect.poll(() => new URL(page.url()).searchParams.has("google")).toBe(false);
     await assertNoSeriousOrCriticalAxe(page, "Signup birth step with no_account banner");
 
-    // Verify under-18 branch stays local and passes axe
     const nowYear = new Date().getFullYear();
+
+    // Under-18 under adult_only policy routes to the grown-up message and passes axe
+    await page.route("**/api/v1/auth/signup/policy", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ policy: "adult_only" }),
+      });
+    });
+    await page.goto("/signup");
+    await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
     await page.selectOption("#birthDay", "15");
     await page.selectOption("#birthMonth", "6");
     await page.selectOption("#birthYear", String(nowYear - 14));
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: "Let's bring in a grown-up" })).toBeVisible();
     await assertNoSeriousOrCriticalAxe(page, "Signup under-18 step");
+    await page.unroute("**/api/v1/auth/signup/policy");
 
-    // Re-open /signup for adult details step
+    // Under default open policy, a 14-year-old proceeds to account creation with the open notice
     await page.goto("/signup");
+    await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
     await page.selectOption("#birthDay", "15");
     await page.selectOption("#birthMonth", "6");
-    await page.selectOption("#birthYear", String(nowYear - 25));
+    await page.selectOption("#birthYear", String(nowYear - 14));
     await page.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+    await expect(page.getByText(/ask a parent, teacher, or write to Gaps support/i)).toBeVisible();
 
     const signupGoogleBtn = page.getByTestId("google-signup-button");
     await expect(signupGoogleBtn).toBeVisible();

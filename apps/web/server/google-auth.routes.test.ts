@@ -16,13 +16,14 @@ import {
   userIdentities,
   users,
 } from "@gaps/db";
-import { SIGNUP_TERMS_VERSION, todayInKolkata } from "@gaps/contracts";
+import { formatSignupConsentRef, todayInKolkata } from "@gaps/contracts";
 import { GET as googleStatusHandler } from "@/app/api/v1/auth/google/status/route";
 import { POST as googleStartHandler } from "@/app/api/v1/auth/google/start/route";
 import { GET as googleCallbackHandler } from "@/app/api/v1/auth/google/callback/route";
 import { POST as signupHandler } from "@/app/api/v1/auth/signup/route";
 import { POST as learnerLoginHandler } from "@/app/api/v1/auth/login/route";
 import { GET as meHandler } from "@/app/api/v1/me/route";
+import { resetLearnerAgePolicyWarnings } from "./auth/age-policy";
 import * as oidcClientModule from "./auth/google/oidc-client";
 import { resetGoogleConfigWarningForTests } from "./auth/google/config";
 import { sealOAuthState } from "./auth/google/oauth-state";
@@ -108,6 +109,7 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     SESSION_SECRET: process.env.SESSION_SECRET,
     APP_BASE_URL: process.env.APP_BASE_URL,
+    LEARNER_AGE_POLICY: process.env.LEARNER_AGE_POLICY,
   };
 
   beforeAll(async () => {
@@ -125,6 +127,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
 
   beforeEach(() => {
     enableGoogleEnv();
+    delete process.env.LEARNER_AGE_POLICY;
+    resetLearnerAgePolicyWarnings();
     resetGoogleConfigWarningForTests();
     googleStartLimiter.reset();
     signupLimiter.reset();
@@ -239,7 +243,21 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
     expect(oauthCookie).toContain("SameSite=Lax");
     expect(oauthCookie).toContain("Path=/api/v1/auth/google");
 
-    // R1 under 18 -> 403 PARENT_CONSENT_REQUIRED, zero cookie
+    // Under default open policy, under-18 start succeeds and issues OAuth cookie.
+    const minorOpenRes = await googleStartHandler(
+      postJson("/api/v1/auth/google/start", {
+        intent: "signup",
+        birthYear: today.year - 14,
+        birthMonth: 5,
+        birthDay: 10,
+        agreeToTerms: true,
+      }),
+    );
+    expect(minorOpenRes.status).toBe(200);
+    expect(getSetCookies(minorOpenRes).some((c) => c.startsWith("gaps_oauth="))).toBe(true);
+
+    // Under adult_only policy, under 18 -> 403 PARENT_CONSENT_REQUIRED, zero cookie.
+    process.env.LEARNER_AGE_POLICY = "adult_only";
     const minorRes = await googleStartHandler(
       postJson("/api/v1/auth/google/start", {
         intent: "signup",
@@ -252,6 +270,7 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
     expect(minorRes.status).toBe(403);
     expect((await minorRes.json()).error.code).toBe("PARENT_CONSENT_REQUIRED");
     expect(getSetCookies(minorRes)).toHaveLength(0);
+    delete process.env.LEARNER_AGE_POLICY;
 
     // No agreement -> 400
     const noAgreeRes = await googleStartHandler(
@@ -505,7 +524,7 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
     expect(consent).toMatchObject({
       scope: "core_learning",
       method: "self_online",
-      evidenceRef: SIGNUP_TERMS_VERSION,
+      evidenceRef: formatSignupConsentRef("open"),
       recordedBy: created!.id,
     });
 
@@ -833,5 +852,94 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
     expect(await db.select().from(authSessions).where(eq(authSessions.userId, delId))).toHaveLength(
       0,
     );
+  });
+
+  it("allows under-18 Google sign-up end to end under open policy and enforces policy on callback", async () => {
+    const minorEmail = uniqueEmail("minor_google_open");
+    const minorSub = `sub_minor_open_${uniqueTag()}`;
+    const startRes = await googleStartHandler(
+      postJson("/api/v1/auth/google/start", {
+        intent: "signup",
+        birthYear: today.year - 15,
+        birthMonth: 5,
+        birthDay: 14,
+        agreeToTerms: true,
+        deviceKind: "personal",
+      }),
+    );
+    expect(startRes.status).toBe(200);
+    const params = new URL(((await startRes.json()) as { url: string }).url).searchParams;
+    const oauthCookie = extractCookiePair(startRes, "gaps_oauth")!;
+
+    installFakeGoogleTokenServer({
+      sub: minorSub,
+      email: minorEmail,
+      nonceFromAuthUrl: params.get("nonce")!,
+      expectedChallenge: params.get("code_challenge")!,
+      given_name: "Aarohi",
+    });
+
+    const cbRes = await googleCallbackHandler(
+      new Request(
+        `http://localhost/api/v1/auth/google/callback?code=c_minor_ok&state=${params.get("state")}`,
+        { headers: { cookie: oauthCookie } },
+      ),
+    );
+    expect(cbRes.status).toBe(303);
+    expect(cbRes.headers.get("location")).toBe("/home");
+    expect(extractCookiePair(cbRes, "gaps_session")).toBeTruthy();
+
+    const [createdMinor] = await db
+      .select()
+      .from(users)
+      .where(sql`LOWER(${users.email}) = ${minorEmail}`);
+    expect(createdMinor).toBeTruthy();
+    createdUserIds.push(createdMinor!.id);
+    expect(createdMinor!.birthYear).toBe(today.year - 15);
+    expect(createdMinor!.cohortId).toBeNull();
+
+    const [minorConsent] = await db
+      .select()
+      .from(consentRecords)
+      .where(eq(consentRecords.studentId, createdMinor!.id));
+    expect(minorConsent?.evidenceRef).toBe(formatSignupConsentRef("open"));
+
+    // Defense-in-depth: if policy flips to adult_only before callback returns, callback refuses.
+    vi.restoreAllMocks();
+    const start2 = await googleStartHandler(
+      postJson("/api/v1/auth/google/start", {
+        intent: "signup",
+        birthYear: today.year - 15,
+        birthMonth: 5,
+        birthDay: 14,
+        agreeToTerms: true,
+      }),
+    );
+    const params2 = new URL(((await start2.json()) as { url: string }).url).searchParams;
+    const oauthCookie2 = extractCookiePair(start2, "gaps_oauth")!;
+    const blockedEmail = uniqueEmail("minor_flipped");
+    installFakeGoogleTokenServer({
+      sub: `sub_flipped_${uniqueTag()}`,
+      email: blockedEmail,
+      nonceFromAuthUrl: params2.get("nonce")!,
+      expectedChallenge: params2.get("code_challenge")!,
+    });
+
+    process.env.LEARNER_AGE_POLICY = "adult_only";
+    const blockedCb = await googleCallbackHandler(
+      new Request(
+        `http://localhost/api/v1/auth/google/callback?code=c_minor_flip&state=${params2.get("state")}`,
+        { headers: { cookie: oauthCookie2 } },
+      ),
+    );
+    expect(blockedCb.status).toBe(303);
+    expect(blockedCb.headers.get("location")).toBe("/login?google=failed");
+    expect(extractCookiePair(blockedCb, "gaps_session")).toBeNull();
+    expect(
+      await db
+        .select()
+        .from(users)
+        .where(sql`LOWER(${users.email}) = ${blockedEmail}`),
+    ).toHaveLength(0);
   });
 });

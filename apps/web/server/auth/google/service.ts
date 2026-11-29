@@ -11,14 +11,20 @@ import {
   users,
   type DbClient,
 } from "@gaps/db";
-import { GoogleStartRequestSchema, isAdultOn, todayInKolkata } from "@gaps/contracts";
+import {
+  decideSignupAge,
+  GoogleStartRequestSchema,
+  todayInKolkata,
+  type SignupAgePolicy,
+} from "@gaps/contracts";
 import { makeUlid } from "@gaps/domain";
 import { log } from "../../log";
+import { getLearnerAgePolicy } from "../age-policy";
 import {
-  assertAdultBirthDate,
+  assertSignupBirthAllowed,
   cryptoRng,
   ensureDefaultLearnerState,
-  insertAdultLearnerWithConsent,
+  insertSelfSignupLearnerWithConsent,
   isUniqueViolation,
   issueSessionCookieForUser,
 } from "../learner";
@@ -61,6 +67,7 @@ export interface GoogleServiceDeps {
   readonly now?: () => Date;
   readonly oidcClient?: GoogleOidcClient;
   readonly config?: GoogleConfig | null;
+  readonly policy?: SignupAgePolicy;
 }
 
 function safeStateEqual(a: string, b: string): boolean {
@@ -70,12 +77,12 @@ function safeStateEqual(a: string, b: string): boolean {
 }
 
 /**
- * Validates the start request, enforces the 18+ age gate on sign-up before creating any cookie
- * or calling Google, seals PKCE + state + nonce in `gaps_oauth`, and builds the Google auth URL.
+ * Validates the start request, enforces the active age policy on sign-up before creating any
+ * cookie or calling Google, seals PKCE + state + nonce in `gaps_oauth`, and builds the Google auth URL.
  */
 export function startGoogleAuth(
   rawInput: unknown,
-  deps: Pick<GoogleServiceDeps, "now" | "config"> = {},
+  deps: Pick<GoogleServiceDeps, "now" | "config" | "policy"> = {},
 ): GoogleStartServiceResult {
   const config = deps.config !== undefined ? deps.config : getGoogleConfig();
   if (!config) {
@@ -84,11 +91,12 @@ export function startGoogleAuth(
 
   const input = GoogleStartRequestSchema.parse(rawInput);
   const now = (deps.now ?? (() => new Date()))();
+  const policy = deps.policy ?? getLearnerAgePolicy();
 
   let birth: { year: number; month: number; day: number } | undefined;
   if (input.intent === "signup") {
     birth = { year: input.birthYear, month: input.birthMonth, day: input.birthDay };
-    assertAdultBirthDate(birth, now);
+    assertSignupBirthAllowed(birth, policy, now);
   }
 
   const { state, codeVerifier, nonce, codeChallenge } = generateOAuthSecrets();
@@ -136,6 +144,7 @@ async function settleGoogleIdentityTx(
   tx: DbClient,
   claims: GoogleVerifiedClaims,
   payload: OAuthStatePayload,
+  policy: SignupAgePolicy,
   now: Date,
 ): Promise<
   | { readonly kind: "signed_in"; readonly sessionCookie: string }
@@ -250,17 +259,28 @@ async function settleGoogleIdentityTx(
   }
 
   // Defense-in-depth age verification on callback before creating account
-  if (!payload.birth || !isAdultOn(payload.birth, todayInKolkata(now))) {
+  if (!payload.birth) {
+    return { kind: "redirect", path: "/login?google=failed", reason: "BIRTH_VERIFICATION_FAILED" };
+  }
+  const ageDecision = decideSignupAge({
+    birthYear: payload.birth.year,
+    birthMonth: payload.birth.month,
+    birthDay: payload.birth.day,
+    today: todayInKolkata(now),
+    policy,
+  });
+  if (!ageDecision.allowed) {
     return { kind: "redirect", path: "/login?google=failed", reason: "BIRTH_VERIFICATION_FAILED" };
   }
 
-  const created = await insertAdultLearnerWithConsent(tx, {
+  const created = await insertSelfSignupLearnerWithConsent(tx, {
     displayName: claims.displayName,
     email: claims.email,
     passwordHash: null,
     birthYear: payload.birth.year,
     birthMonth: payload.birth.month,
     emailVerifiedAt: now,
+    agePolicy: policy,
     now,
   });
 
@@ -326,10 +346,11 @@ export async function completeGoogleAuth(
   }
 
   const db = deps.db ?? getDb();
+  const policy = deps.policy ?? getLearnerAgePolicy();
   try {
     const settled = await runWithUniqueRetry(() =>
       db.transaction((tx) =>
-        settleGoogleIdentityTx(tx as unknown as DbClient, claims, payload, now),
+        settleGoogleIdentityTx(tx as unknown as DbClient, claims, payload, policy, now),
       ),
     );
 

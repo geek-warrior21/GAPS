@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   and,
   closeSqlClients,
@@ -10,11 +10,13 @@ import {
   syncContent,
   users,
 } from "@gaps/db";
-import { todayInKolkata } from "@gaps/contracts";
+import { formatSignupConsentRef, todayInKolkata } from "@gaps/contracts";
 import { POST as signupHandler } from "@/app/api/v1/auth/signup/route";
+import { GET as signupPolicyHandler } from "@/app/api/v1/auth/signup/policy/route";
 import { POST as learnerLoginHandler } from "@/app/api/v1/auth/login/route";
 import { GET as meHandler } from "@/app/api/v1/me/route";
 import { GET as homeHandler } from "@/app/api/v1/home/route";
+import { resetLearnerAgePolicyWarnings } from "./auth/age-policy";
 import { learnerLoginLimiter, signupLimiter } from "./auth/rate-limit";
 
 const today = todayInKolkata();
@@ -51,6 +53,7 @@ function sessionCookie(res: Response): string {
 
 describe("Learner sign-up and email login", () => {
   const db = getDb();
+  const savedPolicy = process.env.LEARNER_AGE_POLICY;
 
   beforeAll(async () => {
     await syncContent(db);
@@ -58,28 +61,82 @@ describe("Learner sign-up and email login", () => {
   });
 
   beforeEach(() => {
+    delete process.env.LEARNER_AGE_POLICY;
+    resetLearnerAgePolicyWarnings();
     signupLimiter.reset();
     learnerLoginLimiter.reset();
+  });
+
+  afterEach(() => {
+    resetLearnerAgePolicyWarnings();
+    if (savedPolicy === undefined) delete process.env.LEARNER_AGE_POLICY;
+    else process.env.LEARNER_AGE_POLICY = savedPolicy;
   });
 
   afterAll(async () => {
     await closeSqlClients();
   });
 
-  it("refuses learners under 18 without storing anything", async () => {
-    const email = uniqueEmail("minor");
+  it("reports the active signup policy and fails closed on unknown values", async () => {
+    const openRes = await signupPolicyHandler();
+    expect(openRes.status).toBe(200);
+    expect(openRes.headers.get("Cache-Control")).toBe("no-store");
+    expect(await openRes.json()).toEqual({ policy: "open" });
+
+    process.env.LEARNER_AGE_POLICY = "adult_only";
+    expect(await (await signupPolicyHandler()).json()).toEqual({ policy: "adult_only" });
+
+    process.env.LEARNER_AGE_POLICY = "invalid_policy";
+    expect(await (await signupPolicyHandler()).json()).toEqual({ policy: "adult_only" });
+  });
+
+  it("under adult_only or unknown policy, refuses learners under 18 without storing anything", async () => {
+    for (const policyValue of ["adult_only", "unexpected_mode"]) {
+      process.env.LEARNER_AGE_POLICY = policyValue;
+      const email = uniqueEmail(`minor_${policyValue}`);
+      const res = await signupHandler(
+        post("/api/v1/auth/signup", adultBody(email, { birthYear: today.year - 15 })),
+      );
+      expect(res.status).toBe(403);
+      expect((await res.json()).error.code).toBe("PARENT_CONSENT_REQUIRED");
+      expect(res.headers.get("Set-Cookie")).toBeNull();
+
+      const rows = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(sql`LOWER(${users.email}) = ${email}`);
+      expect(rows).toHaveLength(0);
+    }
+  });
+
+  it("allows minors to sign up under the default open policy and records open consent ref", async () => {
+    const email = uniqueEmail("minor_open");
     const res = await signupHandler(
       post("/api/v1/auth/signup", adultBody(email, { birthYear: today.year - 15 })),
     );
-    expect(res.status).toBe(403);
-    expect((await res.json()).error.code).toBe("PARENT_CONSENT_REQUIRED");
-    expect(res.headers.get("Set-Cookie")).toBeNull();
+    expect(res.status).toBe(201);
 
-    const rows = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(sql`LOWER(${users.email}) = ${email}`);
-    expect(rows).toHaveLength(0);
+    const body = await res.json();
+    expect(body.user).toMatchObject({
+      role: "student",
+      status: "active",
+      email,
+      cohortId: null,
+      consents: ["core_learning"],
+    });
+    const [consent] = await db
+      .select()
+      .from(consentRecords)
+      .where(
+        and(eq(consentRecords.studentId, body.user.id), eq(consentRecords.scope, "core_learning")),
+      );
+    expect(consent?.evidenceRef).toBe(formatSignupConsentRef("open"));
+
+    const cookie = sessionCookie(res);
+    const homeRes = await homeHandler(
+      new Request("http://localhost/api/v1/home", { headers: { cookie } }),
+    );
+    expect(homeRes.status).toBe(200);
   });
 
   it("creates an active learner with no class, self consent and a salted password", async () => {
@@ -112,6 +169,7 @@ describe("Learner sign-up and email login", () => {
       );
     expect(consent?.method).toBe("self_online");
     expect(consent?.recordedBy).toBe(body.user.id);
+    expect(consent?.evidenceRef).toBe(formatSignupConsentRef("open"));
 
     // The new session works and passes the learning consent gate.
     const cookie = sessionCookie(res);
@@ -126,21 +184,48 @@ describe("Learner sign-up and email login", () => {
     expect(homeRes.status).toBe(200);
   });
 
-  it("allows someone whose 18th birthday is today and refuses one whose is tomorrow", async () => {
-    const birthdayToday = adultBody(uniqueEmail("eighteen"), {
-      birthYear: today.year - 18,
-      birthMonth: today.month,
-      birthDay: today.day,
-    });
-    expect((await signupHandler(post("/api/v1/auth/signup", birthdayToday))).status).toBe(201);
-
+  it("enforces the 18th birthday boundary under adult_only and permits both under open", async () => {
     const tomorrow = new Date(Date.UTC(today.year - 18, today.month - 1, today.day + 1));
-    const birthdayTomorrow = adultBody(uniqueEmail("almost"), {
+
+    process.env.LEARNER_AGE_POLICY = "adult_only";
+    const todayAdultEmail = uniqueEmail("eighteen_adult_only");
+    const todayAdultRes = await signupHandler(
+      post(
+        "/api/v1/auth/signup",
+        adultBody(todayAdultEmail, {
+          birthYear: today.year - 18,
+          birthMonth: today.month,
+          birthDay: today.day,
+        }),
+      ),
+    );
+    expect(todayAdultRes.status).toBe(201);
+    const todayAdultBody = await todayAdultRes.json();
+    const [adultOnlyConsent] = await db
+      .select()
+      .from(consentRecords)
+      .where(
+        and(
+          eq(consentRecords.studentId, todayAdultBody.user.id),
+          eq(consentRecords.scope, "core_learning"),
+        ),
+      );
+    expect(adultOnlyConsent?.evidenceRef).toBe(formatSignupConsentRef("adult_only"));
+
+    const tomorrowAdultOnly = adultBody(uniqueEmail("almost_adult_only"), {
       birthYear: tomorrow.getUTCFullYear(),
       birthMonth: tomorrow.getUTCMonth() + 1,
       birthDay: tomorrow.getUTCDate(),
     });
-    expect((await signupHandler(post("/api/v1/auth/signup", birthdayTomorrow))).status).toBe(403);
+    expect((await signupHandler(post("/api/v1/auth/signup", tomorrowAdultOnly))).status).toBe(403);
+
+    process.env.LEARNER_AGE_POLICY = "open";
+    const tomorrowOpen = adultBody(uniqueEmail("almost_open"), {
+      birthYear: tomorrow.getUTCFullYear(),
+      birthMonth: tomorrow.getUTCMonth() + 1,
+      birthDay: tomorrow.getUTCDate(),
+    });
+    expect((await signupHandler(post("/api/v1/auth/signup", tomorrowOpen))).status).toBe(201);
   });
 
   it("refuses a second account for the same email, whatever its case", async () => {
@@ -250,6 +335,7 @@ describe("Learner sign-up and email login", () => {
   });
 
   it("limits sign-up attempts per network address", async () => {
+    process.env.LEARNER_AGE_POLICY = "adult_only";
     const headers = { "x-forwarded-for": "198.51.100.23" };
     const minor = adultBody(uniqueEmail("limit"), { birthYear: today.year - 12 });
     for (let i = 0; i < 30; i++) {

@@ -11,6 +11,7 @@ export * from "./crypto";
 export * from "./content-sync";
 export * from "./replay";
 export * from "./seed";
+export * from "./report-minor-learners";
 export * from "./repos/index";
 export {
   and,

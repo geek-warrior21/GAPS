@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  decideSignupAge,
+  formatSignupConsentRef,
   fullYearsBetween,
   GoogleAuthResultSchema,
   GoogleStartRequestSchema,
   GoogleStartResponseSchema,
   GoogleStatusResponseSchema,
   isAdultOn,
+  isMinorFromBirthMonthYear,
   isRealCalendarDate,
   LearnerLoginRequestSchema,
+  SignupAgePolicySchema,
+  SignupPolicyResponseSchema,
   SignupRequestSchema,
   todayInKolkata,
 } from "./auth";
@@ -80,6 +85,106 @@ describe("age helpers", () => {
       month: 11,
       day: 29,
     });
+  });
+});
+
+describe("signup age policy helpers", () => {
+  const today = { year: 2026, month: 11, day: 29 };
+
+  it("validates policy schemas and consent refs", () => {
+    expect(SignupAgePolicySchema.parse("open")).toBe("open");
+    expect(SignupAgePolicySchema.parse("adult_only")).toBe("adult_only");
+    expect(SignupPolicyResponseSchema.parse({ policy: "open" })).toEqual({ policy: "open" });
+    expect(formatSignupConsentRef("open")).toBe("signup-notice-v1+policy:open");
+    expect(formatSignupConsentRef("adult_only")).toBe("signup-notice-v1+policy:adult_only");
+  });
+
+  it("allows minors and adults under open policy (including default undefined)", () => {
+    expect(decideSignupAge({ birthYear: 2012, birthMonth: 5, birthDay: 14, today })).toEqual({
+      allowed: true,
+      isMinor: true,
+    });
+    expect(
+      decideSignupAge({ birthYear: 2012, birthMonth: 5, birthDay: 14, today, policy: "open" }),
+    ).toEqual({ allowed: true, isMinor: true });
+    expect(
+      decideSignupAge({ birthYear: 2000, birthMonth: 5, birthDay: 14, today, policy: "open" }),
+    ).toEqual({ allowed: true, isMinor: false });
+  });
+
+  it("blocks minors under adult_only and preserves birthday boundary", () => {
+    expect(
+      decideSignupAge({
+        birthYear: 2008,
+        birthMonth: 11,
+        birthDay: 29,
+        today,
+        policy: "adult_only",
+      }),
+    ).toEqual({ allowed: true, isMinor: false });
+    expect(
+      decideSignupAge({
+        birthYear: 2008,
+        birthMonth: 11,
+        birthDay: 30,
+        today,
+        policy: "adult_only",
+      }),
+    ).toEqual({ allowed: false, code: "PARENT_CONSENT_REQUIRED" });
+    expect(
+      decideSignupAge({
+        birthYear: 2008,
+        birthMonth: 2,
+        birthDay: 29,
+        today: { year: 2026, month: 2, day: 28 },
+        policy: "adult_only",
+      }),
+    ).toEqual({ allowed: false, code: "PARENT_CONSENT_REQUIRED" });
+  });
+
+  it("fails closed to adult_only for unknown or invalid policy strings", () => {
+    for (const bad of ["", "permissive", null, 42]) {
+      expect(
+        decideSignupAge({
+          birthYear: 2012,
+          birthMonth: 5,
+          birthDay: 14,
+          today,
+          policy: bad,
+        }),
+      ).toEqual({ allowed: false, code: "PARENT_CONSENT_REQUIRED" });
+    }
+  });
+
+  it("checks minor status conservatively from birth year and month", () => {
+    expect(isMinorFromBirthMonthYear({ birthYear: 2011, birthMonth: 5 }, today)).toBe(true);
+    // Born in Nov 2008 -> unknown day could be Nov 30, so Nov 29 still counts as minor.
+    expect(isMinorFromBirthMonthYear({ birthYear: 2008, birthMonth: 11 }, today)).toBe(true);
+    // On Nov 30, every day of Nov 2008 is 18+.
+    expect(
+      isMinorFromBirthMonthYear(
+        { birthYear: 2008, birthMonth: 11 },
+        { year: 2026, month: 11, day: 30 },
+      ),
+    ).toBe(false);
+    // Clear adult month before current month.
+    expect(isMinorFromBirthMonthYear({ birthYear: 2008, birthMonth: 10 }, today)).toBe(false);
+    // Leap-year Feb 2008 (lastDay = 29): minor on Feb 28 2026, adult on Mar 1 2026.
+    expect(
+      isMinorFromBirthMonthYear(
+        { birthYear: 2008, birthMonth: 2 },
+        { year: 2026, month: 2, day: 28 },
+      ),
+    ).toBe(true);
+    expect(
+      isMinorFromBirthMonthYear(
+        { birthYear: 2008, birthMonth: 2 },
+        { year: 2026, month: 3, day: 1 },
+      ),
+    ).toBe(false);
+    // Null or invalid falls back conservatively to minor.
+    expect(isMinorFromBirthMonthYear({ birthYear: null, birthMonth: 5 }, today)).toBe(true);
+    expect(isMinorFromBirthMonthYear({ birthYear: 2000, birthMonth: null }, today)).toBe(true);
   });
 });
 

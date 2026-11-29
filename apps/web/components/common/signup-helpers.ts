@@ -1,4 +1,10 @@
-import { isAdultOn, isRealCalendarDate, todayInKolkata, type CalendarDate } from "@gaps/contracts";
+import {
+  decideSignupAge,
+  isRealCalendarDate,
+  todayInKolkata,
+  type CalendarDate,
+  type SignupAgePolicy,
+} from "@gaps/contracts";
 
 export const SIGNUP_COPY = {
   wordmark: "gaps",
@@ -29,6 +35,8 @@ export const SIGNUP_COPY = {
   noticeHeading: "How Gaps uses your data",
   noticeBody:
     "Gaps uses your answers only to teach you: they help choose what to show you next. No ads, and we never sell your data.",
+  openNoticeBody:
+    "Gaps saves your name, email, birth month and year, and learning progress only to teach you and choose what to show next. Nothing you do is ever public, sold, or used for ads. Ask a parent, teacher, or write to Gaps support anytime if you want your account deleted.",
   agreeLabel: "I agree to Gaps using my learning data this way.",
   personalDeviceLabel: "This is my own device. Keep me signed in.",
   submitLabel: "Create account",
@@ -66,18 +74,24 @@ export function birthYearOptions(today: CalendarDate = todayInKolkata(), span = 
   return Array.from({ length: span + 1 }, (_, i) => today.year - i);
 }
 
+/** Picks the sign-up notice copy matching the active age policy. */
+export function getSignupNoticeBody(policy: SignupAgePolicy): string {
+  return policy === "open" ? SIGNUP_COPY.openNoticeBody : SIGNUP_COPY.noticeBody;
+}
+
 export type BirthCheck =
   | { readonly kind: "incomplete" }
   | { readonly kind: "not_real" }
   | { readonly kind: "under_18" }
-  | { readonly kind: "adult"; readonly birth: CalendarDate };
+  | { readonly kind: "eligible"; readonly birth: CalendarDate; readonly isMinor: boolean };
 
-/** Checks the chosen birth date on the device, before any personal data is sent. */
+/** Checks the chosen birth date on the device under the active age policy before sending data. */
 export function checkBirthDate(
   day: string,
   month: string,
   year: string,
   today: CalendarDate = todayInKolkata(),
+  policy: SignupAgePolicy = "open",
 ): BirthCheck {
   if (!day || !month || !year) return { kind: "incomplete" };
   const birth = { year: Number(year), month: Number(month), day: Number(day) };
@@ -87,7 +101,15 @@ export function checkBirthDate(
     (birth.year === today.year &&
       (birth.month > today.month || (birth.month === today.month && birth.day > today.day)));
   if (isFuture) return { kind: "not_real" };
-  return isAdultOn(birth, today) ? { kind: "adult", birth } : { kind: "under_18" };
+  const decision = decideSignupAge({
+    birthYear: birth.year,
+    birthMonth: birth.month,
+    birthDay: birth.day,
+    today,
+    policy,
+  });
+  if (!decision.allowed) return { kind: "under_18" };
+  return { kind: "eligible", birth, isMinor: decision.isMinor };
 }
 
 export interface SignupDetails {

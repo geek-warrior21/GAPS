@@ -2338,3 +2338,38 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 
 - Google sign-in for parents alongside the future under-18 parent-consent flow.
 - Google Auth Platform brand verification and a separate Google Cloud production project with HTTPS callback URIs before production launch.
+
+---
+
+## 2026-11-29 — Open learner sign-up behind LEARNER_AGE_POLICY
+
+### Built
+
+- Contracts (`packages/contracts/src/auth.ts`): added `SignupAgePolicySchema` (`"open" | "adult_only"`), `SignupPolicyResponseSchema`, `formatSignupConsentRef(policy)` (`"signup-notice-v1+policy:<policy>"`), `decideSignupAge({ birthYear, birthMonth, birthDay, today?, policy? })` (failing closed to `"adult_only"` on invalid policy values), and `isMinorFromBirthMonthYear({ birthYear, birthMonth }, today?)` (conservatively counting null/invalid values and ambiguous 18th-birthday months as minor).
+- Minor learner audit script (`packages/db/src/report-minor-learners.ts`, `packages/db/package.json` `report:minor-learners`): queries active non-deleted cohort-less student rows selecting strictly `id`, `birthYear`, and `birthMonth`, and outputs count plus `stu_...` user IDs with zero names or emails.
+- Server age policy & routes:
+  - `apps/web/server/auth/age-policy.ts`: `getLearnerAgePolicy()` defaults unset/blank `LEARNER_AGE_POLICY` to `"open"` and fails closed to `"adult_only"` with one deduplicated structured warning per unknown value.
+  - `apps/web/app/api/v1/auth/signup/policy/route.ts`: dynamic `GET` endpoint returning `{ policy }` with `Cache-Control: no-store`.
+  - `apps/web/server/auth/learner.ts`: replaced 18+-only admission gate with `assertSignupBirthAllowed` and `insertSelfSignupLearnerWithConsent`, writing `formatSignupConsentRef(policy)` to `consent_records.evidence_ref`; documented self-only privacy scope on `toProfile`.
+  - `apps/web/server/auth/google/service.ts`: enforces `assertSignupBirthAllowed` on `/start` and `decideSignupAge` defense-in-depth on `/callback` using active `LEARNER_AGE_POLICY`, recording `formatSignupConsentRef(policy)`.
+- UI & env (`apps/web/components/common/signup-helpers.ts`, `apps/web/app/{signup,profile}/page.tsx`, `.env.example`):
+  - Added plain-language `SIGNUP_COPY.openNoticeBody` + `getSignupNoticeBody(policy)` explaining saved data, teaching-only purpose, zero public sharing/ads/selling, and deletion via parent, teacher, or Gaps support.
+  - `/signup` fetches `/api/v1/auth/signup/policy` (failing closed to `"adult_only"` on error), keeps birth Continue disabled until resolved, updates `checkBirthDate` to pass active policy, and preserves the `under_18` grown-up view + `onUnder18` Google handler (`P7`).
+  - Documented `LEARNER_AGE_POLICY=open` and May 14, 2027 India DPDP review requirement in `.env.example`.
+- Tests (`packages/contracts/src/auth.test.ts`, `packages/db/src/report-minor-learners.test.ts`, `apps/web/server/auth/age-policy.test.ts`, `apps/web/components/common/signup.test.ts`, `apps/web/server/learner-auth.routes.test.ts`, `apps/web/server/google-auth.routes.test.ts`, `apps/web/e2e/google-auth.spec.ts`): full coverage across `"open"`, `"adult_only"`, fail-closed unknown values, leap-year/month-end boundaries, both email and Google callbacks, no-PII reporting, and `@axe-core/playwright` checks on `/signup` steps under both policies.
+
+### Checks + results
+
+- `pnpm verify` (`typecheck`, `lint`, `format:check`, `content:check`, `db:migrate`, `db:seed`, `vitest run` **82 files / 639 tests**, `next build`, `playwright test` **102 tests** across Desktop Chrome, Mobile Chrome, and Dev Server): all passed against PostgreSQL 16.
+- `pnpm --filter @gaps/db report:minor-learners`: exited 0 and printed count plus `stu_...` IDs only (zero PII).
+
+### Assumptions
+
+- Reused existing `users.birth_year`, `users.birth_month`, `consent_records.method = "self_online"`, and `consent_records.evidence_ref` with no PostgreSQL migration; encoded active policy in `evidence_ref` via `formatSignupConsentRef(policy)` while preserving `SIGNUP_TERMS_VERSION`.
+- Disabling the birth Continue button on `/signup` until `/api/v1/auth/signup/policy` settles avoids misrouting a minor during client hydration and keeps `page.route` policy-switching deterministic in Playwright.
+- Confirmed zero analytics, tracking scripts, leaderboards, or public profiles exist across `apps/web/app` and `/api/v1/me` (`P6`).
+
+### Follow-ups
+
+- Legal review of `SIGNUP_COPY.openNoticeBody` in `apps/web/components/common/signup-helpers.ts` before public launch.
+- Before May 14, 2027 (full India DPDP enforcement), either implement verifiable parental consent or flip `LEARNER_AGE_POLICY=adult_only` and process minor accounts identified by `pnpm --filter @gaps/db report:minor-learners`.

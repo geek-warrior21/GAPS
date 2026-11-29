@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SparksStar } from "@/components/ui/SparksStar";
 
+/** Authenticated learner's private self-view only (no public profiles or external sharing). */
 interface MeUser {
   id: string;
   role: string;

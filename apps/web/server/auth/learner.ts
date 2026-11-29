@@ -15,17 +15,19 @@ import {
   type DbClient,
 } from "@gaps/db";
 import {
-  isAdultOn,
-  SIGNUP_TERMS_VERSION,
+  decideSignupAge,
+  formatSignupConsentRef,
   todayInKolkata,
   type ConsentScope,
   type LearnerLoginRequest,
+  type SignupAgePolicy,
   type SignupRequest,
   type UserProfileDto,
   type UserRole,
   type UserStatus,
 } from "@gaps/contracts";
 import { makeId, makeUlid, type Rng } from "@gaps/domain";
+import { getLearnerAgePolicy } from "./age-policy";
 import { AuthError, buildSessionCookie, type AuthResult } from "./service";
 import { createAuthSession } from "./session";
 
@@ -74,6 +76,7 @@ export function sessionMaxAgeSeconds(expiresAt: Date, now: Date): number {
   return Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000));
 }
 
+/** Maps a user row to a self-only DTO returned strictly to that authenticated principal. */
 export function toProfile(
   user: typeof users.$inferSelect,
   consents: readonly ConsentScope[],
@@ -96,16 +99,24 @@ export function toProfile(
 const emailTaken = () =>
   new AuthError("An account with this email already exists. Try signing in.", 409, "EMAIL_TAKEN");
 
-/** Validates an explicit date of birth and enforces the 18+ rule before touching the DB. */
-export function assertAdultBirthDate(
+/** Validates an explicit date of birth against the active age policy before touching the DB. */
+export function assertSignupBirthAllowed(
   birth: { readonly year: number; readonly month: number; readonly day: number },
+  policy: SignupAgePolicy = getLearnerAgePolicy(),
   now: Date = new Date(),
 ): void {
   const today = todayInKolkata(now);
   if (birth.year > today.year || birth.year < today.year - 120) {
     throw new AuthError("Enter a real date of birth", 400, "VALIDATION_ERROR");
   }
-  if (!isAdultOn(birth, today)) {
+  const decision = decideSignupAge({
+    birthYear: birth.year,
+    birthMonth: birth.month,
+    birthDay: birth.day,
+    today,
+    policy,
+  });
+  if (!decision.allowed) {
     throw new AuthError(
       "Learners under 18 need a parent or guardian to set up their account.",
       403,
@@ -114,20 +125,21 @@ export function assertAdultBirthDate(
   }
 }
 
-export interface CreateAdultLearnerInput {
+export interface CreateSelfSignupLearnerInput {
   readonly displayName: string;
   readonly email: string;
   readonly passwordHash: string | null;
   readonly birthYear: number;
   readonly birthMonth: number;
   readonly emailVerifiedAt: Date | null;
+  readonly agePolicy: SignupAgePolicy;
   readonly now: Date;
 }
 
-/** Inserts an adult self-signed-up student user and their self_online core consent in `tx`. */
-export async function insertAdultLearnerWithConsent(
+/** Inserts a self-signed-up student user and their self_online core consent in `tx`. */
+export async function insertSelfSignupLearnerWithConsent(
   tx: DbClient,
-  input: CreateAdultLearnerInput,
+  input: CreateSelfSignupLearnerInput,
 ): Promise<typeof users.$inferSelect> {
   const userId = makeId("student", input.now.getTime(), cryptoRng);
   const [row] = await tx
@@ -147,13 +159,12 @@ export async function insertAdultLearnerWithConsent(
     })
     .returning();
   if (!row) throw new Error("Failed to create learner account");
-  // The adult learner agrees to the sign-up notice for themselves.
   await tx.insert(consentRecords).values({
     id: `con_${makeUlid(input.now.getTime(), cryptoRng)}`,
     studentId: userId,
     scope: "core_learning",
     method: "self_online",
-    evidenceRef: SIGNUP_TERMS_VERSION,
+    evidenceRef: formatSignupConsentRef(input.agePolicy),
     recordedBy: userId,
     grantedAt: input.now,
   });
@@ -187,17 +198,17 @@ export async function issueSessionCookieForUser(
 }
 
 /**
- * Creates a learner account for someone 18 or older. Younger learners are refused before
- * anything is stored: their data may only be processed with a parent's verifiable consent,
- * which arrives with the parent flow.
+ * Creates a self-signed-up learner account permitted under the active age policy.
+ * When `LEARNER_AGE_POLICY=adult_only`, under-18 requests fail with 403 PARENT_CONSENT_REQUIRED.
  */
 export async function signupLearner(
   req: SignupRequest,
   db: DbClient = getDb(),
   now: Date = new Date(),
+  policy: SignupAgePolicy = getLearnerAgePolicy(),
 ): Promise<AuthResult> {
   const birth = { year: req.birthYear, month: req.birthMonth, day: req.birthDay };
-  assertAdultBirthDate(birth, now);
+  assertSignupBirthAllowed(birth, policy, now);
 
   const [existing] = await db
     .select({ id: users.id })
@@ -211,13 +222,14 @@ export async function signupLearner(
   let created: typeof users.$inferSelect | undefined;
   try {
     created = await db.transaction(async (tx) =>
-      insertAdultLearnerWithConsent(tx as unknown as DbClient, {
+      insertSelfSignupLearnerWithConsent(tx as unknown as DbClient, {
         displayName: req.displayName,
         email: req.email,
         passwordHash,
         birthYear: req.birthYear,
         birthMonth: req.birthMonth,
         emailVerifiedAt: null,
+        agePolicy: policy,
         now,
       }),
     );

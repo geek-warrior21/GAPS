@@ -12,7 +12,7 @@ export type ConsentScope = z.infer<typeof ConsentScopeSchema>;
 export const ConsentMethodSchema = z.enum(["school_paper", "school_digital"]);
 export type ConsentMethod = z.infer<typeof ConsentMethodSchema>;
 
-/** Every method a stored consent record can carry. self_online: an adult learner at sign-up. */
+/** Every method a stored consent record can carry. self_online: a self-signed-up learner at sign-up. */
 export const ConsentRecordMethodSchema = z.enum(["school_paper", "school_digital", "self_online"]);
 export type ConsentRecordMethod = z.infer<typeof ConsentRecordMethodSchema>;
 
@@ -45,10 +45,29 @@ export const StaffLoginRequestSchema = z.object({
 });
 export type StaffLoginRequest = z.infer<typeof StaffLoginRequestSchema>;
 
-/** Learners this age or older may create their own account; younger learners need a parent. */
+/** Learners at least this old do not require parent consent under adult_only or DPDP rules. */
 export const ADULT_AGE_YEARS = 18;
 /** Version of the sign-up notice the learner agrees to; stored with the consent record. */
 export const SIGNUP_TERMS_VERSION = "signup-notice-v1";
+
+/**
+ * Server-configured age policy for self sign-up:
+ * - "open": learners of any age may create an account.
+ * - "adult_only": only learners aged 18+ may self sign up (minors get PARENT_CONSENT_REQUIRED).
+ * Future policy modes (such as a parent-verification flow) extend this enum.
+ */
+export const SignupAgePolicySchema = z.enum(["open", "adult_only"]);
+export type SignupAgePolicy = z.infer<typeof SignupAgePolicySchema>;
+
+export const SignupPolicyResponseSchema = z.object({
+  policy: SignupAgePolicySchema,
+});
+export type SignupPolicyResponse = z.infer<typeof SignupPolicyResponseSchema>;
+
+/** Versioned evidence ref stored on consent_records.evidence_ref for self sign-up. */
+export function formatSignupConsentRef(policy: SignupAgePolicy): string {
+  return `${SIGNUP_TERMS_VERSION}+policy:${policy}`;
+}
 
 export interface CalendarDate {
   readonly year: number;
@@ -88,6 +107,61 @@ export function fullYearsBetween(birth: CalendarDate, on: CalendarDate): number 
 
 export function isAdultOn(birth: CalendarDate, on: CalendarDate): boolean {
   return fullYearsBetween(birth, on) >= ADULT_AGE_YEARS;
+}
+
+export interface SignupAgeInput {
+  birthYear: number;
+  birthMonth: number;
+  birthDay: number;
+  today?: CalendarDate;
+  policy?: unknown;
+}
+
+export type SignupAgeDecision =
+  { allowed: true; isMinor: boolean } | { allowed: false; code: "PARENT_CONSENT_REQUIRED" };
+
+/**
+ * Decide whether a self sign-up birth date is allowed under the active policy.
+ * Unknown or invalid policy values fail closed to "adult_only".
+ */
+export function decideSignupAge(input: SignupAgeInput): SignupAgeDecision {
+  const today = input.today ?? todayInKolkata();
+  const rawPolicy = input.policy === undefined ? "open" : input.policy;
+  const parsed = SignupAgePolicySchema.safeParse(rawPolicy);
+  const activePolicy: SignupAgePolicy = parsed.success ? parsed.data : "adult_only";
+  const isMinor = !isAdultOn(
+    { year: input.birthYear, month: input.birthMonth, day: input.birthDay },
+    today,
+  );
+  if (activePolicy === "adult_only" && isMinor) {
+    return { allowed: false, code: "PARENT_CONSENT_REQUIRED" };
+  }
+  return { allowed: true, isMinor };
+}
+
+/**
+ * Conservative minor check when only birth year and month are stored.
+ * Uses the last day of the birth month so an ambiguous 18th-birthday month counts as minor,
+ * and treats missing or invalid values as minor.
+ */
+export function isMinorFromBirthMonthYear(
+  birth: { birthYear: number | null; birthMonth: number | null },
+  today: CalendarDate = todayInKolkata(),
+): boolean {
+  if (
+    birth.birthYear === null ||
+    birth.birthMonth === null ||
+    !Number.isInteger(birth.birthYear) ||
+    !Number.isInteger(birth.birthMonth) ||
+    birth.birthMonth < 1 ||
+    birth.birthMonth > 12
+  ) {
+    return true;
+  }
+  const monthEnd = new Date(0);
+  monthEnd.setUTCFullYear(birth.birthYear, birth.birthMonth, 0);
+  const lastDay = monthEnd.getUTCDate();
+  return !isAdultOn({ year: birth.birthYear, month: birth.birthMonth, day: lastDay }, today);
 }
 
 const emailSchema = z.string().trim().toLowerCase().max(254).email("Enter a valid email address");
