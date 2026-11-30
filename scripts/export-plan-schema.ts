@@ -1,0 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
+import { PlannerModeSchema, exportPlanJsonSchema } from "../packages/contracts/src/index";
+
+const OUT_DIR = path.resolve(import.meta.dirname, "..", "packages/contracts/generated");
+fs.mkdirSync(OUT_DIR, { recursive: true });
+
+for (const mode of PlannerModeSchema.options) {
+  const schema = exportPlanJsonSchema(mode);
+  const outPath = path.join(OUT_DIR, `plan.${mode}.schema.json`);
+  const serialized = `${JSON.stringify(schema, null, 2)}\n`;
+  fs.writeFileSync(outPath, serialized, "utf8");
+  const bytes = Buffer.byteLength(serialized, "utf8");
+  process.stdout.write(`Wrote ${path.relative(process.cwd(), outPath)} (${bytes} bytes)\n`);
+}

@@ -17,6 +17,12 @@ export const TeachingActionSchema = z.enum([
   "ADVANCE",
   "ASK_CLARIFICATION",
   "REQUEST_REVIEW",
+  "PREVIEW",
+  "REFLECT",
+  "CHALLENGE",
+  "BREAK",
+  "CELEBRATE",
+  "NUDGE",
 ]);
 
 export const BeliefStatusSchema = z.enum([
@@ -33,6 +39,7 @@ export const ReliabilitySchema = z.enum(["missing", "stale", "conflicting", "sup
 export const AttemptModeSchema = z.enum([
   "learn",
   "review",
+  "explore",
   "quest",
   "boss",
   "quick_check",
@@ -79,6 +86,11 @@ export const ItemInstanceIdSchema = PrefixedUlidSchema("itm_");
 export const DecisionIdSchema = PrefixedUlidSchema("dec_");
 export const QuestIdSchema = PrefixedUlidSchema("qst_");
 export const BossIdSchema = PrefixedUlidSchema("bos_");
+export const PlanIdSchema = PrefixedUlidSchema("pln_");
+export const PackIdSchema = PrefixedUlidSchema("pck_");
+export const PackItemIdSchema = PrefixedUlidSchema("pki_");
+export const DisputeIdSchema = PrefixedUlidSchema("dsp_");
+export const JobIdSchema = PrefixedUlidSchema("job_");
 export const ClientAttemptIdSchema = z
   .string()
   .regex(UUID_V4_REGEX, "Invalid clientAttemptId UUID v4");

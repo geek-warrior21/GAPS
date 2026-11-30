@@ -1,0 +1,100 @@
+{
+  "schema": "gaps.snapshot/1",
+  "ref": "req_7f3a9c21",
+  "gradeBand": 7,
+  "locale": "en-IN",
+  "readingLevel": "standard",
+  "interests": ["cricket", "cooking"],
+  "accessibility": { "reducedMotion": false, "screenReader": false },
+  "session": { "mode": "learn", "entry": "continue", "budgetSeconds": 900, "replansLeft": 2 },
+  "focus": {
+    "conceptId": "MATH-FRAC-ADDUNLIKE",
+    "studentTitle": "Adding and subtracting unlike fractions",
+    "verifiability": "exact",
+    "belief": {
+      "status": "needs_support",
+      "estimateBand": "low",
+      "reliability": "supported",
+      "independentN": 6
+    },
+    "practice": null,
+    "activeMisconceptions": [
+      { "id": "MC-ADD-ACROSS", "title": "Adds numerators and denominators", "inLast4": 2 }
+    ],
+    "recentAttempts": [
+      {
+        "ago": "2-6d",
+        "outcome": "incorrect",
+        "assistance": 0,
+        "misconceptionId": "MC-ADD-ACROSS",
+        "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+        "secondsBand": "30-60"
+      },
+      {
+        "ago": "2-6d",
+        "outcome": "incorrect",
+        "assistance": 0,
+        "misconceptionId": "MC-ADD-ACROSS",
+        "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+        "secondsBand": "30-60"
+      },
+      {
+        "ago": "2-6d",
+        "outcome": "correct",
+        "assistance": 1,
+        "misconceptionId": null,
+        "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+        "secondsBand": "60+"
+      }
+    ]
+  },
+  "prerequisites": [
+    { "conceptId": "MATH-FRAC-EQUIV", "status": "demonstrated", "reliability": "supported" },
+    { "conceptId": "MATH-FRAC-ADDLIKE", "status": "developing", "reliability": "supported" },
+    { "conceptId": "MATH-NUM-LCM", "status": "not_assessed", "reliability": "missing" }
+  ],
+  "dueReviews": [{ "conceptId": "MATH-FRAC-EQUIV", "kind": "warmup" }],
+  "pedagogyEvidence": [
+    { "move": "EXPLAIN_PICTURE", "tried": 5, "followedByIndependentCorrect": 4 },
+    { "move": "HINT_TEXT", "tried": 4, "followedByIndependentCorrect": 1 },
+    { "move": "WORKED_EXAMPLE", "tried": 2, "followedByIndependentCorrect": 1 }
+  ],
+  "selfReport": { "helpedMost": { "picture": 2, "example": 1 } },
+  "cohortPrior": [
+    { "move": "EXPLAIN_REFUTATION", "successRate": 0.58, "n": 140 },
+    { "move": "WORKED_EXAMPLE_VISUAL", "successRate": 0.52, "n": 96 }
+  ],
+  "pace": {
+    "secondsPerItemBand": "30-60",
+    "hintRequestRate": "medium",
+    "typicalSessionMinutes": 12
+  },
+  "content": {
+    "templates": [
+      {
+        "id": "MATH-FRAC-ADDUNLIKE/common-denominator",
+        "difficulty": [1],
+        "input": "number",
+        "tier": "T1",
+        "visual": "fraction_bar"
+      },
+      {
+        "id": "MATH-FRAC-ADDUNLIKE/add-two",
+        "difficulty": [2, 3],
+        "input": "fraction",
+        "tier": "T1",
+        "visual": "number_line"
+      },
+      {
+        "id": "MATH-FRAC-ADDUNLIKE/subtract-two",
+        "difficulty": [2, 3],
+        "input": "fraction",
+        "tier": "T1",
+        "visual": "fraction_bar"
+      }
+    ],
+    "explanationRoutes": ["picture", "everyday", "steps"],
+    "misconceptionRecords": ["MC-ADD-ACROSS", "MC-SUB-ACROSS"],
+    "aiRephraseAllowed": false
+  }
+}

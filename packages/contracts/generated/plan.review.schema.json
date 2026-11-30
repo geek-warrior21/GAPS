@@ -1,0 +1,623 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "gaps.plan/1"
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "conceptId": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "mode": {
+          "type": "string",
+          "const": "review"
+        }
+      },
+      "required": ["conceptId", "mode"],
+      "additionalProperties": false
+    },
+    "intent": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "studentGoal": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "voice": {
+      "type": "object",
+      "properties": {
+        "mood": {
+          "type": "string",
+          "enum": ["calm", "playful", "focused"]
+        },
+        "theme": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "cricket",
+                "football",
+                "kabaddi",
+                "badminton",
+                "cooking",
+                "music",
+                "dance",
+                "drawing",
+                "animals",
+                "plants",
+                "space",
+                "cars_and_machines",
+                "games",
+                "stories",
+                "festivals"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "readingLevel": {
+          "type": "string",
+          "enum": ["simpler", "standard"]
+        },
+        "feedback": {
+          "type": "string",
+          "enum": ["brief", "detailed"]
+        }
+      },
+      "required": ["mood", "theme", "readingLevel", "feedback"],
+      "additionalProperties": false
+    },
+    "itemPolicy": {
+      "type": "object",
+      "properties": {
+        "difficultyStart": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 1
+            },
+            {
+              "type": "number",
+              "const": 2
+            },
+            {
+              "type": "number",
+              "const": 3
+            }
+          ]
+        },
+        "stepUpAfter": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 2
+            },
+            {
+              "type": "number",
+              "const": 3
+            }
+          ]
+        },
+        "stepDownAfterMisses": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 2
+            },
+            {
+              "type": "number",
+              "const": 3
+            }
+          ]
+        },
+        "preferTemplates": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema1"
+          }
+        }
+      },
+      "required": ["difficultyStart", "stepUpAfter", "stepDownAfterMisses", "preferTemplates"],
+      "additionalProperties": false
+    },
+    "pacing": {
+      "type": "object",
+      "properties": {
+        "reflectEveryItems": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 30
+        },
+        "maxExplanations": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 1
+            },
+            {
+              "type": "number",
+              "const": 2
+            },
+            {
+              "type": "number",
+              "const": 3
+            }
+          ]
+        },
+        "breakAfterMisses": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 3
+            },
+            {
+              "type": "number",
+              "const": 4
+            }
+          ]
+        }
+      },
+      "required": ["reflectEveryItems", "maxExplanations", "breakAfterMisses"],
+      "additionalProperties": false
+    },
+    "arc": {
+      "minItems": 2,
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema2"
+      }
+    },
+    "moves": {
+      "type": "object",
+      "properties": {
+        "repeated_miss_prereq": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema8"
+          }
+        },
+        "first_miss_misconception": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema8"
+          }
+        },
+        "first_miss": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema8"
+          }
+        },
+        "second_miss": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema8"
+          }
+        },
+        "idle": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema8"
+          }
+        },
+        "independent_correct": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema8"
+          }
+        },
+        "concept_demonstrated": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema8"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "presentation": {
+      "type": "object",
+      "properties": {
+        "help_hint": {
+          "$ref": "#/$defs/__schema4"
+        },
+        "help_explain": {
+          "$ref": "#/$defs/__schema4"
+        },
+        "budget_reached": {
+          "$ref": "#/$defs/__schema4"
+        },
+        "cold_concept": {
+          "$ref": "#/$defs/__schema4"
+        },
+        "assisted_correct": {
+          "$ref": "#/$defs/__schema4"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "scope",
+    "intent",
+    "studentGoal",
+    "voice",
+    "itemPolicy",
+    "pacing",
+    "arc",
+    "moves",
+    "presentation"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "__schema1": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "__schema2": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "hook",
+            "retrieve",
+            "activate",
+            "teach",
+            "model",
+            "guided",
+            "independent",
+            "reflect",
+            "celebrate",
+            "summary"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "PREVIEW",
+            "RETRIEVAL_REVIEW",
+            "DIAGNOSE",
+            "REVIEW_PREREQUISITE",
+            "EXPLAIN",
+            "VISUALIZE",
+            "WORKED_EXAMPLE",
+            "GUIDED_PRACTICE",
+            "INDEPENDENT_PRACTICE",
+            "CHALLENGE",
+            "REFLECT",
+            "CELEBRATE",
+            "ADVANCE"
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "screen": {
+          "$ref": "#/$defs/__schema4"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "once": {
+                  "type": "boolean",
+                  "const": true
+                }
+              },
+              "required": ["once"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 20
+                }
+              },
+              "required": ["items"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "independentCorrect": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 20
+                }
+              },
+              "required": ["independentCorrect"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "demonstrated": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "maxItems": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 20
+                }
+              },
+              "required": ["demonstrated", "maxItems"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": ["id", "purpose", "action", "screen", "until"],
+      "additionalProperties": false
+    },
+    "__schema3": {
+      "type": "object",
+      "properties": {
+        "conceptId": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "route": {
+          "type": "string",
+          "enum": ["picture", "everyday", "steps", "refutation"]
+        },
+        "difficulty": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 1
+            },
+            {
+              "type": "number",
+              "const": 2
+            },
+            {
+              "type": "number",
+              "const": 3
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema4": {
+      "type": "object",
+      "properties": {
+        "components": {
+          "minItems": 1,
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema5"
+          }
+        }
+      },
+      "required": ["components"],
+      "additionalProperties": false
+    },
+    "__schema5": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "text.frame"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["hook", "transition", "encouragement"]
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                }
+              },
+              "required": ["kind", "text"],
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "item.card"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "inputAids": {
+                  "type": "object",
+                  "properties": {
+                    "simplestReminder": {
+                      "type": "boolean"
+                    },
+                    "mixedToggle": {
+                      "type": "boolean"
+                    },
+                    "keypad": {
+                      "type": "string",
+                      "enum": ["compact", "full"]
+                    },
+                    "wordBank": {
+                      "maxItems": 12,
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/__schema7"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema6": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "$item",
+            "$reviewItem",
+            "$prereqItem",
+            "$challengeItem",
+            "$hint.next",
+            "$workedExample",
+            "$explanation.picture",
+            "$explanation.everyday",
+            "$explanation.steps",
+            "$explanation.requested",
+            "$visual.current",
+            "$visual.explanation",
+            "$summary"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^\\$misconception\\.[A-Za-z0-9_-]{1,80}$"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\$media\\.[A-Za-z0-9_.-]{1,80}$"
+        }
+      ]
+    },
+    "__schema7": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema8": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "when": {
+          "type": "object",
+          "properties": {
+            "misconceptionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "tryNo": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "const": 1
+                },
+                {
+                  "type": "number",
+                  "const": 2
+                }
+              ]
+            },
+            "missesOnConceptGte": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "consecutiveIndependentCorrectGte": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "DIAGNOSE",
+            "EXPLAIN",
+            "GIVE_HINT",
+            "WORKED_EXAMPLE",
+            "VISUALIZE",
+            "REVIEW_PREREQUISITE",
+            "GUIDED_PRACTICE",
+            "INDEPENDENT_PRACTICE",
+            "RETRIEVAL_REVIEW",
+            "ADVANCE",
+            "ASK_CLARIFICATION",
+            "REQUEST_REVIEW",
+            "PREVIEW",
+            "REFLECT",
+            "CHALLENGE",
+            "BREAK",
+            "CELEBRATE",
+            "NUDGE"
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "screen": {
+          "$ref": "#/$defs/__schema4"
+        },
+        "maxUses": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 10
+        }
+      },
+      "required": ["id", "action", "screen"],
+      "additionalProperties": false
+    }
+  }
+}

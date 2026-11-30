@@ -4,9 +4,14 @@
 
 - Updated: 2026-11-30, Asia/Kolkata.
 - **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
-- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I0** (`docs/INTELLIGENCE.md`, `§A20`, `docs/SPEC.md`, `AGENTS.md`, `docs/INTEL_PLAN.md`; zero runtime behaviour changes) verified via `pnpm verify`.
-- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phase I0).
+- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I1** (`packages/contracts` schemas, `ResolvedScreen` + `screen` Step kind, `ai-notice-v2`, JSON Schema exporter & `fixtures/intel/`) verified via `pnpm verify`.
+- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I1).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## Intelligence layer Phase I1 (2026-11-30)
+
+- **What:** Added `packages/contracts/src/intel.ts` (`SubjectId`, `ConceptSource`, `Verifiability`, `SafetyClass`, `ContentTier`, `EvidenceGrade`, `PracticeStatus`, all `16` situations + `SITUATION_CLASSES`, `MoveSituation`, `ArcAction`, `MoveFamily`, strict `LearnerSnapshotSchema` with recursive PII/ID/timestamp/email/phone rejection, `LessonPlanSchema`, `StoredPlanSchema` with `worldId`/`contentVersion` basis), extended `TeachingActionSchema` (`18` actions), `AttemptModeSchema`/`SessionModeSchema` (`explore`), `ConsentScopeSchema` (`ai_personalization` + `ai-notice-v2`), `StepSchema` (`screen` kind + I9 key guard), and `scripts/export-plan-schema.ts` emitting `packages/contracts/generated/plan.{learn,review,explore}.schema.json` (`15.7 KB`) plus `fixtures/intel/{snapshot,plan}.json` round-trip tests.
+- **Next phase:** Phase **I2** (`packages/intelligence` pure core, `snapshot`, `situations`, `referee`, `envelopes`, `caps`, `assistance`, `refs`, `interpreter`, `rules-compiler`, `validate/V01–V17`, `pedagogy-stats`, `practice-reducer`) and `packages/domain/src/verify/` extensions using `LLM_PROVIDER=mock` / `disabled`.
 
 ## Intelligence layer Phase I0 (2026-11-30)
 

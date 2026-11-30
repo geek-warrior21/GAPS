@@ -1,0 +1,298 @@
+{
+  "schema": "gaps.plan/1",
+  "scope": { "conceptId": "MATH-FRAC-ADDUNLIKE", "mode": "learn" },
+  "intent": "Warm up on equivalent fractions, check LCM, then confront adding across with fraction bars and a worked example before independent practice. Pictures have preceded this student's successes more often than text hints.",
+  "studentGoal": "Add fractions with different bottoms, the right way",
+  "voice": {
+    "mood": "calm",
+    "theme": "cricket",
+    "readingLevel": "standard",
+    "feedback": "detailed"
+  },
+  "itemPolicy": {
+    "difficultyStart": 2,
+    "stepUpAfter": 2,
+    "stepDownAfterMisses": 2,
+    "preferTemplates": ["MATH-FRAC-ADDUNLIKE/common-denominator", "MATH-FRAC-ADDUNLIKE/add-two"]
+  },
+  "pacing": { "reflectEveryItems": 5, "maxExplanations": 2, "breakAfterMisses": 4 },
+  "arc": [
+    {
+      "id": "b1",
+      "purpose": "hook",
+      "action": "PREVIEW",
+      "screen": {
+        "components": [
+          { "c": "goal.banner" },
+          {
+            "c": "text.frame",
+            "props": {
+              "kind": "hook",
+              "text": "Half an over plus a third of an over: how many balls is that? Today you will find out how to add pieces of different sizes."
+            }
+          }
+        ]
+      },
+      "until": { "once": true }
+    },
+    {
+      "id": "b2",
+      "purpose": "retrieve",
+      "action": "RETRIEVAL_REVIEW",
+      "params": { "conceptId": "MATH-FRAC-EQUIV" },
+      "screen": {
+        "components": [
+          {
+            "c": "text.frame",
+            "props": {
+              "kind": "transition",
+              "text": "First, a warm-up on something you already know."
+            }
+          },
+          { "c": "item.card", "ref": "$reviewItem" }
+        ]
+      },
+      "until": { "items": 1 }
+    },
+    {
+      "id": "b3",
+      "purpose": "activate",
+      "action": "DIAGNOSE",
+      "params": { "conceptId": "MATH-NUM-LCM" },
+      "screen": { "components": [{ "c": "item.card", "ref": "$prereqItem" }] },
+      "until": { "items": 1 }
+    },
+    {
+      "id": "b4",
+      "purpose": "teach",
+      "action": "EXPLAIN",
+      "params": { "route": "refutation" },
+      "screen": {
+        "components": [
+          {
+            "c": "explain.refutation",
+            "ref": "$misconception.MC-ADD-ACROSS",
+            "props": { "showCounterexample": true }
+          },
+          {
+            "c": "visual.fraction_bar",
+            "ref": "$visual.explanation",
+            "props": { "interactive": true, "highlight": "compare", "animate": true }
+          }
+        ]
+      },
+      "until": { "once": true }
+    },
+    {
+      "id": "b5",
+      "purpose": "model",
+      "action": "WORKED_EXAMPLE",
+      "screen": {
+        "components": [
+          {
+            "c": "worked_example.stepper",
+            "ref": "$workedExample",
+            "props": { "reveal": "stepwise", "selfExplain": true, "withVisual": true }
+          }
+        ]
+      },
+      "until": { "once": true }
+    },
+    {
+      "id": "b6",
+      "purpose": "guided",
+      "action": "GUIDED_PRACTICE",
+      "params": { "difficulty": 1 },
+      "screen": {
+        "components": [
+          {
+            "c": "item.card",
+            "ref": "$item",
+            "props": { "inputAids": { "simplestReminder": true } }
+          },
+          { "c": "hint.card", "ref": "$hint.next", "props": { "withVisual": true } }
+        ]
+      },
+      "until": { "items": 2 }
+    },
+    {
+      "id": "b7",
+      "purpose": "independent",
+      "action": "INDEPENDENT_PRACTICE",
+      "screen": {
+        "components": [
+          {
+            "c": "text.frame",
+            "props": { "kind": "transition", "text": "Now on your own. Take your time." }
+          },
+          {
+            "c": "item.card",
+            "ref": "$item",
+            "props": { "inputAids": { "simplestReminder": true } }
+          }
+        ]
+      },
+      "until": { "demonstrated": true, "maxItems": 5 }
+    },
+    {
+      "id": "b8",
+      "purpose": "reflect",
+      "action": "REFLECT",
+      "screen": {
+        "components": [{ "c": "reflect.confidence" }, { "c": "reflect.helped_most" }]
+      },
+      "until": { "once": true }
+    },
+    {
+      "id": "b9",
+      "purpose": "summary",
+      "action": "ADVANCE",
+      "screen": {
+        "components": [
+          {
+            "c": "summary.card",
+            "ref": "$summary",
+            "props": { "line": "Every try today helped you see how the pieces fit together." }
+          }
+        ]
+      },
+      "until": { "once": true }
+    }
+  ],
+  "moves": {
+    "first_miss_misconception": [
+      {
+        "id": "m1",
+        "when": { "misconceptionId": "MC-ADD-ACROSS" },
+        "action": "EXPLAIN",
+        "params": { "route": "refutation" },
+        "maxUses": 2,
+        "screen": {
+          "components": [
+            {
+              "c": "explain.refutation",
+              "ref": "$misconception.MC-ADD-ACROSS",
+              "props": { "showCounterexample": true }
+            },
+            {
+              "c": "visual.fraction_bar",
+              "ref": "$visual.current",
+              "props": { "interactive": false, "highlight": "compare", "animate": false }
+            }
+          ]
+        }
+      },
+      {
+        "id": "m2",
+        "action": "VISUALIZE",
+        "screen": {
+          "components": [
+            {
+              "c": "visual.fraction_bar",
+              "ref": "$visual.current",
+              "props": { "interactive": true, "highlight": "parts", "animate": true }
+            }
+          ]
+        }
+      }
+    ],
+    "first_miss": [
+      {
+        "id": "m3",
+        "action": "GIVE_HINT",
+        "screen": {
+          "components": [{ "c": "hint.card", "ref": "$hint.next", "props": { "withVisual": true } }]
+        }
+      }
+    ],
+    "second_miss": [
+      {
+        "id": "m4",
+        "action": "WORKED_EXAMPLE",
+        "screen": {
+          "components": [
+            {
+              "c": "worked_example.stepper",
+              "ref": "$workedExample",
+              "props": { "reveal": "stepwise", "selfExplain": false, "withVisual": true }
+            }
+          ]
+        }
+      }
+    ],
+    "repeated_miss_prereq": [
+      {
+        "id": "m5",
+        "action": "REVIEW_PREREQUISITE",
+        "params": { "conceptId": "MATH-NUM-LCM" },
+        "screen": {
+          "components": [
+            {
+              "c": "text.frame",
+              "props": {
+                "kind": "transition",
+                "text": "Let's make the bottoms match first. A short detour, then back to adding."
+              }
+            },
+            { "c": "item.card", "ref": "$prereqItem" }
+          ]
+        }
+      }
+    ],
+    "independent_correct": [
+      {
+        "id": "m6",
+        "when": { "consecutiveIndependentCorrectGte": 2 },
+        "action": "CHALLENGE",
+        "maxUses": 1,
+        "screen": { "components": [{ "c": "item.card", "ref": "$challengeItem" }] }
+      }
+    ],
+    "concept_demonstrated": [
+      {
+        "id": "m7",
+        "action": "CELEBRATE",
+        "maxUses": 1,
+        "screen": {
+          "components": [
+            {
+              "c": "celebrate.moment",
+              "props": {
+                "intensity": "big",
+                "line": "You made the bottoms match before adding. That is the real trick."
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "idle": [
+      {
+        "id": "m8",
+        "action": "NUDGE",
+        "screen": {
+          "components": [
+            {
+              "c": "nudge.toast",
+              "props": { "line": "Stuck? A picture might help. Tap Hint whenever you like." }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "presentation": {
+    "help_hint": {
+      "components": [{ "c": "hint.card", "ref": "$hint.next", "props": { "withVisual": true } }]
+    },
+    "help_explain": {
+      "components": [
+        {
+          "c": "explain.card",
+          "ref": "$explanation.requested",
+          "props": { "length": "short", "withVisual": true }
+        }
+      ]
+    }
+  }
+}

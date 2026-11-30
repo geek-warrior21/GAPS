@@ -2527,3 +2527,31 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 ### Follow-ups
 
 - Execute Phase **I1** (`packages/contracts` schemas, `Step` `'screen'`, `ai-notice-v2`, `worldId` basis, `LearnerLevel`, JSON Schema export & fixtures) using `LLM_PROVIDER=mock` / `disabled`.
+
+---
+
+## 2026-11-30 — Intelligence Layer Phase I1: Contracts & Schemas
+
+### Built
+
+- **Intelligence contracts ([packages/contracts/src/intel.ts](../packages/contracts/src/intel.ts), [packages/contracts/src/index.ts](../packages/contracts/src/index.ts), [packages/contracts/package.json](../packages/contracts/package.json)):**
+  - Added curriculum & evidence types (`SubjectIdSchema` (`MATH | SCI | ENG | SST | HINDI | COMP | EXPLORE`), `ConceptSourceSchema`, `VerifiabilitySchema`, `SafetyClassSchema`, `ContentTierSchema`, `EvidenceGradeSchema`, `PracticeStatusSchema`), runtime/policy modes (`IntelModeSchema`, `PlannerModeSchema`, `IntelLlmPurposeSchema`), all `16` situations (`SituationSchema` + `SITUATION_CLASSES`), `7` `MoveSituationSchema` entries, `13` `ArcActionSchema` entries, `13` `MoveFamilySchema` entries, `ComponentSpec`, `RefSchema`, strict `LearnerSnapshotSchema` (`.strict()` on every nested object plus recursive internal-ID/ISO-timestamp/email/phone PII rejection), `LessonPlanSchema`, `PlanBasisSchema` (with `worldId` and `contentVersion` per `§A20.1`), and `StoredPlanSchema` (`./intel` subpath export cleanly isolated from legacy `./lesson`).
+- **Domain, Step, Session & Auth contract updates ([domain.ts](../packages/contracts/src/domain.ts), [step.ts](../packages/contracts/src/step.ts), [session.ts](../packages/contracts/src/session.ts), [auth.ts](../packages/contracts/src/auth.ts), [item-helpers.ts](../apps/web/components/session/item-helpers.ts)):**
+  - Extended `TeachingActionSchema` with `PREVIEW`, `REFLECT`, `CHALLENGE`, `BREAK`, `CELEBRATE`, `NUDGE`; added `"explore"` mode to `AttemptModeSchema` / `SessionModeSchema`; added prefixed IDs (`pln_`, `pck_`, `pki_`, `dsp_`, `job_`); added `ResolvedScreenSchema` and `StepSchema` `{ kind: "screen" }` variant enforcing no client key/answer/seed leakage (`I9`); added `"ai_personalization"` to `ConsentScopeSchema` and `AI_NOTICE_V2_VERSION` (`"ai-notice-v2"`) + `formatAiNoticeV2ConsentRef` (`§A20.4`).
+- **JSON Schema exporter & fixtures ([plan-schema-exporter.ts](../packages/contracts/src/plan-schema-exporter.ts), [scripts/export-plan-schema.ts](../scripts/export-plan-schema.ts), `fixtures/intel/`):**
+  - Built mode-filtered JSON Schema exporter using native Zod v4 `z.toJSONSchema` (no extra dependency needed) with a 2-component stub registry (`text.frame`, `item.card`) until Phase I3 delivers `@gaps/registry`. Generated `packages/contracts/generated/plan.{learn,review,explore}.schema.json` (`plan.learn.schema.json`: `15,719` bytes, well under the `60 KB` limit).
+  - Copied `§A7` snapshot and `§A9` plan into `fixtures/intel/{snapshot,plan}.json` and verified round-trip parsing + strict PII/limit/component/ref/situation rejections in [intel.test.ts](../packages/contracts/src/intel.test.ts).
+
+### Checks + results
+
+- `pnpm intel:schema`: generated `plan.{learn,review,explore}.schema.json` (`15,719`–`15,721` bytes).
+- `pnpm format && pnpm verify` (`typecheck`, `lint`, `format:check`, `content:check` (`42` templates × `500` seeds), `check:no-hardcoded-content` (`316` files), `copy:check`, `db:migrate`, `db:seed`, `vitest run` **90 files / 686 tests**, `next build`, and `playwright test` **116 tests**): all passed cleanly.
+
+### Assumptions
+
+- Exported `@gaps/contracts/intel` directly with canonical spec names (`SubjectIdSchema`, `LessonPlanSchema`) and aliased them on root `@gaps/contracts` (`IntelSubjectIdSchema`, `IntelLessonPlanSchema`) until Phase I7 deletes legacy `contracts/src/lesson.ts`.
+- Used Zod v4 built-in `z.toJSONSchema(..., { target: "draft-2020-12", reused: "ref" })` rather than adding `zod-to-json-schema`.
+
+### Follow-ups
+
+- Execute Phase **I2** (`packages/intelligence` pure core, `snapshot`, `situations`, `referee`, `envelopes`, `caps`, `assistance`, `refs`, `interpreter`, `rules-compiler`, `validate/V01–V17`, `pedagogy-stats`, `practice-reducer`).

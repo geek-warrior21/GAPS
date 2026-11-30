@@ -27,6 +27,7 @@
     "copy:check": "tsx scripts/copy-check.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm content:check && pnpm check:no-hardcoded-content && pnpm copy:check && pnpm db:migrate && pnpm db:seed && pnpm test && pnpm build && pnpm test:e2e",
     "test:e2e": "pnpm --filter @gaps/web test:e2e",
+    "intel:schema": "tsx scripts/export-plan-schema.ts",
     "demo:open-topic": "pnpm --filter @gaps/web demo:open-topic"
   },
   "devDependencies": {

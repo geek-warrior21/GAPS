@@ -157,6 +157,8 @@ export function getSessionModeSubtitle(mode: SessionMode): string | null {
       return "Diagnostic session";
     case "review":
       return "Review";
+    case "explore":
+      return "Explore";
     case "learn":
     case "solve_followup":
     case "lesson":

@@ -1,0 +1,832 @@
+import { z } from "zod";
+import { ConsentScopeSchema, LearnerLevelSchema } from "./auth";
+import {
+  AttemptModeSchema,
+  AttemptOutcomeSchema,
+  BeliefStatusSchema,
+  ConceptIdSchema,
+  MisconceptionIdSchema,
+  PlanIdSchema,
+  ReliabilitySchema,
+  StudentIdSchema,
+  TeachingActionSchema,
+  WorldIdSchema,
+} from "./domain";
+
+export const SubjectIdSchema = z.enum(["MATH", "SCI", "ENG", "SST", "HINDI", "COMP", "EXPLORE"]);
+export type SubjectId = z.infer<typeof SubjectIdSchema>;
+
+export const ConceptSourceSchema = z.enum(["curated", "generated"]);
+export type ConceptSource = z.infer<typeof ConceptSourceSchema>;
+
+export const VerifiabilitySchema = z.enum(["exact", "keyed", "open"]);
+export type Verifiability = z.infer<typeof VerifiabilitySchema>;
+
+export const SafetyClassSchema = z.enum(["general", "curated_only"]);
+export type SafetyClass = z.infer<typeof SafetyClassSchema>;
+
+export const ContentTierSchema = z.enum(["T1", "T2", "T3", "T4"]);
+export type ContentTier = z.infer<typeof ContentTierSchema>;
+
+export const EvidenceGradeSchema = z.enum(["E1", "E2", "E3"]);
+export type EvidenceGrade = z.infer<typeof EvidenceGradeSchema>;
+
+export const ACTIVE_PRACTICE_STATUSES = ["explored", "practising", "confident"] as const;
+export const PracticeStatusSchema = z.enum(["unexplored", ...ACTIVE_PRACTICE_STATUSES]);
+export type PracticeStatus = z.infer<typeof PracticeStatusSchema>;
+
+export const IntelModeSchema = z.enum(["off", "shadow", "on"]);
+export type IntelMode = z.infer<typeof IntelModeSchema>;
+
+export const PlannerModeSchema = z.enum(["learn", "review", "explore"]);
+export type PlannerMode = z.infer<typeof PlannerModeSchema>;
+
+export const ModeSchema = AttemptModeSchema;
+export type Mode = z.infer<typeof ModeSchema>;
+
+export const IntelLlmPurposeSchema = z.enum([
+  "plan",
+  "plan_repair",
+  "topic_gate",
+  "topic_map",
+  "author",
+  "solve_check",
+  "critic",
+  "rephrase",
+]);
+export type IntelLlmPurpose = z.infer<typeof IntelLlmPurposeSchema>;
+
+export const PlanProviderSchema = z.enum(["disabled", "mock", "openai", "groq", "rules"]);
+export type PlanProvider = z.infer<typeof PlanProviderSchema>;
+
+export const ALL_TEACHING_ACTIONS = [
+  "DIAGNOSE",
+  "EXPLAIN",
+  "GIVE_HINT",
+  "WORKED_EXAMPLE",
+  "VISUALIZE",
+  "REVIEW_PREREQUISITE",
+  "GUIDED_PRACTICE",
+  "INDEPENDENT_PRACTICE",
+  "RETRIEVAL_REVIEW",
+  "ADVANCE",
+  "ASK_CLARIFICATION",
+  "REQUEST_REVIEW",
+  "PREVIEW",
+  "REFLECT",
+  "CHALLENGE",
+  "BREAK",
+  "CELEBRATE",
+  "NUDGE",
+] as const;
+export { TeachingActionSchema };
+export type IntelTeachingAction = z.infer<typeof TeachingActionSchema>;
+
+export const SituationClassSchema = z.enum(["fixed", "fixed_action", "open", "progress"]);
+export type SituationClass = z.infer<typeof SituationClassSchema>;
+
+export const ALL_SITUATIONS = [
+  "help_hint",
+  "help_explain",
+  "unparseable",
+  "not_simplified",
+  "budget_reached",
+  "cold_concept",
+  "repeated_miss_prereq",
+  "escalate",
+  "first_miss_misconception",
+  "first_miss",
+  "second_miss",
+  "assisted_correct",
+  "concept_demonstrated",
+  "independent_correct",
+  "session_start",
+  "idle",
+] as const;
+
+export const SituationSchema = z.enum(ALL_SITUATIONS);
+export type Situation = z.infer<typeof SituationSchema>;
+
+export const SITUATION_CLASSES: Readonly<Record<Situation, SituationClass>> = {
+  help_hint: "fixed_action",
+  help_explain: "fixed_action",
+  unparseable: "fixed",
+  not_simplified: "fixed",
+  budget_reached: "fixed_action",
+  cold_concept: "fixed_action",
+  repeated_miss_prereq: "open",
+  escalate: "fixed",
+  first_miss_misconception: "open",
+  first_miss: "open",
+  second_miss: "open",
+  assisted_correct: "fixed_action",
+  concept_demonstrated: "progress",
+  independent_correct: "progress",
+  session_start: "progress",
+  idle: "open",
+};
+
+export const MOVE_SITUATIONS = [
+  "repeated_miss_prereq",
+  "first_miss_misconception",
+  "first_miss",
+  "second_miss",
+  "idle",
+  "independent_correct",
+  "concept_demonstrated",
+] as const;
+export const MoveSituationSchema = z.enum(MOVE_SITUATIONS);
+export type MoveSituation = z.infer<typeof MoveSituationSchema>;
+
+export const FIXED_ACTION_SITUATIONS = [
+  "help_hint",
+  "help_explain",
+  "budget_reached",
+  "cold_concept",
+  "assisted_correct",
+] as const;
+export const FixedActionSituationSchema = z.enum(FIXED_ACTION_SITUATIONS);
+export type FixedActionSituation = z.infer<typeof FixedActionSituationSchema>;
+
+export const ARC_ACTIONS = [
+  "PREVIEW",
+  "RETRIEVAL_REVIEW",
+  "DIAGNOSE",
+  "REVIEW_PREREQUISITE",
+  "EXPLAIN",
+  "VISUALIZE",
+  "WORKED_EXAMPLE",
+  "GUIDED_PRACTICE",
+  "INDEPENDENT_PRACTICE",
+  "CHALLENGE",
+  "REFLECT",
+  "CELEBRATE",
+  "ADVANCE",
+] as const;
+export const ArcActionSchema = z.enum(ARC_ACTIONS);
+export type ArcAction = z.infer<typeof ArcActionSchema>;
+
+export const MOVE_FAMILIES = [
+  "EXPLAIN_PICTURE",
+  "EXPLAIN_EVERYDAY",
+  "EXPLAIN_STEPS",
+  "EXPLAIN_REFUTATION",
+  "EXPLAIN_REPHRASE_AI",
+  "HINT_TEXT",
+  "HINT_VISUAL",
+  "VISUALIZE",
+  "WORKED_EXAMPLE",
+  "WORKED_EXAMPLE_VISUAL",
+  "PREREQ_LOOP",
+  "PREVIEW_HOOK",
+  "REFLECT",
+] as const;
+export const MoveFamilySchema = z.enum(MOVE_FAMILIES);
+export type MoveFamily = z.infer<typeof MoveFamilySchema>;
+
+export const COMPONENT_ROLES = [
+  "frame",
+  "item",
+  "input",
+  "visual",
+  "teach",
+  "scaffold",
+  "reflect",
+  "meta",
+  "injected",
+  "rules_only",
+] as const;
+export const ComponentRoleSchema = z.enum(COMPONENT_ROLES);
+export type ComponentRole = z.infer<typeof ComponentRoleSchema>;
+
+export const PLANNABLE_COMPONENT_IDS = [
+  "text.frame",
+  "goal.banner",
+  "item.card",
+  "visual.fraction_bar",
+  "visual.number_line",
+  "visual.area_model",
+  "visual.table",
+  "visual.bar_chart",
+  "visual.timeline",
+  "visual.flow",
+  "media.image",
+  "explain.card",
+  "explain.rephrase",
+  "explain.refutation",
+  "hint.card",
+  "worked_example.stepper",
+  "reflect.confidence",
+  "reflect.helped_most",
+  "celebrate.moment",
+  "nudge.toast",
+  "break.offer",
+  "summary.card",
+] as const;
+
+export const NON_PLANNABLE_COMPONENT_IDS = [
+  "input.number",
+  "input.fraction",
+  "input.decimal",
+  "input.comparison",
+  "input.choice",
+  "input.multi_select",
+  "input.order",
+  "input.match",
+  "input.cloze",
+  "input.quantity",
+  "feedback.panel",
+  "progress.dots",
+  "label.ai_made",
+  "button.dispute",
+  "game.quest_slot",
+  "game.boss",
+  "tutor.chat",
+] as const;
+
+export const ALL_COMPONENT_IDS = [
+  ...PLANNABLE_COMPONENT_IDS,
+  ...NON_PLANNABLE_COMPONENT_IDS,
+] as const;
+
+export const PlannableComponentIdSchema = z.enum(PLANNABLE_COMPONENT_IDS);
+export type PlannableComponentId = z.infer<typeof PlannableComponentIdSchema>;
+
+export const ComponentIdSchema = z.enum(ALL_COMPONENT_IDS);
+export type ComponentId = z.infer<typeof ComponentIdSchema>;
+
+export const REF_PATTERNS = [
+  "$item",
+  "$reviewItem",
+  "$prereqItem",
+  "$challengeItem",
+  "$hint.next",
+  "$workedExample",
+  "$explanation.picture",
+  "$explanation.everyday",
+  "$explanation.steps",
+  "$explanation.requested",
+  "$misconception.<id>",
+  "$visual.current",
+  "$visual.explanation",
+  "$media.<assetId>",
+  "$summary",
+] as const;
+export const RefPatternSchema = z.enum(REF_PATTERNS);
+export type RefPattern = z.infer<typeof RefPatternSchema>;
+
+export const STATIC_REFS = [
+  "$item",
+  "$reviewItem",
+  "$prereqItem",
+  "$challengeItem",
+  "$hint.next",
+  "$workedExample",
+  "$explanation.picture",
+  "$explanation.everyday",
+  "$explanation.steps",
+  "$explanation.requested",
+  "$visual.current",
+  "$visual.explanation",
+  "$summary",
+] as const;
+
+export const RefSchema = z.union([
+  z.enum(STATIC_REFS),
+  z.string().regex(/^\$misconception\.[A-Za-z0-9_-]{1,80}$/, "Invalid misconception ref"),
+  z.string().regex(/^\$media\.[A-Za-z0-9_.-]{1,80}$/, "Invalid media asset ref"),
+]);
+export type Ref = z.infer<typeof RefSchema>;
+
+export type A11yRequirement = "altText" | "textAlternative" | "staticVariant";
+
+export interface ComponentSpec<P = Record<string, unknown>> {
+  readonly id: ComponentId;
+  readonly version: number;
+  readonly role: ComponentRole;
+  readonly plannable: boolean;
+  readonly props: z.ZodType<P>;
+  readonly knobs: Record<string, readonly (string | boolean)[]>;
+  readonly textProps?: Record<string, { readonly maxWords: number }>;
+  readonly refs: readonly RefPattern[];
+  readonly estSeconds: number;
+  readonly modes: readonly Mode[];
+  readonly subjects: "*" | readonly SubjectId[];
+  readonly a11y: { readonly needs: readonly A11yRequirement[] };
+  readonly fallbackId?: ComponentId;
+  readonly status: "stable" | "beta";
+}
+
+export const INTEREST_IDS = [
+  "cricket",
+  "football",
+  "kabaddi",
+  "badminton",
+  "cooking",
+  "music",
+  "dance",
+  "drawing",
+  "animals",
+  "plants",
+  "space",
+  "cars_and_machines",
+  "games",
+  "stories",
+  "festivals",
+] as const;
+export const InterestIdSchema = z.enum(INTEREST_IDS);
+export type InterestId = z.infer<typeof InterestIdSchema>;
+
+export const INTEREST_OPTIONS: readonly { readonly id: InterestId; readonly label: string }[] = [
+  { id: "cricket", label: "Cricket" },
+  { id: "football", label: "Football" },
+  { id: "kabaddi", label: "Kabaddi" },
+  { id: "badminton", label: "Badminton" },
+  { id: "cooking", label: "Cooking" },
+  { id: "music", label: "Music" },
+  { id: "dance", label: "Dance" },
+  { id: "drawing", label: "Drawing" },
+  { id: "animals", label: "Animals" },
+  { id: "plants", label: "Plants" },
+  { id: "space", label: "Space" },
+  { id: "cars_and_machines", label: "Cars and machines" },
+  { id: "games", label: "Games" },
+  { id: "stories", label: "Stories" },
+  { id: "festivals", label: "Festivals" },
+];
+
+export const ReadingLevelSchema = z.enum(["simpler", "standard"]);
+export type ReadingLevel = z.infer<typeof ReadingLevelSchema>;
+
+export const SnapshotAgoSchema = z.enum(["today", "1d", "2-6d", "1-4w", "older"]);
+export type SnapshotAgo = z.infer<typeof SnapshotAgoSchema>;
+
+export const SecondsBandSchema = z.enum(["<30", "30-60", "60+"]);
+export type SecondsBand = z.infer<typeof SecondsBandSchema>;
+
+export const EstimateBandSchema = z.enum(["low", "mid", "high"]);
+export type EstimateBand = z.infer<typeof EstimateBandSchema>;
+
+export const SnapshotGradeBandSchema = z.union([
+  z.number().int().min(6).max(12),
+  z.literal("college"),
+  z.literal("other"),
+]);
+export type SnapshotGradeBand = z.infer<typeof SnapshotGradeBandSchema>;
+
+export const SnapshotInputKindSchema = z.enum([
+  "number",
+  "fraction",
+  "mixed",
+  "decimal",
+  "comparison",
+  "choice",
+  "multi_select",
+  "order",
+  "match",
+  "cloze",
+  "quantity",
+]);
+
+export const SnapshotVisualTypeSchema = z.enum([
+  "fraction_bar",
+  "number_line",
+  "area_model",
+  "table",
+  "bar_chart",
+  "timeline",
+  "flow",
+  "media",
+]);
+
+export const ExplanationRouteSchema = z.enum(["picture", "everyday", "steps"]);
+
+const SnapshotAccessibilitySchema = z
+  .object({
+    reducedMotion: z.boolean(),
+    screenReader: z.boolean(),
+  })
+  .strict();
+
+const SnapshotSessionSchema = z
+  .object({
+    mode: PlannerModeSchema,
+    entry: z.enum(["continue", "start", "review", "explore", "replan"]),
+    budgetSeconds: z.number().int().min(60).max(3600),
+    replansLeft: z.number().int().min(0).max(2),
+  })
+  .strict();
+
+const SnapshotFocusBeliefSchema = z
+  .object({
+    status: BeliefStatusSchema,
+    estimateBand: EstimateBandSchema.nullable(),
+    reliability: ReliabilitySchema,
+    independentN: z.number().int().nonnegative(),
+  })
+  .strict();
+
+const SnapshotActiveMisconceptionSchema = z
+  .object({
+    id: MisconceptionIdSchema,
+    title: z.string().min(1).max(200),
+    inLast4: z.number().int().nonnegative().max(4),
+  })
+  .strict();
+
+const SnapshotAttemptSchema = z
+  .object({
+    ago: SnapshotAgoSchema,
+    outcome: AttemptOutcomeSchema,
+    assistance: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+    misconceptionId: MisconceptionIdSchema.nullable(),
+    templateId: z.string().min(1).max(160),
+    secondsBand: SecondsBandSchema,
+    parsedValue: z.string().max(64).optional(),
+  })
+  .strict();
+
+const SnapshotFocusSchema = z
+  .object({
+    conceptId: ConceptIdSchema,
+    studentTitle: z.string().min(1).max(200),
+    verifiability: VerifiabilitySchema,
+    belief: SnapshotFocusBeliefSchema.nullable(),
+    practice: PracticeStatusSchema.nullable(),
+    activeMisconceptions: z.array(SnapshotActiveMisconceptionSchema),
+    recentAttempts: z.array(SnapshotAttemptSchema).max(8),
+  })
+  .strict();
+
+const SnapshotPrerequisiteSchema = z
+  .object({
+    conceptId: ConceptIdSchema,
+    status: BeliefStatusSchema,
+    reliability: ReliabilitySchema,
+  })
+  .strict();
+
+const SnapshotDueReviewSchema = z
+  .object({
+    conceptId: ConceptIdSchema,
+    kind: z.enum(["warmup", "retention", "retry"]),
+  })
+  .strict();
+
+const SnapshotPedagogyEvidenceSchema = z
+  .object({
+    move: MoveFamilySchema,
+    tried: z.number().int().nonnegative(),
+    followedByIndependentCorrect: z.number().int().nonnegative(),
+  })
+  .strict();
+
+const SnapshotSelfReportSchema = z
+  .object({
+    helpedMost: z
+      .object({
+        picture: z.number().int().nonnegative().optional(),
+        everyday: z.number().int().nonnegative().optional(),
+        steps: z.number().int().nonnegative().optional(),
+        example: z.number().int().nonnegative().optional(),
+        hint: z.number().int().nonnegative().optional(),
+      })
+      .strict(),
+  })
+  .strict();
+
+const SnapshotCohortPriorSchema = z
+  .object({
+    move: MoveFamilySchema,
+    successRate: z.number().min(0).max(1),
+    n: z.number().int().positive(),
+  })
+  .strict();
+
+const SnapshotPaceSchema = z
+  .object({
+    secondsPerItemBand: SecondsBandSchema.nullable(),
+    hintRequestRate: z.enum(["low", "medium", "high"]),
+    typicalSessionMinutes: z.number().int().nonnegative(),
+  })
+  .strict();
+
+const SnapshotTemplateSummarySchema = z
+  .object({
+    id: z.string().min(1).max(160),
+    difficulty: z.array(z.union([z.literal(1), z.literal(2), z.literal(3)])).min(1),
+    input: SnapshotInputKindSchema,
+    tier: ContentTierSchema,
+    visual: SnapshotVisualTypeSchema.nullable(),
+  })
+  .strict();
+
+const SnapshotPackSummarySchema = z
+  .object({
+    countsByDifficulty: z
+      .object({
+        "1": z.number().int().nonnegative(),
+        "2": z.number().int().nonnegative(),
+        "3": z.number().int().nonnegative(),
+      })
+      .strict(),
+    countsByKind: z
+      .object(
+        Object.fromEntries(
+          SnapshotInputKindSchema.options.map((k) => [
+            k,
+            z.number().int().nonnegative().optional(),
+          ]),
+        ) as Record<z.infer<typeof SnapshotInputKindSchema>, z.ZodOptional<z.ZodNumber>>,
+      )
+      .strict(),
+    visualTypes: z.array(SnapshotVisualTypeSchema),
+  })
+  .strict();
+
+const SnapshotContentSchema = z
+  .object({
+    templates: z.array(SnapshotTemplateSummarySchema).optional(),
+    packSummary: SnapshotPackSummarySchema.optional(),
+    explanationRoutes: z.array(ExplanationRouteSchema),
+    misconceptionRecords: z.array(
+      z.union([
+        MisconceptionIdSchema,
+        z
+          .object({
+            id: MisconceptionIdSchema,
+            title: z.string().min(1).max(200),
+          })
+          .strict(),
+      ]),
+    ),
+    aiRephraseAllowed: z.boolean(),
+  })
+  .strict();
+
+const INTERNAL_ID_RE = /(?:^|[\s:/,;])(usr|stu|coh|ses|att|evt|dec|wld|itm|qst|bos)_[A-Za-z0-9]+/;
+const ISO_TIMESTAMP_RE = /\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}|$)/;
+const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+const PHONE_RE = /(?:\+?\d[\d\s()-]{7,}\d)/;
+
+function collectStringIssues(
+  value: unknown,
+  path: (string | number)[],
+  ctx: z.RefinementCtx,
+): void {
+  if (typeof value === "string") {
+    if (INTERNAL_ID_RE.test(value)) {
+      ctx.addIssue({
+        code: "custom",
+        path,
+        message: "Internal ID must not appear inside a learner snapshot",
+      });
+    } else if (ISO_TIMESTAMP_RE.test(value)) {
+      ctx.addIssue({
+        code: "custom",
+        path,
+        message: "Absolute date or timestamp must not appear inside a learner snapshot",
+      });
+    } else if (EMAIL_RE.test(value)) {
+      ctx.addIssue({
+        code: "custom",
+        path,
+        message: "Email address must not appear inside a learner snapshot",
+      });
+    } else if (PHONE_RE.test(value)) {
+      ctx.addIssue({
+        code: "custom",
+        path,
+        message: "Phone number must not appear inside a learner snapshot",
+      });
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => collectStringIssues(item, [...path, index], ctx));
+    return;
+  }
+  if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) {
+      collectStringIssues(v, [...path, k], ctx);
+    }
+  }
+}
+
+export const LearnerSnapshotSchema = z
+  .object({
+    schema: z.literal("gaps.snapshot/1"),
+    ref: z.string().min(1).max(64),
+    gradeBand: SnapshotGradeBandSchema,
+    locale: z.string().regex(/^[a-z]{2}-[A-Z]{2}$/, "Locale must match xx-XX"),
+    readingLevel: ReadingLevelSchema,
+    interests: z.array(InterestIdSchema).max(3),
+    accessibility: SnapshotAccessibilitySchema,
+    session: SnapshotSessionSchema,
+    focus: SnapshotFocusSchema,
+    prerequisites: z.array(SnapshotPrerequisiteSchema),
+    dueReviews: z.array(SnapshotDueReviewSchema),
+    pedagogyEvidence: z.array(SnapshotPedagogyEvidenceSchema),
+    selfReport: SnapshotSelfReportSchema,
+    cohortPrior: z.array(SnapshotCohortPriorSchema),
+    pace: SnapshotPaceSchema,
+    content: SnapshotContentSchema,
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    collectStringIssues(data, [], ctx);
+  });
+export type LearnerSnapshot = z.infer<typeof LearnerSnapshotSchema>;
+
+export const BeatPurposeSchema = z.enum([
+  "hook",
+  "retrieve",
+  "activate",
+  "teach",
+  "model",
+  "guided",
+  "independent",
+  "reflect",
+  "celebrate",
+  "summary",
+]);
+export type BeatPurpose = z.infer<typeof BeatPurposeSchema>;
+
+export const BeatExitSchema = z.union([
+  z.object({ once: z.literal(true) }).strict(),
+  z.object({ items: z.number().int().positive().max(20) }).strict(),
+  z.object({ independentCorrect: z.number().int().positive().max(20) }).strict(),
+  z
+    .object({
+      demonstrated: z.literal(true),
+      maxItems: z.number().int().positive().max(20),
+    })
+    .strict(),
+]);
+export type BeatExit = z.infer<typeof BeatExitSchema>;
+
+export const ActionParamsSchema = z
+  .object({
+    conceptId: ConceptIdSchema.optional(),
+    route: z.enum(["picture", "everyday", "steps", "refutation"]).optional(),
+    difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+  })
+  .strict();
+export type ActionParams = z.infer<typeof ActionParamsSchema>;
+
+export const DirectiveSchema = z
+  .object({
+    c: PlannableComponentIdSchema,
+    props: z.record(z.string(), z.unknown()).optional(),
+    ref: RefSchema.optional(),
+  })
+  .strict();
+export type Directive = z.infer<typeof DirectiveSchema>;
+
+export const ScreenSchema = z
+  .object({
+    components: z.array(DirectiveSchema).min(1).max(5),
+  })
+  .strict();
+export type Screen = z.infer<typeof ScreenSchema>;
+
+export const BeatSchema = z
+  .object({
+    id: z.string().min(1).max(64),
+    purpose: BeatPurposeSchema,
+    action: ArcActionSchema,
+    params: ActionParamsSchema.optional(),
+    screen: ScreenSchema,
+    until: BeatExitSchema,
+  })
+  .strict();
+export type Beat = z.infer<typeof BeatSchema>;
+
+export const MoveWhenSchema = z
+  .object({
+    misconceptionId: MisconceptionIdSchema.optional(),
+    tryNo: z.union([z.literal(1), z.literal(2)]).optional(),
+    missesOnConceptGte: z.number().int().positive().optional(),
+    consecutiveIndependentCorrectGte: z.number().int().positive().optional(),
+  })
+  .strict();
+export type MoveWhen = z.infer<typeof MoveWhenSchema>;
+
+export const MoveSchema = z
+  .object({
+    id: z.string().min(1).max(64),
+    when: MoveWhenSchema.optional(),
+    action: TeachingActionSchema,
+    params: ActionParamsSchema.optional(),
+    screen: ScreenSchema,
+    maxUses: z.number().int().positive().max(10).optional(),
+  })
+  .strict();
+export type Move = z.infer<typeof MoveSchema>;
+
+export const MovesBySituationSchema = z
+  .object({
+    repeated_miss_prereq: z.array(MoveSchema).max(3).optional(),
+    first_miss_misconception: z.array(MoveSchema).max(3).optional(),
+    first_miss: z.array(MoveSchema).max(3).optional(),
+    second_miss: z.array(MoveSchema).max(3).optional(),
+    idle: z.array(MoveSchema).max(3).optional(),
+    independent_correct: z.array(MoveSchema).max(3).optional(),
+    concept_demonstrated: z.array(MoveSchema).max(3).optional(),
+  })
+  .strict();
+
+export const PresentationBySituationSchema = z
+  .object({
+    help_hint: ScreenSchema.optional(),
+    help_explain: ScreenSchema.optional(),
+    budget_reached: ScreenSchema.optional(),
+    cold_concept: ScreenSchema.optional(),
+    assisted_correct: ScreenSchema.optional(),
+  })
+  .strict();
+
+export const LessonPlanSchema = z
+  .object({
+    schema: z.literal("gaps.plan/1"),
+    scope: z
+      .object({
+        conceptId: ConceptIdSchema,
+        mode: PlannerModeSchema,
+      })
+      .strict(),
+    intent: z.string().min(1).max(600),
+    studentGoal: z.string().min(1).max(200),
+    voice: z
+      .object({
+        mood: z.enum(["calm", "playful", "focused"]),
+        theme: InterestIdSchema.nullable(),
+        readingLevel: ReadingLevelSchema,
+        feedback: z.enum(["brief", "detailed"]),
+      })
+      .strict(),
+    itemPolicy: z
+      .object({
+        difficultyStart: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+        stepUpAfter: z.union([z.literal(2), z.literal(3)]),
+        stepDownAfterMisses: z.union([z.literal(2), z.literal(3)]),
+        preferTemplates: z.array(z.string().min(1).max(160)).max(20),
+      })
+      .strict(),
+    pacing: z
+      .object({
+        reflectEveryItems: z.number().int().min(5).max(30),
+        maxExplanations: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+        breakAfterMisses: z.union([z.literal(3), z.literal(4)]),
+      })
+      .strict(),
+    arc: z.array(BeatSchema).min(2).max(10),
+    moves: MovesBySituationSchema,
+    presentation: PresentationBySituationSchema,
+  })
+  .strict();
+export type LessonPlan = z.infer<typeof LessonPlanSchema>;
+
+export const PlanBasisSchema = z
+  .object({
+    studentId: StudentIdSchema,
+    worldId: WorldIdSchema,
+    conceptId: ConceptIdSchema,
+    mode: PlannerModeSchema,
+    contentVersion: z.number().int().positive(),
+    policyVersion: z.string().min(1),
+    promptVersion: z.string().min(1),
+    focusStatus: BeliefStatusSchema,
+    activeMisconceptions: z.array(MisconceptionIdSchema),
+    prerequisiteStatuses: z.array(
+      z
+        .object({
+          conceptId: ConceptIdSchema,
+          status: BeliefStatusSchema,
+        })
+        .strict(),
+    ),
+    dueReviewConceptIds: z.array(ConceptIdSchema),
+    interests: z.array(InterestIdSchema).max(3),
+    readingLevel: ReadingLevelSchema,
+    accessibility: SnapshotAccessibilitySchema,
+  })
+  .strict();
+export type PlanBasis = z.infer<typeof PlanBasisSchema>;
+
+export const StoredPlanSchema = LessonPlanSchema.extend({
+  planId: PlanIdSchema,
+  basis: PlanBasisSchema,
+  policyVersion: z.string().min(1),
+  provider: PlanProviderSchema,
+  model: z.string().min(1),
+  promptVersion: z.string().min(1),
+}).strict();
+export type StoredPlan = z.infer<typeof StoredPlanSchema>;
+
+export const ConsentScopeCheckHelper = {
+  includesPersonalization(consents: readonly z.infer<typeof ConsentScopeSchema>[]): boolean {
+    return consents.includes("ai_personalization");
+  },
+  minLevel: LearnerLevelSchema,
+};

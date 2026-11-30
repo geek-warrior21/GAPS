@@ -13,6 +13,7 @@ import { StepSchema } from "./step";
 export const SessionModeSchema = z.enum([
   "learn",
   "review",
+  "explore",
   "quest",
   "boss",
   "quick_check",

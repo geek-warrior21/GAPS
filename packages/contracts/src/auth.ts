@@ -6,7 +6,12 @@ export type UserRole = z.infer<typeof UserRoleSchema>;
 export const UserStatusSchema = z.enum(["pending_consent", "active", "locked", "deleted"]);
 export type UserStatus = z.infer<typeof UserStatusSchema>;
 
-export const ConsentScopeSchema = z.enum(["core_learning", "ai_free_text", "research_use"]);
+export const ConsentScopeSchema = z.enum([
+  "core_learning",
+  "ai_free_text",
+  "ai_personalization",
+  "research_use",
+]);
 export type ConsentScope = z.infer<typeof ConsentScopeSchema>;
 
 export const ConsentMethodSchema = z.enum(["school_paper", "school_digital"]);
@@ -51,6 +56,8 @@ export const ADULT_AGE_YEARS = 18;
 export const SIGNUP_TERMS_VERSION = "signup-notice-v1";
 /** Version of the AI help notice for cohort-less learners; stored with ai_free_text consent. */
 export const AI_NOTICE_VERSION = "ai-notice-v1";
+/** Version of the unified AI help + lesson-planning notice (§A20.4). */
+export const AI_NOTICE_V2_VERSION = "ai-notice-v2";
 
 /**
  * Server-configured age policy for self sign-up:
@@ -103,6 +110,11 @@ export function formatSignupConsentRef(policy: SignupAgePolicy): string {
 /** Versioned evidence ref stored on consent_records.evidence_ref for self_online AI consent. */
 export function formatAiConsentRef(policy: SignupAgePolicy): string {
   return `${AI_NOTICE_VERSION}+policy:${policy}`;
+}
+
+/** Versioned evidence ref stored on consent_records.evidence_ref for ai-notice-v2 consent (§A20.4). */
+export function formatAiNoticeV2ConsentRef(policy: SignupAgePolicy): string {
+  return `${AI_NOTICE_V2_VERSION}+policy:${policy}`;
 }
 
 export interface CalendarDate {
