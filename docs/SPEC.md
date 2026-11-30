@@ -12,9 +12,9 @@ _One document to align leadership, freeze the MVP, and let a coding agent build 
 
 | Area | V0.1 scope | V0.1 decision |
 |---|---|---|
-| Learners | Class 6–8 students in consenting pilot schools (about ages 11–14) | Fractions strand first: 14 concepts in 3 chapters |
+| Learners | Class 6–8 students in consenting pilot schools (about ages 11–14) | Fractions strand first: 14 concepts in 3 chapters · _Amended by intel-1.0 (§A2, §A20.2, §A20.3): Subject-agnostic Worlds curriculum across Class 6–12, college, and other (`cohorts.grade` 6–12) plus generated T3 worlds._ |
 | Student experience | Home · Learn · Play · GapMap, plus Solve With Me | Mobile-first responsive web app (installable PWA) |
-| Intelligence | L1 focus path · L2 session composer · L3 next action | Deterministic, versioned, testable rules; LLM for language only |
+| Intelligence | L1 focus path · L2 session composer · L3 next action | Deterministic, versioned, testable rules; LLM for language only · _Amended by intel-1.0 (§A2, §A20.1): A model plans each learn/review/explore session per `(student, world)` inside fixed action envelopes; code referees every step; `rules-1.0` stays the complete fallback and runs Quest, Boss, and Quick Check._ |
 | Source of truth | Exact math verifier + append-only evidence log | No mastery from AI scores, taps or completion clicks |
 | Sign-in | School-provisioned: class code + username + PIN; staff use email | Sign in with ChatGPT deferred (partner-only; most pilot users are under 13) |
 | Adults | Teacher Class Overview + review queue; Gaps staff Pilot Console | Guardian portal arrives in V0.2 |
@@ -58,8 +58,8 @@ _One document to align leadership, freeze the MVP, and let a coding agent build 
 |---|---|
 | I  Product and strategy | 1 Executive recommendation · 2 Learner, wedge and pilot · 3 How we will know it works · 4 Feature contract · 5 Student experience · 6 Content and LMS strategy |
 | II  System design | 7 Architecture · 8 Learning engine · 9 Knowledge model · 10 Reliability and recovery · 11 Identity and consent · 12 Safety, privacy and AI data flow · 13 Deployment and cost |
-| III  Coding-agent build handbook | 14 How to one-shot V0.1 · 15 AGENTS.md · 16 Stack and repo · 17 Environment · 18 Data model · 19 Domain logic · 20 API contract · 21 AI integration · 22 Seed content · 23 UI spec · 24 Build phases · 25 Test plan · 26 Acceptance and release gates · 27 Master prompt |
-| Appendices | A Reference interfaces · B Decision register · C Risks · D Change log · E Sources |
+| III  Coding-agent build handbook | 14 How to one-shot V0.1 · 15 AGENTS.md · 16 Stack and repo · 17 Environment · 18 Data model · 19 Domain logic · 20 API contract · 21 AI integration · 22 Seed content · 23 UI spec · 24 Build phases · 25 Test plan · 26 Acceptance and release gates · 27 Master prompt · 28 Intelligence layer (see docs/INTELLIGENCE.md) |
+| Appendices | A Reference interfaces · B Decision register · C Risks · D Change log · E Sources · F Dynamic Teaching · G Open-Topic Teaching · H Worlds Amendment |
 
 ---
 
@@ -111,6 +111,8 @@ Our working hypothesis, to be tested in the pilot: fraction understanding is the
 
 ## 2  Target learner, wedge and pilot
 
+> **Amended by intel-1.0 (§A2, §A20.2, §A20.3):** Learner levels expand to Class 6–12, `college`, and `other` (`student_state.learner_level`); `cohorts.grade` accepts 6–12; and the Class 6–8 clamp on generated topics is removed. Curated content uses a subject-agnostic curriculum model alongside generated T3 worlds.
+
 Learners are Class 6–8 students in English-medium pilot schools in India (about ages 11–14), on school devices or a family phone. Teachers are each class's mathematics teacher, who gets a read-only Class Overview and a review queue. Operators are Gaps staff running the pilot through the Pilot Console.
 
 ### Why fractions first
@@ -145,6 +147,8 @@ Our proposed structure: the school is the data fiduciary and Gaps acts as its pr
 > **Verified Concepts Gained per active learner per week (VCG)**
 >
 > The number of concepts that newly reach demonstrated or retained under the Section 9 rules, divided by learners who completed at least one session that week. It rises only when students independently show new understanding. Time on the app, taps and AI-generated praise cannot move it.
+>
+> _Amended by intel-1.0: Unchanged—VCG counts only E1 (verified) evidence, never E2 AI-checked or E3 reflection evidence (`docs/INTELLIGENCE.md §A2, §A5`)._
 
 ### Pilot success thresholds
 
@@ -209,6 +213,8 @@ Guardian self-serve portal with in-app verifiable consent; Google Classroom read
 **P2: LATER**
 
 Sign in with ChatGPT for eligible users aged 13+ (if partner access is approved); a learned L3 decision adapter (for example Jev-style) after an offline benchmark; Moodle and Canvas; exam mode; friend challenges; multilingual tutor; parent analytics.
+
+> **Amended by intel-1.0:** The planner is a prompted model constrained by fixed action envelopes and validated/refereed by deterministic code, not a learned RL/Jev adapter. It ships in shadow mode first and activates per cohort (or `individual_intel_mode`) only after passing the `docs/INTELLIGENCE.md §A17` gate.
 
 ### Cut from the v1.0 P0 list, and why
 
@@ -295,6 +301,8 @@ Start from a curated, educator-reviewed curriculum that we fully control. Add sc
 
 Draft (agent or author) → automated content check (Section 22) → education-lead review using the Pilot Console content preview → status set to reviewed in the content source (by pull request) → served to students. Retired templates stay in the system so past evidence remains explainable. Production serves only reviewed templates.
 
+> **Amended by intel-1.0 (§A2, §A5, §A20.2):** Unchanged for curated content. Generated content (tier T3, author + blind solver ×2 + critic) may be served in generated worlds and as extra practice where allowed, always with `label.ai_made` and `button.dispute`, and its E2 evidence never promotes mastery unless an educator promotes it to T1.
+
 ### Import and LMS roadmap
 
 | Stage | Version | Behaviour |
@@ -347,6 +355,8 @@ _How the pieces fit, the rules the engine follows, and the guarantees it keeps._
 
 V0.1 ships deterministic rules with policyVersion "rules-1.0". A learned decision adapter (the Jev-style model discussed earlier) may be added later behind the same DecisionContext / DecisionResult contract. It must first be evaluated offline against these rules, and must always fall back to them on timeout, invalid output or low confidence. [8]
 
+> **Amended by intel-1.0 (§A2, §A8–§A10, §A20.1):** A prompted model plans each `learn`, `review`, and `explore` session per `(student, world)` inside fixed action envelopes while deterministic code referees every step; `rules-1.0` remains the complete fallback and runs Daily Quest, Boss Battles, Quick Check, and Solve follow-up in intel-1.0a.
+
 ### Teaching action vocabulary
 
 | Action | Meaning | Executed by |
@@ -365,6 +375,8 @@ V0.1 ships deterministic rules with policyVersion "rules-1.0". A learned decisio
 | REQUEST_REVIEW | Raise a needs-teacher flag and route the student to an easier success | Flags + L2 |
 
 ### Deterministic L3 rules (rules-1.0)
+
+> **Amended by intel-1.0:** `rules-1.0` supplies (a) the referee's hard rules R1–R6, R8, and R12 and (b) the default for every situation a `LessonPlan` does not cover. `policyVersion` is `"intel-1.0"` for plan-driven sessions and `"rules-1.0"` otherwise (`docs/INTELLIGENCE.md §A2, §A8`).
 
 Evaluated after every student action; the first matching rule wins. "Prerequisite route available" means a prerequisite of the focus concept is not_assessed, needs_support or developing, and no prerequisite route has been taken for this concept in this session. Feedback on the attempt (correct, not yet, misconception message) is always returned alongside the next action.
 
@@ -479,6 +491,15 @@ Each invariant has at least one automated test (Section 25).
 | I7 | The full learning loop works with LLM_PROVIDER=disabled. |
 | I8 | Every decision and belief change is traceable to events and a policyVersion. |
 | I9 | Correct answers and misconception answers are never sent to the client before the item is resolved. |
+| I10 | No model call on the answer→next-step path. The runtime reads only stored, validated plans. The p95 ≤ 800 ms target is unchanged. |
+| I11 | Every model output passes the deterministic validator before it is stored or served. Invalid → one repair attempt → rules fallback, logged with `fallbackUsed = true`. |
+| I12 | Plans reference only registered components, actions inside the situation's envelope and served-eligible content. They contain no markup, styles, code, URLs or assessable text. |
+| I13 | Only E1 evidence reaches the belief reducer. E2 evidence feeds only the practice track; E3 feeds no correctness anywhere. |
+| I14 | Author, Solver and Critic inputs contain no learner data; generated content is shared across students. |
+| I15 | Rules-mode parity: with every model disabled, every lesson runs through the same components on rules-compiled plans, and V0.1 acceptance scenarios S1–S16 pass. |
+| I16 | The learner snapshot is built from an allowlist schema: no names, usernames, school, class, internal IDs, free text, absolute timestamps or inferred labels. |
+| I17 | Open-topic requests pass the topic gate. Blocked categories never generate content. Risk-of-harm signals use the V0.1 safety flow. |
+| I18 | An attempt's assistance level is computed from what was on screen with its item, never from what a plan claims. |
 
 ## 11  Identity, roles and consent
 
@@ -503,6 +524,8 @@ A student account is created as pending_consent and cannot start any session unt
 | research_use | De-identified data in pilot analysis and reports | Off unless granted |
 
 V0.1 consent capture: the school collects signed guardian forms using a Gaps template, and staff record each consent with the form reference. In-app verifiable guardian consent arrives with the guardian portal in V0.2.
+
+> **Amended by intel-1.0 (§A2, §A15, §A20.4):** Adds consent scope `ai_personalization` for pseudonymous learning signals sent to an AI provider to plan lessons (default off). For learners without a class (§A20.4), `ai-notice-v2` adds a plain sentence about lesson planning so one `"Yes"` grants both `ai_free_text` and `ai_personalization` (`self_online`, evidence `ai-notice-v2+policy:<LEARNER_AGE_POLICY>`), Profile toggles both together, `v1` acceptors accept `v2` via a one-time Home card, and minors follow `LEARNER_AGE_POLICY`.
 
 ### Sign in with ChatGPT: deferred, with the integration path preserved
 
@@ -556,7 +579,7 @@ Gaps handles children's learning data. Privacy by design means a clear purpose, 
 
 - Counsel-reviewed data map, processor agreement and guardian consent form.
 - AI free text either ZDR-confirmed or switched off for the pilot.
-- Educator sign-off on every served template, hint and explanation.
+- Educator sign-off on every served template, hint and explanation. _(Amended by intel-1.0: Unchanged for curated content; generated T3 content may be served where `docs/INTELLIGENCE.md §A5, §A20.2` allow, always with `label.ai_made` and `button.dispute`, producing E2 evidence only until promoted to T1.)_
 - Threat model covering account takeover on shared devices, cross-student access, prompt injection through typed questions, and LLM output leakage.
 - Zero open critical findings in the security, privacy and child-safety test suites.
 - Safety escalation runbook staffed for the pilot window: who responds, and how fast.
@@ -612,10 +635,13 @@ _A frozen, testable contract that a coding agent executes phase by phase, with a
 
 ### Spec precedence when sections disagree
 
-1. Invariants (Section 10) and safety and privacy rules (Section 12).
-2. Part III build specs (Sections 14–27).
-3. Part II design (Sections 7–13).
-4. Part I narrative (Sections 1–6).
+`SPEC §10 + §12 + I10–I18 > docs/INTELLIGENCE.md > SPEC Part III > SPEC Part II > SPEC Part I`
+
+1. Invariants (Section 10, I1–I18) and safety and privacy rules (Section 12).
+2. `docs/INTELLIGENCE.md` (intel-1.0, including §A20).
+3. Part III build specs (Sections 14–28 and Appendices).
+4. Part II design (Sections 7–13).
+5. Part I narrative (Sections 1–6).
 
 ### Your review checkpoints
 
@@ -667,7 +693,7 @@ docs/                SPEC.md, BUILD_PLAN.md, BUILD_LOG.md, RUNBOOK.md, THREAT_MO
 7. The app must work end to end with LLM_PROVIDER=disabled. Every AI feature has a pre-authored fallback.
 8. Never send correct answers or misconception answers to the client before an item is resolved.
 9. Student copy says "not yet", never "wrong" or "failed". No ranking, no streak loss, no timers.
-10. In production, serve only templates with review.status === "reviewed".
+10. In production, serve only templates with review.status === "reviewed". _(Amended by intel-1.0 in root `AGENTS.md`: curated content must be reviewed; generated T3 content is served only where `docs/INTELLIGENCE.md §A5` allows, always with `label.ai_made` and `button.dispute`.)_
 11. Build only what the spec asks for. No extra features, routes or dependencies without a logged reason.
 
 ## Conventions
@@ -792,10 +818,10 @@ PostgreSQL, one schema. Text IDs with prefixes. Every table has created_at (time
 | Table | Columns (type) | Constraints and notes |
 |---|---|---|
 | organizations | id, name, region, processor_agreement_ref? | Schools |
-| cohorts | id, org_id→, name, grade smallint, join_code, ai_enabled bool=false, solve_enabled bool=true | grade between 6 and 8; join_code unique, 6 chars, no ambiguous letters |
+| cohorts | id, org_id→, name, grade smallint, join_code, ai_enabled bool=false, solve_enabled bool=true | grade between 6 and 12 (amended by intel-1.0 §A20.3); join_code unique, 6 chars, no ambiguous letters; gains intel_mode, explore_enabled, explore_requests_enabled, allow_beta_components (§A19) |
 | users | id, role (student\|teacher\|staff_admin), org_id?, cohort_id?, display_name, username?, email?, password_hash?, pin_hash?, totp_secret_enc?, status (pending_consent\|active\|locked\|deleted), failed_logins, locked_until?, avatar jsonb, settings jsonb, deleted_at? | unique (cohort_id, username) for students; unique lower(email); display_name ≤ 30 chars, first name or nickname only |
 | teacher_cohorts | teacher_id→, cohort_id→ | PK (teacher_id, cohort_id) |
-| consent_records | id, student_id→, scope (core_learning\|ai_free_text\|research_use), method (school_paper\|school_digital\|self_online), evidence_ref, recorded_by→, granted_at, revoked_at?, revoked_by? | partial unique (student_id, scope) where revoked_at is null |
+| consent_records | id, student_id→, scope (core_learning\|ai_free_text\|ai_personalization\|research_use), method (school_paper\|school_digital\|self_online), evidence_ref, recorded_by→, granted_at, revoked_at?, revoked_by? | partial unique (student_id, scope) where revoked_at is null; amended by intel-1.0 (§A2, §A20.4) |
 | auth_sessions | id (sha-256 of token), user_id→, expires_at, last_seen_at, device_kind (shared\|personal), revoked_at? | Index on user_id |
 | feature_flags | key, value jsonb, updated_by, updated_at | Keys: llm_kill_switch, solve_enabled_global, individual_ai_enabled |
 | chapters / concepts / concept_edges | chapters(id, strand, title, ord); concepts(id, chapter_id, title, student_title, description, grade_min, grade_max, topo_order); edges(prereq_id, concept_id) | Synced from packages/content on seed; graph must be acyclic |
@@ -1031,6 +1057,8 @@ All endpoints live under /api/v1, speak JSON, and validate requests and response
 
 ### The Step object
 
+> **Amended by intel-1.0 (§A2, §A6, §A19):** Adds Step kind `'screen'` rendering `ResolvedScreen` from registered UI components; rules mode compiles every V0.1 step into a screen so the UI has one renderer.
+
 ```
 type Step =
   | { kind: 'item'; stepSeq: number; context: 'learn'|'review'|'quest'|'boss'|'quick_check';
@@ -1175,6 +1203,8 @@ Deterministic fixtures keyed by purpose and a hash of the input, plus named faul
 
 Chapters: A "Meet the fractions", B "Fraction operations", C "Fractions in the world". # is topo_order. All concepts are available to grades 6–8; grade entry concepts are in Section 19.5. The education lead confirms the mapping to NCERT Class 6–8 expectations before sign-off.
 
+> **Amended by intel-1.0 (§A2, §A4, §A20.2, §A20.3):** Curated Fractions and Electricity concepts sit inside a subject-agnostic Worlds curriculum model alongside generated T3 course packs; learner levels span Class 6–12, `college`, and `other`.
+
 ### Required content per concept
 
 - At least 3 templates spanning difficulty 1–3 (at least 2 for NUM-HCF and NUM-LCM), so at least 40 templates in total.
@@ -1183,6 +1213,8 @@ Chapters: A "Meet the fractions", B "Fraction operations", C "Fractions in the w
 - Copy at a Class 6 reading level. Indian everyday contexts (rotis, rupees, cricket overs, laddoos, school trips). Fictional names varied across regions and genders; no stereotypes.
 
 ### Template schema
+
+> **Amended by intel-1.0 (§A2, §A6, I18):** Optional `visual(p)` declares `visualRole: 'prompt' | 'scaffold'`. Prompt visuals belong to the question (zero assistance); scaffold visuals count as assistance.
 
 ```
 export interface Template<P> {
@@ -1452,6 +1484,10 @@ shows the spec is violated. Run `pnpm verify && pnpm test:e2e`, commit "fix: <su
 each fix in docs/BUILD_LOG.md.
 ```
 
+## 28  Intelligence layer
+
+See [docs/INTELLIGENCE.md](INTELLIGENCE.md) (`intel-1.0a`, incorporating `§A20` Worlds & current-code amendments) and [docs/INTEL_PLAN.md](INTEL_PLAN.md) for the phase build plan (`I1–I9`). Precedence follows Section 14 (`SPEC §10 + §12 + I10–I18 > docs/INTELLIGENCE.md > SPEC Part III > SPEC Part II > SPEC Part I`).
+
 ---
 
 # APPENDICES: Reference material
@@ -1507,7 +1543,7 @@ type DecisionResult = {
 | Photo homework | P1 behind a vision-accuracy gate | Decided | CTO + education lead |
 | LMS connector | Google Classroom read-only in V0.2 | Decided | CTO + partnerships |
 | Knowledge estimator | Deterministic rules-1.0; BKT or learned models only after pilot data | Decided | CTO + education lead |
-| Decision adapter (Jev-style) | P2 offline experiment | Decided | CTO |
+| Decision adapter (Jev-style) | P2 offline experiment · _Amended by intel-1.0: Prompted planner model constrained by envelopes and validated/refereed by deterministic code, shipping in shadow mode first (`docs/INTELLIGENCE.md §A2`)._ | Decided | CTO |
 | Stack | TypeScript monorepo: Next.js, PostgreSQL, Drizzle | Decided; CTO may veto before build start | CTO |
 | AI vendor and cost | One provider behind an interface; daily cap per student; ₹5 per verified session target | Decided | CTO |
 | Monetization | Free pilot; per-student annual school licence | Hypothesis | CEO |
@@ -1687,7 +1723,7 @@ Gaps is organised around student-selected **Worlds** (`courses`, `units`, `cours
 ### H.2 Architecture & Copy Invariants
 - No screen, route, client component, or server runtime module outside `packages/content`, seeds, and tests embeds subject names, topic words, or hardcoded concept IDs. Enforced in `pnpm verify` by `check:no-hardcoded-content`.
 - Generic student strings live in `apps/web/messages/en.json` and Worlds UI modules, respecting Non-negotiable 9 (`"not yet"`, never `"wrong"`, `"failed"`, or `"incorrect"`). Enforced in `pnpm verify` by `copy:check`.
-- `docs/INTELLIGENCE.md` is not present in this repository; the design draft resides at [docs/drafts/GAPS_INTELLIGENCE_LAYER.md](drafts/GAPS_INTELLIGENCE_LAYER.md) and is not implemented here.
+- `docs/INTELLIGENCE.md` is not present in this repository; the design draft resides at [docs/drafts/GAPS_INTELLIGENCE_LAYER.md](drafts/GAPS_INTELLIGENCE_LAYER.md) and is not implemented here. · _Amended by intel-1.0: Phase I0 installed [docs/INTELLIGENCE.md](INTELLIGENCE.md) (`intel-1.0a`, §A20) superseding the draft (`docs/INTEL_PLAN.md` plans phases I1–I9); runtime behaviour remains V0.1 + Worlds until I1–I9 execute._
 
 ### H.3 Student Screens & APIs
 - Primary navigation: **Home** (`/home`), **Worlds** (`/worlds`), **Play** (`/play`), **My Map** (`/map`), plus persistent **Solve with me** (`/solve`) and Profile (`/profile`). Legacy `/learn` redirects to `/worlds`, and `/gapmap` redirects to `/map`.

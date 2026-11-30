@@ -1,3 +1,5 @@
+Superseded by docs/INTELLIGENCE.md
+
 # Gaps Intelligence Layer: design contract + coding-agent prompt pack
 
 _intel-1.0 · draft for CTO and education-lead review · 26 Nov 2026 · amends GAPS_V0.1_SPEC.md_

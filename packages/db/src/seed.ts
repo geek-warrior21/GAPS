@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { toIstDateString } from "@gaps/domain";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { backfillWorlds, deterministicWorldId } from "./backfill";
 import { closeSqlClients, getDb, type DbClient } from "./client";
@@ -1018,8 +1019,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     })
     .onConflictDoNothing();
 
-  // 10. Daily Quest for Today
-  const todayStr = new Date().toISOString().slice(0, 10);
+  // 10. Daily Quest for Today (Asia/Kolkata IST date, matching composeMultiWorldDailyQuest Worlds 4-slot layout)
+  const todayStr = toIstDateString(new Date().toISOString());
   await db
     .insert(quests)
     .values({
@@ -1028,24 +1029,47 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       questDate: todayStr,
       slots: [
         {
-          slotId: "slot_1",
+          slotId: "slot_1_review",
+          worldId: activeMeeraWorldId,
+          worldTitle: "Fractions",
+          worldIcon: "fractions",
+          worldColour: "primary",
+          title: "Review: Equivalent fractions",
           kind: "review",
           conceptId: "MATH-FRAC-EQUIV",
-          worldId: activeMeeraWorldId,
           completed: false,
         },
         {
-          slotId: "slot_2",
-          kind: "practice",
-          conceptId: "MATH-FRAC-EQUIV",
+          slotId: "slot_2_focus",
           worldId: activeMeeraWorldId,
-          completed: false,
-        },
-        {
-          slotId: "slot_3",
-          kind: "practice",
+          worldTitle: "Fractions",
+          worldIcon: "fractions",
+          worldColour: "primary",
+          title: "Focus: Simplest form",
+          kind: "focus",
           conceptId: "MATH-FRAC-SIMPLIFY",
+          completed: false,
+        },
+        {
+          slotId: "slot_3_focus",
           worldId: activeMeeraWorldId,
+          worldTitle: "Fractions",
+          worldIcon: "fractions",
+          worldColour: "primary",
+          title: "Focus: Simplest form",
+          kind: "focus",
+          conceptId: "MATH-FRAC-SIMPLIFY",
+          completed: false,
+        },
+        {
+          slotId: "slot_4_stretch",
+          worldId: activeMeeraWorldId,
+          worldTitle: "Fractions",
+          worldIcon: "fractions",
+          worldColour: "primary",
+          title: "Stretch: Comparing fractions",
+          kind: "stretch",
+          conceptId: "MATH-FRAC-COMPARE",
           completed: false,
         },
       ],

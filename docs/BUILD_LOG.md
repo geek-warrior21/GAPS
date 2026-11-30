@@ -2497,3 +2497,33 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 - New curated subjects added via the add-a-curated-subject prompt.
 - Bosses for generated worlds.
 - Parent views.
+
+---
+
+## 2026-11-30 — Intelligence Layer Phase I0: Contract, Worlds Amendments, Spec Updates, and Plan
+
+### Built
+
+- **Installed & amended contract ([docs/INTELLIGENCE.md](INTELLIGENCE.md), [docs/drafts/GAPS_INTELLIGENCE_LAYER.md](drafts/GAPS_INTELLIGENCE_LAYER.md)):**
+  - Verified Parts B (`B0–B16`) and C (`C1–C8`) exist in `docs/drafts/GAPS_INTELLIGENCE_LAYER.md`, prepended `"Superseded by docs/INTELLIGENCE.md"`, and copied to `docs/INTELLIGENCE.md`.
+  - Added `§A20 Amendments: Worlds and current code (intel-1.0a)` (`A20.1–A20.9`) covering per-world planning (`world_id`, `content_version` basis, Quest/Boss/QuickCheck on rules), Explore as generated worlds, expanded Class 6–12/`college`/`other` levels + `{{GRADE_BAND}}`, cohort-less `individual_intel_mode` + `ai-notice-v2`, single-implementation consolidation (`one of everything`), pre-build E2 backfill + re-authoring, mock-first `[mock]` + captured request-shape tests, reuse of deployed topic gate (`topic-gate.ts` + C3 drift note), and Worlds UI surface mappings — with `"Amended by §A20.n"` inline notes in every affected section of Parts A, B, and C.
+- **Amended specs & agent rules ([docs/SPEC.md](SPEC.md), [AGENTS.md](../AGENTS.md)):**
+  - Added `SPEC §28` pointer, invariants `I10–I18` to `§10`, `§A2` precedence rule in `§14`, and `"Amended by intel-1.0"` inline notes across every `§A2` row (`At a glance`, `§2`, `§3`, `§4`, `§6`, `§8`, `§11`, `§12`, `§15`, `§18`, `§20`, `§22`, `Appendix B`, `Appendix H`).
+  - Added `packages/registry` and `packages/intelligence` to `AGENTS.md` repository map, replaced Non-negotiable 10, preserved first-run additions in Non-negotiable 6, and added Non-negotiables 12–18.
+- **Authored build plan ([docs/INTEL_PLAN.md](INTEL_PLAN.md)):**
+  - Documented Phases `I1–I9` (files, existing modules touched/deleted, migrations, checks), complete Existing AI / Planner / Renderer / Content Code Inventory table (`keep / convert / delete` per phase with observed callers), 9 codebase-vs-contract conflicts with concrete resolutions (including `copy:check` vs `"wrong"` in `§A13` copy and `session/engine.ts` `Fallback 3` generated-item leak into `beliefReducer`), and the Key-day checklist.
+- **Dev seed time-of-day alignment ([packages/db/src/seed.ts](../packages/db/src/seed.ts)):**
+  - Fixed a pre-existing bug in `seed.ts` where `qst_01J00000000000000000000001` used UTC date (`new Date().toISOString().slice(0, 10)`) and seeded 3 legacy V0.1 `"practice"` slots; once UTC crossed midnight to match IST (`2026-11-30`), `session.test.ts` failed expecting the 4-slot Worlds quest (`review`, `focus`, `focus`, `stretch`). Switched `seed.ts` to `toIstDateString` (`Asia/Kolkata`) and the 4-slot Worlds quest layout (zero application runtime behaviour changed).
+
+### Checks + results
+
+- `pnpm format && pnpm verify` (`typecheck`, `lint`, `format:check`, `content:check`, `check:no-hardcoded-content`, `copy:check`, `db:migrate`, `db:seed`, `vitest run` **89 files / 677 tests**, `next build`, and `playwright test` **116 tests** across Desktop Chrome, Mobile Chrome, and Dev Server): all passed on branch `feat/intel` with zero runtime behaviour changes.
+
+### Assumptions
+
+- Preserved the already-built first-run `C3` wording in `packages/ai/src/prompts/topic-gate.ts` (`"learners in India"`, strict JSON enums, and `"canonicalTitle": null` for non-`allowed` results) per `§A20.8`, and noted the `"Class "` prefix adjustment needed in `C4–C7` when `{{GRADE_BAND}}` expands to `"first-year college"` or `"a curious beginner, plain English"` (`§A20.3`).
+- Treated orphaned V0.1 UI slot registries (`block-registry.tsx`, `learn-registry.tsx`, `gapmap-registry.tsx`, kept only by unit tests after Worlds Part C) as clean deletions in `I3` alongside consolidating `item-registry`, `feedback-registry`, `sandbox-registry`, `play-registry`, and `VisualViewer` into `packages/registry` + `Screen.tsx`.
+
+### Follow-ups
+
+- Execute Phase **I1** (`packages/contracts` schemas, `Step` `'screen'`, `ai-notice-v2`, `worldId` basis, `LearnerLevel`, JSON Schema export & fixtures) using `LLM_PROVIDER=mock` / `disabled`.

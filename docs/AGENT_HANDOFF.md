@@ -3,16 +3,21 @@
 ## Ownership and transfer status
 
 - Updated: 2026-11-30, Asia/Kolkata.
-- **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/worlds`.
-- **Verified code/test baseline:** `feat/worlds` (branched from `ce68b5d` on `intel/prep`) with Worlds Audit + Parts A, B, and C (`0004_worlds_catalog_model.sql`, Worlds API + engine + UI, subject-literal/copy guards) verified via `pnpm verify`.
-- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (Worlds Audit + Parts A, B, C).
+- **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
+- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I0** (`docs/INTELLIGENCE.md`, `§A20`, `docs/SPEC.md`, `AGENTS.md`, `docs/INTEL_PLAN.md`; zero runtime behaviour changes) verified via `pnpm verify`.
+- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phase I0).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## Intelligence layer Phase I0 (2026-11-30)
+
+- **What:** Installed [docs/INTELLIGENCE.md](INTELLIGENCE.md) (`intel-1.0a`) from [docs/drafts/GAPS_INTELLIGENCE_LAYER.md](drafts/GAPS_INTELLIGENCE_LAYER.md) (marked `"Superseded by docs/INTELLIGENCE.md"`), added `§A20` (`A20.1–A20.9` + inline `Amended by §A20.n` notes across Parts A, B, and C), amended [docs/SPEC.md](SPEC.md) (`§28`, `§10` `I10–I18`, `§14` precedence, `Amended by intel-1.0` inline notes across all `§A2` rows) and [AGENTS.md](../AGENTS.md) (`packages/registry`, `packages/intelligence`, Non-negotiable `10` replacement, kept `6` first-run rules, added `12–18`), and authored [docs/INTEL_PLAN.md](INTEL_PLAN.md) (`I1–I9`, existing AI code inventory, conflicts/resolutions, Key-day checklist). Zero application runtime behaviour changed (also aligned `packages/db/src/seed.ts` Meera quest fixture to `Asia/Kolkata` IST date + 4 Worlds slots after UTC midnight surfaced the pre-existing `seed.ts` date bug in `session.test.ts`).
+- **Next phase:** Phase **I1** (`packages/contracts` schemas, `Step` `'screen'`, `ai-notice-v2`, `worldId` basis, `LearnerLevel`, JSON Schema export & fixtures) using `LLM_PROVIDER=mock` / `disabled`.
 
 ## Worlds rebuilding (Audit + Parts A, B, C — 2026-11-30)
 
 - **What:** Replaced single-strand Maths/Fractions assumptions across the student app with multi-subject **Worlds** backed by PostgreSQL courses/units/world slots while keeping belief state shared per `conceptId`.
 - **Navigation & screens:** Student shell tabs are `Home`, `Worlds`, `Play`, `My Map` (`/home`, `/worlds`, `/worlds/new`, `/worlds/[worldId]`, `/map`, `/play`; `/learn` redirects to `/worlds`, `/gapmap` redirects to `/map`, `/lesson/[lessonId]` exits to `/worlds`). Open-topic entry on `/worlds/new` is gated by `openTopicEntryEnabled` (`NODE_ENV !== "production" && OPEN_TOPIC_STUDENT_ENTRY === "true"`).
-- **Architecture & guards:** Migration `packages/db/migrations/0004_worlds_catalog_model.sql` (`categories`, `courses`, `units`, `course_units`, `unit_concepts`, `worlds`, `world_slots`), domain policies in `packages/domain`, API routes under `/api/v1/{catalog/*,worlds/*,map,bosses/[unitId]/start}`, Worlds showcase on `/dev/ui`, `docs/SPEC.md` `Appendix H`, plus `pnpm check:no-hardcoded-content` and `pnpm copy:check` wired into `pnpm verify`.
+- **Architecture & guards:** Migration `packages/db/migrations/0004_worlds_catalog_model.sql` (`categories`, `courses`, `chapters`, `concepts`, `worlds`), domain policies in `packages/domain`, API routes under `/api/v1/{catalog/*,worlds/*,map,bosses/[unitId]/start}`, Worlds showcase on `/dev/ui`, `docs/SPEC.md` `Appendix H`, plus `pnpm check:no-hardcoded-content` and `pnpm copy:check` wired into `pnpm verify`.
 - **Intelligence layer note:** `docs/INTELLIGENCE.md` was NOT created (`I0–I9` not run); the design draft lives at `docs/drafts/GAPS_INTELLIGENCE_LAYER.md`.
 - **Checks run:** `pnpm verify` passed on PostgreSQL 16 (89 Vitest files / 677 tests, 116 Playwright E2E tests across Desktop Chrome, Mobile Chrome, and Dev Server, `content:check`, `check:no-hardcoded-content`, `copy:check`) plus Mobile Lighthouse (`/home` Perf 92 / A11y 100, `/worlds/wld_05750CE1370F8DE8C0E2832450` Perf 92 / A11y 100).
 

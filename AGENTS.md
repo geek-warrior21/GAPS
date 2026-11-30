@@ -37,12 +37,14 @@ pnpm test:e2e # Phase 6 onward: Playwright, mobile + desktop projects
 ## Repository map
 
 apps/web Next.js app: UI (app/), API route handlers (app/api/v1/), server modules (server/)
+packages/registry Single UI component registry (ComponentSpec, schemas, knobs, fixtures, prompt menu)
+packages/intelligence Pure TS core: snapshot builder, situations, referee, envelopes, caps, interpreter, validator, rules compiler
 packages/domain Pure TS: Rational, parser, verifier, belief reducer, L1/L2/L3 policy, sparks. No I/O.
 packages/content Concepts, edges, chapters, misconceptions, templates, explanations + content:check
 packages/db Drizzle schema, migrations, seed, principal-scoped repositories
 packages/ai LLM provider interface, openai/mock/disabled providers, prompts, guards, PII scrubber
 packages/contracts Zod schemas for every API request/response, shared by server and client
-docs/ SPEC.md, BUILD_PLAN.md, BUILD_LOG.md, RUNBOOK.md, THREAT_MODEL.md
+docs/ SPEC.md, INTELLIGENCE.md, INTEL_PLAN.md, BUILD_PLAN.md, BUILD_LOG.md, AGENT_HANDOFF.md
 
 ## Non-negotiables
 
@@ -59,8 +61,15 @@ docs/ SPEC.md, BUILD_PLAN.md, BUILD_LOG.md, RUNBOOK.md, THREAT_MODEL.md
 7. The app must work end to end with LLM_PROVIDER=disabled. Every AI feature has a pre-authored fallback.
 8. Never send correct answers or misconception answers to the client before an item is resolved.
 9. Student copy says "not yet", never "wrong" or "failed". No ranking, no streak loss, no timers.
-10. In production, serve only templates with review.status === "reviewed".
+10. In production, curated content must be reviewed. Generated (T3) content is served only where docs/INTELLIGENCE.md §A5 allows, always with the AI label and the dispute button.
 11. Build only what the spec asks for. No extra features, routes or dependencies without a logged reason.
+12. Never call a model while handling an attempt or help request. The runtime reads only stored, validated plans.
+13. Every model output goes through the validator before it is stored. Invalid → one repair → rules fallback.
+14. Plans may name only registered components, in-envelope actions and eligible content. Never markup, styles, code, URLs or assessable text.
+15. Only E1 evidence reaches the belief reducer.
+16. Author, Solver and Critic inputs carry no learner data. The planner sees only the snapshot allowlist.
+17. Rules mode must pass every V0.1 acceptance scenario at all times.
+18. Assistance is computed from what was on screen with the item, never from what a plan claims.
 
 ## Conventions
 
