@@ -118,11 +118,13 @@ const DEFAULT_STUB_HANDLERS: Readonly<Record<IntelJobKind, IntelJobHandler>> = {
     const { handlePlannerJob } = await import("./planner");
     await handlePlannerJob(db, job);
   },
-  async author_topic({ job }) {
-    log.info("intel.job.stub_executed", { jobId: job.id, kind: "author_topic" });
+  async author_topic({ db, job }) {
+    const { handleAuthorTopicJob } = await import("./author");
+    await handleAuthorTopicJob(db, job);
   },
-  async regrade({ job }) {
-    log.info("intel.job.stub_executed", { jobId: job.id, kind: "regrade" });
+  async regrade({ db, job }) {
+    const { handleRegradeJob } = await import("./promotion");
+    await handleRegradeJob(db, job);
   },
   async priors_rollup({ job }) {
     log.info("intel.job.stub_executed", { jobId: job.id, kind: "priors_rollup" });

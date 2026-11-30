@@ -17,6 +17,12 @@ export type LlmPurpose =
   | "topic_gate"
   /** Topic map generator (C4, map-1.1): concepts + categoryId + icon for generated world. */
   | "topic_map"
+  /** Concept pack author (C5, author-1.0): misconceptions, explanations, items. */
+  | "author"
+  /** Blind item solver check (C6, solve-1.0). */
+  | "solve_check"
+  /** Concept pack critic review (C7, critic-1.0). */
+  | "critic"
   /** Dynamic curriculum: decompose any topic into concepts and misconceptions. */
   | "curriculum_decompose"
   /** Dynamic curriculum: generate interactive assessment items on the fly. */
@@ -31,6 +37,7 @@ export interface GenerateRequest<T> {
   schema: z.ZodType<T>;
   maxOutputTokens: number;
   timeoutMs: number;
+  temperature?: number;
 }
 
 export interface GenerateUsage {

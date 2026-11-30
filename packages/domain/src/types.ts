@@ -62,6 +62,7 @@ export type Reliability = "missing" | "stale" | "conflicting" | "supported";
 export type AttemptMode =
   | "learn"
   | "review"
+  | "explore"
   | "quest"
   | "boss"
   | "quick_check"

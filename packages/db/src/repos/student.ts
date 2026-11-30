@@ -473,11 +473,25 @@ export function createStudentRepo(studentId: string, db: DbClient): StudentRepo 
           ...data,
           studentId,
         })
+        .onConflictDoNothing()
         .returning();
-      if (!created) {
+      if (created) {
+        return created;
+      }
+      const [existing] = await db
+        .select()
+        .from(comebackCards)
+        .where(
+          and(
+            eq(comebackCards.studentId, studentId),
+            eq(comebackCards.transitionEventId, data.transitionEventId),
+          ),
+        )
+        .limit(1);
+      if (!existing) {
         throw new Error(`Failed to create comeback card for ${studentId}`);
       }
-      return created;
+      return existing;
     },
 
     async markComebackCardSeen(cardId: string) {

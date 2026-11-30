@@ -14,7 +14,12 @@ import {
   type NextStepOutput,
   type ShownComponentRecord,
 } from "@gaps/intelligence";
-import type { ResolvedItemPayload, ScreenResolutionResult } from "./screen-resolver";
+import type {
+  PackExplanationsMap,
+  PackMisconceptionsMap,
+  ResolvedItemPayload,
+  ScreenResolutionResult,
+} from "./screen-resolver";
 
 export type StepFormat = "screen" | "legacy";
 
@@ -109,6 +114,10 @@ export function buildResolvedItemPayload(
   },
   inputSpec: ItemViewDto["input"],
   isGeneratedContent: boolean,
+  packMeta?: {
+    readonly packExplanations?: PackExplanationsMap;
+    readonly packMisconceptions?: PackMisconceptionsMap;
+  },
 ): ResolvedItemPayload {
   const we = (row.workedExample as { steps?: RichTextDto[]; result?: RichTextDto } | null) ?? {};
   return {
@@ -126,6 +135,8 @@ export function buildResolvedItemPayload(
       result: Array.isArray(we.result) ? we.result : [{ t: "text", v: "Check each step cleanly." }],
     },
     isGeneratedContent,
+    ...(packMeta?.packExplanations ? { packExplanations: packMeta.packExplanations } : {}),
+    ...(packMeta?.packMisconceptions ? { packMisconceptions: packMeta.packMisconceptions } : {}),
   };
 }
 

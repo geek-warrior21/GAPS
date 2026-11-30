@@ -5,6 +5,7 @@ import { errorResponse } from "@/server/api";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { assertSameOrigin } from "@/server/auth/origin";
 import { markStudentOnboardedForLesson } from "@/server/auth/welcome";
+import { whenCourseGenerationSettled } from "@/server/worlds/service";
 
 export async function POST(req: Request) {
   try {
@@ -32,13 +33,21 @@ export async function POST(req: Request) {
       }
       await repo.ensureStudentState();
       await repo.updateStudentState({ onboardedAt: new Date() });
+      let latestWorld = world;
+      if (latestWorld.course.status === "preparing") {
+        await Promise.race([
+          whenCourseGenerationSettled(latestWorld.course.id),
+          new Promise<void>((resolve) => setTimeout(resolve, 10_000)),
+        ]);
+        latestWorld = (await getStudentWorld(db, principal.userId, parsed.worldId)) ?? world;
+      }
       const redirectTo =
-        world.course.status === "ready"
-          ? `/session?worldId=${encodeURIComponent(world.world.id)}&mode=learn`
-          : `/worlds/${encodeURIComponent(world.world.id)}`;
+        latestWorld.course.status === "ready"
+          ? `/session?worldId=${encodeURIComponent(latestWorld.world.id)}&mode=learn`
+          : `/worlds/${encodeURIComponent(latestWorld.world.id)}`;
       return NextResponse.json({
         ok: true,
-        worldId: world.world.id,
+        worldId: latestWorld.world.id,
         redirectTo,
       });
     }

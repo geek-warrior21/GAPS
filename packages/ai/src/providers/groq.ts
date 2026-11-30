@@ -158,7 +158,7 @@ export class GroqProvider implements LLMProvider {
             { role: "user", content: req.input },
           ],
           max_tokens: req.maxOutputTokens,
-          temperature: 0.2,
+          temperature: req.temperature ?? 0.2,
           response_format: { type: "json_object" },
         }),
         signal: controller.signal,

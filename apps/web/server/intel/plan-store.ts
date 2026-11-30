@@ -14,12 +14,23 @@ import type {
   ReadingLevel,
   SnapshotGradeBand,
 } from "@gaps/contracts/intel";
+
+type SnapshotVisualType =
+  | "fraction_bar"
+  | "number_line"
+  | "area_model"
+  | "table"
+  | "bar_chart"
+  | "timeline"
+  | "flow"
+  | "media";
 import {
   and,
   attempts,
   cohortPriors,
   cohorts,
   conceptBeliefs,
+  contentPacks,
   desc,
   eq,
   featureFlags,
@@ -29,6 +40,9 @@ import {
   learnerPrefs,
   lessonPlans,
   not,
+  packExplanations,
+  packItems,
+  packMisconceptions,
   pedagogyStats,
   practiceStatus,
   reviewSchedule,
@@ -44,6 +58,7 @@ import {
   normalizeSnapshotReliability,
   validatePlan,
 } from "@gaps/intelligence";
+import { isPackItemServable, isPackServable } from "../runtime-policy";
 import type { LoadedCourseGraph } from "../worlds/course-graph";
 import { deriveStudentLevel, isTemplateServable } from "../worlds/course-graph";
 import { makeIntelId } from "./ids";
@@ -338,18 +353,118 @@ export async function buildSessionSnapshot(
       : undefined;
 
   const hasAuthoredExp = Boolean(EXPLANATIONS[params.conceptId]);
-  const explanationRoutes: readonly ("picture" | "everyday" | "steps")[] = hasAuthoredExp
-    ? ["picture", "everyday", "steps"]
-    : ["everyday", "steps"];
 
-  const misconceptionRecords = MISCONCEPTIONS.filter((m) =>
-    m.conceptIds.includes(params.conceptId),
-  ).map((m) => ({
-    id: m.id,
-    title: m.title,
-  }));
+  const rawPackRows = await db
+    .select({
+      packId: packItems.packId,
+      kind: packItems.kind,
+      difficulty: packItems.difficulty,
+      visual: packItems.visual,
+      tier: packItems.tier,
+      status: packItems.status,
+      packTier: contentPacks.tier,
+      packReviewStatus: contentPacks.reviewStatus,
+      packCreatedAt: contentPacks.createdAt,
+    })
+    .from(packItems)
+    .innerJoin(contentPacks, eq(packItems.packId, contentPacks.id))
+    .where(and(eq(packItems.conceptId, params.conceptId), eq(packItems.status, "active")))
+    .orderBy(desc(contentPacks.createdAt));
 
-  const verifiability = params.courseKind === "generated" ? "keyed" : "exact";
+  const servablePackRows = rawPackRows.filter(
+    (r) =>
+      isPackServable({ tier: r.packTier, reviewStatus: r.packReviewStatus }) &&
+      isPackItemServable({ tier: r.tier, status: r.status }, params.mode),
+  );
+
+  const primaryPackId = servablePackRows[0]?.packId;
+  const [packExpRows, packMcRows] = primaryPackId
+    ? await Promise.all([
+        db
+          .select({ route: packExplanations.route, visual: packExplanations.visual })
+          .from(packExplanations)
+          .where(eq(packExplanations.packId, primaryPackId)),
+        db
+          .select({ code: packMisconceptions.code, title: packMisconceptions.title })
+          .from(packMisconceptions)
+          .where(eq(packMisconceptions.packId, primaryPackId)),
+      ])
+    : [[], []];
+
+  const VALID_SNAPSHOT_VISUALS = new Set<SnapshotVisualType>([
+    "fraction_bar",
+    "number_line",
+    "area_model",
+    "table",
+    "bar_chart",
+    "timeline",
+    "flow",
+    "media",
+  ]);
+  const collectVisualKind = (vis: unknown, target: Set<SnapshotVisualType>) => {
+    if (!vis || typeof vis !== "object") return;
+    const kind = (vis as { kind?: unknown }).kind;
+    if (typeof kind === "string" && VALID_SNAPSHOT_VISUALS.has(kind as SnapshotVisualType)) {
+      target.add(kind as SnapshotVisualType);
+    }
+  };
+
+  let packSummary:
+    | {
+        readonly countsByDifficulty: {
+          readonly "1": number;
+          readonly "2": number;
+          readonly "3": number;
+        };
+        readonly countsByKind: Readonly<Record<string, number>>;
+        readonly visualTypes: readonly SnapshotVisualType[];
+      }
+    | undefined;
+  if (servablePackRows.length > 0) {
+    let d1 = 0;
+    let d2 = 0;
+    let d3 = 0;
+    const countsByKind: Record<string, number> = {};
+    const visualTypes = new Set<SnapshotVisualType>();
+    for (const row of servablePackRows) {
+      if (row.difficulty === 1) d1 += 1;
+      else if (row.difficulty === 2) d2 += 1;
+      else d3 += 1;
+      countsByKind[row.kind] = (countsByKind[row.kind] ?? 0) + 1;
+      collectVisualKind(row.visual, visualTypes);
+    }
+    for (const expRow of packExpRows) {
+      collectVisualKind(expRow.visual, visualTypes);
+    }
+    packSummary = {
+      countsByDifficulty: { "1": d1, "2": d2, "3": d3 },
+      countsByKind,
+      visualTypes: [...visualTypes],
+    };
+  }
+
+  const hasPackPictureExp = packExpRows.some((e) => e.route === "picture" || Boolean(e.visual));
+  const explanationRoutes: readonly ("picture" | "everyday" | "steps")[] =
+    hasAuthoredExp || hasPackPictureExp ? ["picture", "everyday", "steps"] : ["everyday", "steps"];
+
+  const curatedMcs = MISCONCEPTIONS.filter((m) => m.conceptIds.includes(params.conceptId)).map(
+    (m) => ({
+      id: m.id,
+      title: m.title,
+    }),
+  );
+  const seenMcIds = new Set<string>(curatedMcs.map((m) => m.id));
+  const misconceptionRecords = [
+    ...curatedMcs,
+    ...packMcRows
+      .filter((m) => !seenMcIds.has(m.code))
+      .map((m) => ({ id: m.code, title: m.title })),
+  ];
+
+  const verifiability =
+    params.courseKind === "generated" || !(templatesSummary && templatesSummary.length > 0)
+      ? "keyed"
+      : "exact";
   const practiceRaw = pracRow[0]?.status;
   const practice: PracticeStatus | null =
     practiceRaw === "explored" ||
@@ -439,6 +554,7 @@ export async function buildSessionSnapshot(
       },
       content: {
         ...(templatesSummary ? { templates: templatesSummary } : {}),
+        ...(packSummary ? { packSummary } : {}),
         explanationRoutes,
         misconceptionRecords,
         aiRephraseAllowed: Boolean(params.aiRephraseAllowed),

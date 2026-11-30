@@ -37,18 +37,10 @@ import { POST as worldsPostHandler } from "@/app/api/v1/worlds/route";
 import { POST as openLessonsHandler } from "@/app/api/v1/open-lessons/route";
 import { POST as addCohortStudentHandler } from "@/app/api/v1/cohorts/[cohortId]/students/route";
 import { POST as tutorPostHandler } from "@/app/api/v1/sessions/[sessionId]/tutor/route";
-import { POST as decomposeRouteHandler } from "@/app/api/v1/curriculum/dynamic/decompose/route";
-import { POST as generateItemRouteHandler } from "@/app/api/v1/curriculum/dynamic/generate-item/route";
-import { POST as evaluateRouteHandler } from "@/app/api/v1/curriculum/dynamic/evaluate/route";
 import { checkStudentAiPermission, createModelCaller } from "./ai/gateway";
 import { resetLearnerAgePolicyWarnings } from "./auth/age-policy";
 import { issueSessionCookieForUser } from "./auth/learner";
 import { signupLimiter } from "./auth/rate-limit";
-import {
-  decomposeTopic,
-  evaluateStudentReasoning,
-  generateDynamicItem,
-} from "./dynamic-curriculum";
 import { runTopicSafetyGate } from "./open-topic/topic-gate";
 import { handleTutorTurn } from "./tutor/service";
 
@@ -540,7 +532,7 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     const generateSpy = vi.spyOn(MockProvider.prototype, "generate");
     const moderateSpy = vi.spyOn(MockProvider.prototype, "moderate");
 
-    // Unpermitted learner: 0 provider calls across tutor, decompose, generate-item, evaluate, open-lessons
+    // Unpermitted learner: 0 provider calls across tutor, worlds typed topic, and open-lessons
     await handleTutorTurn(
       denied.userId,
       deniedSes,
@@ -564,40 +556,8 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
       ),
       { params: Promise.resolve({ sessionId: deniedSes }) },
     );
-    await decomposeRouteHandler(
-      postJson(
-        "/api/v1/curriculum/dynamic/decompose",
-        { topic: "Magnets", level: 6 },
-        denied.cookie,
-      ),
-    );
-    await generateItemRouteHandler(
-      postJson(
-        "/api/v1/curriculum/dynamic/generate-item",
-        {
-          topic: "Magnets",
-          level: 6,
-          subject: "science",
-          learningGoalId: "lg_1",
-          learningGoal: "Explore poles",
-          difficulty: 2,
-          preferredActivityType: "sorting",
-        },
-        denied.cookie,
-      ),
-    );
-    await evaluateRouteHandler(
-      postJson(
-        "/api/v1/curriculum/dynamic/evaluate",
-        {
-          topic: "Magnets",
-          learningGoal: "Explore poles",
-          questionPrompt: "What happens with like poles?",
-          studentResponse: "They push each other apart",
-          rubric: { requiredConcepts: ["repel"] },
-        },
-        denied.cookie,
-      ),
+    await worldsPostHandler(
+      postJson("/api/v1/worlds", { topicText: "Magnets", origin: "typed" }, denied.cookie),
     );
     await openLessonsHandler(
       postJson("/api/v1/open-lessons", { topic: "Volcanoes", level: 6 }, denied.cookie),
@@ -605,35 +565,20 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     expect(generateSpy).toHaveBeenCalledTimes(0);
     expect(moderateSpy).toHaveBeenCalledTimes(0);
 
-    // Permitted learner: calls go through gateway, record llm_calls, and scrub topic PII in evaluator
+    // Permitted learner: calls go through gateway, record llm_calls, and scrub PII in topic gate
     const llmBefore = await db.select({ id: llmCalls.id }).from(llmCalls);
 
-    await decomposeTopic(
-      { topic: "States of matter", level: 6 },
-      { studentId: permitted.userId, db, provider: mock },
+    const gatePermitted = await runTopicSafetyGate(
+      permitted.userId,
+      "Call 9876543210 about condensation",
+      "6",
+      db,
+      { provider: mock },
     );
-    await generateDynamicItem(
-      {
-        topic: "States of matter",
-        level: 6,
-        subject: "science",
-        learningGoalId: "lg_1",
-        learningGoal: "Compare particles",
-        difficulty: 2,
-        preferredActivityType: "sorting",
-      },
-      { studentId: permitted.userId, db, provider: mock },
-    );
-    await evaluateStudentReasoning(
-      {
-        topic: "Call 9876543210 about condensation",
-        learningGoal: "Cooling vapour",
-        questionPrompt: "Why do drops form?",
-        studentResponse: "Water vapour cools on the glass",
-        rubric: { requiredConcepts: ["vapour", "cooling"] },
-      },
-      { studentId: permitted.userId, db, provider: mock },
-    );
+    if (gatePermitted.kind === "gate") {
+      createdCheckIds.push(gatePermitted.checkId);
+    }
+
     await handleTutorTurn(
       permitted.userId,
       permittedSes,
@@ -646,21 +591,21 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
       { provider: mock },
     );
 
-    expect(generateSpy.mock.calls.length).toBeGreaterThanOrEqual(4);
-    const evalCallInput = generateSpy.mock.calls
+    expect(generateSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+    const gateCallInput = generateSpy.mock.calls
       .map((c) => c[0])
-      .find((req) => req.purpose === "curriculum_evaluate_reasoning")?.input;
-    expect(evalCallInput).toBeTruthy();
-    expect(evalCallInput).not.toContain("9876543210");
-    expect(evalCallInput).toContain("[removed]");
+      .find((req) => req.purpose === "topic_gate")?.input;
+    expect(gateCallInput).toBeTruthy();
+    expect(gateCallInput).not.toContain("9876543210");
+    expect(gateCallInput).toContain("[removed]");
 
     const llmAfter = await db.select({ id: llmCalls.id }).from(llmCalls);
-    expect(llmAfter.length - llmBefore.length).toBeGreaterThanOrEqual(4);
+    expect(llmAfter.length - llmBefore.length).toBeGreaterThanOrEqual(2);
     const callEvents = await db
       .select()
       .from(events)
       .where(and(eq(events.studentId, permitted.userId), eq(events.type, "ai_model_call")));
-    expect(callEvents.length).toBeGreaterThanOrEqual(4);
+    expect(callEvents.length).toBeGreaterThanOrEqual(2);
   });
 
   it("4. Topic safety check tests all 5 outcomes, moderation short-circuit, flag visibility, and zero raw typed text leaks", async () => {

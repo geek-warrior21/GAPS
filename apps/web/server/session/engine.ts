@@ -15,13 +15,16 @@ import {
   type ConceptId,
   type ConceptNode,
   type DiagnosticState,
+  type KeyedAnswerSpec,
   type MisconceptionId,
   type MisconceptionMap,
   type MisconceptionValue,
+  type QuantityAnswerSpec,
   type QuickCheckState,
   type RationalAcceptKind,
   type RationalForm,
   type TeachingAction,
+  DAILY_SPARKS_CAP,
   MISCONCEPTION_CATALOG,
   POLICY_VERSION,
   buildComebackCard,
@@ -41,6 +44,8 @@ import {
   toIstDateString,
   toPublicBelief,
   verify,
+  verifyKeyed,
+  verifyQuantity,
   type IdEntity,
 } from "@gaps/domain";
 import {
@@ -51,8 +56,10 @@ import {
   cohorts,
   conceptEdges,
   concepts as conceptsTable,
+  contentPacks,
   courses,
   createStudentRepo,
+  desc,
   eq,
   featureFlags,
   findOrCreateItemInstance,
@@ -64,6 +71,9 @@ import {
   learningSessions,
   listCourses,
   listStudentWorlds,
+  packExplanations,
+  packItems,
+  packMisconceptions,
   quests,
   sparksLedger,
   sql,
@@ -102,9 +112,13 @@ import type {
 } from "@gaps/contracts";
 import { checkStudentAiPermission } from "../ai/gateway";
 import { renderComebackMessage } from "../comeback";
-import { generateDynamicItem } from "../dynamic-curriculum";
 import { log } from "../log";
-import { areDraftsServable, isContentServable } from "../runtime-policy";
+import {
+  areDraftsServable,
+  isContentServable,
+  isPackItemServable,
+  isPackServable,
+} from "../runtime-policy";
 import { getBankItems } from "../teaching/item-bank";
 import { getCatalogSuggestions } from "../worlds/catalog";
 import {
@@ -141,9 +155,12 @@ import {
   recordIntelDecisionTrace,
   type StepFormat,
 } from "../intel/runtime-helper";
+import { ensureGeneratedCourseAuthoredOnOpen } from "../intel/author";
 import {
   resolveScreenStep,
   type FeedbackBannerSpec,
+  type PackExplanationsMap,
+  type PackMisconceptionsMap,
   type ResolvedItemPayload,
 } from "../intel/screen-resolver";
 import { runShadowDryRunStep, type ShadowCursor } from "../intel/shadow";
@@ -163,6 +180,23 @@ export class EngineError extends Error {
 export function generateDomainId(entity: IdEntity): string {
   const rng = createRng(Math.floor(Math.random() * 2147483647));
   return makeId(entity, Date.now(), rng);
+}
+
+/**
+ * Returns a timestamp strictly after any prior trace, attempt, or event in `sessionId`
+ * so Postgres `now()` vs Node clock skew and sub-millisecond ties cannot invert chronology.
+ */
+async function nextMonotonicSessionTimestamp(db: DbClient, sessionId: string): Promise<Date> {
+  const rows = await db.execute(sql`
+    SELECT GREATEST(
+      (SELECT MAX(created_at) FROM decision_traces WHERE session_id = ${sessionId}),
+      (SELECT MAX(created_at) FROM attempts WHERE session_id = ${sessionId}),
+      (SELECT MAX(created_at) FROM events WHERE session_id = ${sessionId})
+    ) AS max_ts
+  `);
+  const raw = (rows as unknown as Array<{ max_ts?: unknown }>)[0]?.max_ts;
+  const maxMs = raw instanceof Date ? raw.getTime() : typeof raw === "string" ? Date.parse(raw) : 0;
+  return new Date(Math.max(Date.now(), Number.isFinite(maxMs) ? maxMs + 1 : 0));
 }
 
 function buildSwitchedRuntimeState(
@@ -445,6 +479,7 @@ interface ConceptDbRecord {
   readonly description: string;
   readonly courseId: string;
   readonly courseKind: string;
+  readonly courseStatus: string;
   readonly courseTitle: string;
 }
 
@@ -461,6 +496,7 @@ async function getConceptDbRecord(
       description: conceptsTable.description,
       courseId: chapters.courseId,
       courseKind: courses.kind,
+      courseStatus: courses.status,
       courseTitle: courses.studentTitle,
     })
     .from(conceptsTable)
@@ -490,6 +526,237 @@ function buildGenericExplanation(concept: Pick<ConceptDbRecord, "studentTitle" |
         v: `Check one key idea in ${concept.studentTitle} step by step: ${concept.description}`,
       },
     ],
+  };
+}
+
+async function resolveItemTierInfo(
+  db: DbClient,
+  item: {
+    readonly source?: string | null;
+    readonly packItemId?: string | null;
+    readonly templateId: string;
+  },
+  courseKind?: string | null,
+): Promise<{ readonly contentTier: "T1" | "T3"; readonly isT3: boolean }> {
+  if (item.packItemId) {
+    const [row] = await db
+      .select({
+        itemTier: packItems.tier,
+        packTier: contentPacks.tier,
+      })
+      .from(packItems)
+      .innerJoin(contentPacks, eq(packItems.packId, contentPacks.id))
+      .where(eq(packItems.id, item.packItemId))
+      .limit(1);
+    if (row) {
+      const effectiveTier: "T1" | "T3" =
+        row.itemTier === "T1" || row.packTier === "T1" ? "T1" : "T3";
+      return { contentTier: effectiveTier, isT3: effectiveTier === "T3" };
+    }
+  }
+  const isLegacyGen = courseKind === "generated" || item.templateId.startsWith("dyn_");
+  return isLegacyGen ? { contentTier: "T3", isT3: true } : { contentTier: "T1", isT3: false };
+}
+
+async function loadConceptPackContentForResolution(
+  db: DbClient,
+  conceptId: string,
+  mode: "learn" | "review" | "explore" | "quest" | "boss" | "quick_check" | "diagnostic",
+): Promise<{
+  readonly packExplanations?: PackExplanationsMap;
+  readonly packMisconceptions?: PackMisconceptionsMap;
+  readonly isPackT3: boolean;
+}> {
+  const packs = await db
+    .select({
+      id: contentPacks.id,
+      tier: contentPacks.tier,
+      reviewStatus: contentPacks.reviewStatus,
+    })
+    .from(contentPacks)
+    .where(eq(contentPacks.conceptId, conceptId))
+    .orderBy(desc(contentPacks.createdAt));
+
+  const primary = packs.find(
+    (p) =>
+      isPackServable({ tier: p.tier, reviewStatus: p.reviewStatus }) &&
+      (p.tier === "T1" || (p.tier === "T3" && mode !== "boss" && mode !== "quick_check")),
+  );
+  if (!primary) {
+    return { isPackT3: false };
+  }
+
+  const [expRows, mcRows] = await Promise.all([
+    db
+      .select({
+        route: packExplanations.route,
+        body: packExplanations.body,
+        visual: packExplanations.visual,
+      })
+      .from(packExplanations)
+      .where(eq(packExplanations.packId, primary.id)),
+    db
+      .select({
+        code: packMisconceptions.code,
+        title: packMisconceptions.title,
+        studentFeedback: packMisconceptions.studentFeedback,
+      })
+      .from(packMisconceptions)
+      .where(eq(packMisconceptions.packId, primary.id)),
+  ]);
+
+  const expMap: Record<
+    "picture" | "everyday" | "steps",
+    { readonly body: RichTextDto; readonly visual?: VisualSpecDto | null }
+  > = {} as Record<
+    "picture" | "everyday" | "steps",
+    { readonly body: RichTextDto; readonly visual?: VisualSpecDto | null }
+  >;
+  for (const row of expRows) {
+    if (row.route === "picture" || row.route === "everyday" || row.route === "steps") {
+      expMap[row.route] = {
+        body: Array.isArray(row.body)
+          ? (row.body as RichTextDto)
+          : [{ t: "text", v: String(row.body ?? "") }],
+        visual: (row.visual as VisualSpecDto | null) ?? null,
+      };
+    }
+  }
+
+  const mcMap: Record<string, { readonly title: string; readonly studentFeedback: string }> = {};
+  for (const mc of mcRows) {
+    mcMap[mc.code] = { title: mc.title, studentFeedback: mc.studentFeedback };
+  }
+
+  return {
+    ...(Object.keys(expMap).length > 0 ? { packExplanations: expMap } : {}),
+    ...(Object.keys(mcMap).length > 0 ? { packMisconceptions: mcMap } : {}),
+    isPackT3: primary.tier === "T3",
+  };
+}
+
+function extractPackPromptSegments(rawPrompt: unknown): RichTextDto {
+  if (rawPrompt && typeof rawPrompt === "object" && !Array.isArray(rawPrompt)) {
+    const obj = rawPrompt as { segments?: unknown; text?: unknown };
+    if (Array.isArray(obj.segments)) {
+      return obj.segments as RichTextDto;
+    }
+    if (typeof obj.text === "string") {
+      return [{ t: "text", v: obj.text }];
+    }
+  }
+  if (Array.isArray(rawPrompt)) {
+    return rawPrompt as RichTextDto;
+  }
+  return [{ t: "text", v: "Answer the question carefully." }];
+}
+
+function extractPackClientInput(rawPrompt: unknown, itemKind: string): ItemViewDto["input"] {
+  if (rawPrompt && typeof rawPrompt === "object" && !Array.isArray(rawPrompt)) {
+    const obj = rawPrompt as { input?: unknown };
+    if (obj.input && typeof obj.input === "object") {
+      return obj.input as ItemViewDto["input"];
+    }
+  }
+  if (itemKind === "quantity") {
+    return { kind: "quantity", units: [] };
+  }
+  if (itemKind === "cloze") {
+    return { kind: "cloze", blankCount: 1 };
+  }
+  return { kind: "choice", choices: [] };
+}
+
+async function queryServablePackItems(
+  db: DbClient,
+  conceptId: string,
+  context: "learn" | "review" | "explore" | "quest" | "boss" | "quick_check" | "diagnostic",
+) {
+  const rows = await db
+    .select({
+      item: packItems,
+      packTier: contentPacks.tier,
+      packReviewStatus: contentPacks.reviewStatus,
+    })
+    .from(packItems)
+    .innerJoin(contentPacks, eq(packItems.packId, contentPacks.id))
+    .where(and(eq(packItems.conceptId, conceptId), eq(packItems.status, "active")))
+    .orderBy(desc(contentPacks.createdAt));
+
+  return rows
+    .filter(
+      (r) =>
+        isPackServable({ tier: r.packTier, reviewStatus: r.packReviewStatus }) &&
+        isPackItemServable({ tier: r.item.tier, status: r.item.status }, context),
+    )
+    .map((r) => r.item);
+}
+
+interface UnifiedVerifyResult {
+  readonly outcome: "correct" | "incorrect" | "unparseable" | "not_simplified";
+  readonly misconceptionId?: string | null;
+  readonly verifierVersion: string;
+  readonly parsed?: unknown;
+  readonly isPackOrKeyed: boolean;
+}
+
+function verifyStoredItemAnswer(
+  rawAnswerSpec: unknown,
+  rawInput: string,
+  misconceptions: MisconceptionMap,
+): UnifiedVerifyResult {
+  const obj = (rawAnswerSpec && typeof rawAnswerSpec === "object" ? rawAnswerSpec : {}) as Record<
+    string,
+    unknown
+  >;
+  const kind = obj.kind;
+
+  if (kind === "quantity") {
+    let inputVal: string | { readonly value: string | number; readonly unit: string } = rawInput;
+    const trimmed = rawInput.trim();
+    if (trimmed.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(trimmed) as { value?: unknown; unit?: unknown };
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          (typeof parsed.value === "string" || typeof parsed.value === "number") &&
+          typeof parsed.unit === "string"
+        ) {
+          inputVal = { value: parsed.value, unit: parsed.unit };
+        }
+      } catch {
+        // Fall through to verifyQuantity string parsing
+      }
+    }
+    const qRes = verifyQuantity(obj as unknown as QuantityAnswerSpec, inputVal);
+    return {
+      outcome: qRes.outcome,
+      verifierVersion: qRes.verifierVersion,
+      parsed: { kind: "quantity", value: rawInput },
+      isPackOrKeyed: true,
+    };
+  }
+
+  if (kind === "multi_select" || kind === "match" || kind === "cloze" || "key" in obj) {
+    const kRes = verifyKeyed(obj as unknown as KeyedAnswerSpec, rawInput);
+    return {
+      outcome: kRes.outcome,
+      misconceptionId: kRes.misconceptionId ?? null,
+      verifierVersion: kRes.verifierVersion,
+      parsed: { kind: String(kind ?? "keyed"), value: rawInput },
+      isPackOrKeyed: true,
+    };
+  }
+
+  const answerSpec = deserializeAnswerSpec(rawAnswerSpec);
+  const vRes = verify(answerSpec, rawInput, misconceptions);
+  return {
+    outcome: vRes.outcome,
+    misconceptionId: vRes.misconceptionId ?? null,
+    verifierVersion: vRes.verifierVersion,
+    parsed: vRes.parsed,
+    isPackOrKeyed: false,
   };
 }
 
@@ -738,71 +1005,63 @@ export async function createStepFromItem(
     }
   }
 
-  // Fallback 3: DB concept (generated open-topic course or draft-enabled dynamic curriculum item)
+  // Fallback 3: DB concept — select from active servable pack_items (§A12 / §A20.2 / §A20.6)
   const conceptDb = await getConceptDbRecord(db, conceptId);
   if (!conceptDb) {
     throw new EngineError(`Unknown concept ${conceptId}`, 404, "CONCEPT_NOT_FOUND");
   }
-  if (conceptDb.courseKind !== "generated" && !areDraftsServable()) {
-    throw new EngineError("Practice for this topic is not available yet.", 404);
+
+  let servablePackItems = await queryServablePackItems(db, conceptId, context);
+  if (
+    servablePackItems.length === 0 &&
+    conceptDb.courseKind === "generated" &&
+    conceptDb.courseStatus === "ready"
+  ) {
+    await ensureGeneratedCourseAuthoredOnOpen(db, {
+      courseId: conceptDb.courseId,
+      courseKind: conceptDb.courseKind,
+      courseStatus: conceptDb.courseStatus,
+    });
+    servablePackItems = await queryServablePackItems(db, conceptId, context);
   }
 
-  const matchedSubjectTopic = CURRICULUM_TOPICS.find((t) => t.conceptId === conceptId);
-  const dyn = await generateDynamicItem(
-    {
-      topic: conceptDb.courseTitle,
-      level: 6,
-      subject: matchedSubjectTopic?.subject ?? "science",
-      learningGoalId: conceptDb.id,
-      learningGoal: conceptDb.description || conceptDb.studentTitle,
-      difficulty: targetDiff ?? 2,
-      preferredActivityType: "independent_check",
-    },
-    { studentId, db },
-  );
+  if (servablePackItems.length === 0) {
+    throw new EngineError("Practice for this topic is not available yet.", 404, "NO_PACK_ITEMS");
+  }
 
-  let rawChoices: Array<{ id: string; text: string }> = [];
-  let correctChoiceId = "c1";
-  if (dyn.answerSpec.kind === "choice") {
-    rawChoices = dyn.answerSpec.choices.map((c) => ({ id: c.id, text: c.text }));
-    correctChoiceId = dyn.answerSpec.correctChoiceId;
-  } else if (dyn.config.type === "independent_check" && dyn.config.choices) {
-    rawChoices = dyn.config.choices.map((c) => ({ id: c.id, text: c.text }));
-    correctChoiceId = dyn.config.correctAnswer || rawChoices[0]?.id || "c1";
+  const freshPool = servablePackItems.filter((p) => !avoidSet.has(`pack:${p.id}`));
+  const basePool = freshPool.length > 0 ? freshPool : servablePackItems;
+  let picked = basePool[0]!;
+  if (preferredTemplateId) {
+    const matched = servablePackItems.find(
+      (p) => `pack:${p.id}` === preferredTemplateId || p.itemRefId === preferredTemplateId,
+    );
+    picked = matched ?? basePool[Math.floor(Math.random() * basePool.length)]!;
+  } else if (targetDiff !== undefined) {
+    const matchingDiff = basePool.filter((p) => p.difficulty === targetDiff);
+    const pool = matchingDiff.length > 0 ? matchingDiff : basePool;
+    picked = pool[Math.floor(Math.random() * pool.length)]!;
   } else {
-    rawChoices = [
-      { id: "c1", text: `${conceptDb.studentTitle}: ${conceptDb.description}` },
-      { id: "c2", text: `It happens without any predictable rule or pattern.` },
-      { id: "c3", text: `None of the steps connect to ${conceptDb.courseTitle}.` },
-    ];
-    correctChoiceId = "c1";
+    picked = basePool[Math.floor(Math.random() * basePool.length)]!;
   }
 
-  const seed = (stepSeq % 1000) + 1;
-  const answerSpec: AnswerSpec = {
-    kind: "choice",
-    value: correctChoiceId,
-    options: rawChoices.map((c) => ({
-      id: c.id,
-      label: [{ t: "text" as const, v: c.text }],
-    })),
-  };
+  const promptSegments = extractPackPromptSegments(picked.prompt);
+  const clientInput = extractPackClientInput(picked.prompt, picked.kind);
   const itemId = generateDomainId("itemInstance");
   const createdItem = await findOrCreateItemInstance(db, {
     id: itemId,
-    templateId: `dyn_${conceptId}`,
+    source: "pack",
+    packItemId: picked.id,
+    templateId: `pack:${picked.id}`,
     templateVersion: 1,
-    seed,
+    seed: 1,
     conceptId,
-    prompt: [{ t: "text", v: dyn.prompt }],
-    answer: serializeForDb(answerSpec),
-    misconceptionAnswers: {},
-    hints: dyn.hintRungs.map((h) => [{ t: "text", v: h }]),
-    workedExample: {
-      steps: dyn.workedExample.steps.map((s) => [{ t: "text", v: s }]),
-      result: [{ t: "text", v: dyn.workedExample.conclusion }],
-    },
-    visual: null,
+    prompt: serializeForDb(promptSegments),
+    answer: serializeForDb(picked.key),
+    misconceptionAnswers: serializeForDb(picked.distractorMap) as Record<string, unknown>,
+    hints: serializeForDb(picked.hints),
+    workedExample: serializeForDb(picked.workedExample),
+    visual: serializeForDb(picked.visual) ?? null,
   });
 
   return {
@@ -814,14 +1073,9 @@ export async function createStepFromItem(
       item: {
         id: createdItem.id,
         conceptId,
-        prompt: createdItem.prompt as RichTextDto,
-        input: {
-          kind: "choice",
-          choices: rawChoices.map((c) => ({
-            id: c.id,
-            label: [{ t: "text" as const, v: c.text }],
-          })),
-        },
+        prompt: promptSegments,
+        input: clientInput,
+        ...(createdItem.visual ? { visual: createdItem.visual as VisualSpecDto } : {}),
       },
       help: ["hint", "explain", "worked_example"],
     },
@@ -1463,14 +1717,14 @@ async function materializeItemPayloadForIntel(
     params.studentId,
     params.avoidTemplateIds,
   );
-  const itemRow = await getItemInstance(db, itemInstanceId);
+  const [itemRow, packContent] = await Promise.all([
+    getItemInstance(db, itemInstanceId),
+    loadConceptPackContentForResolution(db, targetConceptId, params.mode),
+  ]);
   const rawView = extractItemViewFromStep(rawStep);
   if (!itemRow || !rawView) return null;
-  const isGeneratedContent =
-    params.courseKind === "generated" ||
-    itemRow.source === "pack" ||
-    itemRow.templateId.startsWith("dyn_");
-  return buildResolvedItemPayload(itemRow, rawView.input, isGeneratedContent);
+  const tierInfo = await resolveItemTierInfo(db, itemRow, params.courseKind);
+  return buildResolvedItemPayload(itemRow, rawView.input, tierInfo.isT3, packContent);
 }
 
 export type StartLearningSessionOptions = StartSessionRequest & {
@@ -1628,12 +1882,21 @@ export async function startLearningSession(
     );
   }
 
-  const [graph, beliefRows, studentLevel, intelCtx] = await Promise.all([
-    loadCourseGraph(worldRow.course.id, db),
+  const [beliefRows, studentLevel, intelCtx] = await Promise.all([
     studentRepo.getConceptBeliefs(),
     deriveStudentLevel(db, studentId),
     resolveStudentIntelContext(db, studentId),
   ]);
+
+  // §A20.6: Ensure pre-I6 generated courses are authored before snapshot/session start.
+  await ensureGeneratedCourseAuthoredOnOpen(db, {
+    courseId: worldRow.course.id,
+    courseKind: worldRow.course.kind,
+    courseStatus: worldRow.course.status,
+    gradeBand: studentLevel,
+  });
+
+  const graph = await loadCourseGraph(worldRow.course.id, db);
 
   if (graph.ownConcepts.length === 0) {
     throw new EngineError("This world has no concepts yet", 400, "EMPTY_COURSE");
@@ -1719,15 +1982,18 @@ export async function startLearningSession(
       },
     );
 
-    const itemPayload = await materializeItemPayloadForIntel(db, {
-      studentId,
-      fallbackConceptId: focusConceptId,
-      stepSeq: 1,
-      decision,
-      mode: options.mode,
-      courseKind: worldRow.course.kind,
-      plan: compiled.plan,
-    });
+    const [itemPayload, packContent] = await Promise.all([
+      materializeItemPayloadForIntel(db, {
+        studentId,
+        fallbackConceptId: focusConceptId,
+        stepSeq: 1,
+        decision,
+        mode: options.mode,
+        courseKind: worldRow.course.kind,
+        plan: compiled.plan,
+      }),
+      loadConceptPackContentForResolution(db, focusConceptId, options.mode),
+    ]);
 
     const titleById = new Map(
       graph.allConcepts.map((c) => [
@@ -1747,6 +2013,9 @@ export async function startLearningSession(
       mood: compiled.plan.voice.mood,
       progress: { current: 1, total: 5, title: focusNode?.studentTitle },
       item: itemPayload,
+      packExplanations: packContent.packExplanations,
+      packMisconceptions: packContent.packMisconceptions,
+      isPackT3: packContent.isPackT3,
       conceptTitleById: titleById,
     });
 
@@ -2017,7 +2286,6 @@ export async function processSessionAttempt(
     }
 
     const conceptId = item.conceptId as ConceptId;
-    const answerSpec = deserializeAnswerSpec(item.answer);
     const misconceptions = deserializeMisconceptions(item.misconceptionAnswers);
 
     const isDiagnostic = session.mode === "diagnostic";
@@ -2050,60 +2318,61 @@ export async function processSessionAttempt(
     }
     const effectiveTryNo: 1 | 2 = priorSubstantiveIncorrect === 0 ? 1 : 2;
 
-    // 4. Exact verification & content-injected heuristic misconception matching
-    const verifyResult = verify(answerSpec, payload.rawAnswer, misconceptions);
+    // 4. Exact / keyed / quantity verification & misconception matching
+    const verifyResult = verifyStoredItemAnswer(item.answer, payload.rawAnswer, misconceptions);
     const outcome = verifyResult.outcome;
 
     const allStudentAttempts = await studentRepo.getAllAttempts();
     const conceptAttempts = allStudentAttempts.filter((a) => a.conceptId === conceptId);
 
-    let candidateVal: MisconceptionValue = payload.rawAnswer;
-    if (verifyResult.parsed) {
-      const val = verifyResult.parsed.value;
-      if (typeof val === "string") {
-        candidateVal = val;
-      } else if (val && typeof val === "object" && "n" in val && "d" in val) {
-        candidateVal = val as MisconceptionValue;
+    let detection: ReturnType<typeof detectMisconception> = {
+      primaryMisconceptionId: null,
+      candidates: [],
+      confidence: "unclassified",
+      evidenceCount: 0,
+      isRecurring: false,
+    };
+
+    let misconceptionId: string | null = verifyResult.misconceptionId ?? null;
+    if (!verifyResult.isPackOrKeyed && outcome === "incorrect") {
+      const answerSpec = deserializeAnswerSpec(item.answer);
+
+      let candidateVal: MisconceptionValue = payload.rawAnswer;
+      const parsedObj = verifyResult.parsed as { value?: unknown } | undefined;
+      if (parsedObj?.value !== undefined) {
+        const val = parsedObj.value;
+        if (typeof val === "string") {
+          candidateVal = val;
+        } else if (val && typeof val === "object" && "n" in val && "d" in val) {
+          candidateVal = val as MisconceptionValue;
+        }
       }
+
+      let correctVal: MisconceptionValue = rational(1n, 1n);
+      if (answerSpec.kind === "order") {
+        correctVal = answerSpec.value[0] ?? payload.rawAnswer;
+      } else if (answerSpec.kind === "choice") {
+        correctVal = answerSpec.value;
+      } else {
+        correctVal = answerSpec.value;
+      }
+
+      detection = detectMisconception(
+        conceptId,
+        candidateVal,
+        correctVal,
+        misconceptions,
+        conceptAttempts.map((a) => ({
+          outcome: a.outcome as "correct" | "incorrect" | "unparseable" | "not_simplified",
+          misconceptionId: a.misconceptionId ? (a.misconceptionId as MisconceptionId) : undefined,
+        })),
+        payload.rawAnswer,
+        getConceptHeuristicMisconceptions,
+      );
+      misconceptionId = detection.primaryMisconceptionId ?? verifyResult.misconceptionId ?? null;
+    } else if (outcome !== "incorrect") {
+      misconceptionId = null;
     }
-
-    let correctVal: MisconceptionValue = rational(1n, 1n);
-    if (answerSpec.kind === "order") {
-      correctVal = answerSpec.value[0] ?? payload.rawAnswer;
-    } else if (answerSpec.kind === "choice") {
-      correctVal = answerSpec.value;
-    } else {
-      correctVal = answerSpec.value;
-    }
-
-    const detection =
-      outcome === "incorrect"
-        ? detectMisconception(
-            conceptId,
-            candidateVal,
-            correctVal,
-            misconceptions,
-            conceptAttempts.map((a) => ({
-              outcome: a.outcome as "correct" | "incorrect" | "unparseable" | "not_simplified",
-              misconceptionId: a.misconceptionId
-                ? (a.misconceptionId as MisconceptionId)
-                : undefined,
-            })),
-            payload.rawAnswer,
-            getConceptHeuristicMisconceptions,
-          )
-        : {
-            primaryMisconceptionId: null,
-            candidates: [],
-            confidence: "unclassified" as const,
-            evidenceCount: 0,
-            isRecurring: false,
-          };
-
-    const misconceptionId =
-      outcome === "incorrect"
-        ? (detection.primaryMisconceptionId ?? verifyResult.misconceptionId ?? null)
-        : null;
 
     const isFormatRetry = outcome === "unparseable" || outcome === "not_simplified";
     const isResolved =
@@ -2119,12 +2388,10 @@ export async function processSessionAttempt(
 
     // Authoritative evidence grade & content tier (§A5 / invariant I13)
     const conceptMeta = await getConceptDbRecord(db, conceptId);
-    const isGeneratedContent =
-      conceptMeta?.courseKind === "generated" ||
-      item.source === "pack" ||
-      item.templateId.startsWith("dyn_");
-    const contentTier: "T1" | "T3" = isGeneratedContent ? "T3" : "T1";
-    const evidenceGrade: "E1" | "E2" = isGeneratedContent ? "E2" : "E1";
+    const tierInfo = await resolveItemTierInfo(db, item, conceptMeta?.courseKind);
+    const isGeneratedContent = tierInfo.isT3;
+    const contentTier: "T1" | "T3" = tierInfo.contentTier;
+    const evidenceGrade: "E1" | "E2" = tierInfo.isT3 ? "E2" : "E1";
 
     // Authoritative assistance from what was shown on screen with the item (invariant I18)
     const shownComponentsMap =
@@ -2136,7 +2403,7 @@ export async function processSessionAttempt(
     const assistanceSource = [...assistanceComputed.source];
 
     const attemptId = generateDomainId("attempt");
-    const attemptCreatedAt = new Date();
+    const attemptCreatedAt = await nextMonotonicSessionTimestamp(db, sessionId);
     await studentRepo.recordAttempt({
       id: attemptId,
       sessionId,
@@ -2171,6 +2438,22 @@ export async function processSessionAttempt(
     if (isResolved && !isDiagnostic && !isBoss) {
       if (evidenceGrade === "E2") {
         await syncPracticeStatusOnAttemptTx(db, { studentId, conceptId });
+        if (outcome === "correct" && effectiveAssistance === 0) {
+          const istToday = toIstDateString(attemptCreatedAt.toISOString());
+          const istStartUtc = new Date(`${istToday}T00:00:00+05:30`);
+          const [todayRow] = await db
+            .select({ total: sql<number>`coalesce(sum(${sparksLedger.amount}), 0)::int` })
+            .from(sparksLedger)
+            .where(
+              and(eq(sparksLedger.studentId, studentId), gte(sparksLedger.createdAt, istStartUtc)),
+            );
+          const todaySparks = todayRow?.total ?? 0;
+          const grant = Math.min(5, Math.max(0, DAILY_SPARKS_CAP - todaySparks));
+          if (grant > 0) {
+            const spk = await studentRepo.awardSparks(attemptId, "e2_practice_correct", grant);
+            if (spk.awarded) sparksAwarded += grant;
+          }
+        }
       } else {
         const storedConceptAttempts = await db
           .select({
@@ -2222,7 +2505,7 @@ export async function processSessionAttempt(
 
         const staticCount = TEMPLATES.filter((t) => t.conceptId === conceptId).length;
         const transitionHistory = replayTransitions(conceptId, updatedAttempts, {
-          templatesForConcept: staticCount > 0 ? Math.min(3, staticCount) : 1,
+          templatesForConcept: staticCount > 0 ? Math.min(3, staticCount) : 3,
         });
         const newState = transitionHistory.state;
         updatedBelief = toPublicBelief(newState);
@@ -2360,16 +2643,29 @@ export async function processSessionAttempt(
     }
     const prereqRouteTaken = (currentCounters.prereqRouteTaken as boolean) ?? false;
 
+    const packContentForAttempt = await loadConceptPackContentForResolution(
+      db,
+      conceptId,
+      session.mode as
+        "learn" | "review" | "explore" | "quest" | "boss" | "quick_check" | "diagnostic",
+    );
+
     let feedback = "Spot on! That's correct.";
     if (outcome === "not_simplified") {
       feedback = "Not yet! That answer is equivalent, but can be simplified further.";
     } else if (outcome === "unparseable") {
       feedback = "Not quite clear! Check your answer format and try again.";
     } else if (outcome === "incorrect") {
+      const curatedMc = misconceptionId ? MISCONCEPTION_CATALOG[misconceptionId] : undefined;
+      const packMc = misconceptionId
+        ? packContentForAttempt.packMisconceptions?.[misconceptionId]
+        : undefined;
       if (tryAgain) {
         feedback = "Not yet! Take another look and give it another try.";
-      } else if (misconceptionId && MISCONCEPTION_CATALOG[misconceptionId]) {
-        feedback = `Not yet! Tip: ${MISCONCEPTION_CATALOG[misconceptionId].pattern}. Let's keep going.`;
+      } else if (curatedMc) {
+        feedback = `Not yet! Tip: ${curatedMc.pattern}. Let's keep going.`;
+      } else if (packMc) {
+        feedback = `Not yet! Tip: ${packMc.studentFeedback}`;
       } else {
         feedback = "Not yet! Let's see how this one works and move forward.";
       }
@@ -2528,6 +2824,7 @@ export async function processSessionAttempt(
         item,
         currentStepItem.input,
         isGeneratedContent,
+        packContentForAttempt,
       );
 
       let nextItemPayload: ResolvedItemPayload | null = null;
@@ -2604,6 +2901,11 @@ export async function processSessionAttempt(
           title: conceptMeta?.studentTitle,
         },
         item: tryAgain ? currentItemPayload : (nextItemPayload ?? currentItemPayload),
+        packExplanations:
+          nextItemPayload?.packExplanations ?? packContentForAttempt.packExplanations,
+        packMisconceptions:
+          nextItemPayload?.packMisconceptions ?? packContentForAttempt.packMisconceptions,
+        isPackT3: Boolean(nextItemPayload?.isGeneratedContent ?? packContentForAttempt.isPackT3),
         feedback: feedbackBanner,
         summary: isDone
           ? {
@@ -3465,11 +3767,17 @@ export async function requestSessionHelp(
       throw new EngineError("Item not found", 404);
     }
 
-    const conceptMeta = await getConceptDbRecord(db, item.conceptId);
-    const isGeneratedContent =
-      conceptMeta?.courseKind === "generated" ||
-      item.source === "pack" ||
-      item.templateId.startsWith("dyn_");
+    const [conceptMeta, packContentForHelp] = await Promise.all([
+      getConceptDbRecord(db, item.conceptId),
+      loadConceptPackContentForResolution(
+        db,
+        item.conceptId,
+        session.mode as
+          "learn" | "review" | "explore" | "quest" | "boss" | "quick_check" | "diagnostic",
+      ),
+    ]);
+    const tierInfo = await resolveItemTierInfo(db, item, conceptMeta?.courseKind);
+    const isGeneratedContent = tierInfo.isT3;
 
     let computedAssistanceLevel = 1;
     let responsePayload: RequestHelpResponse;
@@ -3498,13 +3806,14 @@ export async function requestSessionHelp(
       const conceptId = item.conceptId;
       const authored = EXPLANATIONS[conceptId];
       const dbConcept = authored ? null : conceptMeta;
-      const explanation =
-        authored ??
-        buildGenericExplanation(
-          dbConcept ?? { studentTitle: conceptId, description: "Review the core idea." },
-        );
+      const fallbackExp = buildGenericExplanation(
+        dbConcept ?? { studentTitle: conceptId, description: "Review the core idea." },
+      );
       const route = req.route ?? "picture";
-      const content = explanation[route];
+      const packExp =
+        packContentForHelp.packExplanations?.[route] ??
+        packContentForHelp.packExplanations?.everyday;
+      const content = authored ? authored[route] : (packExp?.body ?? fallbackExp[route]);
       addedComponents = [{ c: "explain.card", role: "teach" }];
       responsePayload = {
         kind: "explanation",
@@ -3534,6 +3843,7 @@ export async function requestSessionHelp(
     };
 
     const helpEventId = generateDomainId("event");
+    const helpCreatedAt = await nextMonotonicSessionTimestamp(db, sessionId);
     await studentRepo.recordEvent({
       id: helpEventId,
       sessionId,
@@ -3545,6 +3855,7 @@ export async function requestSessionHelp(
         itemInstanceId: item.id,
         conceptId: item.conceptId,
       },
+      createdAt: helpCreatedAt,
     });
 
     let nextSeq = session.stepSeq;
@@ -3590,6 +3901,7 @@ export async function requestSessionHelp(
         item,
         currentStepItem.input,
         isGeneratedContent,
+        packContentForHelp,
       );
       const completedSteps =
         typeof counters.completedSteps === "number" ? counters.completedSteps : 0;
@@ -3618,6 +3930,9 @@ export async function requestSessionHelp(
           title: conceptMeta?.studentTitle,
         },
         item: resolvedItemPayload,
+        packExplanations: packContentForHelp.packExplanations,
+        packMisconceptions: packContentForHelp.packMisconceptions,
+        isPackT3: packContentForHelp.isPackT3,
         requestedHintRung: req.kind === "hint" ? ((req.rung ?? 1) as 1 | 2 | 3) : undefined,
       });
 
@@ -3661,6 +3976,7 @@ export async function requestSessionHelp(
         conceptId: item.conceptId,
         unitId: conceptMeta?.chapterId ?? (counters.courseId as string) ?? item.conceptId,
         mode: session.mode,
+        createdAt: new Date(Math.max(Date.now(), helpCreatedAt.getTime() + 1)),
       });
     }
 
@@ -3886,6 +4202,7 @@ export async function advanceLearningSessionStep(
     const counters = (session.counters as Record<string, unknown>) ?? {};
     const conceptMeta = await getConceptDbRecord(db, conceptId);
     const nextSeq = session.stepSeq + 1;
+    const stepCreatedAt = await nextMonotonicSessionTimestamp(db, sessionId);
 
     if (options.reflectChoice && conceptMeta) {
       await studentRepo.recordEvent({
@@ -3900,11 +4217,13 @@ export async function advanceLearningSessionStep(
           stepSeq: session.stepSeq,
           mode: session.mode,
         },
+        createdAt: stepCreatedAt,
       });
       await syncReflectPedagogyTx(db, {
         studentId,
         conceptId,
         choice: options.reflectChoice,
+        now: stepCreatedAt,
       });
     }
 
@@ -3926,12 +4245,15 @@ export async function advanceLearningSessionStep(
       if (pendingRetryItemView && stepFormat === "screen") {
         const storedItem = await getItemInstance(db, pendingRetryItemView.id);
         if (storedItem) {
+          const [retryTierInfo, retryPackContent] = await Promise.all([
+            resolveItemTierInfo(db, storedItem, courseKind),
+            loadConceptPackContentForResolution(db, storedItem.conceptId, session.mode),
+          ]);
           const itemPayload = buildResolvedItemPayload(
             storedItem,
             pendingRetryItemView.input,
-            courseKind === "generated" ||
-              storedItem.source === "pack" ||
-              storedItem.templateId.startsWith("dyn_"),
+            retryTierInfo.isT3,
+            retryPackContent,
           );
           const completedSteps =
             typeof counters.completedSteps === "number" ? counters.completedSteps : 0;
@@ -3964,6 +4286,9 @@ export async function advanceLearningSessionStep(
               title: conceptMeta?.studentTitle,
             },
             item: itemPayload,
+            packExplanations: retryPackContent.packExplanations,
+            packMisconceptions: retryPackContent.packMisconceptions,
+            isPackT3: retryPackContent.isPackT3,
           });
           await studentRepo.updateSession(sessionId, {
             stepSeq: nextSeq,
@@ -4023,17 +4348,20 @@ export async function advanceLearningSessionStep(
       }
 
       const isDone = decision.action === "ADVANCE";
-      const itemPayload = isDone
-        ? null
-        : await materializeItemPayloadForIntel(db, {
-            studentId,
-            fallbackConceptId: conceptId,
-            stepSeq: nextSeq,
-            decision,
-            mode: session.mode,
-            courseKind,
-            plan: activeIntelPlan,
-          });
+      const [itemPayload, continuePackContent] = await Promise.all([
+        isDone
+          ? Promise.resolve(null)
+          : materializeItemPayloadForIntel(db, {
+              studentId,
+              fallbackConceptId: conceptId,
+              stepSeq: nextSeq,
+              decision,
+              mode: session.mode,
+              courseKind,
+              plan: activeIntelPlan,
+            }),
+        loadConceptPackContentForResolution(db, conceptId, session.mode),
+      ]);
 
       const completedSteps =
         typeof counters.completedSteps === "number" ? counters.completedSteps : 0;
@@ -4063,6 +4391,10 @@ export async function advanceLearningSessionStep(
           title: conceptMeta?.studentTitle,
         },
         item: itemPayload,
+        packExplanations: itemPayload?.packExplanations ?? continuePackContent.packExplanations,
+        packMisconceptions:
+          itemPayload?.packMisconceptions ?? continuePackContent.packMisconceptions,
+        isPackT3: Boolean(itemPayload?.isGeneratedContent ?? continuePackContent.isPackT3),
         summary: isDone ? { itemsDone: completedSteps, sparksEarned, changedSkills } : null,
       });
 
@@ -4150,6 +4482,7 @@ export async function advanceLearningSessionStep(
         conceptId: decision.params.conceptId ?? conceptId,
         unitId: resolvedUnitId,
         mode: session.mode,
+        createdAt: new Date(Math.max(Date.now(), stepCreatedAt.getTime() + 1)),
       });
 
       if (isDone && session.worldId) {

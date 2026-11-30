@@ -324,5 +324,11 @@ describe("beliefReducer", () => {
     expect(toPublicBelief(replayBeliefs(concept, mixed, ctx))).toEqual(
       toPublicBelief(replayBeliefs(concept, e1Only, ctx)),
     );
+
+    // Mode "explore" counts only once promoted to E1 (regrade); E2 explore stays ignored.
+    const exploreE2 = makeAttempt(1, { mode: "explore", outcome: "correct", evidenceGrade: "E2" });
+    expect(replayBeliefs(concept, [exploreE2], ctx).status).toBe("not_assessed");
+    const exploreE1 = makeAttempt(1, { mode: "explore", outcome: "correct", evidenceGrade: "E1" });
+    expect(replayBeliefs(concept, [exploreE1], ctx).status).toBe("developing");
   });
 });

@@ -67,7 +67,20 @@ export {
   type MisconceptionMeta,
   type MisconceptionValue,
 } from "./misconceptions";
-export { verify, type VerifyResult } from "./verify";
+export {
+  KEYED_VERIFIER_VERSION,
+  QUANTITY_VERIFIER_VERSION,
+  evaluateArithmeticExpression,
+  normalizeClozeToken,
+  verify,
+  verifyKeyed,
+  verifyQuantity,
+  type KeyedAnswerSpec,
+  type KeyedVerifyResult,
+  type QuantityAnswerSpec,
+  type QuantityVerifyResult,
+  type VerifyResult,
+} from "./verify";
 export {
   ELIGIBLE_BELIEF_MODES,
   beliefReducer,

@@ -2,6 +2,7 @@ import {
   type DbClient,
   attempts,
   createStudentRepo,
+  itemInstances,
   learningSessions,
   and,
   desc,
@@ -34,7 +35,7 @@ import {
   isClosingStep,
   resolveCurrentStep,
 } from "./sequencer";
-import { CANONICAL_MISCONCEPTION_IDS } from "./item-bank";
+import { CANONICAL_MISCONCEPTION_IDS, getBankItems } from "./item-bank";
 import { getTeachingDecisionEngine } from "./factory";
 import { getAdaptiveLessonAvailability } from "./availability";
 import { redactActivityForStudent } from "../lesson/redact";
@@ -266,16 +267,34 @@ export async function startOrResumeAdaptiveLesson(
     }
 
     const priorAttempts = await txDb
-      .select({ itemInstanceId: attempts.itemInstanceId })
+      .select({
+        itemInstanceId: attempts.itemInstanceId,
+        templateId: itemInstances.templateId,
+        seed: itemInstances.seed,
+      })
       .from(attempts)
+      .leftJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
       .where(and(eq(attempts.studentId, studentId), eq(attempts.conceptId, def.objectiveId)));
+
+    const bankItems = getBankItems(def.objectiveId);
+    const priorIds = new Set<string>();
+    for (const row of priorAttempts) {
+      priorIds.add(row.itemInstanceId);
+      if (row.templateId && typeof row.seed === "number") {
+        for (const bankItem of bankItems) {
+          if (bankItem.templateId === row.templateId && bankItem.seed === row.seed) {
+            priorIds.add(bankItem.itemId);
+          }
+        }
+      }
+    }
 
     const objectiveStatus = await readObjectiveStatus(txRepo, def.objectiveId);
     const initial = createAdaptiveLessonState({
       objectiveId: def.objectiveId,
       subject: def.subject,
       level: def.level,
-      priorItemIds: [...new Set(priorAttempts.map((a) => a.itemInstanceId))],
+      priorItemIds: [...priorIds],
     });
     const firstStep = await decideNextStep(initial, objectiveStatus, resolveEngine(options));
     const state = appendStep(initial, firstStep);

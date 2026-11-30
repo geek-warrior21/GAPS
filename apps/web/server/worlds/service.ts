@@ -1,54 +1,50 @@
+import type { LLMProvider } from "@gaps/ai";
+import { CATEGORIES, CATEGORIES_BY_ID, resolveCategorySlugFromGate } from "@gaps/content";
 import {
-  buildTopicMapPrompt,
-  normalizeTopicMapOutput,
-  TopicMapOutputSchema,
-  type LLMProvider,
-} from "@gaps/ai";
-import {
-  CATEGORIES,
-  CATEGORIES_BY_ID,
-  CONCEPTS,
-  EXPLORE_CATEGORY_SLUGS,
-  ICON_SET,
-  resolveCategorySlugFromGate,
-} from "@gaps/content";
-import type {
-  BridgeLinkDto,
-  CreateWorldRequest,
-  CreateWorldResponse,
-  MyMapResponse,
-  MyMapWorldDto,
-  PatchWorldRequest,
-  WorldDetailResponse,
-  WorldMapResponse,
-  WorldsResponse,
-  WorldSummaryDto,
+  AUTHOR_PROMPT_VERSION,
+  normalizeGradeBand,
+  type BridgeLinkDto,
+  type CreateWorldRequest,
+  type CreateWorldResponse,
+  type MyMapResponse,
+  type MyMapWorldDto,
+  type PatchWorldRequest,
+  type WorldDetailResponse,
+  type WorldMapResponse,
+  type WorldsResponse,
+  type WorldSummaryDto,
 } from "@gaps/contracts";
 import {
-  and,
   bossBattles,
-  chapters,
-  conceptEdges,
-  concepts,
+  cohorts,
   courses,
+  courseTopics,
   createOrUnarchiveWorld,
   createStudentRepo,
   eq,
   getCourseById,
   getDb,
   getStudentWorld,
-  inArray,
   listStudentWorlds,
-  not,
   updateStudentWorld,
-  worlds,
+  users,
   type DbClient,
   type WorldWithCourse,
 } from "@gaps/db";
 import { computeWorldProgress, entryConcept, focusConcept, makeId } from "@gaps/domain";
-import { checkStudentAiPermission, createModelCaller, type ModelCaller } from "../ai/gateway";
+import {
+  checkExploreRequestPermissionAndBudget,
+  createModelCaller,
+  recordStudentExploreGeneration,
+  type ModelCaller,
+} from "../ai/gateway";
 import { cryptoRng } from "../auth/learner";
-import { log } from "../log";
+import {
+  ensureGeneratedCourseAuthoredOnOpen,
+  findCanonicalTopicCourse,
+  runPendingAuthorTopicJobForCourse,
+} from "../intel/author";
+import { enqueueJob } from "../intel/jobs";
 import { runTopicSafetyGate } from "../open-topic/topic-gate";
 import { slugifyTopicRef } from "./catalog";
 import {
@@ -79,10 +75,7 @@ export interface CreateWorldDeps {
   readonly now?: () => Date;
 }
 
-const EXPLORE_CATEGORY_SET = new Set<string>(EXPLORE_CATEGORY_SLUGS);
-const ICON_ID_SET = new Set<string>(ICON_SET);
-
-// Tracks in-flight background topic-map generation so tests can await deterministically.
+// Tracks in-flight background topic authoring so tests can await deterministically.
 const inflightCourseGenerations = new Map<string, Promise<void>>();
 
 export async function whenCourseGenerationSettled(courseId: string): Promise<void> {
@@ -220,13 +213,22 @@ export async function getWorldDetail(
   };
 
   const studentRepo = createStudentRepo(studentId, db);
-  const [graph, beliefRows, dueReviews, studentLevel, battles] = await Promise.all([
-    loadCourseGraph(row.course.id, db),
+  const [beliefRows, dueReviews, studentLevel, battles] = await Promise.all([
     studentRepo.getConceptBeliefs(),
     studentRepo.getDueReviews(),
     deriveStudentLevel(db, studentId),
     studentRepo.listBossBattles(worldId),
   ]);
+
+  // §A20.6: Re-author pre-I6 generated courses on open when packs lack §A12 minimums.
+  await ensureGeneratedCourseAuthoredOnOpen(db, {
+    courseId: row.course.id,
+    courseKind: row.course.kind,
+    courseStatus: row.course.status,
+    gradeBand: studentLevel,
+  });
+
+  const graph = await loadCourseGraph(row.course.id, db);
 
   // Also include legacy null-worldId battles when world matches so migrated students preserve boss trophies.
   const allBattles =
@@ -453,183 +455,6 @@ export async function getMyMap(studentId: string, db: DbClient = getDb()): Promi
   return { worlds: worldsSummary, bridgeLinks };
 }
 
-async function generateTopicMapForCourse(params: {
-  readonly courseId: string;
-  readonly worldId: string;
-  readonly canonicalTitle: string;
-  readonly studentId: string;
-  readonly gradeBand: string;
-  readonly fallbackCategoryId: string;
-  readonly fallbackIcon: string;
-  readonly db: DbClient;
-  readonly caller: ModelCaller;
-  readonly refSlug: string;
-}): Promise<void> {
-  const {
-    courseId,
-    worldId,
-    canonicalTitle,
-    gradeBand,
-    fallbackCategoryId,
-    fallbackIcon,
-    db,
-    caller,
-    refSlug,
-  } = params;
-
-  const markUnavailable = async (reason: string) => {
-    log.warn("worlds.topic_map_unavailable", { courseId, worldId, reason });
-    await db.update(courses).set({ status: "unavailable" }).where(eq(courses.id, courseId));
-    await db.update(worlds).set({ status: "archived" }).where(eq(worlds.id, worldId));
-  };
-
-  try {
-    const prompt = buildTopicMapPrompt({
-      gradeBand,
-      canonicalTitle,
-      curatedConceptIds: CONCEPTS.map((c) => c.id),
-      exploreCategoryIds: EXPLORE_CATEGORY_SLUGS,
-      iconIds: ICON_SET,
-    });
-
-    const genResult = await caller.generate({
-      purpose: "topic_map",
-      system: prompt.system,
-      input: prompt.input,
-      schema: TopicMapOutputSchema,
-      maxOutputTokens: 1200,
-      timeoutMs: 15000,
-    });
-
-    if (!genResult.ok) {
-      await markUnavailable(genResult.reason);
-      return;
-    }
-
-    const knownCuratedIds = new Set(CONCEPTS.map((c) => c.id));
-    const normalized = normalizeTopicMapOutput(genResult.value, {
-      exploreCategoryIds: EXPLORE_CATEGORY_SET,
-      iconIds: ICON_ID_SET,
-      fallbackCategoryId,
-      fallbackIcon,
-      knownCuratedConceptIds: knownCuratedIds,
-    });
-
-    if (!normalized.ok) {
-      await markUnavailable(normalized.reason);
-      return;
-    }
-
-    if (normalized.value.metadataFallbackUsed) {
-      log.warn("worlds.topic_map_metadata_fallback", {
-        courseId,
-        issues: normalized.value.metadataIssues,
-      });
-    }
-
-    const numericGrade = /^\d+$/.test(gradeBand) ? Number.parseInt(gradeBand, 10) : null;
-    const gMin = numericGrade ?? 6;
-    const gMax = numericGrade !== null ? Math.min(12, Math.max(gMin, numericGrade + 2)) : 12;
-
-    const unitId = `${courseId}-U1`;
-    const keyToConceptId = new Map<string, string>();
-    normalized.value.concepts.forEach((c) => {
-      keyToConceptId.set(c.key, `${courseId}-${c.key.toUpperCase()}`);
-    });
-
-    const conceptRowsToInsert = normalized.value.concepts.map((c, idx) => ({
-      id: keyToConceptId.get(c.key)!,
-      chapterId: unitId,
-      source: "generated",
-      verifiability: "rubric",
-      objective: c.objective,
-      title: c.title,
-      studentTitle: c.studentTitle,
-      description: c.objective,
-      gradeMin: gMin,
-      gradeMax: gMax,
-      topoOrder: idx + 1,
-    }));
-
-    // Verify any referenced curated prerequisite IDs actually exist in the DB before inserting edges
-    const curatedPrereqs = Array.from(
-      new Set(
-        normalized.value.concepts.flatMap((c) =>
-          c.prerequisites.filter((p) => !keyToConceptId.has(p) && knownCuratedIds.has(p)),
-        ),
-      ),
-    );
-    const existingCuratedPrereqs =
-      curatedPrereqs.length > 0
-        ? new Set(
-            (
-              await db
-                .select({ id: concepts.id })
-                .from(concepts)
-                .where(inArray(concepts.id, curatedPrereqs))
-            ).map((r) => r.id),
-          )
-        : new Set<string>();
-
-    const edgeRowsToInsert: Array<{ prereqId: string; conceptId: string }> = [];
-    for (const c of normalized.value.concepts) {
-      const targetId = keyToConceptId.get(c.key)!;
-      for (const prereq of c.prerequisites) {
-        const mapped = keyToConceptId.get(prereq);
-        if (mapped) {
-          edgeRowsToInsert.push({ prereqId: mapped, conceptId: targetId });
-        } else if (existingCuratedPrereqs.has(prereq)) {
-          edgeRowsToInsert.push({ prereqId: prereq, conceptId: targetId });
-        }
-      }
-    }
-
-    await db.transaction(async (tx) => {
-      await tx
-        .insert(chapters)
-        .values({
-          id: unitId,
-          courseId,
-          strand: refSlug,
-          title: normalized.value.topic,
-          ord: 1,
-        })
-        .onConflictDoNothing();
-
-      await tx.insert(concepts).values(conceptRowsToInsert).onConflictDoNothing();
-
-      if (edgeRowsToInsert.length > 0) {
-        await tx.insert(conceptEdges).values(edgeRowsToInsert).onConflictDoNothing();
-      }
-
-      await tx
-        .update(courses)
-        .set({
-          categoryId: normalized.value.categoryId,
-          icon: normalized.value.icon,
-          title: normalized.value.topic,
-          studentTitle: normalized.value.topic,
-          status: "ready",
-        })
-        .where(eq(courses.id, courseId));
-    });
-
-    const firstConceptId = conceptRowsToInsert[0]?.id ?? null;
-    if (firstConceptId) {
-      await db
-        .update(worlds)
-        .set({ focusConceptId: firstConceptId })
-        .where(eq(worlds.courseId, courseId));
-    }
-  } catch (err) {
-    log.error("worlds.topic_map_error", {
-      courseId,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    await markUnavailable("unexpected_error").catch(() => undefined);
-  }
-}
-
 /** Creates or restores a student's world from a curated/existing courseId or an open topicText. */
 export async function createWorldForStudent(
   studentId: string,
@@ -689,6 +514,30 @@ export async function createWorldForStudent(
     };
   }
 
+  // Class learners require cohort explore_requests_enabled before typing a new topic (§A13).
+  const [studentRow] = await db
+    .select({ cohortId: users.cohortId })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .limit(1);
+  if (studentRow?.cohortId) {
+    const [cohortRow] = await db
+      .select({
+        exploreEnabled: cohorts.exploreEnabled,
+        exploreRequestsEnabled: cohorts.exploreRequestsEnabled,
+      })
+      .from(cohorts)
+      .where(eq(cohorts.id, studentRow.cohortId))
+      .limit(1);
+    if (!cohortRow?.exploreEnabled || !cohortRow?.exploreRequestsEnabled) {
+      throw new WorldServiceError(
+        "Asking for new topics isn't turned on for your class yet.",
+        403,
+        "EXPLORE_REQUESTS_DISABLED",
+      );
+    }
+  }
+
   // Typed topic flow: reuse C3 topic safety gate (returns 403 when AI is disabled for student)
   const gateRes = await runTopicSafetyGate(studentId, input.topicText, studentLevel, db, {
     caller: deps.caller,
@@ -723,13 +572,15 @@ export async function createWorldForStudent(
 
   const canonicalTitle = (gateRes.canonicalTitle ?? input.topicText).trim().slice(0, 120);
   const refSlug = slugifyTopicRef(canonicalTitle);
+  const gradeBand = normalizeGradeBand(studentLevel);
+  const locale = "en-IN";
 
-  // Content is shared per canonical topic: reuse existing ready or preparing course if present.
-  const [existingCourse] = await db
-    .select()
-    .from(courses)
-    .where(and(eq(courses.generatedTopicRef, refSlug), not(eq(courses.status, "unavailable"))))
-    .limit(1);
+  // Canonical caching (§A12 / §A19 / §A20.2): reuse course keyed on (slug, gradeBand, locale, version).
+  const existingCourse = await findCanonicalTopicCourse(db, {
+    slug: refSlug,
+    gradeBand,
+    locale,
+  });
 
   if (existingCourse) {
     const graph = await loadCourseGraph(existingCourse.id, db);
@@ -769,7 +620,34 @@ export async function createWorldForStudent(
     };
   }
 
-  // Otherwise create preparing course + world immediately and start background map generation.
+  // Enforce student & global Explore generation budgets before creating a new course (§A13).
+  const budgetCheck = await checkExploreRequestPermissionAndBudget(studentId, db, env, now);
+  if (!budgetCheck.allowed) {
+    if (
+      budgetCheck.reason === "student_explore_budget" ||
+      budgetCheck.reason === "global_explore_budget"
+    ) {
+      throw new WorldServiceError(
+        "You've reached today's topic creation limit. Try exploring an existing world or check back tomorrow.",
+        429,
+        "EXPLORE_BUDGET_EXCEEDED",
+      );
+    }
+    if (budgetCheck.reason === "explore_requests_disabled") {
+      throw new WorldServiceError(
+        "Asking for new topics isn't turned on for your class yet.",
+        403,
+        "EXPLORE_REQUESTS_DISABLED",
+      );
+    }
+    throw new WorldServiceError(
+      "AI help is not available for this learner.",
+      403,
+      "AI_NOT_AVAILABLE",
+    );
+  }
+
+  // Otherwise create preparing course + course_topics + world immediately and run author_topic job.
   const fallbackCategoryId = resolveCategorySlugFromGate(gateRes.category);
   const fallbackCategory =
     CATEGORIES_BY_ID[fallbackCategoryId] ??
@@ -786,22 +664,34 @@ export async function createWorldForStudent(
       .replace(/-+$/g, "") || "TOPIC";
   const courseId = `GEN-${shortCourseSlug}-${suffix}`;
 
-  const parsedGrade = /^\d+$/.test(studentLevel) ? Number.parseInt(studentLevel, 10) : null;
+  const numericGrade = typeof gradeBand === "number" ? gradeBand : null;
 
-  await db.insert(courses).values({
-    id: courseId,
-    kind: "generated",
-    categoryId: fallbackCategory.id,
-    subjectId: null,
-    title: canonicalTitle,
-    studentTitle: canonicalTitle,
-    description: `Explore ${canonicalTitle} one step at a time.`.slice(0, 140),
-    icon: fallbackIcon,
-    gradeMin: parsedGrade,
-    gradeMax: parsedGrade !== null ? Math.min(12, Math.max(parsedGrade, parsedGrade + 2)) : null,
-    status: "preparing",
-    generatedTopicRef: refSlug,
-    contentVersion: 1,
+  await db.transaction(async (tx) => {
+    await tx.insert(courses).values({
+      id: courseId,
+      kind: "generated",
+      categoryId: fallbackCategory.id,
+      subjectId: null,
+      title: canonicalTitle,
+      studentTitle: canonicalTitle,
+      description: `Explore ${canonicalTitle} one step at a time.`.slice(0, 140),
+      icon: fallbackIcon,
+      gradeMin: numericGrade,
+      gradeMax: numericGrade,
+      status: "preparing",
+      generatedTopicRef: refSlug,
+      contentVersion: 1,
+    });
+
+    await tx.insert(courseTopics).values({
+      courseId,
+      canonicalTitle,
+      slug: refSlug,
+      gradeBand: String(gradeBand),
+      locale,
+      createdFrom: "student",
+      authorPromptVersion: AUTHOR_PROMPT_VERSION,
+    });
   });
 
   const { world, created } = await createOrUnarchiveWorld(db, {
@@ -812,37 +702,39 @@ export async function createWorldForStudent(
     lastOpenedAt: now,
   });
 
-  const caller = deps.caller ?? createModelCaller({ db, studentId, provider: deps.provider, env });
+  await recordStudentExploreGeneration(db, studentId, courseId, now);
 
-  // Double check caller exists; checkStudentAiPermission already succeeded inside runTopicSafetyGate
-  const permission = await checkStudentAiPermission(studentId, db, env);
-  if (!permission.allowed && !deps.caller) {
-    throw new WorldServiceError(
-      "AI help is not available for this learner.",
-      403,
-      "AI_NOT_AVAILABLE",
-    );
-  }
+  await enqueueJob(db, {
+    kind: "author_topic",
+    dedupeKey: `author:${courseId}`,
+    payload: {
+      courseId,
+      worldId: world.id,
+      canonicalTitle,
+      slug: refSlug,
+      gradeBand,
+      locale,
+      createdFrom: "student",
+      fallbackCategoryId: fallbackCategory.id,
+      fallbackIcon,
+    },
+  });
 
   const loaded = await getStudentWorld(db, studentId, world.id);
   if (!loaded) {
     throw new WorldServiceError("Failed to load preparing world", 500, "WORLD_LOAD_FAILED");
   }
 
-  const genPromise = generateTopicMapForCourse({
-    courseId,
-    worldId: world.id,
-    canonicalTitle,
-    studentId,
-    gradeBand: studentLevel,
-    fallbackCategoryId: fallbackCategory.id,
-    fallbackIcon,
-    db,
-    caller,
-    refSlug,
-  }).finally(() => {
-    inflightCourseGenerations.delete(courseId);
-  });
+  // Invariant I14: C4-C7 author caller carries NO learner ID or context.
+  const authorRunner = deps.provider
+    ? createModelCaller({ db, provider: deps.provider, env })
+    : (deps.caller ?? createModelCaller({ db, env }));
+
+  const genPromise = runPendingAuthorTopicJobForCourse(db, courseId, authorRunner, env)
+    .then(() => undefined)
+    .finally(() => {
+      inflightCourseGenerations.delete(courseId);
+    });
   inflightCourseGenerations.set(courseId, genPromise);
 
   const emptyGraph = await loadCourseGraph(courseId, db);

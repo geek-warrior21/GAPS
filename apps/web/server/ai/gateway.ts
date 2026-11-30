@@ -2,6 +2,7 @@ import {
   type DbClient,
   cohorts,
   consentRecords,
+  courseTopics,
   events,
   featureFlags,
   llmCalls,
@@ -21,6 +22,7 @@ import {
   isAiRuntimeEnabled,
   isPlannerAiEnabled,
   readAiEnv,
+  readAuthorEnv,
   readPlannerEnv,
   resolveGroqModelForPurpose,
   resolveOpenAiModel,
@@ -146,6 +148,120 @@ export async function isIndividualAiEnabled(db: DbClient): Promise<boolean> {
     .where(eq(featureFlags.key, "individual_ai_enabled"))
     .limit(1);
   return (flag?.value as { enabled?: unknown } | undefined)?.enabled === true;
+}
+
+export const EXPLORE_GENERATION_EVENT = "explore_topic_generation";
+
+export async function countStudentExploreGenerationsToday(
+  studentId: string,
+  db: DbClient,
+  now: Date = new Date(),
+): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(events)
+    .where(
+      and(
+        eq(events.studentId, studentId),
+        eq(events.type, EXPLORE_GENERATION_EVENT),
+        gte(events.createdAt, startOfTodayIst(now)),
+      ),
+    );
+  return row?.n ?? 0;
+}
+
+export async function countGlobalExploreGenerationsToday(
+  db: DbClient,
+  now: Date = new Date(),
+): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(courseTopics)
+    .where(
+      and(
+        eq(courseTopics.createdFrom, "student"),
+        gte(courseTopics.createdAt, startOfTodayIst(now)),
+      ),
+    );
+  return row?.n ?? 0;
+}
+
+export async function recordStudentExploreGeneration(
+  db: DbClient,
+  studentId: string,
+  courseId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  await db.insert(events).values({
+    id: generateDomainId("event"),
+    studentId,
+    sessionId: null,
+    type: EXPLORE_GENERATION_EVENT,
+    payload: { courseId },
+    createdAt: now,
+  });
+}
+
+export type ExploreBudgetCheck =
+  | { readonly allowed: true }
+  | {
+      readonly allowed: false;
+      readonly reason:
+        | AiDenialReason
+        | "explore_requests_disabled"
+        | "student_explore_budget"
+        | "global_explore_budget";
+    };
+
+/**
+ * Checks per-student Explore generation eligibility and daily limits (§A13):
+ * - Class learners require cohort `explore_requests_enabled = true`.
+ * - Student & global daily generation caps (`EXPLORE_TOPICS_PER_STUDENT_PER_DAY` / `EXPLORE_GENERATIONS_PER_DAY`).
+ */
+export async function checkExploreRequestPermissionAndBudget(
+  studentId: string,
+  db: DbClient,
+  env: Record<string, string | undefined> = process.env,
+  now: Date = new Date(),
+): Promise<ExploreBudgetCheck> {
+  const aiPerm = await checkStudentAiPermission(studentId, db, env);
+  if (!aiPerm.allowed) {
+    return { allowed: false, reason: aiPerm.reason };
+  }
+
+  const [studentRow] = await db
+    .select({ cohortId: users.cohortId })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .limit(1);
+
+  if (studentRow?.cohortId) {
+    const [coh] = await db
+      .select({
+        exploreEnabled: cohorts.exploreEnabled,
+        exploreRequestsEnabled: cohorts.exploreRequestsEnabled,
+      })
+      .from(cohorts)
+      .where(eq(cohorts.id, studentRow.cohortId))
+      .limit(1);
+    if (!coh?.exploreEnabled || !coh?.exploreRequestsEnabled) {
+      return { allowed: false, reason: "explore_requests_disabled" };
+    }
+  }
+
+  const authorCfg = readAuthorEnv(env);
+  const [studentUsed, globalUsed] = await Promise.all([
+    countStudentExploreGenerationsToday(studentId, db, now),
+    countGlobalExploreGenerationsToday(db, now),
+  ]);
+
+  if (studentUsed >= authorCfg.exploreTopicsPerStudentPerDay) {
+    return { allowed: false, reason: "student_explore_budget" };
+  }
+  if (globalUsed >= authorCfg.exploreGenerationsPerDay) {
+    return { allowed: false, reason: "global_explore_budget" };
+  }
+  return { allowed: true };
 }
 
 export async function checkStaffAiPermission(

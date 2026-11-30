@@ -16,6 +16,7 @@ import {
 export const ELIGIBLE_BELIEF_MODES: ReadonlySet<AttemptMode> = new Set<AttemptMode>([
   "learn",
   "review",
+  "explore",
   "quest",
   "quick_check",
   "solve_followup",

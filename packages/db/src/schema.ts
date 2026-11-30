@@ -316,7 +316,7 @@ export const itemInstances = pgTable(
       .notNull()
       .references(() => concepts.id),
     source: text("source").default("template").notNull(), // template | pack
-    packItemId: text("pack_item_id"),
+    packItemId: text("pack_item_id").references(() => packItems.id, { onDelete: "set null" }),
     prompt: jsonb("prompt").notNull(),
     answer: jsonb("answer").notNull(),
     misconceptionAnswers: jsonb("misconception_answers").default({}).notNull(),
@@ -325,7 +325,10 @@ export const itemInstances = pgTable(
     visual: jsonb("visual"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex("item_instances_unique_idx").on(t.templateId, t.templateVersion, t.seed)],
+  (t) => [
+    uniqueIndex("item_instances_unique_idx").on(t.templateId, t.templateVersion, t.seed),
+    index("item_instances_pack_item_idx").on(t.packItemId),
+  ],
 );
 
 // Lesson Plans (Rules-compiled or planner-generated)
@@ -778,5 +781,159 @@ export const jobs = pgTable(
     uniqueIndex("jobs_active_dedupe_idx")
       .on(t.dedupeKey)
       .where(sql`${t.dedupeKey} IS NOT NULL AND ${t.status} IN ('pending', 'running')`),
+  ],
+);
+
+// Generated Course Topic Metadata (§A19 topics mapped onto courses per §A20.2)
+export const courseTopics = pgTable(
+  "course_topics",
+  {
+    courseId: text("course_id")
+      .primaryKey()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    canonicalTitle: text("canonical_title").notNull(),
+    slug: text("slug").notNull(),
+    gradeBand: text("grade_band").default("other").notNull(), // "6".."12" | "college" | "other"
+    locale: text("locale").default("en-IN").notNull(),
+    createdFrom: text("created_from").default("student").notNull(), // "catalog" | "student"
+    authorPromptVersion: text("author_prompt_version").default("author-1.0").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("course_topics_dedupe_idx").on(t.slug, t.gradeBand, t.locale, t.authorPromptVersion),
+    check("course_topics_created_from_check", sql`${t.createdFrom} IN ('catalog', 'student')`),
+  ],
+);
+
+// Content Packs (Phase I6 authored & checked per-concept packs; §A12, §A19)
+export const contentPacks = pgTable(
+  "content_packs",
+  {
+    id: text("id").primaryKey(), // pck_ ULID
+    courseId: text("course_id").references(() => courses.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    version: integer("version").default(1).notNull(),
+    gradeBand: text("grade_band").default("other").notNull(),
+    locale: text("locale").default("en-IN").notNull(),
+    authorPromptVersion: text("author_prompt_version").default("author-1.0").notNull(),
+    tier: text("tier").default("T3").notNull(), // T1 | T3 | T4
+    reviewStatus: text("review_status").default("pending").notNull(), // pending | approved | quarantined | retired
+    reviewedBy: text("reviewed_by").references(() => users.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    reviewNote: text("review_note"),
+    critic: jsonb("critic").default({}).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("content_packs_concept_status_idx").on(t.conceptId, t.tier, t.reviewStatus),
+    index("content_packs_course_idx").on(t.courseId),
+    check("content_packs_tier_check", sql`${t.tier} IN ('T1', 'T3', 'T4')`),
+    check(
+      "content_packs_review_status_check",
+      sql`${t.reviewStatus} IN ('pending', 'approved', 'quarantined', 'retired')`,
+    ),
+  ],
+);
+
+// Pack Items (Practice items inside a content pack; key is server-only per I9)
+export const packItems = pgTable(
+  "pack_items",
+  {
+    id: text("id").primaryKey(), // pki_ ULID
+    packId: text("pack_id")
+      .notNull()
+      .references(() => contentPacks.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    itemRefId: text("item_ref_id").notNull(),
+    kind: text("kind").notNull(), // choice | multi_select | order | match | cloze | quantity
+    difficulty: smallint("difficulty").notNull(), // 1 | 2 | 3
+    prompt: jsonb("prompt").notNull(),
+    key: jsonb("key").notNull(),
+    distractorMap: jsonb("distractor_map").default({}).notNull(),
+    hints: jsonb("hints").notNull(),
+    workedExample: jsonb("worked_example").notNull(),
+    visual: jsonb("visual"),
+    visualRole: text("visual_role").default("prompt").notNull(),
+    solver: jsonb("solver").default({}).notNull(),
+    critic: jsonb("critic").default({}).notNull(),
+    tier: text("tier").default("T3").notNull(), // T1 | T3 | T4
+    status: text("status").default("active").notNull(), // active | quarantined | retired
+    reviewedBy: text("reviewed_by").references(() => users.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    disputesN: integer("disputes_n").default(0).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("pack_items_serve_idx").on(t.conceptId, t.status, t.tier, t.difficulty),
+    index("pack_items_pack_idx").on(t.packId),
+    check("pack_items_tier_check", sql`${t.tier} IN ('T1', 'T3', 'T4')`),
+    check("pack_items_status_check", sql`${t.status} IN ('active', 'quarantined', 'retired')`),
+    check("pack_items_difficulty_check", sql`${t.difficulty} >= 1 AND ${t.difficulty} <= 3`),
+  ],
+);
+
+// Pack Explanations (picture / everyday / steps routes per pack)
+export const packExplanations = pgTable(
+  "pack_explanations",
+  {
+    id: text("id").primaryKey(),
+    packId: text("pack_id")
+      .notNull()
+      .references(() => contentPacks.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    route: text("route").notNull(), // picture | everyday | steps
+    body: jsonb("body").notNull(),
+    visual: jsonb("visual"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("pack_explanations_pack_route_idx").on(t.packId, t.route)],
+);
+
+// Pack Misconceptions (author-generated GMC-* records per pack)
+export const packMisconceptions = pgTable(
+  "pack_misconceptions",
+  {
+    id: text("id").primaryKey(),
+    packId: text("pack_id")
+      .notNull()
+      .references(() => contentPacks.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    code: text("code").notNull(), // GMC-1, GMC-2...
+    title: text("title").notNull(),
+    studentFeedback: text("student_feedback").notNull(),
+    teacherNote: text("teacher_note").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("pack_misconceptions_pack_code_idx").on(t.packId, t.code)],
+);
+
+// Item Disputes (unique per packItemId + studentId; 2 distinct students trigger quarantine)
+export const disputes = pgTable(
+  "disputes",
+  {
+    id: text("id").primaryKey(), // dsp_ ULID
+    packItemId: text("pack_item_id")
+      .notNull()
+      .references(() => packItems.id, { onDelete: "cascade" }),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    itemInstanceId: text("item_instance_id").references(() => itemInstances.id, {
+      onDelete: "set null",
+    }),
+    reason: text("reason").notNull(), // answer_looks_wrong | question_unclear | not_ok_for_me
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("disputes_pack_item_student_idx").on(t.packItemId, t.studentId),
+    index("disputes_pack_item_idx").on(t.packItemId),
   ],
 );

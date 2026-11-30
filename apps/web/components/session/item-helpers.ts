@@ -135,8 +135,16 @@ export function getFormatHint(item: ItemViewDto): string {
       return "Tap <, =, or > to compare.";
     case "choice":
       return "Choose the best answer.";
+    case "multi_select":
+      return "Select every option that applies.";
     case "order":
       return "Arrange from smallest to largest.";
+    case "match":
+      return "Match each item on the left to its pair.";
+    case "cloze":
+      return "Fill in the missing blank.";
+    case "quantity":
+      return "Enter the number and choose the matching unit.";
   }
 }
 

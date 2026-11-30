@@ -18,13 +18,32 @@ export interface ModelPurposeEnvConfig {
   readonly plannerModel: string;
 }
 
+export interface AuthorEnvConfig {
+  readonly authorTimeoutMs: number;
+  readonly solveCheckTimeoutMs: number;
+  readonly criticTimeoutMs: number;
+  readonly exploreTopicsPerStudentPerDay: number;
+  readonly exploreGenerationsPerDay: number;
+  readonly authorModel: string;
+  readonly solverModel: string;
+  readonly criticModel: string;
+}
+
 /** Resolves an OpenAI-compatible model name, defaulting empty/whitespace values (R10). */
 export function resolveOpenAiModel(raw: string | undefined): string {
   const trimmed = raw?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : DEFAULT_OPENAI_MODEL;
 }
 
-/** Resolves OpenAI model for a given AI purpose (§A16). */
+function resolveDistinctOpenAiSolverModel(authorModel: string): string {
+  return authorModel === DEFAULT_OPENAI_MODEL ? "gpt-4o" : DEFAULT_OPENAI_MODEL;
+}
+
+function resolveDistinctGroqSolverModel(authorModel: string): string {
+  return authorModel === DEFAULT_GROQ_MODEL ? "qwen-qwq-32b" : DEFAULT_GROQ_MODEL;
+}
+
+/** Resolves OpenAI model for a given AI purpose (§A12, §A16). */
 export function resolveOpenAiModelForPurpose(
   purpose: LlmPurpose,
   env: Record<string, string | undefined> = process.env,
@@ -32,13 +51,22 @@ export function resolveOpenAiModelForPurpose(
   if (purpose === "plan" || purpose === "plan_repair") {
     return resolveOpenAiModel(env.LLM_MODEL_PLANNER || env.LLM_MODEL_TUTOR);
   }
-  if (purpose === "topic_map") {
+  if (purpose === "topic_map" || purpose === "author") {
     return resolveOpenAiModel(env.LLM_MODEL_AUTHOR || env.LLM_MODEL_TUTOR);
+  }
+  if (purpose === "critic") {
+    return resolveOpenAiModel(env.LLM_MODEL_CRITIC || env.LLM_MODEL_AUTHOR || env.LLM_MODEL_TUTOR);
+  }
+  if (purpose === "solve_check") {
+    const explicit = env.LLM_MODEL_SOLVER?.trim();
+    if (explicit) return explicit;
+    const authorModel = resolveOpenAiModel(env.LLM_MODEL_AUTHOR || env.LLM_MODEL_TUTOR);
+    return resolveDistinctOpenAiSolverModel(authorModel);
   }
   return resolveOpenAiModel(env.LLM_MODEL_TUTOR);
 }
 
-/** Resolves Groq model for a given AI purpose (§A16). */
+/** Resolves Groq model for a given AI purpose (§A12, §A16). */
 export function resolveGroqModelForPurpose(
   purpose: LlmPurpose,
   env: Record<string, string | undefined> = process.env,
@@ -46,8 +74,21 @@ export function resolveGroqModelForPurpose(
   if (purpose === "plan" || purpose === "plan_repair") {
     return resolveGroqModel(env.LLM_MODEL_PLANNER || env.LLM_MODEL_TUTOR || env.GROQ_MODEL);
   }
-  if (purpose === "topic_map") {
+  if (purpose === "topic_map" || purpose === "author") {
     return resolveGroqModel(env.LLM_MODEL_AUTHOR || env.LLM_MODEL_TUTOR || env.GROQ_MODEL);
+  }
+  if (purpose === "critic") {
+    return resolveGroqModel(
+      env.LLM_MODEL_CRITIC || env.LLM_MODEL_AUTHOR || env.LLM_MODEL_TUTOR || env.GROQ_MODEL,
+    );
+  }
+  if (purpose === "solve_check") {
+    const explicit = env.LLM_MODEL_SOLVER?.trim();
+    if (explicit) return explicit;
+    const authorModel = resolveGroqModel(
+      env.LLM_MODEL_AUTHOR || env.LLM_MODEL_TUTOR || env.GROQ_MODEL,
+    );
+    return resolveDistinctGroqSolverModel(authorModel);
   }
   return resolveGroqModel(env.LLM_MODEL_TUTOR || env.GROQ_MODEL);
 }
@@ -164,4 +205,22 @@ export function isPlannerAiEnabled(env: Record<string, string | undefined> = pro
   if (!cfg.zdrConfirmed && !plannerCfg.dpaNoRetention) return false;
   if ((cfg.provider === "openai" || cfg.provider === "groq") && !cfg.apiKeyConfigured) return false;
   return true;
+}
+
+/**
+ * Reads §A12 / §A13 / §A16 author pipeline and Explore budget configuration.
+ */
+export function readAuthorEnv(
+  env: Record<string, string | undefined> = process.env,
+): AuthorEnvConfig {
+  return {
+    authorTimeoutMs: parsePositiveInt(env.AUTHOR_TIMEOUT_MS, 60000),
+    solveCheckTimeoutMs: parsePositiveInt(env.SOLVE_CHECK_TIMEOUT_MS, 15000),
+    criticTimeoutMs: parsePositiveInt(env.CRITIC_TIMEOUT_MS, 25000),
+    exploreTopicsPerStudentPerDay: parsePositiveInt(env.EXPLORE_TOPICS_PER_STUDENT_PER_DAY, 2),
+    exploreGenerationsPerDay: parsePositiveInt(env.EXPLORE_GENERATIONS_PER_DAY, 50),
+    authorModel: resolveOpenAiModelForPurpose("author", env),
+    solverModel: resolveOpenAiModelForPurpose("solve_check", env),
+    criticModel: resolveOpenAiModelForPurpose("critic", env),
+  };
 }

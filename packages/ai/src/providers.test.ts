@@ -472,4 +472,74 @@ describe("GroqProvider", () => {
       fetchSpy.mockRestore();
     }
   });
+
+  it("OpenAiProvider uses distinct solver model and forwards temperature on solve_check requests", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify({ message: "Solved" }) },
+            },
+          ],
+          usage: { prompt_tokens: 12, completion_tokens: 8 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    try {
+      const authorProvider = getLlmProvider(
+        {
+          LLM_PROVIDER: "openai",
+          OPENAI_API_KEY: "sk-test-openai",
+          LLM_MODEL_AUTHOR: "gpt-4o-mini",
+        },
+        undefined,
+        "author",
+      );
+      const solverProvider = getLlmProvider(
+        {
+          LLM_PROVIDER: "openai",
+          OPENAI_API_KEY: "sk-test-openai",
+          LLM_MODEL_AUTHOR: "gpt-4o-mini",
+        },
+        undefined,
+        "solve_check",
+      );
+
+      await authorProvider.generate({
+        purpose: "author",
+        system: "sys",
+        input: "in",
+        schema: TestSchema,
+        maxOutputTokens: 200,
+        timeoutMs: 2000,
+      });
+      await solverProvider.generate({
+        purpose: "solve_check",
+        system: "sys",
+        input: "in",
+        schema: TestSchema,
+        maxOutputTokens: 200,
+        timeoutMs: 2000,
+        temperature: 0.5,
+      });
+
+      const bodyAuthor = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body)) as Record<
+        string,
+        unknown
+      >;
+      const bodySolver = JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body)) as Record<
+        string,
+        unknown
+      >;
+      expect(bodyAuthor.model).toBe("gpt-4o-mini");
+      expect(bodySolver.model).toBe("gpt-4o");
+      expect(bodySolver.temperature).toBe(0.5);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

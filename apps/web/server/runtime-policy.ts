@@ -67,6 +67,32 @@ export function isContentServable(
 }
 
 /**
+ * Tier and status guard for authored/generated content packs (§A5):
+ * - T4 (generated-unchecked) and quarantined/retired items are NEVER served.
+ * - T3 (generated-checked) serves in learn, explore, and extra practice, NEVER in boss/quick_check.
+ * - T1 (promoted/reviewed) serves everywhere.
+ */
+export function isPackServable(pack: {
+  readonly tier: string;
+  readonly reviewStatus: string;
+}): boolean {
+  if (pack.tier === "T4") return false;
+  return pack.reviewStatus !== "quarantined" && pack.reviewStatus !== "retired";
+}
+
+export function isPackItemServable(
+  item: { readonly tier: string; readonly status: string },
+  context: "learn" | "review" | "explore" | "quest" | "boss" | "quick_check" | "diagnostic",
+): boolean {
+  if (item.status !== "active") return false;
+  if (item.tier === "T4") return false;
+  if (item.tier === "T3") {
+    return context !== "boss" && context !== "quick_check";
+  }
+  return item.tier === "T1";
+}
+
+/**
  * Open-topic lessons are first released in the protected developer preview with
  * synthetic learners. The student-facing entry stays off unless explicitly
  * enabled, never in production, and then still requires every per-student

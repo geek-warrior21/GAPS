@@ -7,6 +7,7 @@ import {
   closeSqlClients,
   concepts,
   consentRecords,
+  contentPacks,
   courses,
   createOrUnarchiveWorld,
   createStudentRepo,
@@ -18,6 +19,9 @@ import {
   inArray,
   jobs,
   listCourses,
+  packExplanations,
+  packItems,
+  packMisconceptions,
   pedagogyStats,
   practiceStatus,
   seedDatabase,
@@ -27,7 +31,7 @@ import {
   users,
   verifyStudentReplay,
 } from "@gaps/db";
-import { format, type AnswerSpec, type ConceptId } from "@gaps/domain";
+import { format, type ConceptId } from "@gaps/domain";
 import type { StepDto } from "@gaps/contracts";
 import { enqueueJob, runWorkerBatch } from "./intel/jobs";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
@@ -41,7 +45,32 @@ import {
 } from "./session/engine";
 import { loadCourseGraph } from "./worlds/course-graph";
 
-function formatCorrectAnswer(answerSpec: AnswerSpec): string {
+function formatCorrectAnswer(rawSpec: unknown): string {
+  const obj = (rawSpec ?? {}) as Record<string, unknown>;
+  if (obj.kind === "choice" && typeof obj.key === "string") {
+    return obj.key;
+  }
+  if (obj.kind === "multi_select" && Array.isArray(obj.key)) {
+    return JSON.stringify(obj.key);
+  }
+  if (obj.kind === "order" && Array.isArray(obj.key)) {
+    return JSON.stringify(obj.key);
+  }
+  if (obj.kind === "match" && obj.key && typeof obj.key === "object") {
+    return JSON.stringify(obj.key);
+  }
+  if (obj.kind === "cloze" && Array.isArray(obj.blanks)) {
+    return JSON.stringify((obj.blanks as string[][]).map((b) => b[0] ?? ""));
+  }
+  if (
+    obj.kind === "quantity" &&
+    typeof obj.value === "string" &&
+    Array.isArray(obj.acceptedUnits)
+  ) {
+    return `${obj.value} ${String(obj.acceptedUnits[0] ?? "")}`.trim();
+  }
+
+  const answerSpec = deserializeAnswerSpec(rawSpec);
   switch (answerSpec.kind) {
     case "rational":
       return format(answerSpec.value, answerSpec.form === "mixed" ? "mixed" : "improper");
@@ -247,6 +276,102 @@ describe("Phase I4: Intelligence runtime on rules-compiled plans", () => {
       topoOrder: 1,
     });
 
+    const packId = `pck_${alphaSuffix}`;
+    await db.insert(contentPacks).values({
+      id: packId,
+      courseId,
+      conceptId,
+      version: 1,
+      gradeBand: "6",
+      locale: "en-IN",
+      authorPromptVersion: "author-1.0",
+      tier: "T3",
+      reviewStatus: "pending",
+      critic: { ok: true },
+    });
+
+    await db.insert(packExplanations).values([
+      {
+        id: `pkx_p_${alphaSuffix}`,
+        packId,
+        conceptId,
+        route: "picture",
+        body: [{ t: "text", v: `Picture guide for ${label}` }],
+        visual: null,
+      },
+      {
+        id: `pkx_e_${alphaSuffix}`,
+        packId,
+        conceptId,
+        route: "everyday",
+        body: [{ t: "text", v: `Everyday example for ${label}` }],
+        visual: null,
+      },
+      {
+        id: `pkx_s_${alphaSuffix}`,
+        packId,
+        conceptId,
+        route: "steps",
+        body: [{ t: "text", v: `Step by step check for ${label}` }],
+        visual: null,
+      },
+    ]);
+
+    await db.insert(packMisconceptions).values([
+      {
+        id: `pkm_1_${alphaSuffix}`,
+        packId,
+        conceptId,
+        code: "GMC-1",
+        title: "Surface guess",
+        studentFeedback: "Look closely at the cause.",
+        teacherNote: "Review core mechanism.",
+      },
+      {
+        id: `pkm_2_${alphaSuffix}`,
+        packId,
+        conceptId,
+        code: "GMC-2",
+        title: "Reversed order",
+        studentFeedback: "Trace the sequence carefully.",
+        teacherNote: "Review ordering.",
+      },
+    ]);
+
+    await db.insert(packItems).values(
+      ([1, 1, 2, 2, 3, 3] as const).map((diff, idx) => ({
+        id: `pki_${alphaSuffix}_${idx + 1}`,
+        packId,
+        conceptId,
+        itemRefId: `itm${idx + 1}`,
+        kind: "choice",
+        difficulty: diff,
+        prompt: {
+          segments: [{ t: "text", v: `${label} practice check ${idx + 1}` }],
+          input: {
+            kind: "choice",
+            choices: [
+              { id: "opt_a", label: [{ t: "text", v: "Correct core idea" }] },
+              { id: "opt_b", label: [{ t: "text", v: "Unrelated guess" }] },
+            ],
+          },
+        },
+        key: { kind: "choice", key: "opt_a", distractorMap: { opt_b: "GMC-1" } },
+        distractorMap: { opt_b: "GMC-1" },
+        hints: [[{ t: "text", v: "Look closely at how this idea works." }]],
+        workedExample: {
+          steps: [[{ t: "text", v: "Connect the cause to what changes." }]],
+          result: [{ t: "text", v: "Option A matches." }],
+        },
+        visual: null,
+        visualRole: "prompt",
+        solver: { consensus: true },
+        critic: { ok: true },
+        tier: "T3",
+        status: "active",
+      })),
+    );
+
     return { courseId, unitId, conceptId };
   }
 
@@ -399,7 +524,7 @@ describe("Phase I4: Intelligence runtime on rules-compiled plans", () => {
       const view = extractItemViewFromStep(cur);
       if (view) {
         const stored = await getItemInstance(db, view.id);
-        const ans = formatCorrectAnswer(deserializeAnswerSpec(stored!.answer));
+        const ans = formatCorrectAnswer(stored!.answer);
         const res = await processSessionAttempt(
           studentId,
           started.session.id,

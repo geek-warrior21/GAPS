@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type AuthorTopicMapInput, formatGradeBandForPrompt } from "@gaps/contracts";
 
 export const TOPIC_MAP_PROMPT_VERSION = "map-1.1" as const;
 
@@ -16,14 +17,14 @@ export const TopicMapOutputSchema = z.object({
   topic: z.string().min(1).max(140),
   categoryId: z.string().min(1).max(64).optional(),
   icon: z.string().min(1).max(64).optional(),
-  concepts: z.array(TopicMapConceptRawSchema).max(10),
+  concepts: z.array(TopicMapConceptRawSchema).max(15),
 });
 
 export type TopicMapConceptRaw = z.infer<typeof TopicMapConceptRawSchema>;
 export type TopicMapOutput = z.infer<typeof TopicMapOutputSchema>;
 
 export interface TopicMapPromptParams {
-  readonly gradeBand: string;
+  readonly gradeBand: string | number;
   readonly canonicalTitle: string;
   readonly curatedConceptIds: readonly string[];
   readonly exploreCategoryIds: readonly string[];
@@ -32,14 +33,15 @@ export interface TopicMapPromptParams {
 
 /**
  * Builds §C4 Topic Map prompt (map-1.1):
- * extends map-1.0 with mandatory explore categoryId and SVG icon id selection.
+ * extends map-1.0 with mandatory explore categoryId, SVG icon id selection, and §A20.3 level formatting.
  */
 export function buildTopicMapPrompt(params: TopicMapPromptParams): {
   readonly version: typeof TOPIC_MAP_PROMPT_VERSION;
   readonly system: string;
   readonly input: string;
 } {
-  const system = `You plan a short learning path on one topic for students in Class ${params.gradeBand} in India.
+  const levelLabel = formatGradeBandForPrompt(params.gradeBand);
+  const system = `You plan a short learning path on one topic for ${levelLabel} learners in India.
 Return JSON:
 { "topic": string,
   "categoryId": one of [${params.exploreCategoryIds.join(", ")}],
@@ -61,6 +63,15 @@ CURATED: ${params.curatedConceptIds.join(", ")}`;
 
   const input = `Topic: ${params.canonicalTitle}`;
   return { version: TOPIC_MAP_PROMPT_VERSION, system, input };
+}
+
+/** Type-safe §I14 wrapper taking strictly AuthorTopicMapInput (zero learner fields). */
+export function buildAuthorTopicMapPrompt(input: AuthorTopicMapInput): {
+  readonly version: typeof TOPIC_MAP_PROMPT_VERSION;
+  readonly system: string;
+  readonly input: string;
+} {
+  return buildTopicMapPrompt(input);
 }
 
 export interface TopicMapMetadataValidation {
@@ -159,4 +170,73 @@ export function normalizeTopicMapOutput(
       concepts: raw.concepts,
     },
   };
+}
+
+const VALID_CONCEPT_KEY_RE = /^[a-z][a-z0-9_-]{0,31}$/;
+
+/**
+ * Enforces §A12 topic map code checks on top of normalizeTopicMapOutput:
+ * 3–10 concepts, valid key ids, acyclic DAG ordered first to last, max depth <= 4.
+ */
+export function validateAuthorTopicMap(
+  raw: TopicMapOutput,
+  options: {
+    readonly exploreCategoryIds: ReadonlySet<string>;
+    readonly iconIds: ReadonlySet<string>;
+    readonly fallbackCategoryId: string;
+    readonly fallbackIcon: string;
+    readonly knownCuratedConceptIds: ReadonlySet<string>;
+  },
+):
+  | { readonly ok: true; readonly value: NormalizedTopicMap; readonly maxDepth: number }
+  | { readonly ok: false; readonly reason: string; readonly code: string } {
+  if (!raw.concepts || raw.concepts.length < 3 || raw.concepts.length > 10) {
+    return {
+      ok: false,
+      code: raw.concepts && raw.concepts.length > 10 ? "map_too_big" : "map_count_invalid",
+      reason: `Topic map must contain 3 to 10 concepts (received ${raw.concepts?.length ?? 0})`,
+    };
+  }
+
+  for (const c of raw.concepts) {
+    if (!VALID_CONCEPT_KEY_RE.test(c.key)) {
+      return {
+        ok: false,
+        code: "map_invalid_id",
+        reason: `Invalid concept key '${c.key}'`,
+      };
+    }
+  }
+
+  const normalized = normalizeTopicMapOutput(raw, options);
+  if (!normalized.ok) {
+    return { ok: false, code: "map_cyclic", reason: normalized.reason };
+  }
+
+  const localDepth = new Map<string, number>();
+  let maxDepth = 1;
+  for (const c of normalized.value.concepts) {
+    let prereqMax = 0;
+    for (const prereq of c.prerequisites) {
+      const parentDepth = localDepth.get(prereq);
+      if (parentDepth !== undefined && parentDepth > prereqMax) {
+        prereqMax = parentDepth;
+      }
+    }
+    const depth = prereqMax + 1;
+    localDepth.set(c.key, depth);
+    if (depth > maxDepth) {
+      maxDepth = depth;
+    }
+  }
+
+  if (maxDepth > 4) {
+    return {
+      ok: false,
+      code: "map_too_deep",
+      reason: `Topic map depth ${maxDepth} exceeds maximum allowed depth of 4`,
+    };
+  }
+
+  return { ok: true, value: normalized.value, maxDepth };
 }

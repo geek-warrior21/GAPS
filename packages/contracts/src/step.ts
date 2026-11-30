@@ -1,70 +1,9 @@
 import { z } from "zod";
 import { AttemptModeSchema, ConceptIdSchema, ItemInstanceIdSchema } from "./domain";
 import { ComponentIdSchema } from "./intel";
+import { RichTextSchema, RichTextSegmentSchema, VisualSpecSchema } from "./visuals";
 
-export const RichTextSegmentSchema = z.discriminatedUnion("t", [
-  z.object({ t: z.literal("text"), v: z.string() }),
-  z.object({ t: z.literal("frac"), n: z.number().int(), d: z.number().int().positive() }),
-  z.object({
-    t: z.literal("mixed"),
-    w: z.number().int(),
-    n: z.number().int().nonnegative(),
-    d: z.number().int().positive(),
-  }),
-  z.object({ t: z.literal("blank") }),
-  z.object({ t: z.literal("math"), v: z.string() }),
-]);
-
-export const RichTextSchema = z.array(RichTextSegmentSchema);
-
-const SerializedRationalSchema = z.object({
-  n: z.number().int(),
-  d: z.number().int().positive(),
-});
-
-export const VisualSpecSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("fraction_bar"),
-    bars: z.array(
-      z.object({
-        parts: z.number().int().positive(),
-        shaded: z.number().int().nonnegative(),
-        label: z.string().optional(),
-        highlightUnknown: z.boolean().optional(),
-      }),
-    ),
-  }),
-  z.object({
-    type: z.literal("number_line"),
-    min: z.number().int(),
-    max: z.number().int(),
-    divisions: z.number().int().positive(),
-    markers: z
-      .array(
-        z.object({
-          value: SerializedRationalSchema,
-          label: z.string().optional(),
-        }),
-      )
-      .optional(),
-    jumps: z
-      .array(
-        z.object({
-          from: SerializedRationalSchema,
-          to: SerializedRationalSchema,
-          label: z.string().optional(),
-        }),
-      )
-      .optional(),
-  }),
-  z.object({
-    type: z.literal("area_model"),
-    rows: z.number().int().positive(),
-    cols: z.number().int().positive(),
-    shadedRows: z.number().int().nonnegative(),
-    shadedCols: z.number().int().nonnegative(),
-  }),
-]);
+export { RichTextSchema, RichTextSegmentSchema, VisualSpecSchema };
 
 /** Client-safe item payload; strict object excludes answers, misconceptions, and seeds (I9). */
 export const ItemViewSchema = z
@@ -74,7 +13,19 @@ export const ItemViewSchema = z
     prompt: RichTextSchema,
     visual: VisualSpecSchema.optional(),
     input: z.object({
-      kind: z.enum(["number", "fraction", "mixed", "decimal", "comparison", "choice", "order"]),
+      kind: z.enum([
+        "number",
+        "fraction",
+        "mixed",
+        "decimal",
+        "comparison",
+        "choice",
+        "multi_select",
+        "order",
+        "match",
+        "cloze",
+        "quantity",
+      ]),
       choices: z
         .array(
           z.object({
@@ -83,6 +34,25 @@ export const ItemViewSchema = z
           }),
         )
         .optional(),
+      leftItems: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            label: z.string().min(1),
+          }),
+        )
+        .optional(),
+      rightOptions: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            label: z.string().min(1),
+          }),
+        )
+        .optional(),
+      wordBank: z.array(z.string().min(1)).optional(),
+      blankCount: z.number().int().positive().max(6).optional(),
+      units: z.array(z.string().min(1)).optional(),
     }),
   })
   .strict();

@@ -20,7 +20,6 @@ const TOPIC_WORD_EXEMPT_PREFIXES = [
   ...CONCEPT_LITERAL_ALLOW_PREFIXES,
   "apps/web/components/math/",
   "apps/web/components/ui/Frac.tsx",
-  "apps/web/server/dynamic-curriculum/",
   "apps/web/server/tutor/",
   "apps/web/server/open-topic/",
   "apps/web/server/lesson/",

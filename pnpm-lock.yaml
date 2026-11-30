@@ -120,6 +120,9 @@ importers:
       '@gaps/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@gaps/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@gaps/intelligence':
         specifier: workspace:*
         version: link:../intelligence

@@ -7,6 +7,7 @@ export {
   isAiRuntimeEnabled,
   isPlannerAiEnabled,
   readAiEnv,
+  readAuthorEnv,
   readPlannerEnv,
   resolveGroqBaseUrl,
   resolveGroqModel,
@@ -15,6 +16,7 @@ export {
   resolveOpenAiModel,
   resolveOpenAiModelForPurpose,
   type AiEnvConfig,
+  type AuthorEnvConfig,
   type LlmHealthStatus,
   type LlmProviderKind,
   type ModelPurposeEnvConfig,
@@ -72,11 +74,42 @@ export {
 } from "./prompts/topic-gate";
 
 export {
+  AUTHOR_FAULT_FIXTURE_NAMES,
+  buildMockAuthorPackPayload,
+  buildMockBlindSolverPayload,
+  buildMockCriticPayload,
+  buildMockGatePayload,
+  buildMockTopicMapPayload,
+  type AuthorFaultFixtureName,
+} from "./providers/mock-author-fixtures";
+
+export { buildAuthorPackPrompt } from "./prompts/author";
+export { buildBlindSolverPrompt } from "./prompts/solve-check";
+export { buildCriticPrompt } from "./prompts/critic";
+
+export {
+  averageSentenceWords,
+  itemToBlindSolverSpec,
+  runAuthorTopicPipeline,
+  runPackAuthorPipeline,
+  tokenJaccard,
+  verifyPackItemAnswer,
+  type AuthorPipelineRunner,
+  type DroppedElementRecord,
+  type ItemSolverAudit,
+  type PackAttemptTrace,
+  type RunAuthorTopicPipelineResult,
+  type RunPackAuthorPipelineResult,
+} from "./pipelines/author";
+
+export {
   TOPIC_MAP_PROMPT_VERSION,
   TopicMapConceptRawSchema,
   TopicMapOutputSchema,
+  buildAuthorTopicMapPrompt,
   buildTopicMapPrompt,
   normalizeTopicMapOutput,
+  validateAuthorTopicMap,
   validateTopicMapMetadata,
   type NormalizedTopicMap,
   type TopicMapConceptRaw,

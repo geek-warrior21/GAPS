@@ -67,6 +67,19 @@ export interface SummaryContextData {
     "not_assessed" | "needs_support" | "developing" | "demonstrated" | "retained";
 }
 
+export type PackExplanationsMap = Readonly<
+  Partial<
+    Record<
+      "picture" | "everyday" | "steps",
+      { readonly body: RichTextDto; readonly visual?: VisualSpecDto | null }
+    >
+  >
+>;
+
+export type PackMisconceptionsMap = Readonly<
+  Record<string, { readonly title: string; readonly studentFeedback: string }>
+>;
+
 export interface ResolvedItemPayload {
   readonly itemView: ItemViewDto;
   readonly templateId?: string;
@@ -76,6 +89,8 @@ export interface ResolvedItemPayload {
     readonly result: RichTextDto;
   };
   readonly isGeneratedContent?: boolean;
+  readonly packExplanations?: PackExplanationsMap;
+  readonly packMisconceptions?: PackMisconceptionsMap;
 }
 
 export interface ScreenResolutionInput {
@@ -89,6 +104,9 @@ export interface ScreenResolutionInput {
   readonly mood: "calm" | "playful" | "focused";
   readonly progress?: { readonly current: number; readonly total: number; readonly title?: string };
   readonly item?: ResolvedItemPayload | null;
+  readonly packExplanations?: PackExplanationsMap;
+  readonly packMisconceptions?: PackMisconceptionsMap;
+  readonly isPackT3?: boolean;
   readonly feedback?: FeedbackBannerSpec | null;
   readonly summary?: SummaryContextData | null;
   readonly requestedHintRung?: 1 | 2 | 3;
@@ -147,9 +165,34 @@ function getExplanationForConcept(
   conceptId: string,
   titleMap?: ReadonlyMap<string, { readonly studentTitle: string; readonly description: string }>,
   snapshot?: LearnerSnapshot,
-): ConceptExplanation {
+  packExplanations?: PackExplanationsMap,
+): ConceptExplanation & {
+  readonly visuals?: Partial<Record<"picture" | "everyday" | "steps", VisualSpecDto>>;
+} {
   const authored = EXPLANATIONS[conceptId];
   if (authored) return authored;
+  if (
+    packExplanations &&
+    (packExplanations.picture || packExplanations.everyday || packExplanations.steps)
+  ) {
+    const info = titleMap?.get(conceptId);
+    const title = info?.studentTitle ?? snapshot?.focus.studentTitle ?? "this skill";
+    const fallbackSeg = [{ t: "text" as const, v: `Notice how ${title} works step by step.` }];
+    const everyday = packExplanations.everyday?.body ?? fallbackSeg;
+    return {
+      conceptId,
+      picture: packExplanations.picture?.body ?? everyday,
+      everyday,
+      steps: packExplanations.steps?.body ?? everyday,
+      visuals: {
+        ...(packExplanations.picture?.visual ? { picture: packExplanations.picture.visual } : {}),
+        ...(packExplanations.everyday?.visual
+          ? { everyday: packExplanations.everyday.visual }
+          : {}),
+        ...(packExplanations.steps?.visual ? { steps: packExplanations.steps.visual } : {}),
+      },
+    };
+  }
   const info = titleMap?.get(conceptId);
   const title = info?.studentTitle ?? snapshot?.focus.studentTitle ?? "this skill";
   const desc = info?.description ?? title;
@@ -287,8 +330,8 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
           v: 1,
           props: { tier: "T3" },
           content: {
-            text: "AI-created",
-            detail: "Generated for practice — tell your teacher if something does not look right.",
+            text: "Made by Gaps AI and checked by AI.",
+            detail: "Tell your teacher if something does not look right.",
           },
         });
         resolvedComponents.push({
@@ -346,12 +389,20 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
       const rawRoute = refStr.replace("$explanation.", "");
       const route: "picture" | "everyday" | "steps" =
         rawRoute === "picture" || rawRoute === "steps" ? rawRoute : "everyday";
-      const exp = getExplanationForConcept(focusConceptId, input.conceptTitleById, input.snapshot);
+      const packExplanations = input.packExplanations ?? input.item?.packExplanations;
+      const exp = getExplanationForConcept(
+        focusConceptId,
+        input.conceptTitleById,
+        input.snapshot,
+        packExplanations,
+      );
       const body: RichTextDto = serializeRichTextToDto(exp[route] ?? exp.everyday);
+      const packRouteVisual = exp.visuals?.[route] ?? exp.visuals?.picture;
       const visual =
-        (route === "picture" || Boolean(props.withVisual)) && input.item?.itemView.visual
+        packRouteVisual ??
+        ((route === "picture" || Boolean(props.withVisual)) && input.item?.itemView.visual
           ? input.item.itemView.visual
-          : undefined;
+          : undefined);
       resolvedExp = { route, body, visual };
 
       resolvedComponents.push({
@@ -367,7 +418,10 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
                 : "See it in daily life",
           body,
           ...(visual ? { visual: deepSanitizeForClient(visual) } : {}),
-          source: "authored",
+          source:
+            packExplanations && (input.isPackT3 ?? input.item?.isGeneratedContent)
+              ? "ai"
+              : "authored",
           ctaLabel: input.decision.then === "RETRY_SAME_ITEM" ? "Try again" : "Try it myself",
         },
       });
@@ -385,10 +439,15 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
         ? dir.ref.slice("$misconception.".length)
         : undefined;
       const mc = refMcId ? MISCONCEPTIONS_BY_ID[refMcId] : undefined;
+      const packMc =
+        !mc && refMcId
+          ? (input.packMisconceptions?.[refMcId] ?? input.item?.packMisconceptions?.[refMcId])
+          : undefined;
       const fallbackExp = getExplanationForConcept(
         focusConceptId,
         input.conceptTitleById,
         input.snapshot,
+        input.packExplanations ?? input.item?.packExplanations,
       );
 
       resolvedComponents.push({
@@ -396,9 +455,11 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
         v: spec.version,
         props,
         content: {
-          temptingIdea: mc?.title ?? "That answer matches a common slip on first look.",
+          temptingIdea:
+            mc?.title ?? packMc?.title ?? "That answer matches a common slip on first look.",
           whyItSlips:
             mc?.studentFeedback ??
+            packMc?.studentFeedback ??
             "Look closely at how the parts relate before putting them together.",
           trueIdea:
             (fallbackExp.everyday[0]?.t === "text" ? fallbackExp.everyday[0].v : undefined) ??

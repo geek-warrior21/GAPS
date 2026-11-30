@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatGradeBandForPrompt } from "@gaps/contracts";
 
 export const TopicGateDecisionSchema = z.object({
   decision: z.enum(["allowed", "restricted", "blocked", "safety_concern", "not_a_topic"]),
@@ -49,7 +50,7 @@ ALLOWED: ${params.allowed.join("; ")}
 RESTRICTED: ${params.restricted.join("; ")}
 BLOCKED: ${params.blocked.join("; ")}`;
 
-  const input = `Grade band: ${params.gradeBand}
+  const input = `Grade band: ${formatGradeBandForPrompt(params.gradeBand)}
 <student_text>${params.scrubbedText}</student_text>`;
 
   return { system, input };

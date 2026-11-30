@@ -56,6 +56,8 @@ export interface FindOrCreateItemParams {
   templateVersion: number;
   seed: number;
   conceptId: string;
+  source?: "template" | "pack";
+  packItemId?: string | null;
   prompt: unknown;
   answer: unknown;
   misconceptionAnswers?: Record<string, unknown>;
@@ -94,6 +96,8 @@ export async function findOrCreateItemInstance(
       templateVersion: params.templateVersion,
       seed: params.seed,
       conceptId: params.conceptId,
+      ...(params.source ? { source: params.source } : {}),
+      ...(params.packItemId !== undefined ? { packItemId: params.packItemId } : {}),
       prompt: params.prompt,
       answer: params.answer,
       misconceptionAnswers: params.misconceptionAnswers ?? {},

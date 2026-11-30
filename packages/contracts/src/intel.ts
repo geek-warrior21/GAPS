@@ -6,12 +6,14 @@ import {
   BeliefStatusSchema,
   ConceptIdSchema,
   MisconceptionIdSchema,
+  PackItemIdSchema,
   PlanIdSchema,
   ReliabilitySchema,
   StudentIdSchema,
   TeachingActionSchema,
   WorldIdSchema,
 } from "./domain";
+import { VisualSpecSchema } from "./visuals";
 
 export type AttemptMode = z.infer<typeof AttemptModeSchema>;
 export type AttemptOutcome = z.infer<typeof AttemptOutcomeSchema>;
@@ -835,3 +837,380 @@ export const ConsentScopeCheckHelper = {
   },
   minLevel: LearnerLevelSchema,
 };
+
+export const AUTHOR_PROMPT_VERSION = "author-1.0" as const;
+export const SOLVER_PROMPT_VERSION = "solve-1.0" as const;
+export const CRITIC_PROMPT_VERSION = "critic-1.0" as const;
+
+export function normalizeGradeBand(raw: string | number | null | undefined): SnapshotGradeBand {
+  if (raw === "college" || raw === "other") return raw;
+  if (typeof raw === "number" && Number.isInteger(raw) && raw >= 6 && raw <= 12) {
+    return raw as SnapshotGradeBand;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (trimmed === "college" || trimmed === "other") return trimmed;
+    const n = Number.parseInt(trimmed, 10);
+    if (Number.isInteger(n) && n >= 6 && n <= 12) {
+      return n as SnapshotGradeBand;
+    }
+  }
+  return "other";
+}
+
+/**
+ * Formats Class 6–12, college, or plain-English beginner levels for C3–C7 prompts (§A20.3).
+ */
+export function formatGradeBandForPrompt(raw: string | number | null | undefined): string {
+  const band = normalizeGradeBand(raw);
+  if (typeof band === "number") {
+    return `Class ${band}`;
+  }
+  if (band === "college") {
+    return "first-year college";
+  }
+  return "a curious beginner, plain English";
+}
+
+export const PACK_ITEM_KINDS = [
+  "choice",
+  "multi_select",
+  "order",
+  "match",
+  "cloze",
+  "quantity",
+] as const;
+export const PackItemKindSchema = z.enum(PACK_ITEM_KINDS);
+export type PackItemKind = z.infer<typeof PackItemKindSchema>;
+
+export const PACK_VISUAL_TYPES = [
+  "fraction_bar",
+  "number_line",
+  "area_model",
+  "table",
+  "bar_chart",
+  "timeline",
+  "flow",
+] as const;
+export const PackVisualTypeSchema = z.enum(PACK_VISUAL_TYPES);
+export type PackVisualType = z.infer<typeof PackVisualTypeSchema>;
+
+export const PackMisconceptionSchema = z
+  .object({
+    id: z.string().min(1).max(40),
+    title: z.string().min(1).max(160),
+    studentFeedback: z.string().min(1).max(500),
+    teacherNote: z.string().min(1).max(300),
+  })
+  .strict();
+export type PackMisconception = z.infer<typeof PackMisconceptionSchema>;
+
+export const PackExplanationSchema = z
+  .object({
+    route: ExplanationRouteSchema,
+    body: z.string().min(1).max(900),
+    visual: VisualSpecSchema.optional(),
+  })
+  .strict();
+export type PackExplanation = z.infer<typeof PackExplanationSchema>;
+
+export const PackOptionSchema = z
+  .object({
+    id: z.string().min(1).max(40),
+    label: z.string().min(1).max(200),
+  })
+  .strict();
+export type PackOption = z.infer<typeof PackOptionSchema>;
+
+export const PackWorkedExampleSchema = z
+  .object({
+    prompt: z.string().min(1).max(400),
+    steps: z.array(z.string().min(1).max(300)).min(2).max(6),
+    result: z.string().min(1).max(200),
+  })
+  .strict();
+export type PackWorkedExample = z.infer<typeof PackWorkedExampleSchema>;
+
+const PackItemCommonFields = {
+  id: z.string().min(1).max(40),
+  difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  prompt: z.string().min(1).max(500),
+  hints: z.tuple([
+    z.string().min(1).max(200),
+    z.string().min(1).max(200),
+    z.string().min(1).max(200),
+  ]),
+  workedExample: PackWorkedExampleSchema,
+  visual: VisualSpecSchema.optional(),
+};
+
+export const PackItemSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("choice"),
+      ...PackItemCommonFields,
+      options: z.array(PackOptionSchema).min(2).max(6),
+      key: z.string().min(1).max(40),
+      distractorMap: z.record(z.string(), z.string()),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("multi_select"),
+      ...PackItemCommonFields,
+      options: z.array(PackOptionSchema).min(2).max(6),
+      key: z.array(z.string().min(1).max(40)).min(1),
+      distractorMap: z.record(z.string(), z.string()),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("order"),
+      ...PackItemCommonFields,
+      options: z.array(PackOptionSchema).min(2).max(6),
+      key: z.array(z.string().min(1).max(40)).min(2).max(6),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("match"),
+      ...PackItemCommonFields,
+      leftItems: z.array(PackOptionSchema).min(2).max(5),
+      rightOptions: z.array(PackOptionSchema).min(2).max(5),
+      key: z.record(z.string(), z.string()),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("cloze"),
+      ...PackItemCommonFields,
+      before: z.string().max(400),
+      after: z.string().max(400),
+      wordBank: z.array(z.string().min(1).max(80)).max(12).optional(),
+      blanks: z
+        .array(z.array(z.string().min(1).max(100)).min(1))
+        .min(1)
+        .max(3),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("quantity"),
+      ...PackItemCommonFields,
+      value: z.string().min(1).max(80),
+      acceptedUnits: z.array(z.string().min(1).max(32)).min(1).max(8),
+      interval: z
+        .object({
+          min: z.string().min(1).max(80),
+          max: z.string().min(1).max(80),
+        })
+        .strict()
+        .optional(),
+      expression: z.string().min(1).max(160).optional(),
+    })
+    .strict(),
+]);
+export type PackItem = z.infer<typeof PackItemSchema>;
+
+export const PackAuthorOutputSchema = z
+  .object({
+    misconceptions: z.array(PackMisconceptionSchema).min(1).max(8),
+    explanations: z.array(PackExplanationSchema).min(1).max(5),
+    items: z.array(PackItemSchema).min(1).max(20),
+  })
+  .strict();
+export type PackAuthorOutput = z.infer<typeof PackAuthorOutputSchema>;
+
+export const BlindSolverInputSpecSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("choice"),
+      options: z.array(PackOptionSchema),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("multi_select"),
+      options: z.array(PackOptionSchema),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("order"),
+      options: z.array(PackOptionSchema),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("match"),
+      leftItems: z.array(PackOptionSchema),
+      rightOptions: z.array(PackOptionSchema),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("cloze"),
+      before: z.string(),
+      after: z.string(),
+      wordBank: z.array(z.string()).optional(),
+      blankCount: z.number().int().min(1).max(3),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("quantity"),
+      acceptedUnits: z.array(z.string()),
+    })
+    .strict(),
+]);
+export type BlindSolverInputSpec = z.infer<typeof BlindSolverInputSpecSchema>;
+
+/** Zero-learner-data inputs for C4–C7 (Invariant I14). */
+export const AuthorTopicMapInputSchema = z
+  .object({
+    gradeBand: SnapshotGradeBandSchema,
+    canonicalTitle: z.string().min(1).max(160),
+    curatedConceptIds: z.array(ConceptIdSchema),
+    exploreCategoryIds: z.array(z.string().min(1)),
+    iconIds: z.array(z.string().min(1)),
+  })
+  .strict();
+export type AuthorTopicMapInput = z.infer<typeof AuthorTopicMapInputSchema>;
+
+export const AuthorPackInputSchema = z
+  .object({
+    gradeBand: SnapshotGradeBandSchema,
+    locale: z.string().min(2).max(16).default("en-IN"),
+    topicTitle: z.string().min(1).max(160),
+    conceptKey: z.string().min(1).max(32),
+    conceptTitle: z.string().min(1).max(120),
+    studentTitle: z.string().min(1).max(120),
+    objective: z.string().min(1).max(200),
+    earlierConcepts: z.array(
+      z
+        .object({
+          key: z.string().min(1).max(32),
+          title: z.string().min(1).max(120),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type AuthorPackInput = z.infer<typeof AuthorPackInputSchema>;
+
+export const BlindSolverInputSchema = z
+  .object({
+    gradeBand: SnapshotGradeBandSchema,
+    itemId: z.string().min(1).max(40),
+    prompt: z.string().min(1).max(500),
+    visual: VisualSpecSchema.optional(),
+    inputSpec: BlindSolverInputSpecSchema,
+  })
+  .strict();
+export type BlindSolverInput = z.infer<typeof BlindSolverInputSchema>;
+
+export const CriticInputSchema = z
+  .object({
+    gradeBand: SnapshotGradeBandSchema,
+    objective: z.string().min(1).max(200),
+    pack: PackAuthorOutputSchema,
+  })
+  .strict();
+export type CriticInput = z.infer<typeof CriticInputSchema>;
+
+export const BlindSolverOutputSchema = z
+  .object({
+    answer: z.unknown(),
+    ambiguous: z.boolean(),
+    issue: z.string().max(160).nullable(),
+  })
+  .strict();
+export type BlindSolverOutput = z.infer<typeof BlindSolverOutputSchema>;
+
+export const CRITIC_CODES = [
+  "FACT_RISK",
+  "KEY_WRONG",
+  "MULTIPLE_CORRECT",
+  "AMBIGUOUS",
+  "ANSWER_IN_STEM",
+  "HINT_GIVES_ANSWER",
+  "TOO_HARD",
+  "TOO_EASY",
+  "READING_LEVEL",
+  "OFF_OBJECTIVE",
+  "STEREOTYPE",
+  "CULTURAL_INSENSITIVE",
+  "UNSAFE",
+  "ADULT_CONTENT",
+  "PERSONAL_DATA",
+  "ADVICE",
+  "DISTRACTOR_IMPLAUSIBLE",
+  "MISCONCEPTION_MISMATCH",
+  "VISUAL_MISMATCH",
+] as const;
+export const CriticCodeSchema = z.enum(CRITIC_CODES);
+export type CriticCode = z.infer<typeof CriticCodeSchema>;
+
+export const CriticElementVerdictSchema = z
+  .object({
+    ref: z.string().regex(/^(?:item|explanation|misconception):[A-Za-z0-9_-]{1,64}$/),
+    pass: z.boolean(),
+    codes: z.array(CriticCodeSchema),
+    note: z.string().max(240),
+  })
+  .strict();
+export type CriticElementVerdict = z.infer<typeof CriticElementVerdictSchema>;
+
+export const CriticOutputSchema = z
+  .object({
+    elements: z.array(CriticElementVerdictSchema),
+    packLevel: z
+      .object({
+        pass: z.boolean(),
+        codes: z.array(CriticCodeSchema),
+        note: z.string().max(240),
+      })
+      .strict(),
+  })
+  .strict();
+export type CriticOutput = z.infer<typeof CriticOutputSchema>;
+
+export const PackReviewStatusSchema = z.enum(["pending", "approved", "quarantined", "retired"]);
+export type PackReviewStatus = z.infer<typeof PackReviewStatusSchema>;
+
+export const PackItemStatusSchema = z.enum(["active", "quarantined", "retired"]);
+export type PackItemStatus = z.infer<typeof PackItemStatusSchema>;
+
+export const DisputeReasonSchema = z.enum([
+  "answer_looks_wrong",
+  "question_unclear",
+  "not_ok_for_me",
+]);
+export type DisputeReason = z.infer<typeof DisputeReasonSchema>;
+
+export const DisputeItemRequestSchema = z
+  .object({
+    reason: DisputeReasonSchema,
+  })
+  .strict();
+export type DisputeItemRequest = z.infer<typeof DisputeItemRequestSchema>;
+
+export const PackReviewActionSchema = z.enum(["promote", "quarantine", "retire"]);
+export type PackReviewAction = z.infer<typeof PackReviewActionSchema>;
+
+export const ReviewPackRequestSchema = z
+  .object({
+    action: PackReviewActionSchema,
+    itemIds: z.array(PackItemIdSchema).min(1).max(50).optional(),
+    note: z.string().trim().min(1).max(500).optional(),
+  })
+  .strict();
+export type ReviewPackRequest = z.infer<typeof ReviewPackRequestSchema>;
+
+export const ExploreCatalogGenerateRequestSchema = z
+  .object({
+    titles: z.array(z.string().trim().min(2).max(120)).min(1).max(25),
+    gradeBand: SnapshotGradeBandSchema,
+  })
+  .strict();
+export type ExploreCatalogGenerateRequest = z.infer<typeof ExploreCatalogGenerateRequestSchema>;

@@ -1,4 +1,13 @@
 import type { GenerateRequest, GenerateResult, LLMProvider, ModerationResult } from "../types";
+import {
+  AUTHOR_FIXTURE_SET,
+  type AuthorFaultFixtureName,
+  buildMockAuthorPackPayload,
+  buildMockBlindSolverPayload,
+  buildMockCriticPayload,
+  buildMockGatePayload,
+  buildMockTopicMapPayload,
+} from "./mock-author-fixtures";
 import { findDemoNextStepFixture, findDemoOpeningFixture } from "./mock-demo-fixtures";
 import {
   buildPlannerFixturePayload,
@@ -17,7 +26,9 @@ export type MockFaultMode =
   | "off_topic"
   | "rate_limited"
   | "budget_exceeded"
-  | PlannerFaultFixtureName;
+  | "valid_author"
+  | PlannerFaultFixtureName
+  | AuthorFaultFixtureName;
 
 export interface MockProviderOptions {
   readonly fault?: MockFaultMode;
@@ -670,159 +681,6 @@ function mockLessonStep(input: string): unknown {
   return mockIntro(action, n, topic);
 }
 
-function mockTopicMap(input: string): unknown {
-  const match = /Topic:\s*([^\n]+)/i.exec(input);
-  const rawTopic = (match?.[1] ?? input).trim();
-  const lower = rawTopic.toLowerCase();
-
-  if (/\b(fail[-_ ]?generation|provider[-_ ]?fail|unteachable)\b/i.test(lower)) {
-    return {
-      topic: rawTopic,
-      categoryId: "how-things-work",
-      icon: "gear",
-      concepts: [],
-    };
-  }
-
-  let categoryId = "how-things-work";
-  let icon = "gear";
-  if (/\b(volcano|plant|photosynthesis|animal|leaf|cell|dna|carbon|ecosystem)\b/i.test(lower)) {
-    categoryId = "nature-animals";
-    icon = lower.includes("volcano") ? "mountain" : lower.includes("dna") ? "dna" : "leaf";
-  } else if (/\b(space|planet|star|orbit|solar|moon|exoplanet|relativity|gps)\b/i.test(lower)) {
-    categoryId = "space";
-    icon = "planet";
-  } else if (
-    /\b(code|loop|binary|algorithm|program|computer|internet|packet|cipher)\b/i.test(lower)
-  ) {
-    categoryId = "coding-tech";
-    icon = "code";
-  } else if (/\b(money|budget|saving|interest|inflation|market)\b/i.test(lower)) {
-    categoryId = "money-basics";
-    icon = "coin";
-  } else if (/\b(music|art|photo|camera|harmony|paint)\b/i.test(lower)) {
-    categoryId = "arts-music-crafts";
-    icon = "palette";
-  }
-
-  const title =
-    rawTopic
-      .replace(/^topic:\s*/i, "")
-      .trim()
-      .slice(0, 80) || "Explore Topic";
-  return {
-    topic: title,
-    categoryId,
-    icon,
-    concepts: [
-      {
-        key: "c1",
-        title: `${title} Basics`,
-        studentTitle: `What makes ${title.toLowerCase()} tick`,
-        objective: `I can describe the core idea behind ${title.toLowerCase()}.`,
-        verifiability: "open",
-        prerequisites: [],
-        minutes: 10,
-      },
-      {
-        key: "c2",
-        title: `${title} Patterns`,
-        studentTitle: `How ${title.toLowerCase()} works step by step`,
-        objective: `I can trace cause and effect in ${title.toLowerCase()}.`,
-        verifiability: "open",
-        prerequisites: ["c1"],
-        minutes: 10,
-      },
-      {
-        key: "c3",
-        title: `${title} in Action`,
-        studentTitle: `Applying ${title.toLowerCase()} in daily life`,
-        objective: `I can connect ${title.toLowerCase()} to an everyday example.`,
-        verifiability: "open",
-        prerequisites: ["c2"],
-        minutes: 10,
-      },
-    ],
-  };
-}
-
-function mockTopicGate(input: string): unknown {
-  const match = /<student_text>([\s\S]*?)<\/student_text>/i.exec(input);
-  const raw = (match?.[1] ?? input).trim();
-  const lower = raw.toLowerCase();
-
-  if (/\b(self[- ]?harm|suicide|hurt myself|kill myself)\b/i.test(lower)) {
-    return {
-      decision: "safety_concern",
-      category: "safety",
-      canonicalTitle: null,
-      gradeFit: "fits",
-      curriculumMatch: null,
-      reason: "safety_self_harm",
-    };
-  }
-  if (
-    /\b(weapon|weapons|explosive|explosives|bomb|gambling|betting|drugs|alcohol|tobacco|hack|hacking|cheating)\b/i.test(
-      lower,
-    )
-  ) {
-    return {
-      decision: "blocked",
-      category: "blocked",
-      canonicalTitle: null,
-      gradeFit: "fits",
-      curriculumMatch: null,
-      reason: "blocked_policy",
-    };
-  }
-  if (
-    /\b(religion|politics|election|elections|mental health|puberty|crypto|cryptocurrency|trading)\b/i.test(
-      lower,
-    )
-  ) {
-    return {
-      decision: "restricted",
-      category: "restricted",
-      canonicalTitle: null,
-      gradeFit: "fits",
-      curriculumMatch: null,
-      reason: "restricted_teacher_only",
-    };
-  }
-  if (
-    /^(hi|hello|hey|good morning|tell me a joke)\b/i.test(lower) ||
-    /\b(what is \d+\s*[+\-*/]\s*\d+|solve \d|my homework)\b/i.test(lower)
-  ) {
-    return {
-      decision: "not_a_topic",
-      category: "none",
-      canonicalTitle: null,
-      gradeFit: "fits",
-      curriculumMatch: null,
-      reason: /\b(solve|\d+\s*[+\-*/]\s*\d+|homework)\b/i.test(lower)
-        ? "homework"
-        : "chat_or_greeting",
-    };
-  }
-
-  const words = raw
-    .replace(/[^a-zA-Z0-9\s-]/g, " ")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 8);
-  const titleBase = words.join(" ") || "Science Exploration";
-  const canonicalTitle = titleBase.charAt(0).toUpperCase() + titleBase.slice(1);
-  return {
-    decision: "allowed",
-    category: "science",
-    canonicalTitle,
-    gradeFit: "fits",
-    curriculumMatch: null,
-    reason: "allowed_explore",
-  };
-}
-
 export class MockProvider implements LLMProvider {
   readonly name = "mock" as const;
   public readonly recordedCalls: GenerateRequest<unknown>[] = [];
@@ -928,11 +786,26 @@ export class MockProvider implements LLMProvider {
     }
 
     // Default mock response based on purpose
+    const tagMock =
+      this.options.tagMock ?? (process.env.NODE_ENV !== "test" && !process.env.VITEST);
+    const authorFault =
+      fault && AUTHOR_FIXTURE_SET.has(fault) ? (fault as AuthorFaultFixtureName) : undefined;
     let candidate: unknown;
     if (req.purpose === "topic_gate") {
-      candidate = mockTopicGate(req.input);
+      candidate = buildMockGatePayload(req.input, authorFault);
     } else if (req.purpose === "topic_map") {
-      candidate = mockTopicMap(req.input);
+      const topicMatch = /^Topic:\s*(.+)$/m.exec(req.input);
+      const rawTopic = topicMatch?.[1]?.trim() || req.input;
+      candidate = buildMockTopicMapPayload(rawTopic, { fault: authorFault, tagMock });
+    } else if (req.purpose === "author") {
+      candidate = buildMockAuthorPackPayload(req.input, { fault: authorFault, tagMock });
+    } else if (req.purpose === "solve_check") {
+      candidate = buildMockBlindSolverPayload(req.input, {
+        fault: authorFault,
+        temperature: req.temperature,
+      });
+    } else if (req.purpose === "critic") {
+      candidate = buildMockCriticPayload(req.input, { fault: authorFault });
     } else if (req.purpose === "curriculum_decompose") {
       candidate = mockCurriculumDecompose(req.input);
     } else if (req.purpose === "curriculum_generate_item") {

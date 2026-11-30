@@ -1,7 +1,9 @@
-import { createRng, makeUlid } from "@gaps/domain";
+import { makeUlid } from "@gaps/domain";
+import { cryptoRng } from "../auth/learner";
 
-/** Generates a prefixed Crockford Base32 ULID for intel entities (`job_`, `pln_`). */
-export function makeIntelId(prefix: "job" | "pln"): string {
-  const rng = createRng(Math.floor(Math.random() * 2147483647));
-  return `${prefix}_${makeUlid(Date.now(), rng)}`;
+export type IntelIdPrefix = "job" | "pln" | "pck" | "pki" | "pkx" | "pkm" | "dsp" | "aud" | "flg";
+
+/** Generates a prefixed Crockford Base32 ULID for intel entities. */
+export function makeIntelId(prefix: IntelIdPrefix): string {
+  return `${prefix}_${makeUlid(Date.now(), cryptoRng)}`;
 }
