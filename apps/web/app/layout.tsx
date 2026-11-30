@@ -1,41 +1,36 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import {
-  Noto_Sans,
-  Noto_Sans_Devanagari,
-  Noto_Serif_Devanagari,
-  Playfair_Display,
-} from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import messages from "@/messages/en.json";
 
-const playfairDisplay = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+const playfairDisplay = localFont({
+  src: "./fonts/playfair-display-latin.woff2",
+  weight: "600 800",
   variable: "--font-playfair",
   display: "swap",
   preload: true,
 });
 
-const notoSans = Noto_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const notoSans = localFont({
+  src: "./fonts/noto-sans-latin.woff2",
+  weight: "400 700",
   variable: "--font-noto-sans",
   display: "swap",
   preload: true,
 });
 
-const notoSansDevanagari = Noto_Sans_Devanagari({
-  subsets: ["devanagari"],
-  weight: ["400", "500", "600", "700"],
+const notoSansDevanagari = localFont({
+  src: "./fonts/noto-sans-devanagari.woff2",
+  weight: "400 700",
   variable: "--font-noto-sans-devanagari",
   display: "swap",
   preload: false,
 });
 
-const notoSerifDevanagari = Noto_Serif_Devanagari({
-  subsets: ["devanagari"],
-  weight: ["600", "700", "800"],
+const notoSerifDevanagari = localFont({
+  src: "./fonts/noto-serif-devanagari.woff2",
+  weight: "600 800",
   variable: "--font-noto-serif-devanagari",
   display: "swap",
   preload: false,

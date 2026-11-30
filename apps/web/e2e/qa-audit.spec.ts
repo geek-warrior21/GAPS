@@ -1159,11 +1159,18 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
       isDesktop ? { width: 1440, height: 900 } : { width: 390, height: 844 },
     );
     const suffix = isDesktop ? "desktop" : "mobile";
+    const externalFontRequests: string[] = [];
+    page.on("request", (req) => {
+      const url = req.url();
+      if (url.includes("fonts.googleapis.com") || url.includes("fonts.gstatic.com")) {
+        externalFontRequests.push(url);
+      }
+    });
 
-    const snap = async (name: string) => {
+    const snap = async (name: string, maxDiffPixelRatio = 0.02) => {
       await page.waitForLoadState("networkidle");
       await expect(page).toHaveScreenshot(`${name}-${suffix}.png`, {
-        maxDiffPixelRatio: 0.02,
+        maxDiffPixelRatio,
         animations: "disabled",
       });
     };
@@ -1202,7 +1209,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
 
     await page.goto("/lesson/lesson-maths-frac-part-1");
     await page.getByRole("heading").first().waitFor({ state: "visible" });
-    await snap("lesson-frac");
+    await snap("lesson-frac", 0.01);
 
     // Deterministic seeded item for session screen visual regression
     await resetAarav();
@@ -1216,5 +1223,6 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     await page.getByTestId("answer-pad").waitFor({ state: "visible" });
     await snap("session-frac");
     await resetAarav();
+    expect(externalFontRequests).toEqual([]);
   });
 });

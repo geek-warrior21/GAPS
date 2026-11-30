@@ -67,10 +67,11 @@ import {
   isCourseMeetingA12Minimums,
 } from "./intel/author";
 import { runWorkerBatch } from "./intel/jobs";
-import { handleRegradeJob } from "./intel/promotion";
+import { handleRegradeJob, runRegradeForPack } from "./intel/promotion";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
 import {
   advanceLearningSessionStep,
+  createStepFromItem,
   processSessionAttempt,
   startLearningSession,
 } from "./session/engine";
@@ -1290,6 +1291,21 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
       }
     }
 
+    // Fallback 3 path (`createStepFromItem`) ALSO never selects the quarantined item, even if requested
+    for (let k = 0; k < 20; k++) {
+      const fbStep = await createStepFromItem(
+        db,
+        conceptId as ConceptId,
+        k + 1,
+        k === 0 ? `pack:${targetPki.id}` : undefined,
+        "learn",
+        undefined,
+        stu2.studentId,
+      );
+      const fbStored = await getItemInstance(db, fbStep.itemInstanceId);
+      expect(fbStored?.packItemId).not.toBe(targetPki.id);
+    }
+
     // 3. Staff promotes the entire pack -> tier T1, reviewStatus approved, enqueues regrade job
     const promRes = await reviewPackHandler(
       makeReq(`/api/v1/admin/packs/${pack!.id}/review`, {
@@ -1409,12 +1425,26 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
 
     const newCalls = spy.mock.calls.slice(llmBefore);
     expect(newCalls.length).toBeGreaterThan(0);
+    const seenPurposes = new Set<string>();
     for (const [req] of newCalls) {
+      seenPurposes.add(req.purpose);
       const serialized = JSON.stringify(req);
       expect(serialized).not.toMatch(/\bstu_/);
       expect(serialized).not.toMatch(/\busr_/);
       expect(serialized).not.toMatch(/\bcoh_/);
+      expect(serialized).not.toMatch(/\bwld_/);
+      expect(serialized).not.toMatch(/\bses_/);
+      expect(serialized).not.toMatch(/\bemail\b/i);
+      expect(serialized).not.toMatch(/\bdisplayName\b/i);
+      expect(serialized).not.toMatch(/\bbeliefs\b/i);
+      expect(serialized).not.toMatch(/\battempts\b/i);
+      expect(serialized).not.toMatch(/\blearnerLevel\b/i);
+      expect(serialized).not.toContain("@");
     }
+    expect(seenPurposes).toContain("topic_map");
+    expect(seenPurposes).toContain("author");
+    expect(seenPurposes).toContain("solve_check");
+    expect(seenPurposes).toContain("critic");
 
     // Catalog llm_calls happen cleanly with zero per-student ai_model_call events
     const catalogCourses = await db
@@ -1549,5 +1579,420 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
     }
 
     spy.mockRestore();
+  });
+
+  it("never serves quarantined pack_items on Fallback 3 and rejects with NO_PACK_ITEMS when all are quarantined", async () => {
+    await setAiFlags(true);
+    const idTag = tag();
+    const stu = await createStudentWithSession({
+      name: "QuarFallbackStu",
+      level: "7",
+      withAiConsent: true,
+    });
+
+    const wRes = await createWorldHandler(
+      makeReq("/api/v1/worlds", {
+        method: "POST",
+        cookie: stu.cookie,
+        body: { topicText: `Tectonics ${idTag}`, origin: "typed" },
+      }),
+    );
+    expect(wRes.status).toBe(201);
+    const wBody = (await wRes.json()) as { world: { id: string; courseId: string } };
+    createdCourseIds.push(wBody.world.courseId);
+    await whenCourseGenerationSettled(wBody.world.courseId);
+
+    const detail = await getWorldDetail(stu.studentId, wBody.world.id, db);
+    const conceptId = detail.units[0]!.concepts[0]!.id as ConceptId;
+    const [pack] = await db
+      .select()
+      .from(contentPacks)
+      .where(eq(contentPacks.conceptId, conceptId))
+      .limit(1);
+    expect(pack).toBeTruthy();
+    createdPackIds.push(pack!.id);
+
+    const items = await db.select().from(packItems).where(eq(packItems.packId, pack!.id));
+    expect(items.length).toBeGreaterThanOrEqual(12);
+    const quarantinedIds = new Set(items.slice(0, 6).map((it) => it.id));
+
+    await db
+      .update(packItems)
+      .set({ status: "quarantined", disputesN: 2 })
+      .where(inArray(packItems.id, [...quarantinedIds]));
+
+    // 1. Partial quarantine: Fallback 3 skips all quarantined items, even if requested explicitly
+    for (let i = 0; i < 20; i++) {
+      const requestedQuarId = i < 6 ? `pack:${items[i]!.id}` : undefined;
+      const stepRes = await createStepFromItem(
+        db,
+        conceptId,
+        i + 1,
+        requestedQuarId,
+        "learn",
+        undefined,
+        stu.studentId,
+      );
+      const inst = await getItemInstance(db, stepRes.itemInstanceId);
+      expect(quarantinedIds.has(inst?.packItemId ?? "")).toBe(false);
+    }
+
+    // 2. Full quarantine (with kill switch preventing on-open replacement authoring): Fallback 3 fails closed
+    await db
+      .update(featureFlags)
+      .set({ value: { enabled: true } })
+      .where(eq(featureFlags.key, "llm_kill_switch"));
+    try {
+      await db
+        .update(packItems)
+        .set({ status: "quarantined", disputesN: 2 })
+        .where(eq(packItems.packId, pack!.id));
+
+      await expect(createStepFromItem(db, conceptId, 1, undefined, "learn")).rejects.toMatchObject({
+        code: "NO_PACK_ITEMS",
+        statusCode: 404,
+      });
+    } finally {
+      await db
+        .update(featureFlags)
+        .set({ value: { enabled: false } })
+        .where(eq(featureFlags.key, "llm_kill_switch"));
+    }
+  });
+
+  it("matches fresh E1 replay across concept_beliefs, practice_status, sparks_ledger and comeback_cards after promote -> regrade with zero double awards", async () => {
+    await setAiFlags(true);
+    const idTag = tag();
+    const stuRegrade = await createStudentWithSession({
+      name: "RegradeEqStu",
+      level: "7",
+      withAiConsent: true,
+    });
+    const stuFresh = await createStudentWithSession({
+      name: "FreshEqStu",
+      level: "7",
+      withAiConsent: true,
+    });
+    const staffCookie = `gaps_session=${(await createAuthSession(STAFF_ID, "personal", db)).token}`;
+
+    const w1Res = await createWorldHandler(
+      makeReq("/api/v1/worlds", {
+        method: "POST",
+        cookie: stuRegrade.cookie,
+        body: { topicText: `Glaciers ${idTag}`, origin: "typed" },
+      }),
+    );
+    expect(w1Res.status).toBe(201);
+    const w1Body = (await w1Res.json()) as { world: { id: string; courseId: string } };
+    createdCourseIds.push(w1Body.world.courseId);
+    await whenCourseGenerationSettled(w1Body.world.courseId);
+
+    const w2Res = await createWorldHandler(
+      makeReq("/api/v1/worlds", {
+        method: "POST",
+        cookie: stuFresh.cookie,
+        body: { topicText: `Glaciers ${idTag}`, origin: "typed" },
+      }),
+    );
+    expect(w2Res.status).toBe(201);
+    const w2Body = (await w2Res.json()) as { world: { id: string } };
+
+    const detail = await getWorldDetail(stuRegrade.studentId, w1Body.world.id, db);
+    const conceptId = detail.units[0]!.concepts[0]!.id as ConceptId;
+    const [pack] = await db
+      .select()
+      .from(contentPacks)
+      .where(eq(contentPacks.conceptId, conceptId))
+      .limit(1);
+    expect(pack).toBeTruthy();
+    createdPackIds.push(pack!.id);
+
+    const buildWrongAnswer = (answerKey: Record<string, unknown>): string => {
+      if (answerKey.kind === "choice") {
+        const key = String(answerKey.key);
+        return ["a", "b", "c", "d"].find((opt) => opt !== key) ?? "z";
+      }
+      if (answerKey.kind === "quantity") {
+        return JSON.stringify({ value: "999999", unit: "wrong" });
+      }
+      if (answerKey.kind === "cloze") {
+        return JSON.stringify((answerKey.blanks as string[][]).map(() => "wrong"));
+      }
+      return "wrong";
+    };
+
+    const buildRightAnswer = (answerKey: Record<string, unknown>): string => {
+      if (answerKey.kind === "choice") {
+        return String(answerKey.key);
+      }
+      if (answerKey.kind === "quantity") {
+        return JSON.stringify({
+          value: String(answerKey.value),
+          unit: ((answerKey.acceptedUnits as string[]) ?? [""])[0] ?? "",
+        });
+      }
+      if (answerKey.kind === "cloze") {
+        return JSON.stringify((answerKey.blanks as string[][]).map((b) => b[0]!));
+      }
+      return JSON.stringify(answerKey.key);
+    };
+
+    async function runIndependentAttempts(opts: {
+      studentId: string;
+      worldId: string;
+      mode: "explore" | "learn";
+      outcomes: readonly boolean[];
+      prefix: string;
+    }): Promise<{ attemptIds: string[]; evidenceGrades: string[] }> {
+      const attemptIds: string[] = [];
+      let idx = 0;
+
+      for (let sesNum = 0; sesNum < 5 && idx < opts.outcomes.length; sesNum++) {
+        const ses = await startLearningSession(
+          opts.studentId,
+          { mode: opts.mode, worldId: opts.worldId, focusConceptId: conceptId, budgetS: 900 },
+          db,
+        );
+        let screen: unknown = ses.initialStep;
+        for (let guard = 0; guard < 18 && idx < opts.outcomes.length; guard++) {
+          const comps = getScreenComponents(screen);
+          const view = extractItemViewFromStep(screen);
+          if (view) {
+            const hasHint = comps.some((c) => c.c === "hint.card");
+            const inst = await getItemInstance(db, view.id);
+            const keyObj = inst!.answer as Record<string, unknown>;
+            const wantCorrect = hasHint ? true : opts.outcomes[idx]!;
+            let attRes = await processSessionAttempt(
+              opts.studentId,
+              ses.session.id,
+              {
+                clientAttemptId: `${opts.prefix}_s${sesNum}_g${guard}_${tag()}`,
+                itemInstanceId: view.id,
+                rawAnswer: wantCorrect ? buildRightAnswer(keyObj) : buildWrongAnswer(keyObj),
+                assistanceLevel: 0,
+                tryNo: 1,
+                latencyMs: 400,
+              },
+              db,
+            );
+            if (!hasHint && attRes.tryAgain) {
+              attRes = await processSessionAttempt(
+                opts.studentId,
+                ses.session.id,
+                {
+                  clientAttemptId: `${opts.prefix}_s${sesNum}_g${guard}_t2_${tag()}`,
+                  itemInstanceId: view.id,
+                  rawAnswer: wantCorrect ? buildRightAnswer(keyObj) : buildWrongAnswer(keyObj),
+                  assistanceLevel: 0,
+                  tryNo: 2,
+                  latencyMs: 400,
+                },
+                db,
+              );
+            }
+            if (!hasHint) {
+              attemptIds.push(attRes.attemptId);
+              idx += 1;
+            }
+            screen = attRes.nextStep;
+            if (attRes.sessionCompleted) break;
+            continue;
+          }
+          const adv = await advanceLearningSessionStep(opts.studentId, ses.session.id, db);
+          screen = adv.step;
+          if (adv.sessionCompleted) break;
+        }
+      }
+      expect(idx).toBe(opts.outcomes.length);
+      const rows = attemptIds.length
+        ? await db
+            .select({ grade: attempts.evidenceGrade })
+            .from(attempts)
+            .where(inArray(attempts.id, attemptIds))
+        : [];
+      return { attemptIds, evidenceGrades: rows.map((r) => r.grade) };
+    }
+
+    const day1Date = new Date(Date.now() - 36 * 60 * 60 * 1000);
+
+    // Day 1 (pre-promotion E2): 2 independent misses -> backdated 36h ago
+    const regradeDay1 = await runIndependentAttempts({
+      studentId: stuRegrade.studentId,
+      worldId: w1Body.world.id,
+      mode: "explore",
+      outcomes: [false, false],
+      prefix: "rg_d1",
+    });
+    expect(regradeDay1.evidenceGrades.every((g) => g === "E2")).toBe(true);
+    await db
+      .update(attempts)
+      .set({ createdAt: day1Date })
+      .where(eq(attempts.studentId, stuRegrade.studentId));
+    await db
+      .update(learningSessions)
+      .set({ status: "completed", endedAt: day1Date })
+      .where(eq(learningSessions.studentId, stuRegrade.studentId));
+
+    // Day 3 (pre-promotion E2): 5 independent solves across pack items -> E2 sparks only (+5 x 5 = 25)
+    const regradeDay3 = await runIndependentAttempts({
+      studentId: stuRegrade.studentId,
+      worldId: w1Body.world.id,
+      mode: "explore",
+      outcomes: [true, true, true, true, true],
+      prefix: "rg_d3",
+    });
+    expect(regradeDay3.evidenceGrades.every((g) => g === "E2")).toBe(true);
+
+    const regradePreSparks = await db
+      .select()
+      .from(sparksLedger)
+      .where(eq(sparksLedger.studentId, stuRegrade.studentId));
+    expect(regradePreSparks.every((s) => s.kind === "e2_practice_correct")).toBe(true);
+    expect(regradePreSparks).toHaveLength(5);
+
+    // Staff promotes pack -> enqueues & executes regrade twice
+    const promRes = await reviewPackHandler(
+      makeReq(`/api/v1/admin/packs/${pack!.id}/review`, {
+        method: "POST",
+        cookie: staffCookie,
+        body: { action: "promote", note: "Verified for parity regrade test." },
+      }),
+      { params: Promise.resolve({ id: pack!.id }) },
+    );
+    expect(promRes.status).toBe(200);
+    const promBody = (await promRes.json()) as { regradeJobId: string | null };
+    expect(promBody.regradeJobId).toBeTruthy();
+
+    const [jobRow] = await db.select().from(jobs).where(eq(jobs.id, promBody.regradeJobId!));
+    await handleRegradeJob(db, jobRow!);
+
+    // Re-running the same regrade job is strictly idempotent (zero double awards)
+    const regrade2 = await runRegradeForPack(db, { packId: pack!.id });
+    expect(regrade2.sparksGranted).toBe(0);
+    expect(regrade2.comebackCardsCreated).toBe(0);
+    await handleRegradeJob(db, jobRow!);
+
+    // Clean student plays the equivalent Day 1 (2 misses) + Day 3 (5 solves) sequence directly as E1 on promoted pack
+    const freshDay1 = await runIndependentAttempts({
+      studentId: stuFresh.studentId,
+      worldId: w2Body.world.id,
+      mode: "learn",
+      outcomes: [false, false],
+      prefix: "fr_d1",
+    });
+    expect(freshDay1.evidenceGrades.every((g) => g === "E1")).toBe(true);
+    await db
+      .update(attempts)
+      .set({ createdAt: day1Date })
+      .where(eq(attempts.studentId, stuFresh.studentId));
+    await db
+      .update(conceptBeliefs)
+      .set({ firstNeedsSupportAt: day1Date })
+      .where(
+        and(
+          eq(conceptBeliefs.studentId, stuFresh.studentId),
+          eq(conceptBeliefs.conceptId, conceptId),
+        ),
+      );
+    await db
+      .update(learningSessions)
+      .set({ status: "completed", endedAt: day1Date })
+      .where(eq(learningSessions.studentId, stuFresh.studentId));
+
+    const freshDay3 = await runIndependentAttempts({
+      studentId: stuFresh.studentId,
+      worldId: w2Body.world.id,
+      mode: "learn",
+      outcomes: [true, true, true, true, true],
+      prefix: "fr_d3",
+    });
+    expect(freshDay3.evidenceGrades.every((g) => g === "E1")).toBe(true);
+
+    // Verify stored beliefs, replay integrity, practice_status, mastery Sparks, and Comeback Cards match cleanly
+    expect((await verifyStudentReplay(stuRegrade.studentId, db)).ok).toBe(true);
+    expect((await verifyStudentReplay(stuFresh.studentId, db)).ok).toBe(true);
+
+    const [bRegrade] = await db
+      .select()
+      .from(conceptBeliefs)
+      .where(
+        and(
+          eq(conceptBeliefs.studentId, stuRegrade.studentId),
+          eq(conceptBeliefs.conceptId, conceptId),
+        ),
+      );
+    const [bFresh] = await db
+      .select()
+      .from(conceptBeliefs)
+      .where(
+        and(
+          eq(conceptBeliefs.studentId, stuFresh.studentId),
+          eq(conceptBeliefs.conceptId, conceptId),
+        ),
+      );
+    expect(bRegrade?.status).toBe("demonstrated");
+    expect(bRegrade?.status).toBe(bFresh?.status);
+    expect(bRegrade?.estimate).toBe(bFresh?.estimate);
+    expect(bRegrade?.reliability).toBe(bFresh?.reliability);
+    expect(bRegrade?.independentN).toBe(bFresh?.independentN);
+    expect(bRegrade?.independentCorrectN).toBe(bFresh?.independentCorrectN);
+
+    const [pRegrade] = await db
+      .select()
+      .from(practiceStatus)
+      .where(
+        and(
+          eq(practiceStatus.studentId, stuRegrade.studentId),
+          eq(practiceStatus.conceptId, conceptId),
+        ),
+      );
+    const [pFresh] = await db
+      .select()
+      .from(practiceStatus)
+      .where(
+        and(
+          eq(practiceStatus.studentId, stuFresh.studentId),
+          eq(practiceStatus.conceptId, conceptId),
+        ),
+      );
+    expect(pRegrade?.status ?? "unexplored").toBe("unexplored");
+    expect(pFresh?.status ?? "unexplored").toBe("unexplored");
+
+    const sparksRegradeMastery = await db
+      .select()
+      .from(sparksLedger)
+      .where(
+        and(
+          eq(sparksLedger.studentId, stuRegrade.studentId),
+          eq(sparksLedger.kind, "mastery_demonstrated"),
+        ),
+      );
+    const sparksFreshMastery = await db
+      .select()
+      .from(sparksLedger)
+      .where(
+        and(
+          eq(sparksLedger.studentId, stuFresh.studentId),
+          eq(sparksLedger.kind, "mastery_demonstrated"),
+        ),
+      );
+    expect(sparksRegradeMastery).toHaveLength(1);
+    expect(sparksRegradeMastery[0]!.amount).toBe(20);
+    expect(sparksFreshMastery).toHaveLength(1);
+    expect(sparksFreshMastery[0]!.amount).toBe(20);
+
+    const cbRegrade = await db
+      .select()
+      .from(comebackCards)
+      .where(eq(comebackCards.studentId, stuRegrade.studentId));
+    const cbFresh = await db
+      .select()
+      .from(comebackCards)
+      .where(eq(comebackCards.studentId, stuFresh.studentId));
+    expect(cbRegrade).toHaveLength(1);
+    expect(cbFresh).toHaveLength(1);
+    expect(cbRegrade[0]!.conceptId).toBe(cbFresh[0]!.conceptId);
+    expect(cbRegrade[0]!.transitionEventId).toBe(sparksRegradeMastery[0]!.sourceId);
+    expect(cbFresh[0]!.transitionEventId).toBe(sparksFreshMastery[0]!.sourceId);
   });
 });

@@ -413,7 +413,7 @@ export const attempts = pgTable(
     misconceptionId: text("misconception_id"),
     assistanceLevel: smallint("assistance_level").default(0).notNull(),
     assistanceSource: jsonb("assistance_source").default([]).notNull(),
-    evidenceGrade: text("evidence_grade").default("E1").notNull(), // E1 | E2 | E3
+    evidenceGrade: text("evidence_grade").notNull(), // E1 | E2 | E3 (required; never implicit)
     contentTier: text("content_tier").default("T1").notNull(), // T1 | T2 | T3
     tryNo: smallint("try_no").default(1).notNull(),
     isReview: boolean("is_review").default(false).notNull(),

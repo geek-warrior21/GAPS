@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   beliefReducer,
@@ -325,10 +326,72 @@ describe("beliefReducer", () => {
       toPublicBelief(replayBeliefs(concept, e1Only, ctx)),
     );
 
-    // Mode "explore" counts only once promoted to E1 (regrade); E2 explore stays ignored.
+    // Mode "explore" counts only once promoted to E1 (regrade); E2 or undefined explore stays ignored.
     const exploreE2 = makeAttempt(1, { mode: "explore", outcome: "correct", evidenceGrade: "E2" });
     expect(replayBeliefs(concept, [exploreE2], ctx).status).toBe("not_assessed");
+    const exploreUndefined = makeAttempt(1, {
+      mode: "explore",
+      outcome: "correct",
+      evidenceGrade: undefined,
+    });
+    expect(replayBeliefs(concept, [exploreUndefined], ctx).status).toBe("not_assessed");
+    expect(replayBeliefs(concept, [exploreUndefined], ctx).history).toHaveLength(0);
     const exploreE1 = makeAttempt(1, { mode: "explore", outcome: "correct", evidenceGrade: "E1" });
     expect(replayBeliefs(concept, [exploreE1], ctx).status).toBe("developing");
+  });
+
+  it("property (I13): random explore/learn histories with E1/E2/E3/undefined grades equal reducer over E1-only attempts", () => {
+    const attemptArb = fc.record({
+      mode: fc.constantFrom<"learn" | "explore">("learn", "explore"),
+      evidenceGrade: fc.constantFrom<"E1" | "E2" | "E3" | undefined>("E1", "E2", "E3", undefined),
+      outcome: fc.constantFrom<"correct" | "incorrect" | "unparseable" | "not_simplified">(
+        "correct",
+        "incorrect",
+        "unparseable",
+        "not_simplified",
+      ),
+      assistance: fc.constantFrom<0 | 1 | 2 | 3>(0, 1, 2, 3),
+      isReview: fc.boolean(),
+      itemIdx: fc.integer({ min: 1, max: 6 }),
+    });
+
+    fc.assert(
+      fc.property(fc.array(attemptArb, { minLength: 1, maxLength: 30 }), (rows) => {
+        const seq: CheckedAttempt[] = rows.map((row, idx) =>
+          makeAttempt(idx + 1, {
+            itemInstanceId: `itm_fc_${row.itemIdx}`,
+            templateId: `tpl_fc_${(row.itemIdx % 3) + 1}`,
+            mode: row.mode,
+            evidenceGrade: row.evidenceGrade,
+            outcome: row.outcome,
+            assistance: row.assistance,
+            isReview: row.isReview,
+          }),
+        );
+
+        // Whenever evidenceGrade is omitted in learn mode, legacy curated attempts are E1;
+        // explore attempts without E1 (E2, E3, or undefined) are always ignored.
+        const e1Equivalent = seq.filter(
+          (a) =>
+            a.evidenceGrade === "E1" || (a.evidenceGrade === undefined && a.mode !== "explore"),
+        );
+
+        const actual = toPublicBelief(replayBeliefs(concept, seq, ctx));
+        const expected = toPublicBelief(replayBeliefs(concept, e1Equivalent, ctx));
+        expect(actual).toEqual(expected);
+
+        // When non-explore attempts carry explicit grades, E1-only filter strictly matches.
+        const explicitOnly = seq.map((a) =>
+          a.mode !== "explore" && a.evidenceGrade === undefined
+            ? { ...a, evidenceGrade: "E1" as const }
+            : a,
+        );
+        const strictlyE1 = explicitOnly.filter((a) => a.evidenceGrade === "E1");
+        expect(toPublicBelief(replayBeliefs(concept, explicitOnly, ctx))).toEqual(
+          toPublicBelief(replayBeliefs(concept, strictlyE1, ctx)),
+        );
+      }),
+      { numRuns: 200 },
+    );
   });
 });

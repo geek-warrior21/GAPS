@@ -236,6 +236,8 @@ export async function recordLessonAssessment(params: RecordLessonAssessmentParam
     assistanceLevel,
     tryNo: 1,
     isReview: false,
+    evidenceGrade: "E1",
+    contentTier: "T1",
     mode: "lesson",
     verifierVersion: "verify-1.0",
     latencyMs: 1000,

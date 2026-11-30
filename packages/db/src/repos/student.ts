@@ -255,6 +255,15 @@ export function createStudentRepo(studentId: string, db: DbClient): StudentRepo 
     },
 
     async recordAttempt(data) {
+      if (
+        data.evidenceGrade !== "E1" &&
+        data.evidenceGrade !== "E2" &&
+        data.evidenceGrade !== "E3"
+      ) {
+        throw new Error(
+          `Attempt evidenceGrade must be explicitly set to E1, E2, or E3 (got ${String(data.evidenceGrade)})`,
+        );
+      }
       // Check idempotency first: (sessionId, clientAttemptId)
       const existing = await db
         .select()

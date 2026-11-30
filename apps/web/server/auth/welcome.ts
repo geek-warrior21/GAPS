@@ -14,6 +14,7 @@ import {
   eq,
   featureFlags,
   getDb,
+  getStudentWorld,
   isNull,
   learningSessions,
   users,
@@ -255,6 +256,40 @@ export async function setSelfLearnerAiConsent(
   }
 
   return getStudentOnboardingAndAiStatus(studentId, db, env);
+}
+
+export const WELCOME_COURSE_WAIT_MS = 10_000;
+
+export async function resolveWelcomeWorldRedirect(
+  studentId: string,
+  worldId: string,
+  waitForCourse: (courseId: string) => Promise<void>,
+  db: DbClient = getDb(),
+  waitMs: number = WELCOME_COURSE_WAIT_MS,
+): Promise<{ readonly worldId: string; readonly redirectTo: string } | null> {
+  const world = await getStudentWorld(db, studentId, worldId);
+  if (!world) {
+    return null;
+  }
+  const repo = createStudentRepo(studentId, db);
+  await repo.ensureStudentState();
+  await repo.updateStudentState({ onboardedAt: new Date() });
+  let latestWorld = world;
+  if (latestWorld.course.status === "preparing" && waitMs > 0) {
+    await Promise.race([
+      waitForCourse(latestWorld.course.id),
+      new Promise<void>((resolve) => setTimeout(resolve, waitMs)),
+    ]);
+    latestWorld = (await getStudentWorld(db, studentId, worldId)) ?? world;
+  }
+  const redirectTo =
+    latestWorld.course.status === "ready"
+      ? `/session?worldId=${encodeURIComponent(latestWorld.world.id)}&mode=learn`
+      : `/worlds/${encodeURIComponent(latestWorld.world.id)}`;
+  return {
+    worldId: latestWorld.world.id,
+    redirectTo,
+  };
 }
 
 export async function markStudentOnboardedForLesson(

@@ -2733,3 +2733,44 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 ### Follow-ups
 
 - Execute Phase **I7** (screen-first UI/client cutover — `label.ai_made` / `button.dispute` surfacing, Explore UI inputs for all 6 pack item kinds, `/console/packs` review UI, Tutor/Ask simplification, removing `stepFormat: "legacy"` / `?legacy=1` and migrating the 7 `stepFormat: "legacy"` Vitest suites above to screen format).
+
+---
+
+## Intelligence layer Phase I6 follow-ups (`2026-12-01`)
+
+### Built
+
+1. **Evidence-grade DB & reducer hardening (`0.1`):**
+   - Removed implicit `.default("E1")` on `attempts.evidenceGrade` in [packages/db/src/schema.ts](../packages/db/src/schema.ts) and added migration [0007_evidence_grade_not_null.sql](../packages/db/migrations/0007_evidence_grade_not_null.sql) (backfills any `NULL` rows via `mode = 'explore' OR content_tier = 'T3' OR concepts.source = 'generated'` → `'E2'` else `'E1'`, aborts via `DO $$ ... RAISE EXCEPTION` if any `NULL` remains, and enforces `SET NOT NULL` + `DROP DEFAULT`; aligned `_journal.json` `when` to `1796160000000` monotonically after `0006`).
+   - Updated [migrate.ts](../packages/db/src/migrate.ts) to audit and enforce zero `NULL` `attempts.evidence_grade` counts, guarded `recordAttempt` in [student.ts](../packages/db/src/repos/student.ts), and supplied explicit `evidenceGrade` in [seed.ts](../packages/db/src/seed.ts), [lesson/service.ts](../apps/web/server/lesson/service.ts), [schema.test.ts](../packages/db/src/schema.test.ts), and [evidence-integrity.test.ts](../apps/web/server/evidence-integrity.test.ts).
+   - Hardened `beliefReducer` ([belief.ts](../packages/domain/src/belief.ts)) so `mode === "explore"` with `evidenceGrade === undefined` is ignored completely (never counted), and added a 200-run `fast-check` property test in [belief.test.ts](../packages/domain/src/belief.test.ts).
+2. **I6 exit-check proof suite (`0.2`):**
+   - `0.2a`: [keyed-quantity.test.ts](../packages/domain/src/verify/keyed-quantity.test.ts) (`keyed-1.0 verifier (≥ 60 cases)` = **62** cases; `quantity-1.0 verifier (≥ 60 cases)` = **62** cases).
+   - `0.2b`: [belief.test.ts](../packages/domain/src/belief.test.ts) (`property (I13): random explore/learn histories with E1/E2/E3/undefined grades equal reducer over E1-only attempts`) & [intel-author.test.ts](../apps/web/server/intel-author.test.ts) (`satisfies invariant I13 property across arbitrary mixed E1 and E2 attempt histories`).
+   - `0.2c`: [intel-author.test.ts](../apps/web/server/intel-author.test.ts) (`matches fresh E1 replay across concept_beliefs, practice_status, sparks_ledger and comeback_cards after promote -> regrade with zero double awards`, plus `handles item disputes (unique per student, quarantine at 2, exclusion from selection) and full pack promotion + regrade workflow`).
+   - `0.2d`: [intel-author.test.ts](../apps/web/server/intel-author.test.ts) (`never serves quarantined pack_items on Fallback 3 and rejects with NO_PACK_ITEMS when all are quarantined`, plus `handles item disputes ...`).
+   - `0.2e`: [author.test.ts](../packages/ai/src/author.test.ts) (`I14 type-level & runtime test: C4-C7 input types contain zero learner fields`) & [intel-author.test.ts](../apps/web/server/intel-author.test.ts) (`enforces zero learner data (I14) in staff catalog & topic authoring and exercises all 14 Part B fault fixtures`).
+3. **Bounded `/api/v1/welcome/complete` wait (`0.3`):**
+   - Extracted `WELCOME_COURSE_WAIT_MS = 10_000` and `resolveWelcomeWorldRedirect` in [apps/web/server/auth/welcome.ts](../apps/web/server/auth/welcome.ts): `/api/v1/welcome/complete` waits up to `10,000 ms` on `whenCourseGenerationSettled` and falls back to redirecting to `/worlds/[worldId]` (`"preparing"` state) on timeout while keeping `onboardedAt` set.
+   - Added timeout coverage in [first-run-and-ai.routes.test.ts](../apps/web/server/first-run-and-ai.routes.test.ts) (`redirects /api/v1/welcome/complete to the preparing world view when course wait times out`) and logged real-latency replacement in [docs/INTEL_PLAN.md](INTEL_PLAN.md) Key-Day Checklist.
+4. **Self-hosted fonts (`0.4`):**
+   - Replaced `next/font/google` in [apps/web/app/layout.tsx](../apps/web/app/layout.tsx) with `next/font/local` loading variable WOFF2 binaries from [apps/web/app/fonts/](../apps/web/app/fonts/). Tightened `QA5` `lesson-frac` visual regression in [qa-audit.spec.ts](../apps/web/e2e/qa-audit.spec.ts) to `maxDiffPixelRatio: 0.01` with `externalFontRequests === []`.
+5. **Monotonic session timestamps note (`0.5`):**
+   - `nextMonotonicSessionTimestamp` ([apps/web/server/session/engine.ts](../apps/web/server/session/engine.ts)) computes `GREATEST(MAX(created_at)) + 1 ms` across `decision_traces`, `attempts`, and `events` for a session because Node `Date.now()` vs Postgres `DEFAULT now()` clock skew and sub-millisecond ties during rapid consecutive mutations can otherwise invert causal ordering on replay.
+6. **Workspace hygiene (`0.6`):**
+   - Added `AAAI syllabus.pdf` to [.gitignore](../.gitignore).
+
+### Checks + results
+
+- `pnpm --filter @gaps/db db:migrate`: applied `0007_evidence_grade_not_null.sql` cleanly (`attempts evidence_grade: total=539, nulls=0, E1=539, E2=0, E3=0`), verified PostgreSQL `attempts.evidence_grade` is `NOT NULL` with no default.
+- Targeted checks + `QA5`: `@gaps/domain` (`belief.test.ts` 13 tests, `keyed-quantity.test.ts` 125 tests = 62 keyed + 62 quantity + 1 parser/utility), `@gaps/ai` (`author.test.ts` 11 tests), `@gaps/db` (`schema.test.ts` 5 tests), `@gaps/web` (`intel-author.test.ts` 8 tests, `first-run-and-ai.routes.test.ts` 6 tests, `evidence-integrity.test.ts` 4 tests), and Playwright `QA5` Desktop + Mobile (`2/2` passed within `maxDiffPixelRatio: 0.01` on `lesson-frac`, zero external font requests). Full `pnpm verify` gated prior to commit.
+
+### Assumptions
+
+- Retained `nextMonotonicSessionTimestamp` as an interim safeguard across multi-table session writes until Postgres `clock_timestamp()` becomes the single authoritative clock source.
+
+### Follow-ups
+
+- Move `attempts`, `decision_traces`, and `events` timestamp assignment to PostgreSQL `clock_timestamp()` as the single source of truth so `nextMonotonicSessionTimestamp` can be deleted.
+- Replace bounded `WELCOME_COURSE_WAIT_MS` (`10_000 ms`) with an async `"preparing"` redirect once real model latency is measured (added to [docs/INTEL_PLAN.md](INTEL_PLAN.md) Key-Day Checklist).
+- Execute Phase **I7** (`doc 3 §B9` / `§A20.9`).

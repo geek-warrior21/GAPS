@@ -69,3 +69,4 @@ This plan executes Phases `I1–I9` of [docs/INTELLIGENCE.md](INTELLIGENCE.md) (
 - Generate three catalog topics in `/console/packs` and read every item, solver report and critic report.
 - Fix what you find with the tune-a-runtime-prompt prompt (`docs/INTELLIGENCE.md §B16`), one prompt version at a time.
 - Move one test cohort (or `individual_intel_mode` for test accounts) from `shadow` to `on` only after `pnpm intel:gate` passes.
+- Replace the bounded `/api/v1/welcome/complete` wait (currently `10_000` ms) with an async preparing screen redirect once real model latency is measured.

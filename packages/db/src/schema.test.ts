@@ -5,7 +5,7 @@ import { createStudentRepo } from "./repos/student";
 import { seedDatabase } from "./seed";
 import { verifyStudentReplay } from "./replay";
 import { users } from "./schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 describe("Phase 3 Schema & Migrations & Repositories", () => {
   const db = getDb();
@@ -63,6 +63,8 @@ describe("Phase 3 Schema & Migrations & Repositories", () => {
       assistanceLevel: 0 as const,
       tryNo: 1 as const,
       isReview: false,
+      evidenceGrade: "E1",
+      contentTier: "T1",
       mode: "learn",
       response: { score: 1 },
     };
@@ -110,6 +112,8 @@ describe("Phase 3 Schema & Migrations & Repositories", () => {
       assistanceLevel: 0,
       tryNo: 1,
       isReview: false,
+      evidenceGrade: "E1",
+      contentTier: "T1",
       mode: "learn",
     });
 
@@ -126,5 +130,83 @@ describe("Phase 3 Schema & Migrations & Repositories", () => {
     expect(sessionsAfter).toBeNull();
     const attemptsRemaining = await repo.getAllAttempts();
     expect(attemptsRemaining).toHaveLength(0);
+  });
+
+  it("requires explicit evidence_grade (NOT NULL, no DB default, repository guard)", async () => {
+    const testStudentId = `stu_test_evgrade_${Date.now()}`;
+    await db.insert(users).values({
+      id: testStudentId,
+      role: "student",
+      displayName: "Evidence Grade Test Student",
+      status: "active",
+      cohortId: "coh_01J00000000000000000000001",
+    });
+    const studentRepo = createStudentRepo(testStudentId, db);
+    const session = await studentRepo.createSession({
+      id: `ses_test_evgrade_${Date.now()}`,
+      mode: "explore",
+      focusConceptId: "MATH-FRAC-PART",
+    });
+
+    try {
+      // 1. Repository rejects missing/blank evidenceGrade before touching SQL
+      await expect(
+        studentRepo.recordAttempt({
+          id: `att_missing_grade_repo_${Date.now()}`,
+          sessionId: session.id,
+          clientAttemptId: "a1111111-1111-4111-8111-111111111111",
+          stepSeq: 1,
+          itemInstanceId: "itm_01J00000000000000000000001",
+          conceptId: "MATH-FRAC-PART",
+          rawAnswer: "1/2",
+          outcome: "correct",
+          assistanceLevel: 0,
+          tryNo: 1,
+          isReview: false,
+          evidenceGrade: "" as unknown as "E1",
+          contentTier: "T1",
+          mode: "explore",
+          response: {},
+        }),
+      ).rejects.toThrow(/evidenceGrade/i);
+
+      // 2. Database rejects raw INSERT omitting evidence_grade (NOT NULL with no default)
+      let dbErr: unknown = null;
+      try {
+        await db.execute(sql`
+          INSERT INTO attempts (
+            id, session_id, student_id, client_attempt_id, step_seq,
+            item_instance_id, concept_id, raw_answer, outcome, mode
+          ) VALUES (
+            ${`att_missing_grade_sql_${Date.now()}`},
+            ${session.id},
+            ${testStudentId},
+            ${"b2222222-2222-4222-8222-222222222222"},
+            1,
+            ${"itm_01J00000000000000000000001"},
+            ${"MATH-FRAC-PART"},
+            ${"1/2"},
+            ${"correct"},
+            ${"explore"}
+          )
+        `);
+      } catch (err) {
+        dbErr = err;
+      }
+      expect(dbErr).not.toBeNull();
+      const pgCode =
+        typeof dbErr === "object" && dbErr !== null && "code" in dbErr
+          ? (dbErr as { code?: unknown }).code
+          : typeof dbErr === "object" &&
+              dbErr !== null &&
+              "cause" in dbErr &&
+              typeof (dbErr as { cause?: unknown }).cause === "object" &&
+              (dbErr as { cause?: unknown }).cause !== null
+            ? ((dbErr as { cause?: { code?: unknown } }).cause?.code ?? null)
+            : null;
+      expect(pgCode).toBe("23502");
+    } finally {
+      await db.delete(users).where(eq(users.id, testStudentId));
+    }
   });
 });

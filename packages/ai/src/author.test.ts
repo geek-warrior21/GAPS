@@ -62,6 +62,15 @@ describe("@gaps/ai §I14, §A12, §A20.3 & §B8 author pipeline", () => {
     expectTypeOf<"studentId" extends keyof CriticInput ? true : false>().toEqualTypeOf<false>();
     expectTypeOf<"cohortId" extends keyof AuthorPackInput ? true : false>().toEqualTypeOf<false>();
     expectTypeOf<"snapshot" extends keyof CriticInput ? true : false>().toEqualTypeOf<false>();
+    expectTypeOf<
+      "userId" extends keyof AuthorTopicMapInput ? true : false
+    >().toEqualTypeOf<false>();
+    expectTypeOf<"email" extends keyof AuthorPackInput ? true : false>().toEqualTypeOf<false>();
+    expectTypeOf<
+      "displayName" extends keyof BlindSolverInput ? true : false
+    >().toEqualTypeOf<false>();
+    expectTypeOf<"beliefs" extends keyof CriticInput ? true : false>().toEqualTypeOf<false>();
+    expectTypeOf<"attempts" extends keyof AuthorPackInput ? true : false>().toEqualTypeOf<false>();
 
     expect(
       AuthorTopicMapInputSchema.safeParse({

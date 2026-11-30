@@ -4,10 +4,12 @@ import { todayInKolkata } from "@gaps/contracts";
 import {
   and,
   attempts,
+  categories,
   closeSqlClients,
   cohorts,
   conceptBeliefs,
   consentRecords,
+  courses,
   createTeacherRepo,
   decisionTraces,
   eq,
@@ -25,6 +27,7 @@ import {
   teacherCohorts,
   topicChecks,
   users,
+  worlds,
 } from "@gaps/db";
 import { GET as meHandler } from "@/app/api/v1/me/route";
 import { GET as homeHandler } from "@/app/api/v1/home/route";
@@ -40,8 +43,10 @@ import { POST as tutorPostHandler } from "@/app/api/v1/sessions/[sessionId]/tuto
 import { checkStudentAiPermission, createModelCaller } from "./ai/gateway";
 import { resetLearnerAgePolicyWarnings } from "./auth/age-policy";
 import { issueSessionCookieForUser } from "./auth/learner";
+import { WELCOME_COURSE_WAIT_MS, resolveWelcomeWorldRedirect } from "./auth/welcome";
 import { signupLimiter } from "./auth/rate-limit";
 import { runTopicSafetyGate } from "./open-topic/topic-gate";
+import { generateDomainId } from "./session/engine";
 import { handleTutorTurn } from "./tutor/service";
 
 const today = todayInKolkata();
@@ -900,5 +905,83 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
 
     // Ensure readAiEnv respects test config
     expect(readAiEnv(process.env).provider).toBe("mock");
+  });
+
+  it("redirects /api/v1/welcome/complete to the preparing world view when course wait times out", async () => {
+    expect(WELCOME_COURSE_WAIT_MS).toBe(10_000);
+    const db = getDb();
+    const idTag = tag();
+    const learner = await signupViaApi({ birthYear: today.year - 25 });
+    const tempCourseId = `GEN-WAIT-${idTag}`;
+    const tempWorldId = generateDomainId("world");
+
+    const [cat] = await db.select().from(categories).limit(1);
+    expect(cat).toBeTruthy();
+
+    await db.insert(courses).values({
+      id: tempCourseId,
+      kind: "generated",
+      categoryId: cat!.id,
+      subjectId: null,
+      title: `Preparing Topic ${idTag}`,
+      studentTitle: `Preparing Topic ${idTag}`,
+      description: "Temporary preparing course for timeout verification.",
+      icon: "flame",
+      gradeMin: 7,
+      gradeMax: 7,
+      status: "preparing",
+      contentVersion: 1,
+    });
+    await db.insert(worlds).values({
+      id: tempWorldId,
+      studentId: learner.userId,
+      courseId: tempCourseId,
+      origin: "typed",
+      focusConceptId: null,
+      status: "active",
+    });
+
+    try {
+      const start = Date.now();
+      const timedOut = await resolveWelcomeWorldRedirect(
+        learner.userId,
+        tempWorldId,
+        () => new Promise<void>(() => {}),
+        db,
+        5,
+      );
+      const elapsedMs = Date.now() - start;
+      expect(timedOut).toEqual({
+        worldId: tempWorldId,
+        redirectTo: `/worlds/${tempWorldId}`,
+      });
+      expect(elapsedMs).toBeLessThan(1_000);
+
+      // Verify student was still marked onboarded on timeout
+      const [state] = await db
+        .select({ onboardedAt: studentState.onboardedAt })
+        .from(studentState)
+        .where(eq(studentState.studentId, learner.userId));
+      expect(state?.onboardedAt).toBeTruthy();
+
+      // Also verify POST /api/v1/welcome/complete returns 200 when course becomes ready before timeout
+      await db.update(courses).set({ status: "ready" }).where(eq(courses.id, tempCourseId));
+      const completeRes = await welcomeCompleteHandler(
+        postJson(
+          "/api/v1/welcome/complete",
+          { action: "world", worldId: tempWorldId },
+          learner.cookie,
+        ),
+      );
+      expect(completeRes.status).toBe(200);
+      expect(await completeRes.json()).toEqual({
+        ok: true,
+        worldId: tempWorldId,
+        redirectTo: `/session?worldId=${tempWorldId}&mode=learn`,
+      });
+    } finally {
+      await db.delete(worlds).where(eq(worlds.id, tempWorldId));
+      await db.delete(courses).where(eq(courses.id, tempCourseId));
+    }
   });
 });

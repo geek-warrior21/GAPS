@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { WelcomeCompleteRequestSchema } from "@gaps/contracts";
-import { createStudentRepo, getDb, getStudentWorld } from "@gaps/db";
+import { createStudentRepo, getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { assertSameOrigin } from "@/server/auth/origin";
-import { markStudentOnboardedForLesson } from "@/server/auth/welcome";
+import { markStudentOnboardedForLesson, resolveWelcomeWorldRedirect } from "@/server/auth/welcome";
 import { whenCourseGenerationSettled } from "@/server/worlds/service";
 
 export async function POST(req: Request) {
@@ -24,31 +24,22 @@ export async function POST(req: Request) {
     }
 
     if (parsed.action === "world") {
-      const world = await getStudentWorld(db, principal.userId, parsed.worldId);
-      if (!world) {
+      const outcome = await resolveWelcomeWorldRedirect(
+        principal.userId,
+        parsed.worldId,
+        whenCourseGenerationSettled,
+        db,
+      );
+      if (!outcome) {
         return NextResponse.json(
           { error: { code: "NOT_FOUND", message: "World not found." } },
           { status: 404 },
         );
       }
-      await repo.ensureStudentState();
-      await repo.updateStudentState({ onboardedAt: new Date() });
-      let latestWorld = world;
-      if (latestWorld.course.status === "preparing") {
-        await Promise.race([
-          whenCourseGenerationSettled(latestWorld.course.id),
-          new Promise<void>((resolve) => setTimeout(resolve, 10_000)),
-        ]);
-        latestWorld = (await getStudentWorld(db, principal.userId, parsed.worldId)) ?? world;
-      }
-      const redirectTo =
-        latestWorld.course.status === "ready"
-          ? `/session?worldId=${encodeURIComponent(latestWorld.world.id)}&mode=learn`
-          : `/worlds/${encodeURIComponent(latestWorld.world.id)}`;
       return NextResponse.json({
         ok: true,
-        worldId: latestWorld.world.id,
-        redirectTo,
+        worldId: outcome.worldId,
+        redirectTo: outcome.redirectTo,
       });
     }
 
