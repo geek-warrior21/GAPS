@@ -1,9 +1,20 @@
 # Current engineering handoff
 
+## Working rules
+
+- **One agent per folder.** Only the active agent edits a given checkout. Any other agent works in
+  its own `git worktree` on its own branch, never in a folder another agent is using.
+- **Node 22.23.5** (`.nvmrc`, `.node-version`). `pnpm verify` starts with `pnpm check:node`, which
+  stops when the Node major version differs. pnpm downloads the pinned runtime through
+  `devEngines`, so run the gate through `pnpm`, never through a bare `npx`.
+- Record the active agent below before editing, and update it before yielding.
+
 ## Ownership and transfer status
 
 - Updated: 2026-12-01, Asia/Kolkata.
-- **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
+- **Status: ACTIVE (Clau).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Gem
+  stopped partway through I7 (usage limit) and will not return; its unreviewed work is preserved on
+  `wip/gem-paused-2026-12-01` (`315d99d`).
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.

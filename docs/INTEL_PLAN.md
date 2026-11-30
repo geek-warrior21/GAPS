@@ -70,3 +70,19 @@ This plan executes Phases `I1–I9` of [docs/INTELLIGENCE.md](INTELLIGENCE.md) (
 - Fix what you find with the tune-a-runtime-prompt prompt (`docs/INTELLIGENCE.md §B16`), one prompt version at a time.
 - Move one test cohort (or `individual_intel_mode` for test accounts) from `shadow` to `on` only after `pnpm intel:gate` passes.
 - Replace the bounded `/api/v1/welcome/complete` wait (currently `10_000` ms) with an async preparing screen redirect once real model latency is measured.
+
+---
+
+## 5. Decisions (founder)
+
+Recorded 2026-12-01 from the founder's stabilise task. Where a decision changes the contract it is also in [docs/INTELLIGENCE.md](INTELLIGENCE.md) `§A20.10–§A20.13`.
+
+- **D-I1 Ungraded attempts never count.** An attempt counts toward beliefs only when its `evidence_grade` is explicitly `E1`. The column is `NOT NULL` with no default, and every writer sets it. The reducer and every reader treat a missing grade as "not counted", in every mode. (`§A20.10`)
+- **D-I2 Port tests, then delete.** Before I7 deletes any old code path (the legacy `Step` format, the old authored-lesson flows, the old open-topic loop), first add the missing S1–S16 acceptance suite. Then port every test that proves an invariant through that path onto the new screen path. Reviewed content (curated templates and items) stays, as data rendered through the registry. Only code paths are deleted. (`§A20.11`)
+- **D-I3 Under-13s get no AI lesson planning.** Under `LEARNER_AGE_POLICY=open`, learners aged 13–17 without a class may opt in to `ai_personalization` through `ai-notice-v2`. Learners whose derived age is under 13, or who may be under 13 because the birth month is ambiguous, never get `ai_personalization`. The planner uses rules plans for them, the gateway refuses with reason `under_13`, and the age limit is a configurable constant (`AI_PERSONALIZATION_MIN_AGE=13`). Under any other policy, the existing minor rule applies unchanged. This decision does not change `ai_free_text` (typed topics). (`§A20.12`)
+- **D-I4 Wording** (all strings live in `en.json`). (`§A20.13`)
+  - Practice states carry the label "AI-checked".
+  - "Why this status?" line: "Checked by AI, not yet by a teacher." for class learners; "Checked by AI, not yet by a person." for learners without a class.
+  - AI-made content label: "Made by Gaps AI and checked by AI. Tell your teacher if something looks wrong." for class learners; "Made by Gaps AI and checked by AI. Tell us if something looks wrong." for learners without a class.
+  - These two label strings are the documented exception to the no-"wrong" copy rule: they are instructions to the learner, not feedback on an answer. `copy:check` allowlists exactly these two strings, with a comment pointing to D-I4.
+- **D-I5 Open decisions.** The founder keeps the register of about 50 open decisions outside the repo. Decisions reach agents through task prompts and are recorded in this section. Until then, the contract's current rule applies, and the point stays configurable.
