@@ -6,6 +6,7 @@ export interface OpenAiProviderOptions {
   readonly apiKey: string;
   readonly baseUrl?: string;
   readonly model?: string;
+  readonly dpaNoRetention?: boolean;
 }
 
 interface ProviderErrorPayload {
@@ -49,11 +50,13 @@ export class OpenAiProvider implements LLMProvider {
   private readonly apiKey: string;
   readonly baseUrl: string;
   readonly model: string;
+  readonly dpaNoRetention: boolean;
 
   constructor(options: OpenAiProviderOptions) {
     this.apiKey = options.apiKey.trim();
     this.baseUrl = resolveOpenAiBaseUrl(options.baseUrl);
     this.model = resolveOpenAiModel(options.model);
+    this.dpaNoRetention = Boolean(options.dpaNoRetention);
   }
 
   async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
@@ -77,6 +80,7 @@ export class OpenAiProvider implements LLMProvider {
           max_tokens: req.maxOutputTokens,
           temperature: 0.2,
           response_format: { type: "json_object" },
+          ...(this.dpaNoRetention ? { store: false } : {}),
         }),
         signal: controller.signal,
       });

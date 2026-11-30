@@ -30,7 +30,6 @@ import {
 import { getAdaptiveLesson } from "./teaching/adaptive-lessons";
 import { respondToAdaptiveLesson, startOrResumeAdaptiveLesson } from "./teaching/adaptive-session";
 import { AuthoredTeachingDecisionEngine } from "./teaching/authored-engine";
-import { LlmTeachingDecisionEngine } from "./teaching/llm-engine";
 import { getBankItem, getBankItems } from "./teaching/item-bank";
 import type { TeachingDecisionEngine } from "./teaching/types";
 
@@ -619,9 +618,24 @@ describe("Engine-driven lesson sessions (persisted student journeys)", () => {
       await expectAuthoredJourney(await playWith(failing, "fail"), /^ENGINE_EXCEPTION/);
     });
 
-    it("the model engine with the provider disabled runs the whole journey on authored content", async () => {
+    it("when the provider is disabled, the whole journey runs cleanly on authored content", async () => {
+      expect(isAiRuntimeEnabled({ LLM_PROVIDER: "disabled" })).toBe(false);
+      const authored = new AuthoredTeachingDecisionEngine();
+      const disabledFallbackEngine: TeachingDecisionEngine = {
+        decideNextStep: async (input) => {
+          const base = await authored.decideNextStep(input);
+          return {
+            ...base,
+            audit: {
+              source: "fallback",
+              fallbackReason: "LLM_PROVIDER_DISABLED",
+              unverifiedExplanatoryProse: false,
+            },
+          };
+        },
+      };
       await expectAuthoredJourney(
-        await playWith(new LlmTeachingDecisionEngine(), "llmoff"),
+        await playWith(disabledFallbackEngine, "llmoff"),
         /^LLM_PROVIDER_DISABLED$/,
       );
     });

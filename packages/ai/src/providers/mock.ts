@@ -1,5 +1,10 @@
 import type { GenerateRequest, GenerateResult, LLMProvider, ModerationResult } from "../types";
 import { findDemoNextStepFixture, findDemoOpeningFixture } from "./mock-demo-fixtures";
+import {
+  buildPlannerFixturePayload,
+  parseSnapshotFromPlannerInput,
+  type PlannerFaultFixtureName,
+} from "./mock-planner-fixtures";
 
 export type MockFaultMode =
   | "timeout"
@@ -11,13 +16,33 @@ export type MockFaultMode =
   | "too_long"
   | "off_topic"
   | "rate_limited"
-  | "budget_exceeded";
+  | "budget_exceeded"
+  | PlannerFaultFixtureName;
 
 export interface MockProviderOptions {
   readonly fault?: MockFaultMode;
+  readonly faultSequence?: readonly MockFaultMode[];
+  readonly repairFixture?: PlannerFaultFixtureName;
+  readonly tagMock?: boolean;
   readonly defaultResponse?: unknown;
   readonly moderationResponse?: ModerationResult;
 }
+
+const PLANNER_FIXTURE_SET = new Set<PlannerFaultFixtureName>([
+  "valid_plan",
+  "unknown_component",
+  "out_of_envelope",
+  "hard_rule_override",
+  "answer_leak_in_text",
+  "numerals_in_text",
+  "over_budget",
+  "too_many_beats",
+  "theme_not_in_interests",
+  "labels_the_child",
+  "invalid_json",
+  "timeout",
+  "refused",
+]);
 
 /*
  * Deterministic stand-ins for open-topic lesson generation. They exist so the
@@ -808,7 +833,15 @@ export class MockProvider implements LLMProvider {
   async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
     this.recordedCalls.push(req as GenerateRequest<unknown>);
 
-    const fault = this.options.fault;
+    const callIndex = this.recordedCalls.length - 1;
+    const sequencedFault =
+      this.options.faultSequence && this.options.faultSequence.length > 0
+        ? this.options.faultSequence[Math.min(callIndex, this.options.faultSequence.length - 1)]
+        : undefined;
+    const fault =
+      req.purpose === "plan_repair" && this.options.repairFixture
+        ? this.options.repairFixture
+        : (sequencedFault ?? this.options.fault);
     if (fault === "timeout") {
       return { ok: false, reason: "timeout" };
     }
@@ -929,6 +962,15 @@ export class MockProvider implements LLMProvider {
         message: "Look at the denominators first. Are they the same?",
         stepType: "hint",
       };
+    } else if (req.purpose === "plan" || req.purpose === "plan_repair") {
+      const fixtureName: PlannerFaultFixtureName =
+        fault && PLANNER_FIXTURE_SET.has(fault as PlannerFaultFixtureName)
+          ? (fault as PlannerFaultFixtureName)
+          : "valid_plan";
+      const snap = parseSnapshotFromPlannerInput(req.input);
+      const tagMock =
+        this.options.tagMock ?? (process.env.NODE_ENV !== "test" && !process.env.VITEST);
+      candidate = buildPlannerFixturePayload(fixtureName, snap, { tagMock });
     } else {
       // tutor
       const lowerInput = req.input.toLowerCase();

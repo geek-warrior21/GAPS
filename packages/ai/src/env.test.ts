@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { getLlmHealthStatus, isAiRuntimeEnabled, readAiEnv } from "./index";
+import {
+  getLlmHealthStatus,
+  isAiRuntimeEnabled,
+  isPlannerAiEnabled,
+  readAiEnv,
+  readPlannerEnv,
+  resolveOpenAiModelForPurpose,
+} from "./index";
 
 describe("@gaps/ai phase 0 safety defaults", () => {
   it("defaults to LLM_PROVIDER=disabled and AI_ZDR_CONFIRMED=false", () => {
@@ -92,6 +99,32 @@ describe("@gaps/ai phase 0 safety defaults", () => {
         LLM_PROVIDER: "groq",
         GROQ_API_KEY: "gsk-groq-key",
         AI_ZDR_CONFIRMED: "true",
+      }),
+    ).toBe(true);
+  });
+
+  it("reads §A16 planner env defaults and allows AI_DPA_NO_RETENTION as ZDR substitute", () => {
+    const defaults = readPlannerEnv({});
+    expect(defaults.dpaNoRetention).toBe(false);
+    expect(defaults.planTimeoutMs).toBe(15000);
+    expect(defaults.planRepairTimeoutMs).toBe(10000);
+    expect(defaults.plansPerStudentPerDay).toBe(8);
+    expect(defaults.plannerModel).toBe("gpt-4o-mini");
+
+    expect(
+      resolveOpenAiModelForPurpose("plan", {
+        LLM_MODEL_PLANNER: "gpt-4.1",
+        LLM_MODEL_TUTOR: "gpt-4o-mini",
+      }),
+    ).toBe("gpt-4.1");
+
+    expect(isPlannerAiEnabled({ LLM_PROVIDER: "mock" })).toBe(false);
+    expect(isPlannerAiEnabled({ LLM_PROVIDER: "mock", AI_DPA_NO_RETENTION: "true" })).toBe(true);
+    expect(
+      isPlannerAiEnabled({
+        LLM_PROVIDER: "openai",
+        OPENAI_API_KEY: "sk-test",
+        AI_DPA_NO_RETENTION: "true",
       }),
     ).toBe(true);
   });

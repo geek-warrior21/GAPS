@@ -70,7 +70,7 @@ import {
   users,
   type DbClient,
 } from "@gaps/db";
-import type { LearnerSnapshot, LessonPlan } from "@gaps/contracts/intel";
+import type { LearnerSnapshot, LessonPlan, PlanBasis, PlannerMode } from "@gaps/contracts/intel";
 import {
   computeAttemptAssistance,
   createInitialRuntimeState,
@@ -103,6 +103,7 @@ import type {
 import { checkStudentAiPermission } from "../ai/gateway";
 import { renderComebackMessage } from "../comeback";
 import { generateDynamicItem } from "../dynamic-curriculum";
+import { log } from "../log";
 import { areDraftsServable, isContentServable } from "../runtime-policy";
 import { getBankItems } from "../teaching/item-bank";
 import { getCatalogSuggestions } from "../worlds/catalog";
@@ -126,6 +127,8 @@ import {
 import {
   buildSessionSnapshot,
   enqueuePlanAheadForWorld,
+  enqueuePlanRefreshForSession,
+  findAndActivateReadyModelPlan,
   getOrCompileSessionPlan,
   resolveStudentIntelContext,
 } from "../intel/plan-store";
@@ -143,6 +146,7 @@ import {
   type FeedbackBannerSpec,
   type ResolvedItemPayload,
 } from "../intel/screen-resolver";
+import { runShadowDryRunStep, type ShadowCursor } from "../intel/shadow";
 
 export class EngineError extends Error {
   readonly statusCode: number;
@@ -159,6 +163,212 @@ export class EngineError extends Error {
 export function generateDomainId(entity: IdEntity): string {
   const rng = createRng(Math.floor(Math.random() * 2147483647));
   return makeId(entity, Date.now(), rng);
+}
+
+function buildSwitchedRuntimeState(
+  oldState: IntelRuntimeState,
+  newPlan: LessonPlan,
+  liveStepSeq: number,
+): IntelRuntimeState {
+  const sameFocus = newPlan.scope.conceptId === oldState.focusConceptId;
+  const skipLeadingPreview =
+    sameFocus && newPlan.arc[0]?.action === "PREVIEW" && newPlan.arc.length > 2;
+  return {
+    ...oldState,
+    stepSeq: liveStepSeq,
+    focusConceptId: newPlan.scope.conceptId,
+    beatIndex: skipLeadingPreview ? 1 : 0,
+    beatItemsDone: 0,
+    beatIndependentCorrectDone: 0,
+    beatEmittedOnce: false,
+    consecutiveNoValidMoveCount: 0,
+    pendingInsertFor: undefined,
+    ...(sameFocus
+      ? {}
+      : {
+          incorrectOnConcept: 0,
+          consecutiveIndependentCorrect: 0,
+          prereqRouteTaken: false,
+          hintRungShown: 0,
+          difficulty: 1,
+        }),
+  };
+}
+
+/**
+ * In `on` mode, promotes and switches to a ready model plan ONLY when a beat boundary is crossed.
+ * Never switches mid-beat, during retry, during open moves, or during help overlays (§A10, §B7).
+ */
+async function maybeSwitchIntelPlanAtBeatBoundary(
+  db: DbClient,
+  params: {
+    readonly intelMode: "off" | "shadow" | "on";
+    readonly tryAgain?: boolean;
+    readonly rawDecision: NextStepOutput;
+    readonly previousRuntimeState: IntelRuntimeState;
+    readonly studentId: string;
+    readonly worldId: string | null | undefined;
+    readonly conceptId: ConceptId;
+    readonly mode: PlannerMode;
+    readonly contentVersion: number;
+    readonly snapshot: LearnerSnapshot;
+    readonly currentPlanId: string;
+    readonly allowBetaComponents: boolean;
+    readonly nextFocusCandidate?: ConceptId;
+  },
+): Promise<{
+  readonly plan: LessonPlan;
+  readonly planId: string;
+  readonly basis: PlanBasis;
+  readonly source: "plan";
+  readonly decision: NextStepOutput;
+} | null> {
+  if (params.intelMode !== "on" || params.tryAgain || !params.worldId) {
+    return null;
+  }
+  const crossedBeatBoundary =
+    params.rawDecision.action !== "ADVANCE" &&
+    params.rawDecision.beatId !== undefined &&
+    params.rawDecision.state.beatIndex > params.previousRuntimeState.beatIndex;
+  if (!crossedBeatBoundary) {
+    return null;
+  }
+
+  let switched = await findAndActivateReadyModelPlan(db, {
+    studentId: params.studentId,
+    worldId: params.worldId,
+    conceptId: params.conceptId,
+    mode: params.mode,
+    contentVersion: params.contentVersion,
+    snapshot: params.snapshot,
+    allowBetaComponents: params.allowBetaComponents,
+    excludePlanId: params.currentPlanId,
+  });
+
+  if (!switched && params.nextFocusCandidate && params.nextFocusCandidate !== params.conceptId) {
+    const nextSnap: LearnerSnapshot = {
+      ...params.snapshot,
+      focus: { ...params.snapshot.focus, conceptId: params.nextFocusCandidate },
+    };
+    switched = await findAndActivateReadyModelPlan(db, {
+      studentId: params.studentId,
+      worldId: params.worldId,
+      conceptId: params.nextFocusCandidate,
+      mode: params.mode,
+      contentVersion: params.contentVersion,
+      snapshot: nextSnap,
+      allowBetaComponents: params.allowBetaComponents,
+      excludePlanId: params.currentPlanId,
+    });
+  }
+
+  if (!switched) {
+    return null;
+  }
+
+  const adaptedState = buildSwitchedRuntimeState(
+    params.rawDecision.state,
+    switched.plan,
+    params.previousRuntimeState.stepSeq,
+  );
+  const adaptedSnapshot: LearnerSnapshot =
+    switched.plan.scope.conceptId === params.snapshot.focus.conceptId
+      ? params.snapshot
+      : {
+          ...params.snapshot,
+          focus: { ...params.snapshot.focus, conceptId: switched.plan.scope.conceptId },
+        };
+
+  const switchedDecision = evaluateIntelNextStep(
+    switched.plan,
+    adaptedState,
+    { type: "continue" },
+    {
+      snapshot: adaptedSnapshot,
+      basis: switched.basis,
+      cohortAllowBeta: params.allowBetaComponents,
+      contentVersion: params.contentVersion,
+      aiRephraseAllowed: false,
+    },
+  );
+
+  return {
+    plan: switched.plan,
+    planId: switched.planId,
+    basis: switched.basis,
+    source: "plan",
+    decision: switchedDecision,
+  };
+}
+
+/** Handles all 4 §A10 mid-session replan triggers, capped at 2 replans per session. */
+async function triggerIntelReplansIfNeeded(
+  db: DbClient,
+  params: {
+    readonly intelMode: "off" | "shadow" | "on";
+    readonly isDone: boolean;
+    readonly decision: NextStepOutput;
+    readonly replansUsed: number;
+    readonly studentId: string;
+    readonly worldId: string | null | undefined;
+    readonly conceptId: ConceptId;
+    readonly mode: string;
+    readonly sessionId: string;
+    readonly planId: string;
+    readonly resolveNextFocusConceptId?: () => Promise<ConceptId>;
+  },
+): Promise<number> {
+  if (params.decision.enqueueReplan === "no_valid_moves") {
+    log.warn("intel.plan.quality_no_valid_moves", {
+      sessionId: params.sessionId,
+      planId: params.planId,
+      beatId: params.decision.beatId ?? null,
+      situation: params.decision.situation,
+    });
+  }
+
+  if (
+    params.isDone ||
+    (params.intelMode !== "on" && params.intelMode !== "shadow") ||
+    !params.worldId ||
+    params.replansUsed >= 2
+  ) {
+    return params.replansUsed;
+  }
+
+  let trigger: string | null = null;
+  if (params.decision.enqueueReplan === "concept_demonstrated") {
+    trigger = "concept_demonstrated";
+  } else if (params.decision.reasonCode === "R8_ESCALATE") {
+    trigger = "escalate";
+  } else if (params.decision.enqueueReplan === "arc_exhausted") {
+    trigger = "arc_exhausted";
+  } else if (params.decision.enqueueReplan === "no_valid_moves") {
+    trigger = "no_valid_moves";
+  }
+
+  if (!trigger) {
+    return params.replansUsed;
+  }
+
+  const targetConceptId =
+    trigger === "concept_demonstrated" && params.resolveNextFocusConceptId
+      ? await params.resolveNextFocusConceptId()
+      : params.conceptId;
+
+  const nextUsed = params.replansUsed + 1;
+  const enqueued = await enqueuePlanRefreshForSession(db, {
+    studentId: params.studentId,
+    worldId: params.worldId,
+    conceptId: targetConceptId,
+    mode: params.mode,
+    trigger,
+    sessionId: params.sessionId,
+    replansLeft: Math.max(0, 2 - nextUsed),
+    dedupeSuffix: `r${nextUsed}`,
+  });
+
+  return enqueued ? nextUsed : params.replansUsed;
 }
 
 export function serializeForDb(obj: unknown): unknown {
@@ -1491,6 +1701,8 @@ export async function startLearningSession(
       snapshot,
       beliefIndependentN: focusBeliefRow?.independentN ?? 0,
       allowBetaComponents: intelCtx.allowBetaComponents,
+      intelMode: intelCtx.intelMode,
+      sessionId,
     });
 
     const initRuntime = createInitialRuntimeState(snapshot);
@@ -1530,7 +1742,7 @@ export async function startLearningSession(
       snapshot,
       stepSeq: 1,
       mode: options.mode,
-      planSource: "rules",
+      planSource: compiled.source,
       studentGoal: compiled.plan.studentGoal,
       mood: compiled.plan.voice.mood,
       progress: { current: 1, total: 5, title: focusNode?.studentTitle },
@@ -1592,6 +1804,8 @@ export async function startLearningSession(
         intelBasis: compiled.basis,
         intelPlanId: compiled.planId,
         intelPlan: compiled.plan,
+        intelPlanSource: compiled.source,
+        replansUsed: 0,
         activeItemStartStepSeq: resolved.activeItemId ? 1 : 0,
         completedSteps: 0,
         correctN: 0,
@@ -1616,6 +1830,31 @@ export async function startLearningSession(
       mode: options.mode,
       snapshotHash: compiled.basisHash,
     });
+
+    if (intelCtx.intelMode === "shadow") {
+      const shadowRun = await runShadowDryRunStep(db, {
+        studentId,
+        sessionId,
+        worldId,
+        conceptId: focusConceptId,
+        mode: options.mode,
+        contentVersion: worldRow.course.contentVersion,
+        unitId: focusNode?.unitId ?? worldRow.course.id,
+        stepSeq: 1,
+        snapshot,
+        runtimeEvent: { type: "session_start" },
+        shadowCursor: null,
+        allowBetaComponents: intelCtx.allowBetaComponents,
+      });
+      if (shadowRun.nextCursor) {
+        await studentRepo.updateSession(sessionId, {
+          counters: serializeForDb({
+            ...(createdSession.counters as Record<string, unknown>),
+            shadowCursor: shadowRun.nextCursor,
+          }) as Record<string, unknown>,
+        });
+      }
+    }
 
     return {
       session: {
@@ -2213,15 +2452,45 @@ export async function processSessionAttempt(
         justBecameDemonstrated,
       };
 
-      const { graph } = await loadSessionGraph();
-      const intelCtx = await resolveStudentIntelContext(db, studentId);
-      const rawDecision = evaluateIntelNextStep(intelPlan, runtimeState, intelEvent, {
+      const [{ graph }, intelCtx] = await Promise.all([
+        loadSessionGraph(),
+        resolveStudentIntelContext(db, studentId),
+      ]);
+      let activeIntelPlan = intelPlan;
+      let activeIntelPlanId = intelPlanId;
+      let activeIntelBasis = intelBasis as PlanBasis;
+      let activePlanSource: "rules" | "plan" =
+        currentCounters.intelPlanSource === "plan" ? "plan" : "rules";
+
+      let rawDecision = evaluateIntelNextStep(activeIntelPlan, runtimeState, intelEvent, {
         snapshot: intelSnapshot,
-        basis: intelBasis as NonNullable<Parameters<typeof evaluateIntelNextStep>[3]["basis"]>,
+        basis: activeIntelBasis,
         cohortAllowBeta: intelCtx.allowBetaComponents,
         contentVersion,
         aiRephraseAllowed: false,
       });
+
+      const switched = await maybeSwitchIntelPlanAtBeatBoundary(db, {
+        intelMode: intelCtx.intelMode,
+        tryAgain,
+        rawDecision,
+        previousRuntimeState: runtimeState,
+        studentId,
+        worldId: attemptWorldId,
+        conceptId: (session.focusConceptId as ConceptId) ?? conceptId,
+        mode: isIntelRuntimeMode(session.mode) ? session.mode : "learn",
+        contentVersion,
+        snapshot: intelSnapshot,
+        currentPlanId: activeIntelPlanId,
+        allowBetaComponents: intelCtx.allowBetaComponents,
+      });
+      if (switched) {
+        activeIntelPlan = switched.plan;
+        activeIntelPlanId = switched.planId;
+        activeIntelBasis = switched.basis;
+        activePlanSource = "plan";
+        rawDecision = switched.decision;
+      }
 
       const reachMaxItems =
         !tryAgain && completedSteps >= 6 && ITEM_DELIVERY_ACTIONS.has(rawDecision.action);
@@ -2277,7 +2546,7 @@ export async function processSessionAttempt(
           decision: effectiveMaterializeDecision,
           mode: session.mode,
           courseKind,
-          plan: intelPlan,
+          plan: activeIntelPlan,
           currentItemTemplateId: item.templateId,
           avoidTemplateIds: recentTemplateIds,
         });
@@ -2326,9 +2595,9 @@ export async function processSessionAttempt(
         snapshot: intelSnapshot,
         stepSeq: targetSeq,
         mode: session.mode,
-        planSource: "rules",
-        studentGoal: intelPlan.studentGoal,
-        mood: intelPlan.voice.mood,
+        planSource: activePlanSource,
+        studentGoal: activeIntelPlan.studentGoal,
+        mood: activeIntelPlan.voice.mood,
         progress: {
           current: Math.min(5, Math.max(1, completedSteps + (tryAgain ? 0 : 1))),
           total: 5,
@@ -2428,8 +2697,70 @@ export async function processSessionAttempt(
       const keepPendingRetry =
         !legacyServedNewItem && !isResolved && decision.then === "RETRY_OR_CONTINUE";
 
+      const resolvedUnitId =
+        graph?.allConcepts.find((c) => c.id === (decision.params.conceptId ?? conceptId))?.unitId ??
+        conceptMeta?.chapterId ??
+        (typeof currentCounters.courseId === "string" ? currentCounters.courseId : conceptId);
+
+      const traceCreatedAt = new Date(Math.max(Date.now(), attemptCreatedAt.getTime() + 1));
+
+      const shadowRun =
+        intelCtx.intelMode === "shadow" && attemptWorldId && isIntelRuntimeMode(session.mode)
+          ? await runShadowDryRunStep(db, {
+              studentId,
+              sessionId,
+              worldId: attemptWorldId,
+              conceptId: (session.focusConceptId as ConceptId) ?? conceptId,
+              mode: session.mode,
+              contentVersion,
+              unitId: resolvedUnitId,
+              stepSeq: effectivePersistedSeq,
+              triggerEventId: attemptId,
+              snapshot: intelSnapshot,
+              runtimeEvent: intelEvent,
+              shadowCursor: (currentCounters.shadowCursor as ShadowCursor | null) ?? null,
+              allowBetaComponents: intelCtx.allowBetaComponents,
+              createdAt: traceCreatedAt,
+            })
+          : null;
+
+      const replansUsedBefore =
+        typeof currentCounters.replansUsed === "number" ? currentCounters.replansUsed : 0;
+      const replansUsedNext = await triggerIntelReplansIfNeeded(db, {
+        intelMode: intelCtx.intelMode,
+        isDone,
+        decision,
+        replansUsed: replansUsedBefore,
+        studentId,
+        worldId: attemptWorldId,
+        conceptId: (session.focusConceptId as ConceptId) ?? conceptId,
+        mode: session.mode,
+        sessionId,
+        planId: activeIntelPlanId,
+        resolveNextFocusConceptId: async () => {
+          if (!attemptWorldId || !graph) return conceptId;
+          const [wRow, latestBeliefs, lvl] = await Promise.all([
+            getStudentWorld(db, studentId, attemptWorldId),
+            studentRepo.getConceptBeliefs(),
+            deriveStudentLevel(db, studentId),
+          ]);
+          const next = focusConcept(
+            { level: lvl, startConceptId: wRow?.world.startConceptId ?? null },
+            dbBeliefsToDomainMap(latestBeliefs),
+            toDomainConcepts(graph),
+          );
+          return next === "COURSE_COMPLETE" ? conceptId : next;
+        },
+      });
+
       const updatedCounters = {
         ...currentCounters,
+        intelPlanId: activeIntelPlanId,
+        intelPlan: activeIntelPlan,
+        intelBasis: activeIntelBasis,
+        intelPlanSource: activePlanSource,
+        replansUsed: replansUsedNext,
+        ...(shadowRun ? { shadowCursor: shadowRun.nextCursor } : {}),
         completedSteps,
         correctN,
         consecutiveIndependentCorrect,
@@ -2456,6 +2787,7 @@ export async function processSessionAttempt(
       await studentRepo.updateSession(sessionId, {
         status: isDone ? "completed" : "active",
         ...(isDone ? { endedAt: new Date() } : {}),
+        planId: activeIntelPlanId,
         stepSeq: effectivePersistedSeq,
         currentStep: serializeForDb(
           ((stepFormat === "legacy" && tryAgain) || legacyServedNewItem) && nextStep
@@ -2467,18 +2799,12 @@ export async function processSessionAttempt(
         counters: serializeForDb(updatedCounters) as Record<string, unknown>,
       });
 
-      const resolvedUnitId =
-        graph?.allConcepts.find((c) => c.id === (decision.params.conceptId ?? conceptId))?.unitId ??
-        conceptMeta?.chapterId ??
-        (typeof currentCounters.courseId === "string" ? currentCounters.courseId : conceptId);
-
-      const traceCreatedAt = new Date(Math.max(Date.now(), attemptCreatedAt.getTime() + 1));
       await recordIntelDecisionTrace(studentRepo, {
         id: generateDomainId("decision"),
         sessionId,
         triggerEventId: attemptId,
         decision,
-        planId: intelPlanId,
+        planId: activeIntelPlanId,
         stepSeq: effectivePersistedSeq,
         conceptId: decision.params.conceptId ?? conceptId,
         unitId: resolvedUnitId,
@@ -3236,9 +3562,12 @@ export async function requestSessionHelp(
         typeof counters.intelPlanId === "string"
           ? counters.intelPlanId
           : (session.planId ?? "pln_rules");
+      const intelPlanSource: "plan" | "rules" =
+        counters.intelPlanSource === "plan" ? "plan" : "rules";
       const contentVersion =
         typeof counters.contentVersion === "number" ? counters.contentVersion : 1;
 
+      const intelCtx = await resolveStudentIntelContext(db, studentId);
       const runtimeState = {
         ...(session.beatCursor as unknown as IntelRuntimeState),
         stepSeq: session.stepSeq,
@@ -3252,6 +3581,7 @@ export async function requestSessionHelp(
       const decision = evaluateIntelNextStep(intelPlan, runtimeState, helpEvent, {
         snapshot: intelSnapshot,
         basis: intelBasis as NonNullable<Parameters<typeof evaluateIntelNextStep>[3]["basis"]>,
+        cohortAllowBeta: intelCtx.allowBetaComponents,
         contentVersion,
         aiRephraseAllowed: false,
       });
@@ -3279,7 +3609,7 @@ export async function requestSessionHelp(
         snapshot: intelSnapshot,
         stepSeq: nextSeq,
         mode: session.mode,
-        planSource: "rules",
+        planSource: intelPlanSource,
         studentGoal: intelPlan.studentGoal,
         mood: intelPlan.voice.mood,
         progress: {
@@ -3300,6 +3630,25 @@ export async function requestSessionHelp(
       if (!resolved.activeItemId) {
         extraCounters.pendingRetryItemId = item.id;
         extraCounters.pendingRetryItemView = currentStepItem;
+      }
+
+      if (intelCtx.intelMode === "shadow" && session.worldId) {
+        const shadowRun = await runShadowDryRunStep(db, {
+          studentId,
+          sessionId,
+          worldId: session.worldId,
+          conceptId: (session.focusConceptId as ConceptId) ?? item.conceptId,
+          mode: session.mode,
+          contentVersion,
+          unitId: conceptMeta?.chapterId ?? (counters.courseId as string) ?? item.conceptId,
+          stepSeq: nextSeq,
+          triggerEventId: helpEventId,
+          snapshot: intelSnapshot,
+          runtimeEvent: helpEvent,
+          shadowCursor: (counters.shadowCursor as ShadowCursor | null) ?? null,
+          allowBetaComponents: intelCtx.allowBetaComponents,
+        });
+        extraCounters.shadowCursor = shadowRun.nextCursor;
       }
 
       await recordIntelDecisionTrace(studentRepo, {
@@ -3567,6 +3916,8 @@ export async function advanceLearningSessionStep(
         typeof counters.intelPlanId === "string"
           ? counters.intelPlanId
           : (session.planId ?? "pln_rules");
+      const intelPlanSource: "plan" | "rules" =
+        counters.intelPlanSource === "plan" ? "plan" : "rules";
       const contentVersion =
         typeof counters.contentVersion === "number" ? counters.contentVersion : 1;
       const courseKind = typeof counters.courseKind === "string" ? counters.courseKind : "curated";
@@ -3604,7 +3955,7 @@ export async function advanceLearningSessionStep(
             snapshot: intelSnapshot,
             stepSeq: nextSeq,
             mode: session.mode,
-            planSource: "rules",
+            planSource: intelPlanSource,
             studentGoal: intelPlan.studentGoal,
             mood: intelPlan.voice.mood,
             progress: {
@@ -3627,21 +3978,49 @@ export async function advanceLearningSessionStep(
         }
       }
 
+      const intelCtx = await resolveStudentIntelContext(db, studentId);
       const runtimeState = {
         ...(session.beatCursor as unknown as IntelRuntimeState),
         stepSeq: session.stepSeq,
       };
-      const decision = evaluateIntelNextStep(
-        intelPlan,
+      let activeIntelPlan = intelPlan;
+      let activeIntelPlanId = intelPlanId;
+      let activeIntelBasis = intelBasis as PlanBasis;
+      let activePlanSource = intelPlanSource;
+
+      let decision = evaluateIntelNextStep(
+        activeIntelPlan,
         runtimeState,
         { type: "continue" },
         {
           snapshot: intelSnapshot,
-          basis: intelBasis as NonNullable<Parameters<typeof evaluateIntelNextStep>[3]["basis"]>,
+          basis: activeIntelBasis,
+          cohortAllowBeta: intelCtx.allowBetaComponents,
           contentVersion,
           aiRephraseAllowed: false,
         },
       );
+
+      const switched = await maybeSwitchIntelPlanAtBeatBoundary(db, {
+        intelMode: intelCtx.intelMode,
+        rawDecision: decision,
+        previousRuntimeState: runtimeState,
+        studentId,
+        worldId: session.worldId,
+        conceptId: (session.focusConceptId as ConceptId) ?? conceptId,
+        mode: session.mode,
+        contentVersion,
+        snapshot: intelSnapshot,
+        currentPlanId: activeIntelPlanId,
+        allowBetaComponents: intelCtx.allowBetaComponents,
+      });
+      if (switched) {
+        activeIntelPlan = switched.plan;
+        activeIntelPlanId = switched.planId;
+        activeIntelBasis = switched.basis;
+        activePlanSource = "plan";
+        decision = switched.decision;
+      }
 
       const isDone = decision.action === "ADVANCE";
       const itemPayload = isDone
@@ -3653,7 +4032,7 @@ export async function advanceLearningSessionStep(
             decision,
             mode: session.mode,
             courseKind,
-            plan: intelPlan,
+            plan: activeIntelPlan,
           });
 
       const completedSteps =
@@ -3675,9 +4054,9 @@ export async function advanceLearningSessionStep(
         snapshot: intelSnapshot,
         stepSeq: nextSeq,
         mode: session.mode,
-        planSource: "rules",
-        studentGoal: intelPlan.studentGoal,
-        mood: intelPlan.voice.mood,
+        planSource: activePlanSource,
+        studentGoal: activeIntelPlan.studentGoal,
+        mood: activeIntelPlan.voice.mood,
         progress: {
           current: Math.min(5, Math.max(1, completedSteps + 1)),
           total: 5,
@@ -3705,15 +4084,56 @@ export async function advanceLearningSessionStep(
             }) ?? resolved.step)
           : resolved.step;
 
+      const resolvedUnitId = conceptMeta?.chapterId ?? (counters.courseId as string) ?? conceptId;
+
+      const shadowRun =
+        intelCtx.intelMode === "shadow" && session.worldId
+          ? await runShadowDryRunStep(db, {
+              studentId,
+              sessionId,
+              worldId: session.worldId,
+              conceptId: (session.focusConceptId as ConceptId) ?? conceptId,
+              mode: session.mode,
+              contentVersion,
+              unitId: resolvedUnitId,
+              stepSeq: nextSeq,
+              snapshot: intelSnapshot,
+              runtimeEvent: { type: "continue" },
+              shadowCursor: (counters.shadowCursor as ShadowCursor | null) ?? null,
+              allowBetaComponents: intelCtx.allowBetaComponents,
+            })
+          : null;
+
+      const replansUsedBefore = typeof counters.replansUsed === "number" ? counters.replansUsed : 0;
+      const replansUsedNext = await triggerIntelReplansIfNeeded(db, {
+        intelMode: intelCtx.intelMode,
+        isDone,
+        decision,
+        replansUsed: replansUsedBefore,
+        studentId,
+        worldId: session.worldId,
+        conceptId: (session.focusConceptId as ConceptId) ?? conceptId,
+        mode: session.mode,
+        sessionId,
+        planId: activeIntelPlanId,
+      });
+
       await studentRepo.updateSession(sessionId, {
         status: isDone ? "completed" : "active",
         ...(isDone ? { endedAt: new Date() } : {}),
+        planId: activeIntelPlanId,
         stepSeq: nextSeq,
         currentStep: serializeForDb(resolved.step) as Record<string, unknown>,
         beatCursor: serializeForDb(decision.state) as Record<string, unknown>,
         moveUses: serializeForDb(decision.state.moveUses) as Record<string, unknown>,
         counters: serializeForDb({
           ...counters,
+          intelPlanId: activeIntelPlanId,
+          intelPlan: activeIntelPlan,
+          intelBasis: activeIntelBasis,
+          intelPlanSource: activePlanSource,
+          replansUsed: replansUsedNext,
+          ...(shadowRun ? { shadowCursor: shadowRun.nextCursor } : {}),
           activeItemStartStepSeq: resolved.activeItemId ? nextSeq : counters.activeItemStartStepSeq,
           itemAssistanceComponents: nextShownMap,
           pendingRetryItemId: null,
@@ -3725,10 +4145,10 @@ export async function advanceLearningSessionStep(
         id: generateDomainId("decision"),
         sessionId,
         decision,
-        planId: intelPlanId,
+        planId: activeIntelPlanId,
         stepSeq: nextSeq,
         conceptId: decision.params.conceptId ?? conceptId,
-        unitId: conceptMeta?.chapterId ?? (counters.courseId as string) ?? conceptId,
+        unitId: resolvedUnitId,
         mode: session.mode,
       });
 

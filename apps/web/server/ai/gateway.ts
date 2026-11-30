@@ -19,8 +19,12 @@ import {
   type LLMProvider,
   getLlmProvider,
   isAiRuntimeEnabled,
+  isPlannerAiEnabled,
   readAiEnv,
+  readPlannerEnv,
+  resolveGroqModelForPurpose,
   resolveOpenAiModel,
+  resolveOpenAiModelForPurpose,
 } from "@gaps/ai";
 import { isMinorFromBirthMonthYear, todayInKolkata } from "@gaps/contracts";
 import { getLearnerAgePolicy } from "../auth/age-policy";
@@ -50,6 +54,28 @@ export type AiDenialReason =
 export type AiPermission = { allowed: true } | { allowed: false; reason: AiDenialReason };
 
 const MODEL_CALL_EVENT = "ai_model_call";
+const PLAN_CALL_EVENT = "ai_plan_call";
+
+export type PlannerAiDenialReason =
+  | "runtime_disabled"
+  | "kill_switch"
+  | "intel_mode_off"
+  | "minor_policy"
+  | "no_consent"
+  | "daily_limit";
+
+export type PlannerAiPermission =
+  | {
+      readonly allowed: true;
+      readonly intelMode: "shadow" | "on";
+      readonly allowBetaComponents: boolean;
+      readonly cohortId: string | null;
+    }
+  | {
+      readonly allowed: false;
+      readonly reason: PlannerAiDenialReason;
+      readonly intelMode: "off" | "shadow" | "on";
+    };
 
 /** Start of today in Asia/Kolkata, as a UTC instant. */
 function startOfTodayIst(now: Date): Date {
@@ -77,11 +103,38 @@ export async function countModelCallsToday(
   return row?.n ?? 0;
 }
 
+export async function countPlanCallsToday(
+  studentId: string,
+  db: DbClient,
+  now: Date = new Date(),
+): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(events)
+    .where(
+      and(
+        eq(events.studentId, studentId),
+        eq(events.type, PLAN_CALL_EVENT),
+        gte(events.createdAt, startOfTodayIst(now)),
+      ),
+    );
+  return row?.n ?? 0;
+}
+
 export async function isKillSwitchEnabled(db: DbClient): Promise<boolean> {
   const [killSwitch] = await db
     .select({ value: featureFlags.value })
     .from(featureFlags)
     .where(eq(featureFlags.key, "llm_kill_switch"))
+    .limit(1);
+  return (killSwitch?.value as { enabled?: unknown } | undefined)?.enabled === true;
+}
+
+export async function isIntelKillSwitchEnabled(db: DbClient): Promise<boolean> {
+  const [killSwitch] = await db
+    .select({ value: featureFlags.value })
+    .from(featureFlags)
+    .where(eq(featureFlags.key, "intel_kill_switch"))
     .limit(1);
   return (killSwitch?.value as { enabled?: unknown } | undefined)?.enabled === true;
 }
@@ -189,6 +242,149 @@ export async function checkStudentAiPermission(
   return { allowed: true };
 }
 
+/**
+ * Full §A15 + §A20.4 permission gate for `plan` / `plan_repair` (including shadow mode).
+ * Checks kill switches (`llm_kill_switch` & `intel_kill_switch`), ZDR or DPA no-retention,
+ * cohort `intel_mode` or `feature_flags.individual_intel_mode` (`shadow | on`),
+ * active `ai_personalization` consent, and `INTEL_PLANS_PER_STUDENT_PER_DAY`.
+ */
+export async function checkPlannerAiPermission(
+  studentId: string,
+  db: DbClient,
+  env: Record<string, string | undefined> = process.env,
+): Promise<PlannerAiPermission> {
+  const [llmKilled, intelKilled, studentRows] = await Promise.all([
+    isKillSwitchEnabled(db),
+    isIntelKillSwitchEnabled(db),
+    db
+      .select({
+        role: users.role,
+        cohortId: users.cohortId,
+        birthYear: users.birthYear,
+        birthMonth: users.birthMonth,
+      })
+      .from(users)
+      .where(eq(users.id, studentId))
+      .limit(1),
+  ]);
+
+  const student = studentRows[0];
+  let rawMode: "off" | "shadow" | "on" = "off";
+  let allowBetaComponents = false;
+  let cohortId: string | null = null;
+
+  if (student?.cohortId) {
+    cohortId = student.cohortId;
+    const [cohort] = await db
+      .select({
+        intelMode: cohorts.intelMode,
+        allowBetaComponents: cohorts.allowBetaComponents,
+      })
+      .from(cohorts)
+      .where(eq(cohorts.id, student.cohortId))
+      .limit(1);
+    if (cohort?.intelMode === "shadow" || cohort?.intelMode === "on") {
+      rawMode = cohort.intelMode;
+    }
+    allowBetaComponents = Boolean(cohort?.allowBetaComponents);
+  } else if (student?.role === "student") {
+    const [indivFlag] = await db
+      .select({ value: featureFlags.value })
+      .from(featureFlags)
+      .where(eq(featureFlags.key, "individual_intel_mode"))
+      .limit(1);
+    const modeVal = (indivFlag?.value as { mode?: unknown } | null)?.mode;
+    if (modeVal === "shadow" || modeVal === "on") {
+      rawMode = modeVal;
+    }
+  }
+
+  if (llmKilled || intelKilled) {
+    return { allowed: false, reason: "kill_switch", intelMode: "off" };
+  }
+
+  if (!student || student.role !== "student") {
+    return { allowed: false, reason: "intel_mode_off", intelMode: "off" };
+  }
+
+  if (rawMode === "off") {
+    return { allowed: false, reason: "intel_mode_off", intelMode: "off" };
+  }
+
+  if (!isPlannerAiEnabled(env)) {
+    return { allowed: false, reason: "runtime_disabled", intelMode: rawMode };
+  }
+
+  if (!student.cohortId) {
+    const isMinor = isMinorFromBirthMonthYear(
+      { birthYear: student.birthYear, birthMonth: student.birthMonth },
+      todayInKolkata(),
+    );
+    const policy = getLearnerAgePolicy(env.LEARNER_AGE_POLICY);
+    if (isMinor && policy !== "open") {
+      return { allowed: false, reason: "minor_policy", intelMode: rawMode };
+    }
+  }
+
+  const [consent] = await db
+    .select({ id: consentRecords.id })
+    .from(consentRecords)
+    .where(
+      and(
+        eq(consentRecords.studentId, studentId),
+        eq(consentRecords.scope, "ai_personalization"),
+        isNull(consentRecords.revokedAt),
+      ),
+    )
+    .limit(1);
+  if (!consent) {
+    return { allowed: false, reason: "no_consent", intelMode: rawMode };
+  }
+
+  const usedToday = await countPlanCallsToday(studentId, db);
+  if (usedToday >= readPlannerEnv(env).plansPerStudentPerDay) {
+    return { allowed: false, reason: "daily_limit", intelMode: rawMode };
+  }
+
+  return {
+    allowed: true,
+    intelMode: rawMode,
+    allowBetaComponents,
+    cohortId,
+  };
+}
+
+/**
+ * Records a gated/blocked planner attempt in `llm_calls` per §A15 (`disabled` or `budget_blocked`).
+ */
+export async function recordBlockedPlannerCall(
+  db: DbClient,
+  params: {
+    readonly purpose: "plan" | "plan_repair";
+    readonly provider: string;
+    readonly model: string;
+    readonly outcome: "disabled" | "budget_blocked";
+  },
+): Promise<void> {
+  try {
+    await db.insert(llmCalls).values({
+      id: `llm_${generateDomainId("decision")}`,
+      purpose: params.purpose,
+      provider: params.provider,
+      model: params.model,
+      inputTokens: 0,
+      outputTokens: 0,
+      costMicroInr: "0",
+      latencyMs: 0,
+      outcome: params.outcome,
+    });
+  } catch (err) {
+    log.warn("ai.gateway.blocked_accounting_failed", {
+      error: err instanceof Error ? err.name : "unknown",
+    });
+  }
+}
+
 export interface ModelCaller {
   readonly providerName: string;
   readonly model: string;
@@ -212,29 +408,40 @@ export function createModelCaller(options: {
   env?: Record<string, string | undefined>;
 }): ModelCaller {
   const env = options.env ?? process.env;
-  const provider = options.provider ?? getLlmProvider(env);
-  const model =
-    provider.name === "openai" ? resolveOpenAiModel(env.LLM_MODEL_TUTOR) : provider.name;
+  const defaultProvider = options.provider ?? getLlmProvider(env);
+  const defaultModel =
+    defaultProvider.name === "openai"
+      ? resolveOpenAiModel(env.LLM_MODEL_TUTOR)
+      : defaultProvider.name === "groq"
+        ? resolveGroqModelForPurpose("tutor", env)
+        : defaultProvider.name;
 
   return {
-    providerName: provider.name,
-    model,
+    providerName: defaultProvider.name,
+    model: defaultModel,
     moderate(text: string): Promise<ModerationResult> {
-      return provider.moderate(text);
+      return defaultProvider.moderate(text);
     },
     async isFlagged(text: string): Promise<boolean> {
-      const result = await provider.moderate(text);
+      const result = await defaultProvider.moderate(text);
       return result.ok && result.flagged === true;
     },
     async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
+      const activeProvider = options.provider ?? getLlmProvider(env, undefined, req.purpose);
+      const activeModel =
+        activeProvider.name === "openai"
+          ? resolveOpenAiModelForPurpose(req.purpose, env)
+          : activeProvider.name === "groq"
+            ? resolveGroqModelForPurpose(req.purpose, env)
+            : activeProvider.name;
       const started = Date.now();
-      const result = await provider.generate(req);
+      const result = await activeProvider.generate(req);
       const outcome = result.ok ? "ok" : result.reason;
       if (!result.ok) {
         log.warn("ai.gateway.call_failed", {
           purpose: req.purpose,
-          provider: provider.name,
-          model,
+          provider: activeProvider.name,
+          model: activeModel,
           reason: result.reason,
           ...(result.httpStatus !== undefined ? { httpStatus: result.httpStatus } : {}),
           ...(result.providerErrorCode ? { providerErrorCode: result.providerErrorCode } : {}),
@@ -246,20 +453,20 @@ export function createModelCaller(options: {
         await options.db.insert(llmCalls).values({
           id: `llm_${generateDomainId("decision")}`,
           purpose: req.purpose,
-          provider: provider.name,
-          model,
+          provider: activeProvider.name,
+          model: activeModel,
           inputTokens: result.ok ? result.usage.inTok : 0,
           outputTokens: result.ok ? result.usage.outTok : 0,
           costMicroInr: "0",
           latencyMs: Date.now() - started,
           outcome,
         });
-        if (options.studentId) {
+        if (options.studentId && req.purpose !== "plan_repair") {
           await options.db.insert(events).values({
             id: generateDomainId("event"),
             studentId: options.studentId,
             sessionId: options.sessionId ?? null,
-            type: MODEL_CALL_EVENT,
+            type: req.purpose === "plan" ? PLAN_CALL_EVENT : MODEL_CALL_EVENT,
             payload: { purpose: req.purpose, outcome },
           });
         }

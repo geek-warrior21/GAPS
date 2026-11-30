@@ -2650,3 +2650,35 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 ### Follow-ups
 
 - Execute Phase **I5** (`plan` and `plan_repair` gateway purposes + `C1`/`C2`, `LLM_PROVIDER=mock` planner fixtures & fault scenarios, `server/intel/{planner,shadow}.ts` per `(student, world)` + daily `plan_ahead`, shadow tracing, beat-boundary `on` switching, delete `teaching/llm-engine.ts` and prototype `lesson/planner*.ts`).
+
+---
+
+## 2026-11-30 — Intelligence Layer Phase I5: Planner with Validation, Repair, Fallback & Shadow Mode
+
+### Built
+
+- **`packages/ai` planner gateway & mock fixtures ([env.ts](../packages/ai/src/env.ts), [factory.ts](../packages/ai/src/factory.ts), [openai.ts](../packages/ai/src/providers/openai.ts), [prompts/plan.ts](../packages/ai/src/prompts/plan.ts), [prompts/plan-repair.ts](../packages/ai/src/prompts/plan-repair.ts), [pipelines/planner.ts](../packages/ai/src/pipelines/planner.ts), [providers/mock-planner-fixtures.ts](../packages/ai/src/providers/mock-planner-fixtures.ts), [providers/mock.ts](../packages/ai/src/providers/mock.ts)):**
+  - Added `"plan"` and `"plan_repair"` purposes to `LlmPurpose` (`LLM_MODEL_PLANNER`, `PLAN_TIMEOUT_MS=15000`, `PLAN_REPAIR_TIMEOUT_MS=10000`, `INTEL_PLANS_PER_STUDENT_PER_DAY=8`, `AI_DPA_NO_RETENTION` sending `store: false` on OpenAI requests, plus purpose-aware factory routing and request-shape tests).
+  - Implemented verbatim `C1` (`plan-1.0`) and `C2` (`plan-repair-1.0`) prompts filling `{{COMPONENTS}}`, `{{REFS}}`, `{{ENVELOPES}}`, and `{{SCHEMA}}` from `@gaps/registry`, `@gaps/intelligence`, and `@gaps/contracts/plan-schema-exporter` with cached byte-identical system messages (`< 7,000` tokens).
+  - Implemented `runPlannerPipeline` (generate -> `validatePlan` `V01–V17` -> max `1` `plan_repair` on `invalid_output` or validator failure -> deterministic `compileRulesPlan` fallback) and `MockProvider` support for all `13` `§B7` planner fixtures (`valid_plan`, `unknown_component`, `out_of_envelope`, `hard_rule_override`, `answer_leak_in_text`, `numerals_in_text`, `over_budget`, `too_many_beats`, `theme_not_in_interests`, `labels_the_child`, `invalid_json`, `timeout`, `refused`), topic-parameterised across `learn`, `review`, and `explore` (tagged `"[mock]"` outside tests).
+- **`§A15` / `§A20.4` planner gateway & runtime pipelines ([gateway.ts](../apps/web/server/ai/gateway.ts), [planner.ts](../apps/web/server/intel/planner.ts), [shadow.ts](../apps/web/server/intel/shadow.ts), [plan-store.ts](../apps/web/server/intel/plan-store.ts), [jobs.ts](../apps/web/server/intel/jobs.ts)):**
+  - Added `isIntelKillSwitchEnabled`, `countPlanCallsToday`, `checkPlannerAiPermission`, and `recordBlockedPlannerCall` enforcing `llm_kill_switch`, `intel_kill_switch`, cohort `intel_mode` or `individual_intel_mode`, minor policy, active `ai_personalization` consent, `AI_ZDR_CONFIRMED || AI_DPA_NO_RETENTION`, and `INTEL_PLANS_PER_STUDENT_PER_DAY`, recording `disabled`/`budget_blocked` outcomes in `llm_calls`.
+  - Built `planForStudentWorld` (`plan_ahead` / `plan_refresh`), `handlePlannerJob`, `enqueueDailyPlanAheadForRecentWorlds`, `isStoredPlanBasisValid` (`7`-day window, due-review subset rule, world/contentVersion/policy/prompt/prefs checks), `findAndActivateReadyModelPlan`, and `runShadowDryRunStep` (writing `decision_traces` with `source = "shadow"`). Also consolidated `resolveStudentIntelContext` into parallel indexed lookups.
+- **Session engine integration & prototype deletions ([engine.ts](../apps/web/server/session/engine.ts), [teaching/factory.ts](../apps/web/server/teaching/factory.ts), [dev/lesson-planner/generate/route.ts](../apps/web/app/api/v1/dev/lesson-planner/generate/route.ts)):**
+  - Updated `startLearningSession`, `processSessionAttempt`, `requestSessionHelp`, and `advanceLearningSessionStep` to execute shadow dry runs after session creation, enqueue `plan_refresh` on missing/stale plans and all `4` `§A10` mid-session replan triggers (capped at `2` replans/session, logging `intel.plan.quality_no_valid_moves`), and switch from rules to ready model plans strictly at clean beat boundaries (`on` mode).
+  - Deleted retired prototype planner files (`apps/web/server/teaching/llm-engine.ts`, `apps/web/server/lesson/planner.ts`, `apps/web/server/lesson/planner-fixtures.ts`), keeping `/dev/lesson-planner` preview backed cleanly by `@gaps/content` (`LESSON_REGISTRY` + `validateLessonPlan`).
+  - Added unit and PostgreSQL integration coverage ([packages/ai/src/planner.test.ts](../packages/ai/src/planner.test.ts), [apps/web/server/intel-planner.test.ts](../apps/web/server/intel-planner.test.ts), and `I10` E2E spy test in [apps/web/e2e/practice-flow.spec.ts](../apps/web/e2e/practice-flow.spec.ts)).
+
+### Checks + results
+
+- `pnpm verify`: passed completely (`typecheck` across all workspaces, `eslint .` + `@gaps/web lint` with 0 errors/warnings, `prettier --check .`, `content:check`, `check:no-hardcoded-content`, `copy:check`, `db:migrate`, `db:seed`, `vitest run` **100 files / 788 tests** including [packages/ai/src/planner.test.ts](../packages/ai/src/planner.test.ts) and [apps/web/server/intel-planner.test.ts](../apps/web/server/intel-planner.test.ts), `next build`, and `playwright test` **122 tests** including `I10` E2E spy coverage across Desktop Chrome, Mobile Chrome, and Dev Server).
+
+### Assumptions
+
+- Retained existing `/dev/lesson-planner` preview endpoint until Phase **I7** by selecting matching authored lessons from `@gaps/content`'s `LESSON_REGISTRY` + `validateLessonPlan` without any hardcoded topic or concept IDs.
+- Counted daily planner calls via `"ai_plan_call"` events (incremented on `"plan"` calls) independently of the tutor `"ai_model_call"` budget (`40/day`), while logging all `"plan"` and `"plan_repair"` attempts and outcomes in `llm_calls`.
+- In [apps/web/e2e/console-components.spec.ts](../apps/web/e2e/console-components.spec.ts), waited for the screen-reader toggle button's 100ms CSS color transition to settle on `--primary` (`#2563eb`) before running `@axe-core/playwright`.
+
+### Follow-ups
+
+- Execute Phase **I6** (`keyed-1.0` and `quantity-1.0` verifiers in `@gaps/domain/verify/`, `0006_author_packs.sql`, `C3–C7` author/solver/critic pipeline + Explore backend backing `POST /api/v1/worlds` and `/catalog/courses`, deleting `server/dynamic-curriculum/*`).

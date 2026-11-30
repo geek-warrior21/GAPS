@@ -1,19 +1,20 @@
 import {
   readAiEnv,
   resolveGroqBaseUrl,
-  resolveGroqModel,
+  resolveGroqModelForPurpose,
   resolveOpenAiBaseUrl,
-  resolveOpenAiModel,
+  resolveOpenAiModelForPurpose,
 } from "./env";
 import { DisabledProvider } from "./providers/disabled";
 import { GroqProvider } from "./providers/groq";
 import { MockProvider, type MockProviderOptions } from "./providers/mock";
 import { OpenAiProvider } from "./providers/openai";
-import type { LLMProvider } from "./types";
+import type { LLMProvider, LlmPurpose } from "./types";
 
 export function getLlmProvider(
   env: Record<string, string | undefined> = process.env,
   mockOptions?: MockProviderOptions,
+  purpose: LlmPurpose = "tutor",
 ): LLMProvider {
   const cfg = readAiEnv(env);
 
@@ -25,7 +26,7 @@ export function getLlmProvider(
     return new GroqProvider({
       apiKey: env.GROQ_API_KEY?.trim() ?? "",
       baseUrl: resolveGroqBaseUrl(env.GROQ_BASE_URL),
-      model: resolveGroqModel(env.LLM_MODEL_TUTOR || env.GROQ_MODEL),
+      model: resolveGroqModelForPurpose(purpose, env),
     });
   }
 
@@ -33,7 +34,8 @@ export function getLlmProvider(
     return new OpenAiProvider({
       apiKey: env.OPENAI_API_KEY?.trim() ?? "",
       baseUrl: resolveOpenAiBaseUrl(env.OPENAI_BASE_URL),
-      model: resolveOpenAiModel(env.LLM_MODEL_TUTOR),
+      model: resolveOpenAiModelForPurpose(purpose, env),
+      dpaNoRetention: env.AI_DPA_NO_RETENTION === "true",
     });
   }
 

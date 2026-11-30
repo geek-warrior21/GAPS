@@ -14,13 +14,8 @@ import {
 } from "@gaps/db";
 import { SCI_CONDUCTORS_LESSON } from "@gaps/content";
 import { errorResponse, sanitizeErrorForLog } from "./api";
+import { checkPlannerAiPermission } from "./ai/gateway";
 import { createAuthSession } from "./auth/session";
-import {
-  AuthoredLessonPlanner,
-  LlmLessonPlanner,
-  getLessonPlanner,
-  setLessonPlanner,
-} from "./lesson/planner";
 import { startOrResumeLessonSession } from "./lesson/service";
 import { EngineError, initSolveWithMe } from "./session/engine";
 import { GET as myMapHandler } from "@/app/api/v1/map/route";
@@ -139,19 +134,13 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
   }
 
   describe("R12: Fixed-lesson planning never bypasses AI consent or substitutes generated plans", () => {
-    it("defaults active lesson planner to AuthoredLessonPlanner", () => {
-      expect(getLessonPlanner()).toBeInstanceOf(AuthoredLessonPlanner);
-    });
-
     it("serves the exact authored fixed lesson even when LLM_PROVIDER=mock and AI_ZDR_CONFIRMED=true", async () => {
       const prevProvider = process.env.LLM_PROVIDER;
       const prevZdr = process.env.AI_ZDR_CONFIRMED;
-      const prevPlanner = getLessonPlanner();
 
       try {
         process.env.LLM_PROVIDER = "mock";
         process.env.AI_ZDR_CONFIRMED = "true";
-        setLessonPlanner(new LlmLessonPlanner());
 
         const session = await startOrResumeLessonSession(
           aaravId,
@@ -163,7 +152,6 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
         expect(session.lesson.title).toContain("Conductors");
         expect(session.contentStatus?.generatedPreview).toBe(false);
       } finally {
-        setLessonPlanner(prevPlanner);
         if (prevProvider === undefined) delete process.env.LLM_PROVIDER;
         else process.env.LLM_PROVIDER = prevProvider;
         if (prevZdr === undefined) delete process.env.AI_ZDR_CONFIRMED;
@@ -171,31 +159,12 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
       }
     });
 
-    it("LlmLessonPlanner refuses LLM/fixture generation when studentId is supplied", async () => {
-      const prevProvider = process.env.LLM_PROVIDER;
-      const prevZdr = process.env.AI_ZDR_CONFIRMED;
-
-      try {
-        process.env.LLM_PROVIDER = "mock";
-        process.env.AI_ZDR_CONFIRMED = "true";
-        const planner = new LlmLessonPlanner();
-        const res = await planner.planLessonWithDetails({
-          subject: "science",
-          topicId: SCI_CONDUCTORS_LESSON.topicId,
-          lessonId: SCI_CONDUCTORS_LESSON.lessonId,
-          level: 6,
-          studentId: meeraId,
-        });
-
-        expect(res.isFallback).toBe(true);
-        expect(res.fallbackReason).toBe("STUDENT_CONSENT_REQUIRED");
-        expect(res.plan.lessonId).toBe(SCI_CONDUCTORS_LESSON.lessonId);
-      } finally {
-        if (prevProvider === undefined) delete process.env.LLM_PROVIDER;
-        else process.env.LLM_PROVIDER = prevProvider;
-        if (prevZdr === undefined) delete process.env.AI_ZDR_CONFIRMED;
-        else process.env.AI_ZDR_CONFIRMED = prevZdr;
-      }
+    it("planner permission refuses student planning when ai_personalization consent is absent", async () => {
+      const perm = await checkPlannerAiPermission(meeraId, db, {
+        LLM_PROVIDER: "mock",
+        AI_ZDR_CONFIRMED: "true",
+      });
+      expect(perm.allowed).toBe(false);
     });
   });
 

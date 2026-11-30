@@ -57,7 +57,8 @@ test.describe("Pilot Console: /console/components", () => {
 
     // Accessibility toggles should apply live to rendered Screen instances.
     await page.getByTestId("console-toggle-reduced-motion").click();
-    await page.getByTestId("console-toggle-screen-reader").click();
+    const screenReaderBtn = page.getByTestId("console-toggle-screen-reader");
+    await screenReaderBtn.click();
     await expect(
       page.locator("[data-testid='screen-root'][data-reduced-motion='true']").first(),
     ).toBeVisible();
@@ -65,6 +66,8 @@ test.describe("Pilot Console: /console/components", () => {
       page.locator("[data-testid='screen-root'][data-screen-reader='true']").first(),
     ).toBeVisible();
     await expect(page.getByTestId("screen-visual-alt-visible").first()).toBeVisible();
+    // Wait for the button's 100ms CSS variant transition to settle on --primary (#2563eb)
+    await expect(screenReaderBtn).toHaveCSS("background-color", "rgb(37, 99, 235)");
 
     await assertNoSeriousOrCriticalAxe(page, "/console/components");
   });

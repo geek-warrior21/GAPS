@@ -5,7 +5,10 @@ import {
   conceptBeliefs,
   eq,
   getDb,
+  gte,
+  inArray,
   learningSessions,
+  llmCalls,
   quests,
   sparksLedger,
 } from "@gaps/db";
@@ -310,5 +313,40 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
 
     await expect(page).toHaveURL(/\/session\?mode=quest/);
     await expect(page.getByText(/quest session/i)).toBeVisible();
+  });
+
+  test("I10: live browser attempt and help endpoints trigger zero planner/repair model calls", async ({
+    page,
+  }) => {
+    const db = getDb();
+    await signInAsAarav(page);
+    await page.goto("/session?conceptId=MATH-FRAC-PART&mode=learn");
+    await expect(page.getByRole("button", { name: "Check", exact: true })).toBeVisible();
+
+    const startedWindow = new Date();
+
+    // Submit an answer via AnswerPad UI (fraction keypad: numerator -> Move to bottom box -> denominator)
+    await page.getByRole("button", { name: "9", exact: true }).click();
+    await page.getByRole("button", { name: "Move to bottom box", exact: true }).click();
+    await page.getByRole("button", { name: "1", exact: true }).click();
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.getByText(/Not yet|Nice/i)).toBeVisible();
+
+    // Request help
+    const hintBtn = page.getByRole("button", { name: /hint/i }).first();
+    if (await hintBtn.isVisible()) {
+      await hintBtn.click();
+    }
+
+    const plannerCallsDuringAttemptHelp = await db
+      .select({ id: llmCalls.id })
+      .from(llmCalls)
+      .where(
+        and(
+          inArray(llmCalls.purpose, ["plan", "plan_repair"]),
+          gte(llmCalls.createdAt, startedWindow),
+        ),
+      );
+    expect(plannerCallsDuringAttemptHelp).toHaveLength(0);
   });
 });

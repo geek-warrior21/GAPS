@@ -5,6 +5,10 @@ export type LlmPurpose =
   | "solve_parse"
   | "solve_step"
   | "tutor"
+  /** Adaptive session planner (C1 plan-1.0). */
+  | "plan"
+  /** Adaptive session plan repair (C2 plan-repair-1.0). */
+  | "plan_repair"
   /** Open-topic teaching: choose a short opening sequence for a learning goal. */
   | "lesson_open"
   /** Open-topic teaching: choose the next step from the learner's responses. */

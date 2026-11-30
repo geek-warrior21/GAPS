@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { PLANNER_PROMPT_VERSION } from "@gaps/ai";
 import { EXPLANATIONS, MISCONCEPTIONS, TEMPLATES } from "@gaps/content";
 import type {
   AttemptOutcome,
@@ -22,9 +23,12 @@ import {
   desc,
   eq,
   featureFlags,
+  gte,
+  inArray,
   itemInstances,
   learnerPrefs,
   lessonPlans,
+  not,
   pedagogyStats,
   practiceStatus,
   reviewSchedule,
@@ -44,6 +48,10 @@ import type { LoadedCourseGraph } from "../worlds/course-graph";
 import { deriveStudentLevel, isTemplateServable } from "../worlds/course-graph";
 import { makeIntelId } from "./ids";
 import { enqueueJob } from "./jobs";
+
+export const INTEL_POLICY_VERSION = "intel-1.0a";
+export const RULES_POLICY_VERSION = "rules-1.0";
+export const PLAN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type IntelModeSetting = "off" | "shadow" | "on";
 
@@ -89,45 +97,36 @@ export async function resolveStudentIntelContext(
   db: DbClient,
   studentId: string,
 ): Promise<StudentIntelContext> {
-  const [killFlag] = await db
-    .select({ value: featureFlags.value })
-    .from(featureFlags)
-    .where(eq(featureFlags.key, "intel_kill_switch"))
-    .limit(1);
-
-  const killed = Boolean((killFlag?.value as { enabled?: boolean } | null)?.enabled);
-
-  const [userRow] = await db
-    .select({ cohortId: users.cohortId })
-    .from(users)
-    .where(eq(users.id, studentId))
-    .limit(1);
-
-  if (userRow?.cohortId) {
-    const [cohortRow] = await db
+  const [flagRows, userCohortRows] = await Promise.all([
+    db
+      .select({ key: featureFlags.key, value: featureFlags.value })
+      .from(featureFlags)
+      .where(inArray(featureFlags.key, ["intel_kill_switch", "individual_intel_mode"])),
+    db
       .select({
+        cohortId: users.cohortId,
         intelMode: cohorts.intelMode,
         allowBetaComponents: cohorts.allowBetaComponents,
       })
-      .from(cohorts)
-      .where(eq(cohorts.id, userRow.cohortId))
-      .limit(1);
+      .from(users)
+      .leftJoin(cohorts, eq(cohorts.id, users.cohortId))
+      .where(eq(users.id, studentId))
+      .limit(1),
+  ]);
 
-    if (cohortRow) {
-      return {
-        intelMode: killed ? "off" : parseIntelMode(cohortRow.intelMode),
-        allowBetaComponents: Boolean(cohortRow.allowBetaComponents),
-        cohortId: userRow.cohortId,
-        killed,
-      };
-    }
+  const killFlag = flagRows.find((f) => f.key === "intel_kill_switch");
+  const indivFlag = flagRows.find((f) => f.key === "individual_intel_mode");
+  const killed = Boolean((killFlag?.value as { enabled?: boolean } | null)?.enabled);
+
+  const row = userCohortRows[0];
+  if (row?.cohortId && row.intelMode !== null) {
+    return {
+      intelMode: killed ? "off" : parseIntelMode(row.intelMode),
+      allowBetaComponents: Boolean(row.allowBetaComponents),
+      cohortId: row.cohortId,
+      killed,
+    };
   }
-
-  const [indivFlag] = await db
-    .select({ value: featureFlags.value })
-    .from(featureFlags)
-    .where(eq(featureFlags.key, "individual_intel_mode"))
-    .limit(1);
 
   const modeRaw = (indivFlag?.value as { mode?: unknown } | null)?.mode;
   return {
@@ -464,20 +463,23 @@ export interface CompiledOrLoadedPlan {
  * Computes canonical `PlanBasis` (§A9 / §A20.1) and deterministic cache digest for
  * `(student, world, concept, mode, contentVersion, beliefStatus, dueIds, budgetBucket)`.
  */
-function buildRulesBasis(
+export function buildPlanBasis(
   studentId: string,
   snapshot: LearnerSnapshot,
   worldId: string,
   contentVersion: number,
+  options?: { readonly policyVersion?: string; readonly promptVersion?: string },
 ): { readonly basis: PlanBasis; readonly basisHash: string } {
+  const policyVersion = options?.policyVersion ?? RULES_POLICY_VERSION;
+  const promptVersion = options?.promptVersion ?? RULES_POLICY_VERSION;
   const basis: PlanBasis = {
     studentId,
     worldId,
     conceptId: snapshot.focus.conceptId,
     mode: snapshot.session.mode,
     contentVersion,
-    policyVersion: "rules-1.0",
-    promptVersion: "rules-1.0",
+    policyVersion,
+    promptVersion,
     focusStatus: snapshot.focus.belief?.status ?? "not_assessed",
     activeMisconceptions: snapshot.focus.activeMisconceptions.map((m) => m.id),
     prerequisiteStatuses: snapshot.prerequisites.map((p) => ({
@@ -491,7 +493,7 @@ function buildRulesBasis(
   };
 
   const hashCore = {
-    kind: "rules-1.0",
+    kind: policyVersion,
     ...basis,
     compactBudget:
       snapshot.session.budgetSeconds < 180 ? "s" : snapshot.session.budgetSeconds < 360 ? "m" : "l",
@@ -504,31 +506,377 @@ function buildRulesBasis(
   return { basis, basisHash };
 }
 
+function sameStringSet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const setA = new Set(a);
+  if (setA.size !== new Set(b).size) return false;
+  return b.every((x) => setA.has(x));
+}
+
 /**
- * Returns an active validated LessonPlan from `lesson_plans` (rules-compiled in Phase I4;
- * planner-generated active plans added in I5), compiling and persisting the rules plan on miss.
+ * Checks whether a stored `lesson_plans` row still has a valid basis per §A10:
+ * - created within 7 days, validation.ok === true
+ * - same student, world, concept, mode, contentVersion, policyVersion, promptVersion
+ * - focus belief status & active misconceptions unchanged
+ * - prerequisite statuses unchanged
+ * - due reviews unchanged or only smaller (subset)
+ * - interests, reading level, and accessibility settings unchanged
+ */
+export function isStoredPlanBasisValid(
+  row: {
+    readonly createdAt: Date;
+    readonly basis: unknown;
+    readonly validation: unknown;
+  },
+  snapshot: LearnerSnapshot,
+  expected: {
+    readonly studentId: string;
+    readonly worldId: string;
+    readonly conceptId: ConceptId;
+    readonly mode: PlannerMode;
+    readonly contentVersion: number;
+    readonly isModelPlan: boolean;
+    readonly now?: Date;
+  },
+): boolean {
+  const nowMs = (expected.now ?? new Date()).getTime();
+  if (nowMs - row.createdAt.getTime() > PLAN_MAX_AGE_MS) {
+    return false;
+  }
+
+  const validation = row.validation as { ok?: boolean } | null;
+  if (validation?.ok !== true) {
+    return false;
+  }
+
+  const b = row.basis as Partial<PlanBasis> | null;
+  if (!b) return false;
+
+  if (
+    b.studentId !== expected.studentId ||
+    b.worldId !== expected.worldId ||
+    b.conceptId !== expected.conceptId ||
+    b.mode !== expected.mode ||
+    b.contentVersion !== expected.contentVersion
+  ) {
+    return false;
+  }
+
+  if (expected.isModelPlan) {
+    if (b.policyVersion !== INTEL_POLICY_VERSION || b.promptVersion !== PLANNER_PROMPT_VERSION) {
+      return false;
+    }
+  } else {
+    if (b.policyVersion !== RULES_POLICY_VERSION || b.promptVersion !== RULES_POLICY_VERSION) {
+      return false;
+    }
+  }
+
+  const currentFocusStatus = snapshot.focus.belief?.status ?? "not_assessed";
+  if (b.focusStatus !== currentFocusStatus) {
+    return false;
+  }
+
+  const currentMcs = snapshot.focus.activeMisconceptions.map((m) => m.id);
+  if (!sameStringSet(b.activeMisconceptions ?? [], currentMcs)) {
+    return false;
+  }
+
+  const storedPrereqs = b.prerequisiteStatuses ?? [];
+  if (storedPrereqs.length !== snapshot.prerequisites.length) {
+    return false;
+  }
+  const storedPrereqMap = new Map(storedPrereqs.map((p) => [p.conceptId, p.status]));
+  for (const p of snapshot.prerequisites) {
+    if (storedPrereqMap.get(p.conceptId) !== p.status) {
+      return false;
+    }
+  }
+
+  // Due-review set must be unchanged or only smaller (current due reviews ⊆ stored due reviews).
+  const storedDueSet = new Set(b.dueReviewConceptIds ?? []);
+  for (const d of snapshot.dueReviews) {
+    if (!storedDueSet.has(d.conceptId)) {
+      return false;
+    }
+  }
+
+  const interestsA = b.interests ?? [];
+  if (
+    interestsA.length !== snapshot.interests.length ||
+    !interestsA.every((val, idx) => val === snapshot.interests[idx])
+  ) {
+    return false;
+  }
+
+  if (b.readingLevel !== snapshot.readingLevel) {
+    return false;
+  }
+
+  if (
+    b.accessibility?.reducedMotion !== snapshot.accessibility.reducedMotion ||
+    b.accessibility?.screenReader !== snapshot.accessibility.screenReader
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Finds a ready model plan matching the current session snapshot & basis, supersedes prior active
+ * plans for `(student, world, mode)`, and promotes it to `active` (§A10, only called at session
+ * start or beat boundary when `intelMode === "on"`).
+ */
+export async function findAndActivateReadyModelPlan(
+  db: DbClient,
+  params: {
+    readonly studentId: string;
+    readonly worldId: string;
+    readonly conceptId: ConceptId;
+    readonly mode: PlannerMode;
+    readonly contentVersion: number;
+    readonly snapshot: LearnerSnapshot;
+    readonly allowBetaComponents?: boolean;
+    readonly excludePlanId?: string;
+    readonly now?: Date;
+  },
+): Promise<CompiledOrLoadedPlan | null> {
+  const now = params.now ?? new Date();
+  const minCreatedAt = new Date(now.getTime() - PLAN_MAX_AGE_MS);
+
+  const candidates = await db
+    .select()
+    .from(lessonPlans)
+    .where(
+      and(
+        eq(lessonPlans.studentId, params.studentId),
+        eq(lessonPlans.worldId, params.worldId),
+        eq(lessonPlans.conceptId, params.conceptId),
+        eq(lessonPlans.mode, params.mode),
+        eq(lessonPlans.status, "ready"),
+        not(eq(lessonPlans.provider, "rules")),
+        gte(lessonPlans.createdAt, minCreatedAt),
+      ),
+    )
+    .orderBy(desc(lessonPlans.createdAt))
+    .limit(5);
+
+  for (const row of candidates) {
+    if (params.excludePlanId && row.id === params.excludePlanId) continue;
+    if (
+      !isStoredPlanBasisValid(row, params.snapshot, {
+        studentId: params.studentId,
+        worldId: params.worldId,
+        conceptId: params.conceptId,
+        mode: params.mode,
+        contentVersion: params.contentVersion,
+        isModelPlan: true,
+        now,
+      })
+    ) {
+      continue;
+    }
+
+    const runtimeCheck = validatePlan(row.plan, {
+      snapshot: params.snapshot,
+      expectedWorldId: params.worldId,
+      expectedStudentId: params.studentId,
+      expectedContentVersion: params.contentVersion,
+      expectedMode: params.mode,
+      cohortAllowBeta: Boolean(params.allowBetaComponents),
+    });
+    if (!runtimeCheck.ok) {
+      continue;
+    }
+
+    // Supersede any existing active plan for this (student, world, mode) and activate this plan.
+    await db
+      .update(lessonPlans)
+      .set({ status: "superseded" })
+      .where(
+        and(
+          eq(lessonPlans.studentId, params.studentId),
+          eq(lessonPlans.worldId, params.worldId),
+          eq(lessonPlans.mode, params.mode),
+          eq(lessonPlans.status, "active"),
+        ),
+      );
+
+    await db
+      .update(lessonPlans)
+      .set({ status: "active", activatedAt: now })
+      .where(eq(lessonPlans.id, row.id));
+
+    const basis = row.basis as PlanBasis;
+    const validationMeta = row.validation as { basisHash?: string } | null;
+    return {
+      planId: row.id,
+      plan: row.plan as LessonPlan,
+      source: "plan",
+      basis,
+      basisHash: validationMeta?.basisHash ?? "",
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Returns an active validated LessonPlan from `lesson_plans`.
+ * In `on` mode: promotes a valid `"ready"` model plan (or reuses valid `"active"` model plan);
+ * on miss, enqueues `plan_refresh` and serves the rules-compiled plan immediately.
+ * In `shadow` mode: never promotes or serves shadow plans; checks for valid `"shadow"` plan and
+ * enqueues `plan_refresh` if missing/stale while always serving `"rules"`.
  */
 export async function getOrCompileSessionPlan(
   db: DbClient,
   params: {
     readonly studentId: string;
     readonly worldId: string;
-    readonly conceptId: string;
+    readonly conceptId: ConceptId;
     readonly mode: PlannerMode;
     readonly contentVersion: number;
     readonly snapshot: LearnerSnapshot;
     readonly beliefIndependentN: number;
     readonly allowBetaComponents?: boolean;
+    readonly intelMode?: IntelModeSetting;
+    readonly sessionId?: string;
+    readonly enqueueRefreshOnMiss?: boolean;
+    readonly now?: Date;
   },
 ): Promise<CompiledOrLoadedPlan> {
-  const { basis, basisHash } = buildRulesBasis(
+  const now = params.now ?? new Date();
+  const minCreatedAt = new Date(now.getTime() - PLAN_MAX_AGE_MS);
+  const intelMode = params.intelMode ?? "off";
+  const allowEnqueue = params.enqueueRefreshOnMiss !== false;
+
+  if (intelMode === "on") {
+    const promoted = await findAndActivateReadyModelPlan(db, {
+      studentId: params.studentId,
+      worldId: params.worldId,
+      conceptId: params.conceptId,
+      mode: params.mode,
+      contentVersion: params.contentVersion,
+      snapshot: params.snapshot,
+      allowBetaComponents: params.allowBetaComponents,
+      now,
+    });
+    if (promoted) {
+      return promoted;
+    }
+
+    const activeModelRows = await db
+      .select()
+      .from(lessonPlans)
+      .where(
+        and(
+          eq(lessonPlans.studentId, params.studentId),
+          eq(lessonPlans.worldId, params.worldId),
+          eq(lessonPlans.conceptId, params.conceptId),
+          eq(lessonPlans.mode, params.mode),
+          eq(lessonPlans.status, "active"),
+          not(eq(lessonPlans.provider, "rules")),
+          gte(lessonPlans.createdAt, minCreatedAt),
+        ),
+      )
+      .orderBy(desc(lessonPlans.createdAt))
+      .limit(3);
+
+    for (const row of activeModelRows) {
+      if (
+        isStoredPlanBasisValid(row, params.snapshot, {
+          studentId: params.studentId,
+          worldId: params.worldId,
+          conceptId: params.conceptId,
+          mode: params.mode,
+          contentVersion: params.contentVersion,
+          isModelPlan: true,
+          now,
+        }) &&
+        validatePlan(row.plan, {
+          snapshot: params.snapshot,
+          expectedWorldId: params.worldId,
+          expectedStudentId: params.studentId,
+          expectedContentVersion: params.contentVersion,
+          expectedMode: params.mode,
+          cohortAllowBeta: Boolean(params.allowBetaComponents),
+        }).ok
+      ) {
+        const validationMeta = row.validation as { basisHash?: string } | null;
+        return {
+          planId: row.id,
+          plan: row.plan as LessonPlan,
+          source: "plan",
+          basis: row.basis as PlanBasis,
+          basisHash: validationMeta?.basisHash ?? "",
+        };
+      }
+    }
+
+    if (allowEnqueue) {
+      await enqueuePlanRefreshForSession(db, {
+        studentId: params.studentId,
+        worldId: params.worldId,
+        conceptId: params.conceptId,
+        mode: params.mode,
+        trigger: "session_start",
+        sessionId: params.sessionId,
+      });
+    }
+  } else if (intelMode === "shadow" && allowEnqueue) {
+    const shadowRows = await db
+      .select({
+        createdAt: lessonPlans.createdAt,
+        basis: lessonPlans.basis,
+        validation: lessonPlans.validation,
+      })
+      .from(lessonPlans)
+      .where(
+        and(
+          eq(lessonPlans.studentId, params.studentId),
+          eq(lessonPlans.worldId, params.worldId),
+          eq(lessonPlans.conceptId, params.conceptId),
+          eq(lessonPlans.mode, params.mode),
+          eq(lessonPlans.status, "shadow"),
+          not(eq(lessonPlans.provider, "rules")),
+          gte(lessonPlans.createdAt, minCreatedAt),
+        ),
+      )
+      .orderBy(desc(lessonPlans.createdAt))
+      .limit(3);
+
+    const hasValidShadow = shadowRows.some((r) =>
+      isStoredPlanBasisValid(r, params.snapshot, {
+        studentId: params.studentId,
+        worldId: params.worldId,
+        conceptId: params.conceptId,
+        mode: params.mode,
+        contentVersion: params.contentVersion,
+        isModelPlan: true,
+        now,
+      }),
+    );
+    if (!hasValidShadow) {
+      await enqueuePlanRefreshForSession(db, {
+        studentId: params.studentId,
+        worldId: params.worldId,
+        conceptId: params.conceptId,
+        mode: params.mode,
+        trigger: "session_start",
+        sessionId: params.sessionId,
+      });
+    }
+  }
+
+  // Fallback / rules compilation
+  const { basis, basisHash } = buildPlanBasis(
     params.studentId,
     params.snapshot,
     params.worldId,
     params.contentVersion,
   );
 
-  // Check if we already stored an active rules plan for this exact (student, world, concept, mode, basisHash)
   const existing = await db
     .select()
     .from(lessonPlans)
@@ -539,6 +887,7 @@ export async function getOrCompileSessionPlan(
         eq(lessonPlans.conceptId, params.conceptId),
         eq(lessonPlans.mode, params.mode),
         eq(lessonPlans.status, "active"),
+        eq(lessonPlans.provider, "rules"),
       ),
     )
     .orderBy(desc(lessonPlans.createdAt))
@@ -547,16 +896,22 @@ export async function getOrCompileSessionPlan(
   const row = existing[0];
   if (row) {
     const storedValidation = row.validation as { basisHash?: string } | null;
-    const storedBasis = row.basis as Partial<PlanBasis> | null;
     if (
       storedValidation?.basisHash === basisHash &&
-      storedBasis?.contentVersion === basis.contentVersion &&
-      storedBasis?.worldId === params.worldId
+      isStoredPlanBasisValid(row, params.snapshot, {
+        studentId: params.studentId,
+        worldId: params.worldId,
+        conceptId: params.conceptId,
+        mode: params.mode,
+        contentVersion: params.contentVersion,
+        isModelPlan: false,
+        now,
+      })
     ) {
       return {
         planId: row.id,
         plan: row.plan as LessonPlan,
-        source: row.provider === "rules" ? "rules" : "plan",
+        source: "rules",
         basis,
         basisHash,
       };
@@ -594,7 +949,7 @@ export async function getOrCompileSessionPlan(
     repairCount: 0,
     latencyMs: 0,
     costMicroInr: "0",
-    activatedAt: new Date(),
+    activatedAt: now,
   });
 
   return {
@@ -604,6 +959,40 @@ export async function getOrCompileSessionPlan(
     basis,
     basisHash,
   };
+}
+
+/** Enqueues an idempotent `plan_refresh` job when a stored plan is absent/invalid or a replan triggers. */
+export async function enqueuePlanRefreshForSession(
+  db: DbClient,
+  params: {
+    readonly studentId: string;
+    readonly worldId: string;
+    readonly conceptId: string;
+    readonly mode: string;
+    readonly trigger: string;
+    readonly sessionId?: string;
+    readonly replansLeft?: number;
+    readonly dedupeSuffix?: string;
+  },
+): Promise<boolean> {
+  if (params.mode !== "learn" && params.mode !== "review" && params.mode !== "explore") {
+    return false;
+  }
+  const suffix = params.dedupeSuffix ? `:${params.dedupeSuffix}` : "";
+  const res = await enqueueJob(db, {
+    kind: "plan_refresh",
+    dedupeKey: `plan_refresh:${params.studentId}:${params.worldId}:${params.conceptId}:${params.mode}${suffix}`,
+    payload: {
+      studentId: params.studentId,
+      worldId: params.worldId,
+      conceptId: params.conceptId,
+      mode: params.mode,
+      trigger: params.trigger,
+      ...(params.sessionId ? { sessionId: params.sessionId } : {}),
+      ...(params.replansLeft !== undefined ? { replansLeft: params.replansLeft } : {}),
+    },
+  });
+  return res.enqueued;
 }
 
 /**

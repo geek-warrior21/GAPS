@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { LlmPurpose } from "./types";
+
 const LlmProviderSchema = z.enum(["disabled", "mock", "openai", "groq"]);
 
 export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
@@ -8,10 +10,46 @@ export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
 export const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
 export const DEFAULT_GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 
+export interface ModelPurposeEnvConfig {
+  readonly dpaNoRetention: boolean;
+  readonly planTimeoutMs: number;
+  readonly planRepairTimeoutMs: number;
+  readonly plansPerStudentPerDay: number;
+  readonly plannerModel: string;
+}
+
 /** Resolves an OpenAI-compatible model name, defaulting empty/whitespace values (R10). */
 export function resolveOpenAiModel(raw: string | undefined): string {
   const trimmed = raw?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : DEFAULT_OPENAI_MODEL;
+}
+
+/** Resolves OpenAI model for a given AI purpose (§A16). */
+export function resolveOpenAiModelForPurpose(
+  purpose: LlmPurpose,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  if (purpose === "plan" || purpose === "plan_repair") {
+    return resolveOpenAiModel(env.LLM_MODEL_PLANNER || env.LLM_MODEL_TUTOR);
+  }
+  if (purpose === "topic_map") {
+    return resolveOpenAiModel(env.LLM_MODEL_AUTHOR || env.LLM_MODEL_TUTOR);
+  }
+  return resolveOpenAiModel(env.LLM_MODEL_TUTOR);
+}
+
+/** Resolves Groq model for a given AI purpose (§A16). */
+export function resolveGroqModelForPurpose(
+  purpose: LlmPurpose,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  if (purpose === "plan" || purpose === "plan_repair") {
+    return resolveGroqModel(env.LLM_MODEL_PLANNER || env.LLM_MODEL_TUTOR || env.GROQ_MODEL);
+  }
+  if (purpose === "topic_map") {
+    return resolveGroqModel(env.LLM_MODEL_AUTHOR || env.LLM_MODEL_TUTOR || env.GROQ_MODEL);
+  }
+  return resolveGroqModel(env.LLM_MODEL_TUTOR || env.GROQ_MODEL);
 }
 
 /** Resolves an OpenAI-compatible base URL, defaulting empty/whitespace values (R10). */
@@ -97,6 +135,33 @@ export function isAiRuntimeEnabled(env: Record<string, string | undefined> = pro
   const cfg = readAiEnv(env);
   if (cfg.provider === "disabled") return false;
   if (!cfg.zdrConfirmed) return false;
+  if ((cfg.provider === "openai" || cfg.provider === "groq") && !cfg.apiKeyConfigured) return false;
+  return true;
+}
+
+/**
+ * Reads §A16 intelligence planner configuration (timeouts, daily cap, DPA no-retention).
+ */
+export function readPlannerEnv(
+  env: Record<string, string | undefined> = process.env,
+): ModelPurposeEnvConfig {
+  return {
+    dpaNoRetention: env.AI_DPA_NO_RETENTION === "true",
+    planTimeoutMs: parsePositiveInt(env.PLAN_TIMEOUT_MS, 15000),
+    planRepairTimeoutMs: parsePositiveInt(env.PLAN_REPAIR_TIMEOUT_MS, 10000),
+    plansPerStudentPerDay: parsePositiveInt(env.INTEL_PLANS_PER_STUDENT_PER_DAY, 8),
+    plannerModel: resolveOpenAiModelForPurpose("plan", env),
+  };
+}
+
+/**
+ * Planner calls require AI_ZDR_CONFIRMED or AI_DPA_NO_RETENTION alongside provider readiness (§A15).
+ */
+export function isPlannerAiEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  const cfg = readAiEnv(env);
+  const plannerCfg = readPlannerEnv(env);
+  if (cfg.provider === "disabled") return false;
+  if (!cfg.zdrConfirmed && !plannerCfg.dpaNoRetention) return false;
   if ((cfg.provider === "openai" || cfg.provider === "groq") && !cfg.apiKeyConfigured) return false;
   return true;
 }

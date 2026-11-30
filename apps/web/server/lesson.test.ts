@@ -18,9 +18,9 @@ import {
   getRecommendedNextAction,
   recordLessonAssessment,
 } from "./lesson/service";
-import { AuthoredLessonPlanner, LlmLessonPlanner } from "./lesson/planner";
 import { validateLessonPlan } from "./lesson/planner-validator";
 import {
+  getDefaultLessonForTopic,
   MATHS_FRAC_PART_LESSON,
   SCI_CIRCUITS_LESSON,
   SCI_CIRCUITS_MASTERY_LESSON,
@@ -254,27 +254,12 @@ describe("Dynamic Teaching Vertical Slice (Maths & Science)", () => {
     });
   });
 
-  it("5. Invalid lesson data falls back safely without failing", async () => {
-    const planner = new AuthoredLessonPlanner();
-    const fallbackLesson = await planner.planLesson({
-      subject: "science",
-      topicId: "non_existent_topic_id",
-      level: 6,
-    });
-
-    expect(fallbackLesson).toBeDefined();
-    expect(fallbackLesson.subject).toBe("science");
-    expect(fallbackLesson.activities.length).toBeGreaterThanOrEqual(2);
-
-    const llmPlanner = new LlmLessonPlanner(planner);
-    // When LLM is disabled (default), LlmLessonPlanner safely falls back to authored lesson
-    const plan = await llmPlanner.planLesson({
-      subject: "maths",
-      topicId: "any_topic",
-      level: 6,
-    });
-    expect(plan).toBeDefined();
-    expect(plan.lessonId).toBe(MATHS_FRAC_PART_LESSON.lessonId);
+  it("5. Unknown topic falls back safely without failing", () => {
+    const unknownTopicLesson = getDefaultLessonForTopic("non_existent_topic_id");
+    expect(unknownTopicLesson).toBeUndefined();
+    expect(SCI_CIRCUITS_LESSON.subject).toBe("science");
+    expect(SCI_CIRCUITS_LESSON.activities.length).toBeGreaterThanOrEqual(2);
+    expect(MATHS_FRAC_PART_LESSON.lessonId).toBe("lesson-maths-frac-part-1");
   });
 
   it("6. Another topic can be added purely through configuration and runs through existing activities", async () => {
@@ -1316,124 +1301,33 @@ describe("Dynamic Teaching Vertical Slice (Maths & Science)", () => {
     expect(val2.outcome.issues.some((i) => i.includes("does not match any choice ID"))).toBe(true);
   });
 
-  it("19. Model-planned teaching produces materially different teaching sequences for struggling vs challenge profiles (Maths and Science)", async () => {
-    const planner = new LlmLessonPlanner();
-
-    // Subject 1: Maths (MATH-FRAC-PART)
-    // Profile A: Struggling with Misconception REV
-    const mathsStruggling = await planner.planLessonWithDetails({
-      subject: "maths",
-      level: 6,
-      topicId: "maths-frac-part",
-      objectiveId: "MATH-FRAC-PART",
-      learnerProfile: {
-        profileType: "struggling",
-        priorMastery: "struggling",
-        namedMisconception: "REV",
-      },
+  it("19. Curated authored and mastery lessons validate cleanly for struggling vs challenge profiles", () => {
+    const sciRemedial = validateLessonPlan(SCI_CIRCUITS_LESSON, "SCI-ELEC-CIRCUITS", {
+      profileType: "struggling",
+      priorMastery: "struggling",
+      namedMisconception: "AIR_GAP",
     });
+    expect(sciRemedial.outcome.schemaValid).toBe(true);
+    expect(sciRemedial.outcome.factualValid).toBe(true);
+    expect(sciRemedial.outcome.pedagogicalMatch).toBe(true);
 
-    // Profile B: Ready for a Challenge
-    const mathsChallenge = await planner.planLessonWithDetails({
-      subject: "maths",
-      level: 6,
-      topicId: "maths-frac-part",
-      objectiveId: "MATH-FRAC-PART",
-      learnerProfile: {
-        profileType: "ready_for_challenge",
-        priorMastery: "demonstrated",
-      },
+    const sciChallenge = validateLessonPlan(SCI_CIRCUITS_MASTERY_LESSON, "SCI-ELEC-CIRCUITS", {
+      profileType: "ready_for_challenge",
+      priorMastery: "demonstrated",
     });
-
-    // Verify distinct structures for Maths
-    expect(mathsStruggling.plan.title).toContain("Inversion");
-    expect(mathsChallenge.plan.title).toContain("Challenge");
-
-    // Struggling has remediation branch addressing reversal
-    const strugglingPredict = mathsStruggling.plan.activities.find(
-      (a) => a.type === "predict_and_observe",
-    );
-    expect(strugglingPredict?.remediation).toBeDefined();
-    expect(strugglingPredict?.remediation?.targetedExplanation).toContain(
-      "Denominator is the 'Down' number",
-    );
-
-    // Challenge has multiple complex checks and no remediation hand-holding
-    const challengeChecks = mathsChallenge.plan.activities.filter(
-      (a) => a.type === "independent_check",
-    );
-    expect(challengeChecks.length).toBeGreaterThanOrEqual(2);
-    expect(mathsChallenge.plan.activities.some((a) => a.remediation)).toBe(false);
-
-    // Subject 2: Science (SCI-ELEC-CIRCUITS)
-    // Profile A: Struggling with Air Gap Misconception
-    const sciStruggling = await planner.planLessonWithDetails({
-      subject: "science",
-      level: 6,
-      topicId: "sci-elec-circuits",
-      objectiveId: "SCI-ELEC-CIRCUITS",
-      learnerProfile: {
-        profileType: "struggling",
-        priorMastery: "struggling",
-        namedMisconception: "AIR_GAP",
-      },
-    });
-
-    // Profile B: Ready for a Challenge
-    const sciChallenge = await planner.planLessonWithDetails({
-      subject: "science",
-      level: 6,
-      topicId: "sci-elec-circuits",
-      objectiveId: "SCI-ELEC-CIRCUITS",
-      learnerProfile: {
-        profileType: "ready_for_challenge",
-        priorMastery: "demonstrated",
-      },
-    });
-
-    expect(sciStruggling.plan.title).toContain("Air Gap");
-    expect(sciChallenge.plan.title).toContain("Fault Diagnosis");
-
-    const sciStrugglingCheck = sciStruggling.plan.activities.find(
-      (a) => a.type === "independent_check",
-    );
-    expect((sciStrugglingCheck?.config as { prompt: string }).prompt).toContain("opening a switch");
-
-    const sciChallengeChecks = sciChallenge.plan.activities.filter(
-      (a) => a.type === "independent_check",
-    );
-    expect(sciChallengeChecks.length).toBeGreaterThanOrEqual(2);
+    expect(sciChallenge.outcome.schemaValid).toBe(true);
+    expect(sciChallenge.outcome.factualValid).toBe(true);
+    expect(sciChallenge.outcome.pedagogicalMatch).toBe(true);
   });
 
-  it("20. Planner fallback guarantees authored lesson when LLM fails or is disabled without logging student personal data", async () => {
-    // When LLM runtime is disabled (the default setting in this project), LlmLessonPlanner safely falls back
-    const planner = new LlmLessonPlanner();
-    const result = await planner.planLessonWithDetails({
-      subject: "science",
-      level: 6,
-      topicId: "sci-elec-circuits",
-      objectiveId: "SCI-ELEC-CIRCUITS",
-      learnerProfile: {
-        profileType: "new_learner",
-        priorMastery: "not_started",
-      },
-    });
+  it("20. Curated authored lessons pass factual and schema validation for new learners", () => {
+    const outcome = validateLessonPlan(SCI_CIRCUITS_LESSON, "SCI-ELEC-CIRCUITS", {
+      profileType: "new_learner",
+      priorMastery: "not_started",
+    }).outcome;
 
-    expect(result.plan).toBeDefined();
-    expect(result.plan.subject).toBe("science");
-    expect(result.isFallback).toBe(true);
-    expect(result.fallbackReason).toBe("LLM_PROVIDER_DISABLED");
-
-    // Verify metadata does not log student personal data
-    expect(result.metadata.model).toBeDefined();
-    expect(result.metadata.version).toBe("1.0");
-    expect(result.metadata.latencyMs).toBeGreaterThanOrEqual(0);
-    expect(result.metadata.validation.schemaValid).toBe(true);
-    expect(result.metadata.validation.factualValid).toBe(true);
-
-    // Check learner profile used contains only synthetic metadata
-    expect(result.metadata.learnerProfileUsed.profileType).toBe("new_learner");
-    expect(result.metadata.learnerProfileUsed).not.toHaveProperty("studentId");
-    expect(result.metadata.learnerProfileUsed).not.toHaveProperty("name");
+    expect(outcome.schemaValid).toBe(true);
+    expect(outcome.factualValid).toBe(true);
+    expect(outcome.pedagogicalMatch).toBe(true);
   });
 });

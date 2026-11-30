@@ -13,6 +13,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@gaps/contracts": "workspace:*",
+    "@gaps/intelligence": "workspace:*",
+    "@gaps/registry": "workspace:*",
     "zod": "^4.6.7"
   }
 }

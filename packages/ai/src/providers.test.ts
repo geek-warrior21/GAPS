@@ -425,4 +425,51 @@ describe("GroqProvider", () => {
     expect(mod.flagged).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it("OpenAiProvider sends store:false when dpaNoRetention is true and routes planner model via factory", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify({ message: "Plan OK" }) },
+            },
+          ],
+          usage: { prompt_tokens: 10, completion_tokens: 5 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    try {
+      const provider = getLlmProvider(
+        {
+          LLM_PROVIDER: "openai",
+          OPENAI_API_KEY: "sk-test-openai",
+          LLM_MODEL_PLANNER: "gpt-planner-custom",
+          AI_DPA_NO_RETENTION: "true",
+        },
+        undefined,
+        "plan",
+      );
+      expect(provider.name).toBe("openai");
+      await provider.generate({
+        purpose: "plan",
+        system: "sys",
+        input: "in",
+        schema: TestSchema,
+        maxOutputTokens: 200,
+        timeoutMs: 2000,
+      });
+
+      const [, init] = fetchSpy.mock.calls[0] ?? [];
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      expect(body.model).toBe("gpt-planner-custom");
+      expect(body.store).toBe(false);
+      expect(body.response_format).toEqual({ type: "json_object" });
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

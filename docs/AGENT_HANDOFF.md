@@ -4,9 +4,14 @@
 
 - Updated: 2026-11-30, Asia/Kolkata.
 - **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
-- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I4** (`0005_intel_runtime.sql`, `E1`-only belief reducer + `E2` backfill/replay, `server/intel/{jobs,worker,plan-store,screen-resolver,pedagogy-sync,runtime-helper}`, `Screen` runtime on rules-compiled plans, `?legacy=1` opt-in) verified via `pnpm verify`.
-- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I4).
+- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I5** (`plan`/`plan_repair` purposes, `C1`/`C2` cached prompts, 13 mock fault fixtures, `runPlannerPipeline` validate + max 1 repair + rules fallback, `§A15`/`§A20.4` gateway gate matrix, `planForStudentWorld`, `runShadowDryRunStep`, beat-boundary `on` switching, 4 replan triggers capped at 2/session, deleted `teaching/llm-engine.ts` & `lesson/planner*.ts`) verified via `pnpm verify`.
+- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I5).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## Intelligence layer Phase I5 (2026-11-30)
+
+- **What:** Wired `plan`/`plan_repair` into `@gaps/ai` (`C1`/`C2`, `AI_DPA_NO_RETENTION` `store: false`, `runPlannerPipeline`, 13 mock fixtures) and `apps/web/server/ai/gateway.ts` (`§A15`/`§A20.4` gate matrix, `llm_calls` `disabled`/`budget_blocked` accounting), built `apps/web/server/intel/{planner,shadow}.ts` + basis validation & `"ready"`->`"active"` promotion in `plan-store.ts` + real `plan_ahead`/`plan_refresh` job handlers in `jobs.ts`, integrated `shadow` dry runs (`decision_traces` `source='shadow'`) and beat-boundary `on` switching + 4 replan triggers (`<= 2`/session) into `session/engine.ts`, deleted `teaching/llm-engine.ts` and `lesson/planner*.ts`, and added `planner.test.ts`, `intel-planner.test.ts`, and `I10` E2E spy coverage.
+- **Next phase:** Phase **I6** (`keyed-1.0` & `quantity-1.0` verifiers, `0006_author_packs.sql`, `C3–C7` author/solver/critic pipeline & Explore backend backing `POST /api/v1/worlds` and `/catalog/courses`, deleting `server/dynamic-curriculum/*`) using `LLM_PROVIDER=mock` / `disabled`.
 
 ## Intelligence layer Phase I4 (2026-11-30)
 

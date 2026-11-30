@@ -11,6 +11,10 @@
     "./intel": {
       "types": "./src/intel.ts",
       "default": "./src/intel.ts"
+    },
+    "./plan-schema-exporter": {
+      "types": "./src/plan-schema-exporter.ts",
+      "default": "./src/plan-schema-exporter.ts"
     }
   },
   "scripts": {

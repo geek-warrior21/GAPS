@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { TeachingPolicyEngine, evaluateErrorMisconception } from "./teaching/policy";
 import { AuthoredTeachingDecisionEngine } from "./teaching/authored-engine";
-import { LlmTeachingDecisionEngine } from "./teaching/llm-engine";
+import { getTeachingDecisionEngine } from "./teaching/factory";
 import { runTeachingDecisionComparison } from "./teaching/compare";
 import type { TeachingDecisionInput, TeachingAssessedResponse } from "@gaps/contracts";
 
@@ -513,15 +513,15 @@ describe("Next-Step Teaching Decision Engine", () => {
     });
   });
 
-  describe("4. LLM Teaching Decision Engine & Fallback (Requirement 5)", () => {
-    it("falls back to authored activity for the SAME objective when LLM provider is disabled without logging PII", async () => {
-      const llmEngine = new LlmTeachingDecisionEngine();
+  describe("4. Teaching Decision Engine Factory & Authored Fallback", () => {
+    it("serves AuthoredTeachingDecisionEngine when selecting next-step decision engine without PII", async () => {
+      const engine = getTeachingDecisionEngine();
+      expect(engine).toBeInstanceOf(AuthoredTeachingDecisionEngine);
 
-      const decision = await llmEngine.decideNextStep(baseMathsInput);
+      const decision = await engine.decideNextStep(baseMathsInput);
       expect(decision.activity).toBeDefined();
       expect(decision.action).toBe("explore");
-      expect(decision.audit?.source).toBe("fallback");
-      expect(decision.audit?.fallbackReason).toBe("LLM_PROVIDER_DISABLED");
+      expect(decision.audit?.source).toBe("authored");
       expect(decision.audit?.unverifiedExplanatoryProse).toBe(false);
     });
   });

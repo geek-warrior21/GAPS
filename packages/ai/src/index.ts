@@ -5,14 +5,19 @@ export {
   DEFAULT_OPENAI_MODEL,
   getLlmHealthStatus,
   isAiRuntimeEnabled,
+  isPlannerAiEnabled,
   readAiEnv,
+  readPlannerEnv,
   resolveGroqBaseUrl,
   resolveGroqModel,
+  resolveGroqModelForPurpose,
   resolveOpenAiBaseUrl,
   resolveOpenAiModel,
+  resolveOpenAiModelForPurpose,
   type AiEnvConfig,
   type LlmHealthStatus,
   type LlmProviderKind,
+  type ModelPurposeEnvConfig,
 } from "./env";
 
 export {
@@ -30,9 +35,34 @@ export { GroqProvider, type GroqProviderOptions, parseRetryTime } from "./provid
 
 export { MockProvider, type MockFaultMode, type MockProviderOptions } from "./providers/mock";
 
+export {
+  buildPlannerFixturePayload,
+  buildValidMockPlan,
+  parseSnapshotFromPlannerInput,
+  type PlannerFaultFixtureName,
+} from "./providers/mock-planner-fixtures";
+
 export { OpenAiProvider, type OpenAiProviderOptions } from "./providers/openai";
 
 export { getLlmProvider } from "./factory";
+
+export {
+  PLANNER_PROMPT_VERSION,
+  buildPlanPrompt,
+  buildPlanSystemPrompt,
+  formatEnvelopesForPrompt,
+  formatRefsForPrompt,
+  getPlanSchemaTextForPrompt,
+} from "./prompts/plan";
+
+export { PLAN_REPAIR_PROMPT_VERSION, buildPlanRepairPrompt } from "./prompts/plan-repair";
+
+export {
+  RawPlanObjectSchema,
+  runPlannerPipeline,
+  type RunPlannerPipelineInput,
+  type RunPlannerPipelineResult,
+} from "./pipelines/planner";
 
 export {
   TopicGateDecisionSchema,

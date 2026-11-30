@@ -110,11 +110,13 @@ export async function claimNextJob(db: DbClient, now: Date = new Date()): Promis
 }
 
 const DEFAULT_STUB_HANDLERS: Readonly<Record<IntelJobKind, IntelJobHandler>> = {
-  async plan_ahead({ job }) {
-    log.info("intel.job.stub_executed", { jobId: job.id, kind: "plan_ahead" });
+  async plan_ahead({ db, job }) {
+    const { handlePlannerJob } = await import("./planner");
+    await handlePlannerJob(db, job);
   },
-  async plan_refresh({ job }) {
-    log.info("intel.job.stub_executed", { jobId: job.id, kind: "plan_refresh" });
+  async plan_refresh({ db, job }) {
+    const { handlePlannerJob } = await import("./planner");
+    await handlePlannerJob(db, job);
   },
   async author_topic({ job }) {
     log.info("intel.job.stub_executed", { jobId: job.id, kind: "author_topic" });
