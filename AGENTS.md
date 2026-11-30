@@ -1,3 +1,5 @@
+Agents working on the intelligence layer read docs/INTEL_AGENT_BRIEF.md and docs/INTEL_ORIENTATION.md first.
+
 # AGENTS.md — Gaps V0.1
 
 You are building Gaps, a dynamic teaching system for Class 6–8 maths and science.
