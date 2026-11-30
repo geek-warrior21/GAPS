@@ -9,7 +9,10 @@ export async function GET(req: Request) {
   try {
     const principal = await requirePrincipal(req, ["student"]);
     requireCoreConsent(principal);
-    const data = await listMyWorlds(principal.userId);
+    const url = new URL(req.url);
+    const includeArchivedRaw = url.searchParams.get("includeArchived");
+    const includeArchived = includeArchivedRaw === "1" || includeArchivedRaw === "true";
+    const data = await listMyWorlds(principal.userId, undefined, { includeArchived });
     return NextResponse.json(data);
   } catch (err) {
     return errorResponse(err);

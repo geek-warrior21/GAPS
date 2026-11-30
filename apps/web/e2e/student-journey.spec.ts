@@ -106,7 +106,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page).toHaveURL(/\/home/);
 
     // 2. Launch learning session
-    await page.click("button:has-text('Continue Learning')");
+    await page.getByTestId("home-continue-btn").click();
     await expect(page).toHaveURL(/\/session/);
 
     // 3. Verify question card and AnswerPad render
@@ -177,8 +177,10 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.click("button[type='submit']");
     await expect(page).toHaveURL(/\/home/);
 
-    await expect(page.getByText("Let's find your starting point")).toBeVisible();
-    const quickCheckBtn = page.getByRole("button", { name: "Quick check (3 min)" });
+    // Open Asha's world and start Quick check (3 min)
+    await page.locator("[data-testid^='world-card-'] a").first().click();
+    await expect(page).toHaveURL(/\/worlds\/wld_/);
+    const quickCheckBtn = page.getByTestId("world-quick-check-btn");
     await expect(quickCheckBtn).toBeVisible();
     await quickCheckBtn.click();
     await expect(page).toHaveURL(/\/session.*mode=quick_check/);
@@ -205,7 +207,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page).toHaveURL(/\/home/);
 
     // 2. Launch learning session
-    await page.click("button:has-text('Continue Learning')");
+    await page.getByTestId("home-continue-btn").click();
     await expect(page).toHaveURL(/\/session/);
 
     // 3. Verify removed old AI Tutor bar is absent and new Help row is present
@@ -237,7 +239,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page.getByRole("button", { name: "Check", exact: true })).toBeVisible();
   });
 
-  test("S6: Student navigation across Home, Learn, Play, GapMap, and Solve With Me", async ({
+  test("S6: Student navigation across Home, Worlds, Play, My Map, Solve With Me, and legacy redirects", async ({
     page,
   }) => {
     // 1. Sign in as Meera
@@ -248,32 +250,38 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.click("button[type='submit']");
     await expect(page).toHaveURL(/\/home/);
 
-    // 2. Navigate to Learn
-    await page.locator("a[href='/learn']:visible").first().click();
-    await expect(page).toHaveURL(/\/learn/);
-    await expect(page.locator("h1")).toContainText("Learn");
+    // 2. Navigate to Worlds
+    await page.locator("a[href='/worlds']:visible").first().click();
+    await expect(page).toHaveURL(/\/worlds/);
+    await expect(page.locator("h1")).toContainText("Worlds");
 
     // 3. Navigate to Play
     await page.locator("a[href='/play']:visible").first().click();
     await expect(page).toHaveURL(/\/play/);
     await expect(page.locator("h1")).toContainText("Play");
 
-    // 4. Navigate to GapMap
-    await page.locator("a[href='/gapmap']:visible").first().click();
-    await expect(page).toHaveURL(/\/gapmap/);
-    await expect(page.locator("h1")).toContainText("GapMap");
+    // 4. Navigate to My Map
+    await page.locator("a[href='/map']:visible").first().click();
+    await expect(page).toHaveURL(/\/map/);
+    await expect(page.locator("h1")).toContainText("My Map");
 
     // 5. Navigate to Solve With Me
     await page.locator("a[href='/solve']:visible").first().click();
     await expect(page).toHaveURL(/\/solve/);
     await expect(page.locator("h1")).toContainText("Solve with me");
 
-    // 6. Return Home
+    // 6. Legacy routes redirect cleanly
+    await page.goto("/learn");
+    await expect(page).toHaveURL(/\/worlds$/);
+    await page.goto("/gapmap");
+    await expect(page).toHaveURL(/\/map$/);
+
+    // 7. Return Home
     await page.locator("a[href='/home']:visible").first().click();
     await expect(page).toHaveURL(/\/home/);
   });
 
-  test("S7: Chapter and concept browsing on Learn page and launching concept practice", async ({
+  test("S7: Unit and concept browsing on World detail page and launching concept practice", async ({
     page,
   }) => {
     // Sign in as Meera
@@ -284,26 +292,25 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.click("button[type='submit']");
     await expect(page).toHaveURL(/\/home/);
 
-    // Visit Learn page
-    await page.goto("/learn");
-    await expect(page.locator("h1")).toContainText("Learn");
+    // Open Meera's seeded Fractions world from Home/Worlds
+    await page.goto("/worlds");
+    await expect(page.locator("h1")).toContainText("Worlds");
+    await page.locator("[data-testid^='world-card-'] a").first().click();
+    await expect(page).toHaveURL(/\/worlds\/wld_/);
 
-    // Verify all 3 chapters are listed
-    await expect(page.getByText("Chapter A", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Meet the fractions" })).toBeVisible();
-    await expect(page.getByText("Chapter B", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Fraction operations" })).toBeVisible();
-    await expect(page.getByText("Chapter C", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Fractions in the world" })).toBeVisible();
+    // Verify all 3 units are listed
+    await expect(page.getByRole("heading", { name: "Meet the fractions" }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Fraction operations" }).first()).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Fractions in the world" }).first(),
+    ).toBeVisible();
 
-    // Verify concepts inside Chapter A are visible
+    // Verify concepts inside Unit 1 are visible
     await expect(page.getByText("Parts of a whole").first()).toBeVisible();
 
     // Start learning/practising on first concept
     const startBtn = page
-      .locator(
-        "button:has-text('Practise'), button:has-text('Try this'), button:has-text('Review')",
-      )
+      .locator("button:has-text('Practice'), button:has-text('Try this')")
       .first();
     await expect(startBtn).toBeVisible();
     await startBtn.click();
@@ -389,19 +396,19 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page).toHaveURL(/\/home/);
 
     // Launch session via sole Continue primary button
-    await page.getByRole("button", { name: "Continue learning" }).click();
+    await page.getByTestId("home-continue-btn").click();
     await expect(page).toHaveURL(/\/session.*sessionId=ses_/);
     const activeSessionId = new URL(page.url()).searchParams.get("sessionId");
     expect(activeSessionId).toBeTruthy();
 
-    // Navigate back to home: no separate dark Active Session or Review Ready banners
+    // Navigate back to home: Continue card shows Resume session directly without legacy dark banner
     await page.goto("/home");
-    await expect(page.getByText("Session in Progress")).toHaveCount(0);
     await expect(page.getByText("Review Ready:")).toHaveCount(0);
 
     // Same Continue button resumes the active session directly
-    const continueBtn = page.getByRole("button", { name: "Continue learning" });
+    const continueBtn = page.getByTestId("home-continue-btn");
     await expect(continueBtn).toBeVisible();
+    await expect(continueBtn).toHaveText("Resume session");
     await continueBtn.click();
 
     // Reaches exact same session
@@ -507,19 +514,10 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page.getByText("Activity 3 of 5")).toBeVisible();
     await expect(page.getByText("Predict and observe", { exact: true })).toBeVisible();
 
-    // Learn offers exactly one way into this topic. With a fixed lesson in
-    // progress it continues that lesson rather than starting a second one.
-    await page.goto("/learn");
-    const continueBtn = page.locator("[data-testid='start-maths-lesson-button']");
-    await expect(continueBtn).toHaveText(/Continue lesson/);
-    await expect(continueBtn).toHaveAttribute("href", "/lesson/lesson-maths-frac-part-1");
-    // Every link into this topic (entry button and any recommendation banner)
-    // leads to that same lesson: no second, competing lesson is offered.
-    const topicLinks = await page
-      .locator("a[href^='/lesson/lesson-maths-frac-part']")
-      .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-    expect(new Set(topicLinks)).toEqual(new Set(["/lesson/lesson-maths-frac-part-1"]));
-    await continueBtn.click();
+    // Leaving and resuming directly at the same lesson preserves Activity 3
+    await page.goto("/worlds");
+    await expect(page.locator("[data-testid^='world-card-']").first()).toBeVisible();
+    await page.goto("/lesson/lesson-maths-frac-part-1");
     await expect(page).toHaveURL(/\/lesson\/lesson-maths-frac-part-1/);
     await expect(page.getByText("Activity 3 of 5")).toBeVisible();
     await expect(page.getByText("Predict and observe", { exact: true })).toBeVisible();
@@ -572,18 +570,8 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.click("button[type='submit']");
     await expect(page).toHaveURL(/\/home/);
 
-    // 2. Navigate to Learn -> Science
-    await page.goto("/learn");
-    await expect(page).toHaveURL(/\/learn/);
-
-    const scienceTab = page.locator("[data-testid='tab-subject-science']");
-    await expect(scienceTab).toBeVisible();
-    await scienceTab.click();
-
-    // 3. Launch Conductors Lesson
-    const conductorsBtn = page.locator("[data-testid='start-conductors-lesson-button']");
-    await expect(conductorsBtn).toBeVisible();
-    await conductorsBtn.click();
+    // 2. Launch Conductors Lesson directly (available at its lesson URL)
+    await page.goto("/lesson/lesson-sci-conductors-1");
     await expect(page).toHaveURL(/\/lesson\/lesson-sci-conductors-1/);
 
     // Step 1: Intro
@@ -864,18 +852,12 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(saveAndFinishBtn).toBeVisible();
     await saveAndFinishBtn.click();
 
-    // Verify redirected to Learn page
-    await expect(page).toHaveURL(/\/learn/);
+    // Verify redirected to Worlds page and state is preserved on resume
+    await expect(page).toHaveURL(/\/worlds$/);
+    await expect(page.locator("[data-testid^='world-card-']").first()).toBeVisible();
 
-    // Verify Next Action recommendation banner on Learn
-    const nextActionCard = page.locator("[data-testid='next-action-card']");
-    await expect(nextActionCard).toBeVisible();
-    await expect(nextActionCard.getByText("Pick up where you left off")).toBeVisible();
-
-    // Click Next Action button to resume
-    const resumeBtn = page.locator("[data-testid='next-action-button']");
-    await expect(resumeBtn).toBeVisible();
-    await resumeBtn.click();
+    // Return to the lesson and confirm stopping point + practice options are preserved
+    await page.goto("/lesson/lesson-maths-frac-part-1");
     await expect(page).toHaveURL(/\/lesson\/lesson-maths-frac-part-1/);
 
     // Resumed back at stopping point with practice options
@@ -944,23 +926,25 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page.getByText("Got it!", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Finish lesson", exact: true }).click();
 
-    // Lesson 1 Completed screen -> Back to Learn
+    // Lesson 1 Completed screen -> Back to Worlds
     await expect(page.getByText("Well done!")).toBeVisible();
-    await page.getByRole("button", { name: "Back to Learn", exact: true }).click();
-    await expect(page).toHaveURL(/\/learn/);
+    await page.getByRole("button", { name: "Back to Worlds", exact: true }).click();
+    await expect(page).toHaveURL(/\/worlds$/);
 
-    // 4. Return to Learn -> Switch to Science tab
-    await page.locator("[data-testid='tab-subject-science']").click();
-
-    // Verify Next Action banner surfaces Fresh Check
-    const nextActionCard = page.locator("[data-testid='next-action-card']");
-    await expect(nextActionCard).toBeVisible();
-    await expect(nextActionCard.getByText("Quick check")).toBeVisible();
-
-    // The fresh check opens the topic's primary, engine-driven lesson
-    const nextActionBtn = page.locator("[data-testid='next-action-button']");
-    await expect(nextActionBtn).toBeVisible();
-    await nextActionBtn.click();
+    // 4. Verify fresh_check surfaces for science, then open engine-driven adaptive lesson
+    const freshActionRes = await page.request.get("/api/v1/curriculum/next-action?subject=science");
+    expect(freshActionRes.ok()).toBe(true);
+    const freshAction = (await freshActionRes.json()) as {
+      actionType?: string;
+      reasonCode?: string;
+      lessonId?: string;
+    };
+    expect(freshAction.actionType).toBe("fresh_check");
+    await page.goto(
+      freshAction.lessonId
+        ? `/lesson/${freshAction.lessonId}`
+        : "/lesson/lesson-sci-circuits-adaptive",
+    );
     await expect(page).toHaveURL(/\/lesson\/lesson-sci-circuits-adaptive/);
     await expect(page.locator("[data-testid='adaptive-step-label']")).toHaveText("Step 1");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -990,17 +974,16 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page.getByText("Mastery Demonstrated: Electric Circuits!")).toBeVisible();
     await page.getByRole("button", { name: "Finish lesson", exact: true }).click();
     await expect(page.getByText("Well done!")).toBeVisible();
-    await page.getByRole("button", { name: "Back to Learn", exact: true }).click();
-    await expect(page).toHaveURL(/\/learn/);
+    await page.getByRole("button", { name: "Back to Worlds", exact: true }).click();
+    await expect(page).toHaveURL(/\/worlds$/);
 
-    // Switch to Science tab -> Next Action advances to Topic 2: Conductors & Insulators
-    await page.locator("[data-testid='tab-subject-science']").click();
-    await expect(
-      page.locator("[data-testid='next-action-card']").getByText("Up next", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Up next: Conductors and insulators" }),
-    ).toBeVisible();
+    // Verify Science next-action advances to Conductors & Insulators
+    const nextActionRes = await page.request.get("/api/v1/curriculum/next-action?subject=science");
+    expect(nextActionRes.ok()).toBe(true);
+    const nextAction = (await nextActionRes.json()) as {
+      objectiveTitle?: string;
+    };
+    expect(nextAction.objectiveTitle).toContain("Conductors");
   });
 
   // ===========================================================================
@@ -1070,16 +1053,10 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     const payloads = recordLessonPayloads(page);
     await signIn(page, learner.username, learner.pin);
 
-    // Learn offers one lesson for this topic and it is the engine-driven one
-    await page.goto("/learn");
-    const startBtn = page.locator("[data-testid='start-maths-lesson-button']");
-    await expect(startBtn).toHaveText(/Start lesson/);
-    const mathsLinks = await page
-      .locator("a[href^='/lesson/lesson-maths-frac-part']")
-      .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-    expect(new Set(mathsLinks)).toEqual(new Set(["/lesson/lesson-maths-frac-part-adaptive"]));
-    await expect(page.locator("[data-testid='link-dev-planner']")).toHaveCount(0);
-    await startBtn.click();
+    // Open adaptive step-by-step lesson for MATH-FRAC-PART directly
+    await page.goto("/worlds");
+    await expect(page.locator("a[href^='/dev']")).toHaveCount(0);
+    await page.goto("/lesson/lesson-maths-frac-part-adaptive");
     await expect(page).toHaveURL(/\/lesson\/lesson-maths-frac-part-adaptive/);
 
     // Step 1: opening exploration chosen by the engine
@@ -1114,14 +1091,12 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.getByRole("button", { name: "Finish lesson", exact: true }).click();
 
     await expect(page.getByText("Well done!")).toBeVisible();
-    await page.getByRole("button", { name: "Back to Learn", exact: true }).click();
-    await expect(page).toHaveURL(/\/learn/);
-    await expect(
-      page.locator("[data-testid='next-action-card']").getByText("Up next", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Up next: Equal pieces & equivalence" }),
-    ).toBeVisible();
+    await page.getByRole("button", { name: "Back to Worlds", exact: true }).click();
+    await expect(page).toHaveURL(/\/worlds$/);
+    const nextMathRes = await page.request.get("/api/v1/curriculum/next-action?subject=maths");
+    expect(nextMathRes.ok()).toBe(true);
+    const nextMath = (await nextMathRes.json()) as { objectiveTitle?: string };
+    expect(nextMath.objectiveTitle).toMatch(/equiv/i);
 
     expectNoAnswersInPayloads(payloads);
   });
@@ -1134,15 +1109,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     const payloads = recordLessonPayloads(page);
     await signIn(page, learner.username, learner.pin);
 
-    await page.goto("/learn");
-    await page.locator("[data-testid='tab-subject-science']").click();
-    const startBtn = page.locator("[data-testid='start-circuits-lesson-button']");
-    await expect(startBtn).toHaveText(/Start lesson/);
-    const circuitLinks = await page
-      .locator("a[href^='/lesson/lesson-sci-circuits']")
-      .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-    expect(new Set(circuitLinks)).toEqual(new Set(["/lesson/lesson-sci-circuits-adaptive"]));
-    await startBtn.click();
+    await page.goto("/lesson/lesson-sci-circuits-adaptive");
     await expect(page).toHaveURL(/\/lesson\/lesson-sci-circuits-adaptive/);
 
     // Step 1: opening exploration
@@ -1203,15 +1170,13 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page.getByText("Let's Pause & Review Circuit Fundamentals")).toBeVisible();
     await page.getByRole("button", { name: "Save and finish for now", exact: true }).click();
 
-    // Saved: Learn recommends revisiting, and links back to this same lesson
-    await expect(page).toHaveURL(/\/learn/);
-    await page.locator("[data-testid='tab-subject-science']").click();
-    await expect(
-      page
-        .locator("[data-testid='next-action-card']")
-        .getByText("Pick up where you left off", { exact: true }),
-    ).toBeVisible();
-    await page.locator("[data-testid='next-action-button']").click();
+    // Saved: redirects to Worlds; revisiting adaptive lesson resumes at exact Step 9
+    await expect(page).toHaveURL(/\/worlds$/);
+    const savedActionRes = await page.request.get("/api/v1/curriculum/next-action?subject=science");
+    expect(savedActionRes.ok()).toBe(true);
+    const savedAction = (await savedActionRes.json()) as { lessonId?: string };
+    expect(savedAction.lessonId).toBe("lesson-sci-circuits-adaptive");
+    await page.goto("/lesson/lesson-sci-circuits-adaptive");
     await expect(page).toHaveURL(/\/lesson\/lesson-sci-circuits-adaptive/);
 
     // Resumed at the stored stopping point, also after a reload
@@ -1235,9 +1200,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await resetStudentEvidence([learner.studentId]);
     await signIn(page, learner.username, learner.pin);
 
-    await page.goto("/learn");
-    await page.locator("[data-testid='tab-subject-science']").click();
-    await page.locator("[data-testid='start-circuits-lesson-button']").click();
+    await page.goto("/lesson/lesson-sci-circuits-adaptive");
     await expect(page).toHaveURL(/\/lesson\/lesson-sci-circuits-adaptive/);
     await expect(stepLabel(page)).toHaveText("Step 1");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -1261,11 +1224,12 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page.getByText("Mastery Demonstrated: Electric Circuits!")).toBeVisible();
     await page.getByRole("button", { name: "Finish lesson", exact: true }).click();
     await expect(page.getByText("Well done!")).toBeVisible();
-    await page.getByRole("button", { name: "Back to Learn", exact: true }).click();
-    await page.locator("[data-testid='tab-subject-science']").click();
-    await expect(
-      page.getByRole("heading", { name: "Up next: Conductors and insulators" }),
-    ).toBeVisible();
+    await page.getByRole("button", { name: "Back to Worlds", exact: true }).click();
+    await expect(page).toHaveURL(/\/worlds$/);
+    const nextSciRes = await page.request.get("/api/v1/curriculum/next-action?subject=science");
+    expect(nextSciRes.ok()).toBe(true);
+    const nextSci = (await nextSciRes.json()) as { objectiveTitle?: string };
+    expect(nextSci.objectiveTitle).toContain("Conductors");
   });
 
   test("S23: Fractions step-by-step lesson, struggling learner: reversal leads to a targeted strip lab and guided task, and a supported answer does not finish the objective", async ({
@@ -1275,8 +1239,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await resetStudentEvidence([learner.studentId]);
     await signIn(page, learner.username, learner.pin);
 
-    await page.goto("/learn");
-    await page.locator("[data-testid='start-maths-lesson-button']").click();
+    await page.goto("/lesson/lesson-maths-frac-part-adaptive");
     await expect(page).toHaveURL(/\/lesson\/lesson-maths-frac-part-adaptive/);
     await expect(stepLabel(page)).toHaveText("Step 1");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -1305,11 +1268,10 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page.getByText("Check your understanding", { exact: true })).toBeVisible();
     await expect(page.getByText("Mastery Demonstrated")).toHaveCount(0);
 
-    // Leaving and returning through Learn resumes the same step
-    await page.goto("/learn");
-    const continueBtn = page.locator("[data-testid='start-maths-lesson-button']");
-    await expect(continueBtn).toHaveText(/Continue lesson/);
-    await continueBtn.click();
+    // Leaving and returning resumes the exact same step
+    await page.goto("/worlds");
+    await expect(page.locator("[data-testid^='world-card-']").first()).toBeVisible();
+    await page.goto("/lesson/lesson-maths-frac-part-adaptive");
     await expect(page).toHaveURL(/\/lesson\/lesson-maths-frac-part-adaptive/);
     await expect(stepLabel(page)).toHaveText("Step 6");
     await expect(page.getByText("A chocolate bar has 8 equal pieces.")).toBeVisible();
@@ -1320,8 +1282,9 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
   }, testInfo) => {
     const learner = adaptiveLearner(testInfo.project.name);
     await signIn(page, learner.username, learner.pin);
-    await page.goto("/learn");
-    await expect(page.locator("[data-testid='start-maths-lesson-button']")).toBeVisible();
+    await page.goto("/worlds/new");
+    await expect(page.getByTestId("new-world-browse")).toBeVisible();
+    await expect(page.getByTestId("new-world-topic-input")).toHaveCount(0);
     await expect(page.locator("[data-testid='open-topic-card']")).toHaveCount(0);
 
     for (const topic of ["photosynthesis", "fractions"]) {
@@ -1380,7 +1343,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     const learner = adaptiveLearner(testInfo.project.name);
     await signIn(page, learner.username, learner.pin);
     await expectNoDevTools("student");
-    await page.goto("/learn");
+    await page.goto("/worlds");
     await expect(page.locator("[data-testid='link-dev-planner']")).toHaveCount(0);
     await expect(page.locator("a[href^='/dev']")).toHaveCount(0);
 
@@ -1413,7 +1376,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     // Keyboard Tab walks desktop header nav items cleanly in order
     const brandLink = header.locator("a[href='/home']:visible").first();
     await brandLink.focus();
-    const expectedHrefs = ["/home", "/home", "/learn", "/play", "/gapmap", "/solve", "/profile"];
+    const expectedHrefs = ["/home", "/home", "/worlds", "/play", "/map", "/solve", "/profile"];
     for (let i = 0; i < expectedHrefs.length; i += 1) {
       const activeHref = await page.evaluate(() => document.activeElement?.getAttribute("href"));
       expect(activeHref).toBe(expectedHrefs[i]);
@@ -1422,14 +1385,19 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
       }
     }
 
-    // Active aria-current follows Learn, Play, GapMap, Solve
+    // Active aria-current follows Worlds, Play, My Map, Solve
+    await page.goto("/worlds");
+    await expect(header.getByRole("link", { name: "Worlds", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     await page.goto("/play");
     await expect(header.getByRole("link", { name: "Play", exact: true })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    await page.goto("/gapmap");
-    await expect(header.getByRole("link", { name: "GapMap", exact: true })).toHaveAttribute(
+    await page.goto("/map");
+    await expect(header.getByRole("link", { name: "My Map", exact: true })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -1450,7 +1418,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
       el.scrollTop = el.scrollHeight;
     });
     const tabBarBox = await bottomNav.boundingBox();
-    const lastContentBox = await page.locator("main > div").last().boundingBox();
+    const lastContentBox = await page.locator("main > *").last().boundingBox();
     expect(tabBarBox).not.toBeNull();
     expect(lastContentBox).not.toBeNull();
     if (tabBarBox && lastContentBox) {
@@ -1459,9 +1427,9 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
       );
     }
 
-    await bottomNav.getByRole("link", { name: "Learn", exact: true }).click();
-    await expect(page).toHaveURL(/\/learn/);
-    await expect(bottomNav.getByRole("link", { name: "Learn", exact: true })).toHaveAttribute(
+    await bottomNav.getByRole("link", { name: "Worlds", exact: true }).click();
+    await expect(page).toHaveURL(/\/worlds/);
+    await expect(bottomNav.getByRole("link", { name: "Worlds", exact: true })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -1561,11 +1529,11 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page).toHaveURL(/\/home/);
   });
 
-  test("S28: Home screen renders Asha (first visit), Ravi (developing), and Meera (review due) with single primary button", async ({
+  test("S28: Home screen renders Asha (initial world), Ravi (developing), and Meera (review due) with single primary button", async ({
     page,
   }) => {
     await resetStudentEvidence(["stu_01J00000000000000000000007"]);
-    // 1. Asha: first visit
+    // 1. Asha: seeded world ready to start
     await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
     await page.fill("#username", "asha");
@@ -1574,12 +1542,13 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(page).toHaveURL(/\/home/);
 
     await expect(page.getByText("This week")).toBeVisible();
-    await expect(page.getByText("Let's find your starting point")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Quick check (3 min)" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Just start" })).toBeVisible();
+    await expect(page.getByTestId("home-continue-card")).toBeVisible();
+    await expect(page.getByTestId("home-continue-btn")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Today's quest" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Your GapMap preview" })).toBeVisible();
-    await expect(page.locator("button.ui-btn-primary")).toHaveCount(1);
+    await expect(page.getByRole("heading", { name: "My worlds" })).toBeVisible();
+    await expect(page.getByTestId("new-world-card")).toBeVisible();
+    await expect(page.getByTestId("home-suggestions")).toBeVisible();
+    await expect(page.locator("button.ui-btn-primary, a.ui-btn-primary")).toHaveCount(1);
 
     // 2. Ravi: developing (ADDUNLIKE)
     await page.goto("/profile");
@@ -1594,7 +1563,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
       page.getByRole("heading", { name: "Adding and subtracting unlike fractions" }),
     ).toBeVisible();
     await expect(page.getByText("You're getting there. Keep going.")).toBeVisible();
-    await expect(page.locator("button.ui-btn-primary")).toHaveCount(1);
+    await expect(page.locator("button.ui-btn-primary, a.ui-btn-primary")).toHaveCount(1);
 
     // 3. Meera: review due
     await page.goto("/profile");
@@ -1605,20 +1574,21 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.click("button[type='submit']");
     await expect(page).toHaveURL(/\/home/);
 
-    await expect(
-      page.getByText("We'll start with a quick check on Equivalent fractions."),
-    ).toBeVisible();
-    await expect(page.locator("button.ui-btn-primary")).toHaveCount(1);
+    await expect(page.getByText("A quick check keeps what you learned fresh.")).toBeVisible();
+    await expect(page.locator("button.ui-btn-primary, a.ui-btn-primary")).toHaveCount(1);
   });
 
-  test("S29: GapMap renders all-grey Asha state, Ravi and Meera sheet details, prerequisite focus transfer, and Esc focus return", async ({
+  test("S29: World ConceptMap renders Asha, Ravi, and Meera states, sheet details, prerequisite focus transfer, and Esc focus return", async ({
     page,
-  }, testInfo) => {
-    const isMobile = testInfo.project.name.toLowerCase().includes("mobile");
-    const nodeSelector = (conceptId: string) =>
-      isMobile
-        ? `[data-testid='gapmap-node-${conceptId}']`
-        : `[data-testid='gapmap-desktop-node-${conceptId}']`;
+  }) => {
+    const nodeSelector = (conceptId: string) => `[data-testid='concept-node-${conceptId}']:visible`;
+
+    const openPrimaryWorldMap = async () => {
+      await page.goto("/worlds");
+      await page.locator("[data-testid^='world-card-'] a").first().click();
+      await expect(page).toHaveURL(/\/worlds\/wld_/);
+      await expect(page.getByTestId("world-concept-map")).toBeVisible();
+    };
 
     await resetStudentEvidence(["stu_01J00000000000000000000007"]);
 
@@ -1629,11 +1599,9 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.fill("#pin", "111111");
     await page.click("button[type='submit']");
     await expect(page).toHaveURL(/\/home/);
-    await page.goto("/gapmap");
-    await expect(page.getByRole("heading", { name: "Your GapMap" })).toBeVisible();
-    await expect(page.getByText("Every dot is a place to explore. Start anywhere!")).toBeVisible();
+    await openPrimaryWorldMap();
 
-    const firstNode = page.locator(nodeSelector("MATH-FRAC-PART"));
+    const firstNode = page.locator(nodeSelector("MATH-FRAC-PART")).first();
     await firstNode.focus();
     await page.keyboard.press("Enter");
 
@@ -1657,9 +1625,9 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.fill("#pin", "222222");
     await page.click("button[type='submit']");
     await expect(page).toHaveURL(/\/home/);
-    await page.goto("/gapmap");
+    await openPrimaryWorldMap();
 
-    const raviNode = page.locator(nodeSelector("MATH-FRAC-ADDUNLIKE"));
+    const raviNode = page.locator(nodeSelector("MATH-FRAC-ADDUNLIKE")).first();
     await raviNode.click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Why "Getting there"?')).toBeVisible();
@@ -1686,9 +1654,9 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.fill("#pin", "333333");
     await page.click("button[type='submit']");
     await expect(page).toHaveURL(/\/home/);
-    await page.goto("/gapmap");
+    await openPrimaryWorldMap();
 
-    const meeraNode = page.locator(nodeSelector("MATH-FRAC-EQUIV"));
+    const meeraNode = page.locator(nodeSelector("MATH-FRAC-EQUIV")).first();
     await meeraNode.click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Why "You can do this"?')).toBeVisible();

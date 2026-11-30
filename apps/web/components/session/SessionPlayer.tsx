@@ -664,7 +664,7 @@ export function SessionPlayer({
       id: "summary-top-bar",
       type: "item.top_bar",
       props: {
-        conceptId: session.focusConceptId ?? "MATH-FRAC-PART",
+        conceptId: session.focusConceptId ?? "",
         mode: session.mode,
         seenItemCount: Math.max(1, seenItemIds.length),
         stepSeq: currentStep.kind === "summary" ? currentStep.stepSeq : session.stepSeq,
@@ -746,7 +746,7 @@ export function SessionPlayer({
       id: "escalate-top-bar",
       type: "item.top_bar",
       props: {
-        conceptId: activeConceptId ?? "MATH-FRAC-PART",
+        conceptId: activeConceptId ?? "",
         mode: session.mode,
         seenItemCount: Math.max(1, seenItemIds.length),
         stepSeq: isItemStep(currentStep) ? currentStep.stepSeq : session.stepSeq,
@@ -779,7 +779,7 @@ export function SessionPlayer({
       id: "top-bar",
       type: "item.top_bar",
       props: {
-        conceptId: activeConceptId ?? "MATH-FRAC-PART",
+        conceptId: activeConceptId ?? "",
         mode: session.mode,
         seenItemCount: Math.max(1, seenItemIds.length),
         stepSeq: currentStep.kind === "blocked" ? session.stepSeq : currentStep.stepSeq,

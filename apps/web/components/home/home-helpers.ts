@@ -195,16 +195,12 @@ export function buildContinueBlockData(
     ? home.focusConcept.status
     : "not_assessed";
 
-  const fractionConcepts = gapMap
-    ? gapMap.concepts.filter(
-        (c) => c.chapterId === "A" || c.chapterId === "B" || c.chapterId === "C",
-      )
-    : [];
+  const concepts = gapMap ? gapMap.concepts : [];
 
-  const assessedCount = fractionConcepts.filter((c) => c.status !== "not_assessed").length;
+  const assessedCount = concepts.filter((c) => c.status !== "not_assessed").length;
   const isStrandComplete =
-    fractionConcepts.length > 0 &&
-    fractionConcepts.every((c) => c.status === "demonstrated" || c.status === "retained") &&
+    concepts.length > 0 &&
+    concepts.every((c) => c.status === "demonstrated" || c.status === "retained") &&
     !home.activeSession &&
     home.dueReviews.length === 0;
 
@@ -212,7 +208,7 @@ export function buildContinueBlockData(
     return {
       variant: "strand_complete",
       focusConceptId: home.focusConcept.id,
-      title: "You've explored every fraction skill!",
+      title: "You've explored every skill!",
       focusStatus,
       subtitleCopy: "Choose a quick review to keep your skills sharp.",
       primaryLabel: "Review something",
@@ -234,7 +230,7 @@ export function buildContinueBlockData(
       focusConceptId: home.focusConcept.id,
       title: "Let's find your starting point",
       focusStatus: "not_assessed",
-      subtitleCopy: "Take a short check, or jump right into Parts of a whole.",
+      subtitleCopy: `Take a short check, or jump right into ${home.focusConcept.studentTitle}.`,
       primaryLabel: "Quick check (3 min)",
       primaryHref: "/session?mode=quick_check",
       secondaryLabel: "Just start",

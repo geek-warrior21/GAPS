@@ -3,7 +3,7 @@ import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { BossBattleInfoDto, QuestDto } from "@gaps/contracts";
+import type { QuestDto, UnitBossInfoDto } from "@gaps/contracts";
 import { BossCharacter, resolveBossCharacterKind } from "./BossCharacter";
 import {
   buildPlayBlocks,
@@ -20,58 +20,76 @@ const SAMPLE_QUEST: QuestDto = {
   slots: [
     {
       slotId: "s1",
-      title: "Review equiv",
+      title: "Review core skill",
       kind: "review",
-      conceptId: "MATH-FRAC-EQUIV",
+      conceptId: "ALPHA-01",
       completed: true,
+      worldId: "wld_01A",
+      worldTitle: "Foundations World",
+      worldIcon: "compass",
+      worldColour: "primary",
     },
     {
       slotId: "s2",
-      title: "Practice add",
+      title: "Practice next step",
       kind: "learn",
-      conceptId: "MATH-FRAC-ADDLIKE",
+      conceptId: "BETA-01",
       completed: false,
+      worldId: "wld_01B",
+      worldTitle: "Discovery World",
+      worldIcon: "globe",
+      worldColour: "green",
     },
     {
       slotId: "s3",
-      title: "Stretch compare",
+      title: "Stretch challenge",
       kind: "challenge",
-      conceptId: "MATH-FRAC-COMPARE",
+      conceptId: "ALPHA-02",
       completed: false,
+      worldId: "wld_01A",
+      worldTitle: "Foundations World",
+      worldIcon: "compass",
+      worldColour: "primary",
     },
   ],
 };
 
-const READY_BOSS: BossBattleInfoDto = {
-  chapterId: "A",
-  name: "The Equal Splitter",
-  title: "Chapter A Boss: The Equal Splitter",
+const READY_BOSS: UnitBossInfoDto = {
+  unitId: "unit_A",
+  unitTitle: "Unit One",
+  worldId: "wld_01A",
+  name: "The Gatekeeper",
+  title: "Unit One Boss: The Gatekeeper",
   unlocked: true,
-  unlockRule: "Demonstrate or develop at least 4 of 7 Chapter A concepts",
+  unlockRule: "Demonstrate or develop at least 4 of 7 Unit One concepts",
   status: "ready",
   totalConcepts: 7,
   developingOrMasteredCount: 4,
   lastResult: null,
 };
 
-const LOCKED_BOSS: BossBattleInfoDto = {
-  chapterId: "B",
-  name: "The Cross Multiplier",
-  title: "Chapter B Boss: The Cross Multiplier",
+const LOCKED_BOSS: UnitBossInfoDto = {
+  unitId: "unit_B",
+  unitTitle: "Unit Two",
+  worldId: "wld_01A",
+  name: "The Catalyst",
+  title: "Unit Two Boss: The Catalyst",
   unlocked: false,
-  unlockRule: "Demonstrate or develop at least 3 of 5 Chapter B concepts",
+  unlockRule: "Demonstrate or develop at least 3 of 5 Unit Two concepts",
   status: "locked",
   totalConcepts: 5,
   developingOrMasteredCount: 2,
   lastResult: null,
 };
 
-const DEFEATED_BOSS_PAST: BossBattleInfoDto = {
-  chapterId: "C",
-  name: "The Real-World Riddle",
-  title: "Chapter C Boss: The Real-World Riddle",
+const DEFEATED_BOSS_PAST: UnitBossInfoDto = {
+  unitId: "unit_C",
+  unitTitle: "Unit Three",
+  worldId: "wld_01A",
+  name: "The Final Riddle",
+  title: "Unit Three Boss: The Final Riddle",
   unlocked: true,
-  unlockRule: "Demonstrate or develop at least 1 of 2 Chapter C concepts",
+  unlockRule: "Demonstrate or develop at least 1 of 2 Unit Three concepts",
   status: "defeated",
   totalConcepts: 2,
   developingOrMasteredCount: 1,
@@ -84,7 +102,7 @@ const DEFEATED_BOSS_PAST: BossBattleInfoDto = {
 };
 
 describe("Play helpers, BossCharacter art, and registered Play elements", () => {
-  it("resolves boss character art cleanly by chapter prop with generic fallback", () => {
+  it("resolves boss character art cleanly with generic fallback", () => {
     expect(resolveBossCharacterKind("A")).toBe("splitter");
     expect(resolveBossCharacterKind("B")).toBe("multiplier");
     expect(resolveBossCharacterKind("C")).toBe("riddle");
@@ -109,7 +127,7 @@ describe("Play helpers, BossCharacter art, and registered Play elements", () => 
 
   it("formats plain unlock rule from API fields and computes Sparks milestones", () => {
     expect(formatBossUnlockCopy(LOCKED_BOSS)).toBe(
-      "Wakes up when 3 skills in Fraction operations are Getting there or better. You have 2.",
+      "Wakes up when 3 skills in Unit Two are Getting there or better. You have 2.",
     );
 
     const p = getSparksMilestoneProgress(380);
@@ -124,7 +142,7 @@ describe("Play helpers, BossCharacter art, and registered Play elements", () => 
     expect(cardHtml).toContain("120 more Sparks to unlock the");
   });
 
-  it("renders card.quest and card.boss across ready, locked, and defeated/today states", () => {
+  it("renders card.quest with WorldChips and card.boss across ready, locked, and defeated/today states", () => {
     expect(Object.keys(PLAY_ELEMENT_REGISTRY).sort()).toEqual(["card.boss", "card.quest"]);
 
     const nowSameIstDay = new Date("2026-11-20T14:00:00.000Z");
@@ -132,6 +150,14 @@ describe("Play helpers, BossCharacter art, and registered Play elements", () => 
       SAMPLE_QUEST,
       [READY_BOSS, LOCKED_BOSS, DEFEATED_BOSS_PAST],
       nowSameIstDay,
+      {
+        wld_01A: {
+          id: "wld_01A",
+          title: "Foundations World",
+          icon: "compass",
+          colour: "primary",
+        },
+      },
     );
     expect(blocksSameDay).toHaveLength(4);
     expect(wasBossPlayedTodayIst(DEFEATED_BOSS_PAST, nowSameIstDay)).toBe(true);
@@ -147,6 +173,8 @@ describe("Play helpers, BossCharacter art, and registered Play elements", () => 
     expect(questHtml).toContain("3 questions, about 5 minutes. Hints are fine.");
     expect(questHtml).toContain("Keep going");
     expect(questHtml).toContain("+20 Sparks");
+    expect(questHtml).toContain("Foundations World");
+    expect(questHtml).toContain("Discovery World");
 
     const readyHtml = renderToStaticMarkup(
       React.createElement(PlayElementRenderer, {
@@ -155,7 +183,8 @@ describe("Play helpers, BossCharacter art, and registered Play elements", () => 
         onStartBoss: () => {},
       }),
     );
-    expect(readyHtml).toContain("The Equal Splitter");
+    expect(readyHtml).toContain("The Gatekeeper");
+    expect(readyHtml).toContain("Foundations World");
     expect(readyHtml).toContain(">Battle<");
 
     const lockedHtml = renderToStaticMarkup(

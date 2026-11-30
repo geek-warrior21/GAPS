@@ -1,123 +1,233 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type {
-  GapMapConceptNode,
-  GapMapResponse,
-  HomeDashboardResponse,
-  WorldMapResponse,
+  CatalogSuggestionItem,
+  CreateWorldResponse,
   WorldsHomeResponse,
 } from "@gaps/contracts";
-import { StudentShell } from "@/components/common/StudentShell";
 import { ConsentPendingScreen } from "@/components/common/ConsentPendingScreen";
-import { RegisteredHomeBlock, WeekRhythmRow } from "@/components/home/block-registry";
-import { buildFallbackWeekRhythm, buildHomeBlocks } from "@/components/home/home-helpers";
-import { toLegacyGapMapResponse, toLegacyHomeDashboard } from "@/components/worlds/legacy-adapters";
+import { StudentShell } from "@/components/common/StudentShell";
 import { Button } from "@/components/ui/Button";
-
-const ConceptEvidenceModal = dynamic(
-  () => import("@/components/gapmap/GapMap").then((mod) => mod.ConceptEvidenceModal),
-  { ssr: false },
-);
+import { Card } from "@/components/ui/Card";
+import { Mascot } from "@/components/ui/Mascot";
+import { Sprinkles } from "@/components/ui/Sprinkles";
+import { StatusChip } from "@/components/ui/StatusIcon";
+import {
+  NewWorldCard,
+  QuestSlotRow,
+  SuggestionRow,
+  WeekRhythmStrip,
+  WorldCard,
+  WorldChip,
+  resolveWorldFocusSubtitle,
+} from "@/components/worlds";
 
 export default function HomePage() {
   const router = useRouter();
-  const [homeData, setHomeData] = useState<HomeDashboardResponse | null>(null);
-  const [gapMapData, setGapMapData] = useState<GapMapResponse | null>(null);
-  const [selectedConcept, setSelectedConcept] = useState<GapMapConceptNode | null>(null);
+  const [homeData, setHomeData] = useState<WorldsHomeResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isConsentPending, setIsConsentPending] = useState(false);
 
-  useEffect(() => {
-    async function loadData() {
-      setIsLoading(true);
-      setError(null);
-      let redirecting = false;
+  const [topicInput, setTopicInput] = useState("");
+  const [creatingTopic, setCreatingTopic] = useState(false);
+  const [createMessage, setCreateMessage] = useState<{
+    text: string;
+    offerSolveWithMe?: boolean;
+  } | null>(null);
 
+  const refreshHome = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/home");
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+      if (res.ok) {
+        const json = (await res.json()) as WorldsHomeResponse;
+        setHomeData(json);
+      }
+    } catch {
+      // Non-blocking background poll
+    }
+  }, [router]);
+
+  useEffect(() => {
+    let active = true;
+    let redirecting = false;
+
+    async function initHome() {
       try {
-        const homeRes = await fetch("/api/v1/home");
-        if (homeRes.status === 401) {
+        const res = await fetch("/api/v1/home");
+        if (!active) return;
+        if (res.status === 401) {
           redirecting = true;
           router.push("/login");
           return;
         }
-
-        if (homeRes.status === 403) {
-          const errData = await homeRes.json().catch(() => ({}));
+        if (res.status === 403) {
+          const errData = (await res.json().catch(() => ({}))) as { error?: { code?: string } };
           if (errData.error?.code === "CONSENT_REQUIRED") {
             setIsConsentPending(true);
             return;
           }
         }
-
-        if (!homeRes.ok) {
-          throw new Error("Could not load dashboard");
+        if (!res.ok) {
+          throw new Error("Could not load your home page.");
         }
-
-        const homeJson: WorldsHomeResponse = await homeRes.json();
-        if (homeJson.student.onboardedAt === null) {
+        const json = (await res.json()) as WorldsHomeResponse;
+        if (json.student.onboardedAt === null) {
           redirecting = true;
           router.replace("/welcome");
           return;
         }
-        setHomeData(toLegacyHomeDashboard(homeJson));
-
-        const targetWorldId =
-          homeJson.continue?.worldId ??
-          homeJson.worlds.find((w) => w.status === "active")?.id ??
-          homeJson.worlds[0]?.id;
-
-        if (targetWorldId) {
-          const mapRes = await fetch(`/api/v1/worlds/${encodeURIComponent(targetWorldId)}/map`);
-          if (mapRes.ok) {
-            const mapJson: WorldMapResponse = await mapRes.json();
-            setHomeData(toLegacyHomeDashboard(homeJson, mapJson));
-            setGapMapData(toLegacyGapMapResponse(mapJson));
-          }
-        }
+        if (active) setHomeData(json);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Error loading dashboard");
+        if (active) {
+          setError(err instanceof Error ? err.message : "Could not load your home page.");
+        }
       } finally {
-        if (!redirecting) setIsLoading(false);
+        if (active && !redirecting) setIsLoading(false);
       }
     }
 
-    loadData();
+    void initHome();
+    return () => {
+      active = false;
+    };
   }, [router]);
+
+  const hasPreparingWorld = Boolean(homeData?.worlds.some((w) => w.courseStatus === "preparing"));
+
+  useEffect(() => {
+    if (!hasPreparingWorld) return;
+    const timer = window.setInterval(() => {
+      void refreshHome();
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [hasPreparingWorld, refreshHome]);
 
   const handleDismissComebackCard = async (cardId: string) => {
     try {
-      await fetch(`/api/v1/comeback-cards/${cardId}/seen`, { method: "POST" });
+      await fetch(`/api/v1/comeback-cards/${encodeURIComponent(cardId)}/seen`, {
+        method: "POST",
+      });
       setHomeData((prev) =>
         prev
           ? {
               ...prev,
-              recentComebackCard: null,
+              comebackCards: prev.comebackCards.filter((c) => c.id !== cardId),
             }
           : prev,
       );
     } catch {
-      // Ignore network errors while dismissing comeback card
+      // Non-blocking dismiss
     }
   };
 
-  const blocks = useMemo(
-    () => (homeData ? buildHomeBlocks(homeData, gapMapData) : []),
-    [homeData, gapMapData],
-  );
-  const weekDays = useMemo(() => (homeData ? buildFallbackWeekRhythm(homeData) : []), [homeData]);
+  const handleContinue = () => {
+    const cont = homeData?.continue;
+    if (!cont) {
+      router.push("/worlds/new");
+      return;
+    }
+    if (cont.activeSession) {
+      const modeQuery = `mode=${encodeURIComponent(cont.activeSession.mode)}`;
+      router.push(
+        `/session?sessionId=${encodeURIComponent(cont.activeSession.id)}&worldId=${encodeURIComponent(cont.worldId)}&${modeQuery}`,
+      );
+      return;
+    }
+    const activeWorld = homeData?.worlds.find((w) => w.id === cont.worldId);
+    const mode = (activeWorld?.reviewsDue ?? 0) > 0 ? "review" : "learn";
+    const conceptQuery = cont.next?.conceptId
+      ? `&conceptId=${encodeURIComponent(cont.next.conceptId)}`
+      : "";
+    router.push(`/session?worldId=${encodeURIComponent(cont.worldId)}&mode=${mode}${conceptQuery}`);
+  };
+
+  const handleCreateWorldFromTopic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = topicInput.trim();
+    if (!trimmed || creatingTopic) return;
+    setCreatingTopic(true);
+    setCreateMessage(null);
+    try {
+      const res = await fetch("/api/v1/worlds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topicText: trimmed, origin: "typed" }),
+      });
+      const json = (await res.json()) as CreateWorldResponse | { error?: { message?: string } };
+      if (!res.ok || !("gated" in json)) {
+        const msg = "error" in json ? json.error?.message : undefined;
+        setCreateMessage({ text: msg || "Could not start this world right now." });
+        return;
+      }
+      if (json.gated) {
+        setCreateMessage({
+          text: json.message,
+          offerSolveWithMe: json.offerSolveWithMe,
+        });
+        return;
+      }
+      setTopicInput("");
+      router.push(`/worlds/${encodeURIComponent(json.world.id)}`);
+    } catch {
+      setCreateMessage({ text: "Could not start this world right now." });
+    } finally {
+      setCreatingTopic(false);
+    }
+  };
+
+  const handleAddSuggestion = async (suggestion: CatalogSuggestionItem) => {
+    if (creatingTopic) return;
+    setCreatingTopic(true);
+    setCreateMessage(null);
+    try {
+      const payload =
+        suggestion.kind === "course"
+          ? { courseId: suggestion.courseId, origin: "suggested" as const }
+          : { topicText: suggestion.topicText, origin: "suggested" as const };
+      const res = await fetch("/api/v1/worlds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as CreateWorldResponse | { error?: { message?: string } };
+      if (!res.ok || !("gated" in json)) {
+        const msg = "error" in json ? json.error?.message : undefined;
+        setCreateMessage({ text: msg || "Could not add this suggestion." });
+        return;
+      }
+      if (json.gated) {
+        setCreateMessage({
+          text: json.message,
+          offerSolveWithMe: json.offerSolveWithMe,
+        });
+        return;
+      }
+      router.push(`/worlds/${encodeURIComponent(json.world.id)}`);
+    } catch {
+      setCreateMessage({ text: "Could not add this suggestion." });
+    } finally {
+      setCreatingTopic(false);
+    }
+  };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-ground flex items-center justify-center p-4">
-        <div className="text-center space-y-2">
-          <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="font-body text-sm font-bold text-muted">Loading your learning map…</p>
-        </div>
-      </div>
+      <StudentShell>
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="text-center space-y-2">
+            <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="font-body text-sm font-bold text-muted">Loading your worlds…</p>
+          </div>
+        </main>
+      </StudentShell>
     );
   }
 
@@ -130,7 +240,7 @@ export default function HomePage() {
       <StudentShell>
         <main className="flex-1 flex items-center justify-center p-4">
           <div className="max-w-md w-full p-6 bg-surface rounded-[var(--radius-lg)] border border-line text-center space-y-4">
-            <p className="font-body text-sm font-bold text-ink">{error || "Could not load data"}</p>
+            <p className="font-body text-sm font-bold text-ink">{error || "Could not load home"}</p>
             <Button variant="primary" size="md" onClick={() => window.location.reload()}>
               Retry
             </Button>
@@ -140,45 +250,326 @@ export default function HomePage() {
     );
   }
 
+  const cont = homeData.continue;
+  const continueWorld = cont ? homeData.worlds.find((w) => w.id === cont.worldId) : undefined;
+  const activeWorldsCount = homeData.worlds.filter((w) => w.status === "active").length;
+  const quest = homeData.quest;
+  const questCompletedCount = quest ? quest.slots.filter((s) => s.completed).length : 0;
+  const questCompleted = quest
+    ? quest.status === "completed" ||
+      (quest.slots.length > 0 && questCompletedCount === quest.slots.length)
+    : false;
+  const showSuggestions =
+    activeWorldsCount < 3 && Array.isArray(homeData.suggestions) && homeData.suggestions.length > 0;
+
   return (
     <StudentShell
       displayName={homeData.student.displayName}
       sparksTotal={homeData.student.sparksTotal}
     >
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 pt-2 pb-4 md:px-6 md:py-7 space-y-3 md:space-y-6">
-        {/* Greeting + single Week rhythm strip */}
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 pt-3 pb-6 md:px-6 md:py-7 space-y-6">
+        {/* Greeting + Week Rhythm */}
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <h1 className="sr-only md:not-sr-only font-display font-bold text-[36px] leading-[1.1] text-ink">
             Hi {homeData.student.displayName}
           </h1>
-          <WeekRhythmRow days={weekDays} />
+          <WeekRhythmStrip days={homeData.weekRhythm} />
         </div>
 
-        {/* Registered Home Blocks */}
-        <div className="flex flex-wrap gap-3 md:gap-6 items-stretch">
-          {blocks.map((block) => (
-            <RegisteredHomeBlock
-              key={block.type}
-              block={block}
-              handlers={{
-                onNavigate: (href) => router.push(href),
-                onStartQuest: () => router.push("/session?mode=quest"),
-                onDismissComeback: handleDismissComebackCard,
-                onSelectConcept: (concept) => setSelectedConcept(concept),
-              }}
-            />
-          ))}
+        {/* Hero row: Continue / Empty shelf + Today's Quest */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-stretch">
+          {cont ? (
+            <Card
+              tone="hero"
+              padding="none"
+              data-testid="home-continue-card"
+              className="p-[18px] md:px-[28px] md:py-[24px] flex flex-col justify-between gap-4"
+            >
+              <Sprinkles />
+              <div className="relative z-10 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <WorldChip
+                    title={cont.worldTitle}
+                    icon={cont.worldIcon}
+                    colour={cont.worldColour}
+                  />
+                  {cont.next?.status && <StatusChip status={cont.next.status} size={18} />}
+                </div>
+
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1.5 min-w-0">
+                    <span className="block font-body text-[14px] font-semibold text-muted-on-sky">
+                      {cont.activeSession ? "Session in progress" : "Pick up where you left off"}
+                    </span>
+                    <h2 className="font-display font-bold text-[26px] md:text-[34px] leading-[1.08] text-ink">
+                      {cont.next?.studentTitle ?? cont.worldTitle}
+                    </h2>
+                    <p className="font-body text-[15px] text-muted-on-sky">
+                      {resolveWorldFocusSubtitle({
+                        status: cont.next?.status,
+                        reviewsDue: continueWorld?.reviewsDue,
+                        quickCheckDoneAt: continueWorld?.quickCheckDoneAt,
+                      })}
+                    </p>
+                  </div>
+                  <div className="shrink-0">
+                    <Mascot mood="cheer" size={60} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="relative z-10 flex flex-wrap items-center gap-3">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={handleContinue}
+                  data-testid="home-continue-btn"
+                  className="w-full sm:w-auto sm:px-8"
+                >
+                  {cont.activeSession ? "Resume session" : "Continue"}
+                </Button>
+                <Link
+                  href={`/worlds/${encodeURIComponent(cont.worldId)}`}
+                  prefetch={false}
+                  className="min-h-[44px] inline-flex items-center px-3 font-body text-[14px] font-bold text-primary-deep hover:underline ui-focus-ring rounded-[var(--radius-sm)]"
+                >
+                  Open world map
+                </Link>
+              </div>
+            </Card>
+          ) : (
+            <Card
+              tone="hero"
+              padding="none"
+              data-testid="home-empty-shelf"
+              className="p-[20px] md:px-[28px] md:py-[24px] flex flex-col justify-between gap-4"
+            >
+              <Sprinkles />
+              <div className="relative z-10 flex items-start justify-between gap-3">
+                <div className="space-y-1.5">
+                  <h2 className="font-display font-bold text-[26px] md:text-[32px] leading-[1.1] text-ink">
+                    {homeData.worlds.length === 0
+                      ? "Start your first world"
+                      : hasPreparingWorld
+                        ? "Getting your world ready…"
+                        : "Pick a world to continue"}
+                  </h2>
+                  <p className="font-body text-[15px] text-muted-on-sky max-w-lg">
+                    Every topic becomes its own world with a map and calm practice steps.
+                  </p>
+                </div>
+                <Mascot mood="happy" size={60} />
+              </div>
+
+              {homeData.aiAllowed && (
+                <form
+                  onSubmit={handleCreateWorldFromTopic}
+                  className="relative z-10 space-y-2"
+                  data-testid="home-topic-form"
+                >
+                  <label
+                    htmlFor="home-topic-input"
+                    className="block font-body text-[14px] font-bold text-ink"
+                  >
+                    What do you want to learn?
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      id="home-topic-input"
+                      type="text"
+                      value={topicInput}
+                      onChange={(e) => setTopicInput(e.target.value)}
+                      placeholder="Write any topic you want to learn"
+                      className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border-2 border-sky-lip bg-surface font-body text-[15px] text-ink placeholder:text-muted ui-focus-ring"
+                    />
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      size="md"
+                      disabled={creatingTopic || topicInput.trim().length < 2}
+                    >
+                      {creatingTopic ? "Starting…" : "Start topic"}
+                    </Button>
+                  </div>
+                </form>
+              )}
+
+              {createMessage && (
+                <div
+                  role="status"
+                  className="relative z-10 rounded-[var(--radius-md)] bg-surface border border-feedback-line p-3 space-y-1"
+                >
+                  <p className="font-body text-[14px] text-ink">{createMessage.text}</p>
+                  {createMessage.offerSolveWithMe && (
+                    <Link
+                      href="/solve"
+                      prefetch={false}
+                      className="inline-flex min-h-[44px] items-center font-body text-[14px] font-bold text-primary hover:underline"
+                    >
+                      Try Solve with me
+                    </Link>
+                  )}
+                </div>
+              )}
+
+              <div className="relative z-10 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/worlds/new"
+                  prefetch={false}
+                  className="ui-btn-primary inline-flex items-center justify-center min-h-[48px] px-6 rounded-[var(--radius-md)] font-body text-[15px] font-bold ui-focus-ring"
+                >
+                  Browse worlds
+                </Link>
+              </div>
+            </Card>
+          )}
+
+          {/* Today's Quest Card */}
+          <section
+            aria-labelledby="home-quest-heading"
+            className="rounded-[var(--radius-lg)] bg-surface border border-line p-4 md:p-5 md:bg-honey-soft md:border-honey-lip/80 md:shadow-[0_6px_0_var(--honey-lip)] flex flex-col justify-between gap-4"
+            data-testid="home-quest-card"
+          >
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2
+                    id="home-quest-heading"
+                    className="font-display font-bold text-[20px] leading-[1.2] text-ink"
+                  >
+                    Today&apos;s quest
+                  </h2>
+                  <p className="mt-1 font-body tabular-nums text-[14px] text-muted">
+                    {quest && quest.slots.length > 0
+                      ? `${quest.slots.length} questions across your worlds. No rush.`
+                      : "Add an active world to unlock today's quest."}
+                  </p>
+                </div>
+
+                <span className="shrink-0 rounded-[var(--radius-xs)] bg-honey-soft md:bg-surface px-2.5 py-1 font-body tabular-nums text-[13px] font-bold text-honey-ink">
+                  +20
+                </span>
+              </div>
+
+              {quest && quest.slots.length > 0 && (
+                <div className="space-y-2">
+                  {quest.slots.map((slot) => (
+                    <QuestSlotRow key={slot.slotId} slot={slot} />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {quest && quest.slots.length > 0 ? (
+              <Button
+                variant="secondary"
+                size="md"
+                className="w-full"
+                disabled={questCompleted}
+                onClick={() => router.push("/session?mode=quest")}
+                data-testid="home-quest-btn"
+              >
+                {questCompleted
+                  ? "Done for today"
+                  : questCompletedCount > 0
+                    ? "Keep going"
+                    : "Start quest"}
+              </Button>
+            ) : (
+              <Link
+                href="/worlds/new"
+                prefetch={false}
+                className="ui-btn-secondary w-full inline-flex items-center justify-center min-h-[44px] rounded-[var(--radius-md)] font-body text-[14px] font-bold ui-focus-ring"
+              >
+                Add a world
+              </Link>
+            )}
+          </section>
         </div>
 
-        {selectedConcept && gapMapData && (
-          <ConceptEvidenceModal
-            concept={selectedConcept}
-            concepts={gapMapData.concepts}
-            onClose={() => setSelectedConcept(null)}
-            onSelectConcept={(conceptId) =>
-              router.push(`/session?conceptId=${encodeURIComponent(conceptId)}&mode=learn`)
-            }
-          />
+        {/* Unseen Comeback Cards */}
+        {homeData.comebackCards.map((card) => (
+          <Card
+            key={card.id}
+            tone="green"
+            padding="none"
+            className="w-full p-4 md:p-5"
+            data-testid="comeback-card"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h3 className="font-display font-bold text-[22px] leading-[1.2] text-green-ink">
+                  That&apos;s a comeback!
+                </h3>
+                <p className="mt-1 font-body text-[15px] leading-[1.45] text-text">
+                  {card.message.story || card.message.headline}
+                </p>
+              </div>
+              <Button
+                variant="text"
+                className="self-start sm:self-center shrink-0"
+                onClick={() => handleDismissComebackCard(card.id)}
+              >
+                Nice!
+              </Button>
+            </div>
+          </Card>
+        ))}
+
+        {/* My Worlds Shelf */}
+        <section aria-labelledby="home-worlds-heading" className="space-y-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <h2
+              id="home-worlds-heading"
+              className="font-display font-bold text-[22px] md:text-[26px] text-ink"
+            >
+              My worlds
+            </h2>
+            <Link
+              href="/worlds"
+              prefetch={false}
+              className="min-h-[44px] inline-flex items-center px-2 font-body text-[14px] font-bold text-primary hover:text-primary-deep ui-focus-ring rounded-[var(--radius-sm)]"
+            >
+              All worlds
+            </Link>
+          </div>
+
+          <div
+            data-testid="home-worlds-grid"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+          >
+            {homeData.worlds.map((world) => (
+              <WorldCard key={world.id} world={world} />
+            ))}
+            <NewWorldCard />
+          </div>
+        </section>
+
+        {/* Suggested for you (when fewer than 3 active worlds) */}
+        {showSuggestions && (
+          <section
+            aria-labelledby="home-suggestions-heading"
+            className="space-y-3"
+            data-testid="home-suggestions"
+          >
+            <h2
+              id="home-suggestions-heading"
+              className="font-display font-bold text-[20px] text-ink"
+            >
+              Suggested for you
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {homeData.suggestions!.map((suggestion) => (
+                <SuggestionRow
+                  key={suggestion.id}
+                  suggestion={suggestion}
+                  aiAllowed={homeData.aiAllowed}
+                  disabled={creatingTopic}
+                  onSelect={handleAddSuggestion}
+                />
+              ))}
+            </div>
+          </section>
         )}
       </main>
     </StudentShell>

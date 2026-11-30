@@ -32,7 +32,7 @@ function TabIcon({ href }: { href: (typeof PRIMARY_NAV_ITEMS)[number]["href"] })
           <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
         </svg>
       );
-    case "/learn":
+    case "/worlds":
       return (
         <svg
           width="24"
@@ -45,8 +45,9 @@ function TabIcon({ href }: { href: (typeof PRIMARY_NAV_ITEMS)[number]["href"] })
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
-          <path d="M5 17a3 3 0 0 1 3-3h11" />
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3.6 9h16.8M3.6 15h16.8" />
+          <ellipse cx="12" cy="12" rx="4" ry="9" />
         </svg>
       );
     case "/play":
@@ -66,7 +67,7 @@ function TabIcon({ href }: { href: (typeof PRIMARY_NAV_ITEMS)[number]["href"] })
           <path d="M5 4h11l-2 4 2 4H5" />
         </svg>
       );
-    case "/gapmap":
+    case "/map":
       return (
         <svg
           width="24"

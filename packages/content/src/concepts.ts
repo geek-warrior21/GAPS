@@ -236,3 +236,48 @@ export function matchCuratedConceptByProblemText(text: string): ConceptId | null
   }
   return null;
 }
+
+/** Whether free-form fraction responses on a curated concept expect simplest-form reduction. */
+export function shouldRequireSimplestForm(conceptId?: string | null): boolean {
+  return conceptId !== "MATH-FRAC-PART" && conceptId !== "MATH-FRAC-NUMLINE";
+}
+
+export interface SolveStarterPrompt {
+  readonly id: string;
+  readonly label: string;
+  readonly text: string;
+}
+
+/** Curated starter prompts displayed on /solve without embedding subject literals in routes. */
+export const SOLVE_STARTER_PROMPTS: readonly SolveStarterPrompt[] = [
+  {
+    id: "preset-parts",
+    label: "Parts of a whole: Shading fractions",
+    text: "How do I shade 3 parts out of 4?",
+  },
+  {
+    id: "preset-equiv",
+    label: "Equivalent fractions: Equal pieces",
+    text: "How do I find equivalent fractions for 2/3?",
+  },
+  {
+    id: "preset-simplify",
+    label: "Simplifying: Lowest terms",
+    text: "How do I simplify 6/8 to simplest form?",
+  },
+  {
+    id: "preset-add",
+    label: "Adding unlike fractions: Common denominator",
+    text: "How do I add 1/3 and 1/4?",
+  },
+  {
+    id: "preset-mult",
+    label: "Multiplying fractions: Straight across",
+    text: "How do I multiply 2/5 and 3/4?",
+  },
+  {
+    id: "preset-word",
+    label: "Word problem: Sharing rotis",
+    text: "Priya has 3 rotis to share equally among 4 friends. How much does each friend get?",
+  },
+] as const;

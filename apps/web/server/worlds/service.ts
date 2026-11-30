@@ -120,6 +120,7 @@ export function buildWorldSummaryDto(
       next = {
         conceptId: focusId,
         studentTitle: meta?.studentTitle ?? focusId,
+        status: beliefMap[focusId]?.status ?? "not_assessed",
       };
     }
   }
@@ -157,14 +158,15 @@ export function buildWorldSummaryDto(
   };
 }
 
-/** Returns all non-archived worlds owned by the student. */
+/** Returns worlds owned by the student (active and paused by default; archived when includeArchived is set). */
 export async function listMyWorlds(
   studentId: string,
   db: DbClient = getDb(),
+  options: { readonly includeArchived?: boolean } = {},
 ): Promise<WorldsResponse> {
   const studentRepo = createStudentRepo(studentId, db);
   const [worldRows, beliefRows, dueReviews, studentLevel] = await Promise.all([
-    listStudentWorlds(db, studentId),
+    listStudentWorlds(db, studentId, { includeArchived: options.includeArchived }),
     studentRepo.getConceptBeliefs(),
     studentRepo.getDueReviews(),
     deriveStudentLevel(db, studentId),

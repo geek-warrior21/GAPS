@@ -33,6 +33,7 @@ export {
   StudentIdSchema,
   TeachingActionSchema,
   WorldIdSchema,
+  type BeliefStatus,
 } from "./domain";
 
 export {

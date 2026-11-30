@@ -786,7 +786,7 @@ async function submitFixedLessonResponse(
 
         const conceptId = (checkConfig.conceptId ??
           getTopicById(lessonPlan.topicId)?.conceptId ??
-          "MATH-FRAC-PART") as ConceptId;
+          CURRICULUM_TOPICS[0]!.conceptId) as ConceptId;
 
         const clientAttemptId =
           (typeof response === "object" && response !== null && "clientAttemptId" in response
@@ -1176,7 +1176,7 @@ async function submitFixedLessonResponse(
 
     const conceptId = (config.conceptId ??
       getTopicById(lessonPlan.topicId)?.conceptId ??
-      "MATH-FRAC-PART") as ConceptId;
+      CURRICULUM_TOPICS[0]!.conceptId) as ConceptId;
 
     const clientAttemptId =
       (typeof response === "object" && response !== null && "clientAttemptId" in response
@@ -1471,7 +1471,7 @@ export async function getRecommendedNextAction(
     actionType: "start_objective",
     title: `Start: ${firstTopic.studentTitle}`,
     description: firstTopic.description,
-    objectiveId: (firstTopic.conceptId ?? "MATH-FRAC-PART") as ConceptId,
+    objectiveId: (firstTopic.conceptId ?? CURRICULUM_TOPICS[0]!.conceptId) as ConceptId,
     objectiveTitle: firstTopic.studentTitle,
     subject: firstTopic.subject,
     lessonId: getPrimaryLessonIdForTopic(firstTopic),

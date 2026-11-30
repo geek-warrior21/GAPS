@@ -2452,3 +2452,48 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 ### Follow-ups
 
 - Part C: build Worlds UI (`/home`, `/worlds`, `/worlds/new`, `/worlds/[worldId]`, `/map`, `/play`), remove `legacy-adapters.ts`, wire `check:no-hardcoded-content` and `copy:check` into `pnpm verify`, and update `docs/SPEC.md` and `docs/AGENT_HANDOFF.md`.
+
+---
+
+## 2026-11-30 — Worlds Part C: Home, Worlds, world page and My Map
+
+### Decisions
+
+- Resolved copy conflict between the Part C draft line `"Getting things wrong here is how we learn."` and `AGENTS.md` Non-negotiable 9 (`never "wrong", "failed", or "incorrect"`): used `"Trying things out before you get them yet is how we learn."` in `apps/web/messages/en.json` and appended `## Appendix H — Worlds Amendment` to `docs/SPEC.md`. Enforced automatically via `scripts/copy-check.ts`.
+- Preserved constraint that `docs/INTELLIGENCE.md` is absent and `I0–I9` are not run; design draft lives at `docs/drafts/GAPS_INTELLIGENCE_LAYER.md`.
+
+### Built
+
+- **Worlds components (`apps/web/components/worlds/`):**
+  - Created `concept-map-layout.ts` (`computeConceptMapLayout` with `__bridge__` leading column), `ConceptMap.tsx` (generalized DAG + dashed bridge nodes + `ConceptEvidenceModal` bridge link via `topSlot`), `map-layout.ts` (`computeIslandSpiralLayout` golden-angle spiral + deduplicated bridges), `WorldIsland.tsx` (reduced-motion safe floating, accessible `sr-only` summary, paused dashed surface without low-opacity contrast loss), `MapCanvas.tsx` (interactive zoom/pan/tap-to-open stage + empty state), `WeekRhythmStrip.tsx`, `index.ts`, and `worlds-components.test.ts` (5 unit tests).
+  - Updated `WorldCard.tsx`, `CourseRow.tsx`, `QuestSlotRow.tsx` (`review | focus | learn | stretch | challenge`, `bg-surface-2` completed state), `CategoryTile.tsx` (removed uppercase styling), and `GapMap.tsx` (`ConceptEvidenceModal` `topSlot` prop).
+- **Navigation, screens & subject-literal cleanup (`apps/web`, `packages/content`, `packages/contracts`):**
+  - Updated `Header.tsx` & `StudentShell.tsx` nav to `Home`, `Worlds`, `Play`, `My Map` and updated `StudentShell.test.ts`.
+  - Rebuilt `/home`, `/worlds`, `/worlds/new` (`OpenTopicCard` gated on non-production `openTopicEntryEnabled`), `/worlds/[worldId]` (concept map + unit breakdown + unit bosses when present), `/map`, and `/play` (`play-helpers.ts`, `play-registry.tsx`, `UnitBossInfoDto`, zero `CHAPTERS` import); replaced `/learn` with `redirect("/worlds")` and `/gapmap` with `redirect("/map")`; updated `/lesson/[lessonId]` & `LessonPlayer.tsx` exit links to `/worlds`; removed `legacy-adapters.ts`.
+  - Exported `BeliefStatus` from `packages/contracts`; added `shouldRequireSimplestForm` & `SOLVE_STARTER_PROMPTS` in `packages/content/src/concepts.ts` and cleaned subject/concept literals across `AnswerPad.tsx`, `item-helpers.ts`, `SessionPlayer.tsx`, `session/engine.ts`, `lesson/service.ts`, `welcome-helpers.ts`, `home-helpers.ts`, `block-registry.tsx`, and `solve/page.tsx`.
+  - Added `WorldsDevShowcase.tsx` to `apps/web/app/dev/ui/DevUiPreviewClient.tsx` (`0/1/12` worlds, long titles, `preparing`/`paused`/`archived`, `3` vs `9` units + bridge).
+- **Copy, specs, automated guards & E2E (`apps/web/messages/en.json`, `scripts/`, `docs/`, `apps/web/e2e/`):**
+  - Updated `apps/web/messages/en.json` namespaces (`nav`, `home`, `worlds`, `map`, `play`, `welcome`, `profile`, world-generic strings) and appended `Appendix H` to `docs/SPEC.md`.
+  - Created `scripts/check-no-hardcoded-content.ts` and `scripts/copy-check.ts` and wired both into `package.json` and `pnpm verify`.
+  - Added `apps/web/e2e/worlds.spec.ts` & `apps/web/e2e/worlds-ai.spec.ts`; updated `student-journey.spec.ts`, `qa-audit.spec.ts`, and `open-topic.spec.ts`; refreshed & inspected `qa-audit.spec.ts-snapshots` PNGs (`home-meera`, `worlds`, `world-detail`, `map`, `play`).
+
+### Checks + results
+
+- `pnpm verify` (`typecheck`, `eslint` + `next lint`, `prettier --check`, `content:check`, `check:no-hardcoded-content`, `copy:check`, `db:migrate`, `db:seed`, `vitest run` **89 files / 677 tests**, `next build`, and `playwright test` **116 tests** across Desktop Chrome, Mobile Chrome, and Dev Server): all passed on PostgreSQL 16 (`0004_worlds_catalog_model`).
+- `pnpm check:no-hardcoded-content`: passed across `310` files (`apps/web`, `packages/contracts`, `packages/domain/src/policy`).
+- `pnpm copy:check`: passed across `en.json` and `25` Worlds UI source files.
+- Mobile Lighthouse (`lighthouse 13.6.0` on standalone `:3100`): `/home` Performance `92`, Accessibility `100`, FCP `0.9 s`, LCP `3.3 s`, CLS `0`; `/worlds/wld_05750CE1370F8DE8C0E2832450` Performance `92`, Accessibility `100`, FCP `0.9 s`, LCP `3.3 s`, CLS `0`.
+
+### Assumptions
+
+- Gated student free-text topic entry on `/worlds/new` behind non-production `OPEN_TOPIC_STUDENT_ENTRY === "true"` (`openTopicEntryEnabled` from `GET /api/v1/catalog/suggestions`) so `/welcome` remains the learner first-run topic entry while dev/E2E (`worlds-ai.spec.ts`) can exercise custom-topic world creation from `/worlds/new`.
+
+### Follow-ups
+
+- Teacher/class-assigned worlds.
+- LMS imports.
+- Renaming worlds.
+- Sharing worlds.
+- New curated subjects added via the add-a-curated-subject prompt.
+- Bosses for generated worlds.
+- Parent views.

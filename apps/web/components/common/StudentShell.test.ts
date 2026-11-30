@@ -34,9 +34,13 @@ describe("StudentShell & Header navigation chrome", () => {
 
     // Bottom bar exact icons
     expect(html).toContain("M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z");
-    expect(html).toContain("M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z");
+    expect(html).toContain("M3.6 9h16.8M3.6 15h16.8");
     expect(html).toContain("M5 21V4");
     expect(html).toContain("M8.4 6.4l7.1 1.2M16.4 10l-4.8 6M6.7 8.4l2.5 7.2");
+
+    // Bottom labels match Home, Worlds, Play, My Map
+    expect(html).toContain(">Worlds<");
+    expect(html).toContain(">My Map<");
 
     // Active /home has aria-current="page" in desktop and mobile nav
     const anchors = html.match(/<a\b[^>]*>/g) ?? [];
@@ -46,8 +50,8 @@ describe("StudentShell & Header navigation chrome", () => {
     expect(activeHomeLinks).toHaveLength(2);
   });
 
-  it("updates active aria-current='page' cleanly for Learn, Play, and GapMap routes", () => {
-    for (const route of ["/learn", "/play", "/gapmap"]) {
+  it("updates active aria-current='page' cleanly for Worlds, Play, and My Map routes", () => {
+    for (const route of ["/worlds", "/play", "/map"]) {
       mockPathname = route;
       const html = renderToStaticMarkup(
         React.createElement(

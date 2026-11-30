@@ -1,5 +1,5 @@
 import type { ItemViewDto, RichTextDto, SessionMode, StepDto } from "@gaps/contracts";
-import { CONCEPTS_BY_ID, MISCONCEPTIONS } from "@gaps/content";
+import { CONCEPTS_BY_ID, MISCONCEPTIONS, shouldRequireSimplestForm } from "@gaps/content";
 import { type Belief, type ConceptId, parseAnswer } from "@gaps/domain";
 import type { StatusType } from "@/components/ui/StatusIcon";
 
@@ -120,7 +120,7 @@ export function getFormatHint(item: ItemViewDto): string {
       if (promptLower.includes("simplest")) {
         return "Write your answer in simplest form.";
       }
-      if (item.conceptId === "MATH-FRAC-PART" || item.conceptId === "MATH-FRAC-NUMLINE") {
+      if (!shouldRequireSimplestForm(item.conceptId)) {
         return "Write your answer as a fraction.";
       }
       return "Write your answer in simplest form.";
@@ -141,7 +141,7 @@ export function getFormatHint(item: ItemViewDto): string {
 }
 
 export function getConceptStudentTitle(conceptId?: string | null): string {
-  if (!conceptId) return "Fractions Practice";
+  if (!conceptId) return "Practice";
   return CONCEPTS_BY_ID[conceptId as ConceptId]?.studentTitle ?? conceptId;
 }
 

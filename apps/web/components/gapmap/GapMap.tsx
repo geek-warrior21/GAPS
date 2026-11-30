@@ -153,12 +153,12 @@ export interface ConceptEvidenceModalProps {
   onCloseAutoFocus?: (event: Event) => void;
   evidenceOverride?: ConceptEvidencePayload | null;
   isLoadingOverride?: boolean;
+  topSlot?: React.ReactNode;
 }
 
 /**
- * Shared accessible Sheet used by both GapMap and Desktop Home GapMap preview,
- * powered by registered element `map.why_status`. Keeps Dialog.Root mounted so
- * Radix runs `onCloseAutoFocus` and restores focus back cleanly on Escape.
+ * Shared accessible Sheet used by both GapMap and ConceptMap. Keeps Dialog.Root
+ * mounted so Radix runs `onCloseAutoFocus` and restores focus cleanly on Escape.
  */
 export function ConceptEvidenceModal({
   concept,
@@ -169,6 +169,7 @@ export function ConceptEvidenceModal({
   onCloseAutoFocus,
   evidenceOverride,
   isLoadingOverride,
+  topSlot,
 }: ConceptEvidenceModalProps) {
   const [switchedNode, setSwitchedNode] = useState<{
     baseId: string;
@@ -230,13 +231,16 @@ export function ConceptEvidenceModal({
       onCloseAutoFocus={onCloseAutoFocus}
     >
       {activeConcept ? (
-        <WhyStatusElement
-          concept={activeConcept}
-          allConcepts={concepts}
-          evidence={evidence}
-          isLoadingEvidence={isLoading}
-          onSelectConceptId={handleSelectConceptId}
-        />
+        <div className="space-y-4">
+          {topSlot}
+          <WhyStatusElement
+            concept={activeConcept}
+            allConcepts={concepts}
+            evidence={evidence}
+            isLoadingEvidence={isLoading}
+            onSelectConceptId={handleSelectConceptId}
+          />
+        </div>
       ) : null}
     </Sheet>
   );

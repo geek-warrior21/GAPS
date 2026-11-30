@@ -88,6 +88,7 @@ export type CatalogSuggestionItem = z.infer<typeof CatalogSuggestionItemSchema>;
 export const CatalogSuggestionsResponseSchema = z.object({
   level: z.string(),
   aiAllowed: z.boolean(),
+  openTopicEntryEnabled: z.boolean().optional(),
   suggestions: z.array(CatalogSuggestionItemSchema),
 });
 export type CatalogSuggestionsResponse = z.infer<typeof CatalogSuggestionsResponseSchema>;
@@ -100,6 +101,7 @@ export const WorldProgressSchema = z.object({
 export const WorldNextStepSchema = z.object({
   conceptId: ConceptIdSchema,
   studentTitle: z.string(),
+  status: BeliefStatusSchema.optional(),
 });
 
 export const WorldSummaryDtoSchema = z.object({

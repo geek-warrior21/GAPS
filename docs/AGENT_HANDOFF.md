@@ -2,11 +2,19 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-11-29, Asia/Kolkata.
-- **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `intel/prep`.
-- **Verified code/test baseline:** `intel/prep` on top of `codex/gem-open-topic` with adult learner self sign-up (`0001_learner_signup.sql`), Sign in with Google (`0002_young_vulture.sql`), open age policy, and first-run `/welcome` onboarding + cohort-less AI opt-in + C3 topic safety check (`0003_wise_mimic.sql`) verified via `pnpm verify`.
-- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → Gem commits `61252e6..b59aa39` + UI primitives milestone.
+- Updated: 2026-11-30, Asia/Kolkata.
+- **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/worlds`.
+- **Verified code/test baseline:** `feat/worlds` (branched from `ce68b5d` on `intel/prep`) with Worlds Audit + Parts A, B, and C (`0004_worlds_catalog_model.sql`, Worlds API + engine + UI, subject-literal/copy guards) verified via `pnpm verify`.
+- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (Worlds Audit + Parts A, B, C).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## Worlds rebuilding (Audit + Parts A, B, C — 2026-11-30)
+
+- **What:** Replaced single-strand Maths/Fractions assumptions across the student app with multi-subject **Worlds** backed by PostgreSQL courses/units/world slots while keeping belief state shared per `conceptId`.
+- **Navigation & screens:** Student shell tabs are `Home`, `Worlds`, `Play`, `My Map` (`/home`, `/worlds`, `/worlds/new`, `/worlds/[worldId]`, `/map`, `/play`; `/learn` redirects to `/worlds`, `/gapmap` redirects to `/map`, `/lesson/[lessonId]` exits to `/worlds`). Open-topic entry on `/worlds/new` is gated by `openTopicEntryEnabled` (`NODE_ENV !== "production" && OPEN_TOPIC_STUDENT_ENTRY === "true"`).
+- **Architecture & guards:** Migration `packages/db/migrations/0004_worlds_catalog_model.sql` (`categories`, `courses`, `units`, `course_units`, `unit_concepts`, `worlds`, `world_slots`), domain policies in `packages/domain`, API routes under `/api/v1/{catalog/*,worlds/*,map,bosses/[unitId]/start}`, Worlds showcase on `/dev/ui`, `docs/SPEC.md` `Appendix H`, plus `pnpm check:no-hardcoded-content` and `pnpm copy:check` wired into `pnpm verify`.
+- **Intelligence layer note:** `docs/INTELLIGENCE.md` was NOT created (`I0–I9` not run); the design draft lives at `docs/drafts/GAPS_INTELLIGENCE_LAYER.md`.
+- **Checks run:** `pnpm verify` passed on PostgreSQL 16 (89 Vitest files / 677 tests, 116 Playwright E2E tests across Desktop Chrome, Mobile Chrome, and Dev Server, `content:check`, `check:no-hardcoded-content`, `copy:check`) plus Mobile Lighthouse (`/home` Perf 92 / A11y 100, `/worlds/wld_05750CE1370F8DE8C0E2832450` Perf 92 / A11y 100).
 
 ## First run (/welcome), cohort-less AI opt-in, and topic safety check (2026-11-29)
 

@@ -97,7 +97,7 @@ const signIn = async (page: Page, joinCode: string, username: string, pin: strin
 };
 
 const openLearn = async (page: Page) => {
-  await page.goto("/learn");
+  await page.goto("/worlds/new");
   await expect(page.locator("[data-testid='open-topic-card']")).toBeVisible({ timeout: 60000 });
 };
 
@@ -158,7 +158,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await expect(page).toHaveURL(/\/lesson\/open-ses_/);
     const banner = page.locator("[data-testid='generated-preview-banner']");
     await expect(banner).toContainText("Generated preview");
-    await expect(banner).toContainText("not yet checked by a teacher");
+    await expect(banner).toContainText("not yet reviewed");
     await expect(page.locator("[data-testid='generated-preview-sources']")).toContainText(
       "No approved source was available",
     );
@@ -236,7 +236,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
 
     const clarify = page.locator("[data-testid='open-topic-clarify']");
     await expect(clarify).toContainText("Which kind of cells do you mean?");
-    await expect(page).toHaveURL(/\/learn/);
+    await expect(page).toHaveURL(/\/worlds\/new/);
     await clarify.locator("button:has-text('Cells in living things')").click();
 
     await expect(page).toHaveURL(/\/lesson\/open-ses_/);
@@ -253,7 +253,7 @@ test.describe("Open-topic lessons (development server, mock provider)", () => {
     await startTopic(page, "states of matter", "6");
 
     await expect(page.locator("[data-testid='open-topic-message']")).toContainText("AI features");
-    await expect(page).toHaveURL(/\/learn/);
+    await expect(page).toHaveURL(/\/worlds\/new/);
     await expect(page.locator("[data-testid='generated-preview-banner']")).toHaveCount(0);
   });
 

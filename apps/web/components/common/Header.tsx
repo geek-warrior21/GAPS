@@ -14,9 +14,9 @@ export interface HeaderProps {
 
 export const PRIMARY_NAV_ITEMS = [
   { label: "Home", href: "/home" },
-  { label: "Learn", href: "/learn" },
+  { label: "Worlds", href: "/worlds" },
   { label: "Play", href: "/play" },
-  { label: "GapMap", href: "/gapmap" },
+  { label: "My Map", href: "/map" },
 ] as const;
 
 export function isRouteActive(pathname: string, href: string): boolean {

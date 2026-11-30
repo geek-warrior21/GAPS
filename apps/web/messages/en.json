@@ -1,11 +1,63 @@
 {
   "appName": "Gaps",
-  "appSubtitle": "Adaptive Maths & Science Learning",
-  "tagline": "Find what you do not yet understand, practise one helpful step at a time, and see real progress.",
+  "appSubtitle": "Personalised Learning Worlds",
+  "tagline": "Gaps helps you learn anything, one world at a time. Trying things out before you get them yet is how we learn.",
+  "nav": {
+    "home": "Home",
+    "worlds": "Worlds",
+    "play": "Play",
+    "map": "My Map",
+    "solve": "Solve with me",
+    "profile": "Profile"
+  },
+  "home": {
+    "continueEyebrow": "Pick up where you left off",
+    "continueCta": "Continue",
+    "resumeCta": "Resume session",
+    "emptyTitle": "Start your first world",
+    "emptySubtitle": "Every topic becomes its own world with a map and calm practice steps.",
+    "typedTopicLabel": "What do you want to learn?",
+    "browseCta": "Browse worlds",
+    "myWorldsHeading": "My worlds",
+    "allWorldsLink": "All worlds",
+    "suggestedHeading": "Suggested for you",
+    "questHeading": "Today's quest"
+  },
+  "worlds": {
+    "title": "Worlds",
+    "subtitle": "Switch focus anytime. Your progress stays across every world.",
+    "newWorld": "+ New world",
+    "preparing": "Getting your world ready…",
+    "preparingSub": "We'll put it here when it's ready.",
+    "takeBreak": "Take a break from this world",
+    "resumeWorld": "Resume world",
+    "putAway": "Put away",
+    "putAwayConfirm": "Put away this world?",
+    "putAwayStay": "You can bring it back anytime. Your progress stays.",
+    "bringBack": "Bring back"
+  },
+  "map": {
+    "title": "My Map",
+    "subtitle": "Each world is an island. Tap an island to open its map and next step.",
+    "empty": "Your map is waiting. Add a world to put the first island on it."
+  },
+  "play": {
+    "title": "Play",
+    "bossHeading": "Boss battles",
+    "bossSubtitle": "8 questions, no hints, no rush. Get 6 right to win."
+  },
+  "welcome": {
+    "eyebrow": "Welcome to Gaps",
+    "levelHeading": "What are you learning at?",
+    "topicHeading": "What do you want to learn first?"
+  },
+  "profile": {
+    "title": "Profile"
+  },
   "phaseBanner": {
-    "badge": "Phase 0 · Scaffold",
-    "title": "System foundation & design tokens",
-    "description": "This shell verifies the Next.js App Router runtime, PostgreSQL health probe, §23 visual tokens, and safe AI-off defaults. Learning workflows, content templates, and login flows arrive in Phases 1–8."
+    "badge": "Gaps Worlds",
+    "title": "Learning Worlds & Knowledge Map",
+    "description": "Every topic or course lives in its own world with a concept map, calm practice, and shared mastery across worlds."
   },
   "health": {
     "title": "System readiness",
@@ -25,7 +77,7 @@
     }
   },
   "tokens": {
-    "title": "Design tokens & GapMap states",
+    "title": "Design tokens & skill map states",
     "description": "Every state pairs colour with a distinct icon and supportive label. Unassessed concepts stay neutral grey, never negative.",
     "states": [
       {
@@ -61,18 +113,19 @@
     "retention": "On {pastDate} you got {pastCorrect} of {pastTotal} {studentTitle} questions. You locked this in with a successful review. That's a comeback!"
   },
   "guardrails": {
-    "title": "Active V0.1 safety posture",
+    "title": "Active safety posture",
     "items": [
-      "AI starts turned off with safe local defaults",
-      "No personal data leaves the server or enters structured logs",
-      "No placeholder mastery claims or unreviewed content served"
+      "Integer and rational verification only — no floating point grading",
+      "PostgreSQL session persistence without storing personal details in client bundles",
+      "Daily AI gating and budget checks across optional open-topic worlds",
+      "Warm calm student language: no ranking, no timers, no harsh red words"
     ]
   },
   "openTopic": {
-    "heading": "Learn any maths or science topic",
+    "heading": "Learn any topic",
     "description": "Type a topic in your own words and we will build a short lesson for you, one step at a time.",
     "topicLabel": "Topic",
-    "topicPlaceholder": "For example: photosynthesis, negative numbers",
+    "topicPlaceholder": "Write any topic you want to learn",
     "levelLabel": "Class",
     "start": "Start lesson",
     "starting": "Preparing your lesson…",
@@ -80,7 +133,7 @@
     "clarifyHeading": "One quick question",
     "genericError": "We could not start that lesson. Please try again.",
     "previewBadge": "Generated preview",
-    "previewNote": "Made by AI for this topic and not yet checked by a teacher. Practice only: it does not change your GapMap.",
+    "previewNote": "Made by AI for this topic and not yet reviewed. Practice only: it does not change your world mastery.",
     "previewSources": "Based on approved notes (not yet reviewed):",
     "previewNoSources": "No approved source was available for this topic.",
     "practiceFeedback": "Practice feedback from a generated preview.",
@@ -89,10 +142,10 @@
     "waitingRetry": "Try again",
     "waitingLater": "Save and come back later",
     "completeHeading": "Practice round complete",
-    "completeBody": "This lesson was a generated preview, so it was practice only. It does not change your GapMap or count as mastery.",
+    "completeBody": "This lesson was a generated preview, so it was practice only. It does not change your world mastery.",
     "endedHeading": "This lesson session has ended",
-    "endedBody": "This session is no longer active, so it cannot accept more answers. Return to Learn to start a fresh lesson.",
-    "endedAction": "Return to Learn",
+    "endedBody": "This session is no longer active, so it cannot accept more answers. Return to Worlds to start a fresh lesson.",
+    "endedAction": "Return to Worlds",
     "openSolveWithMe": "Open Solve With Me"
   }
 }

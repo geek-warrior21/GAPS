@@ -248,7 +248,7 @@ export function AnswerPad({
         ? value.split(",").map((s) => s.trim())
         : getInitialOrderTokens({
             id: "itm_preview",
-            conceptId: "MATH-FRAC-COMPARE",
+            conceptId: "ITEM-PREVIEW",
             prompt: itemPrompt ?? [],
             input: inputSpec,
           })

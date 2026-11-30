@@ -215,7 +215,7 @@ export function LessonPlayer({
   initialData,
   isPreview = false,
   endpointBase = "/api/v1/lessons",
-  exitHref = "/learn",
+  exitHref = "/worlds",
   onProgress,
 }: LessonPlayerProps) {
   const router = useRouter();
@@ -543,7 +543,7 @@ export function LessonPlayer({
               className="min-h-[44px] px-3.5 py-2 rounded-[var(--radius-sm)] border-2 border-line bg-surface hover:bg-surface-2 text-ink font-body text-[14px] font-bold transition-colors flex items-center gap-1.5"
             >
               <LessonBackIcon />
-              <span>Back to Learn</span>
+              <span>Back to Worlds</span>
             </Link>
 
             <div>
@@ -767,7 +767,7 @@ export function LessonPlayer({
                 onClick={() => router.push(exitHref)}
                 className="min-h-[48px] px-6 py-3 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold shadow-[0_3px_0_var(--primary-deep)] transition-colors cursor-pointer ui-focus-ring"
               >
-                Back to Learn
+                Back to Worlds
               </button>
               <button
                 type="button"
@@ -865,7 +865,7 @@ export function LessonPlayer({
                 onClick={() => router.push(exitHref)}
                 className="min-h-[48px] px-8 py-3 bg-primary hover:bg-primary-deep text-white rounded-[var(--radius-md)] font-body text-[15px] font-bold shadow-[0_3px_0_var(--primary-deep)] transition-colors cursor-pointer ui-focus-ring"
               >
-                Back to Learn
+                Back to Worlds
               </button>
             </div>
           </div>
@@ -983,7 +983,7 @@ export function LessonPlayer({
               href={exitHref}
               className="inline-flex min-h-[44px] items-center px-6 py-2.5 bg-primary text-white font-body font-bold rounded-[var(--radius-md)] text-[14px]"
             >
-              Back to Learn
+              Back to Worlds
             </Link>
           </div>
         )}

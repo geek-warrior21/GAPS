@@ -1,0 +1,406 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type {
+  CategoriesResponse,
+  CategoryDto,
+  CatalogSuggestionItem,
+  CatalogSuggestionsResponse,
+  CourseSummaryDto,
+  CoursesResponse,
+  CreateWorldResponse,
+  WorldsHomeResponse,
+  WorldsResponse,
+} from "@gaps/contracts";
+import { StudentShell } from "@/components/common/StudentShell";
+import { OpenTopicCard } from "@/components/learn/OpenTopicCard";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { CategoryTile, CourseRow, SuggestionRow } from "@/components/worlds";
+
+function formatSuggestionLevelLabel(level?: string | null): string {
+  switch (level) {
+    case "class_6":
+      return "Class 6";
+    case "class_7":
+      return "Class 7";
+    case "class_8":
+      return "Class 8";
+    case "adult":
+      return "independent learners";
+    default:
+      return "you";
+  }
+}
+
+export default function NewWorldPage() {
+  const router = useRouter();
+  const [homeData, setHomeData] = useState<WorldsHomeResponse | null>(null);
+  const [categories, setCategories] = useState<CategoryDto[]>([]);
+  const [courses, setCourses] = useState<CourseSummaryDto[]>([]);
+  const [suggestions, setSuggestions] = useState<CatalogSuggestionItem[]>([]);
+  const [level, setLevel] = useState<string>("class_6");
+  const [aiAllowed, setAiAllowed] = useState<boolean>(false);
+  const [openTopicEntryEnabled, setOpenTopicEntryEnabled] = useState<boolean>(false);
+  const [existingCourseIds, setExistingCourseIds] = useState<Set<string>>(new Set());
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [topicText, setTopicText] = useState("");
+  const [busyAction, setBusyAction] = useState(false);
+  const [gatedNotice, setGatedNotice] = useState<{
+    message: string;
+    offerSolveWithMe: boolean;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    async function loadCatalog() {
+      setIsLoading(true);
+      setError(null);
+      let redirecting = false;
+      try {
+        const [homeRes, catRes, courseRes, sugRes, worldsRes] = await Promise.all([
+          fetch("/api/v1/home"),
+          fetch("/api/v1/catalog/categories"),
+          fetch("/api/v1/catalog/courses"),
+          fetch("/api/v1/catalog/suggestions"),
+          fetch("/api/v1/worlds?includeArchived=1"),
+        ]);
+        if (!active) return;
+
+        if (homeRes.status === 401) {
+          redirecting = true;
+          router.push("/login");
+          return;
+        }
+        if (homeRes.ok) {
+          const homeJson = (await homeRes.json()) as WorldsHomeResponse;
+          if (homeJson.student.onboardedAt === null) {
+            redirecting = true;
+            router.replace("/welcome");
+            return;
+          }
+          setHomeData(homeJson);
+          setAiAllowed(homeJson.aiAllowed);
+        }
+        if (catRes.ok) {
+          const catJson = (await catRes.json()) as CategoriesResponse;
+          setCategories(catJson.categories);
+        }
+        if (courseRes.ok) {
+          const courseJson = (await courseRes.json()) as CoursesResponse;
+          setCourses(courseJson.courses);
+        }
+        if (sugRes.ok) {
+          const sugJson = (await sugRes.json()) as CatalogSuggestionsResponse;
+          setSuggestions(sugJson.suggestions);
+          setLevel(sugJson.level);
+          setAiAllowed(sugJson.aiAllowed);
+          setOpenTopicEntryEnabled(Boolean(sugJson.openTopicEntryEnabled));
+        }
+        if (worldsRes.ok) {
+          const wJson = (await worldsRes.json()) as WorldsResponse;
+          setExistingCourseIds(new Set(wJson.worlds.map((w) => w.courseId)));
+        }
+      } catch (err: unknown) {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Could not load catalog.");
+        }
+      } finally {
+        if (active && !redirecting) setIsLoading(false);
+      }
+    }
+    void loadCatalog();
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const sortedCategories = useMemo(
+    () =>
+      [...categories].sort((a, b) =>
+        a.group === b.group ? a.ord - b.ord : a.group === "school" ? -1 : 1,
+      ),
+    [categories],
+  );
+
+  const filteredCourses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return courses.filter((c) => {
+      if (selectedCategoryId && c.categoryId !== selectedCategoryId) return false;
+      if (!q) return true;
+      return (
+        c.studentTitle.toLowerCase().includes(q) ||
+        c.title.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q) ||
+        (c.categoryTitle ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [courses, selectedCategoryId, searchQuery]);
+
+  const createWorld = async (
+    payload:
+      | { courseId: string; origin: "suggested" | "browsed" }
+      | { topicText: string; origin: "typed" | "suggested" },
+  ) => {
+    if (busyAction) return;
+    setBusyAction(true);
+    setGatedNotice(null);
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/worlds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as CreateWorldResponse | { error?: { message?: string } };
+      if (!res.ok || !("gated" in json)) {
+        const msg = "error" in json ? json.error?.message : undefined;
+        setError(msg || "Could not create this world.");
+        return;
+      }
+      if (json.gated) {
+        setGatedNotice({
+          message: json.message,
+          offerSolveWithMe: json.offerSolveWithMe,
+        });
+        return;
+      }
+      router.push(`/worlds/${encodeURIComponent(json.world.id)}`);
+    } catch {
+      setError("Could not create this world.");
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleTypedSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = topicText.trim();
+    if (trimmed.length < 2) return;
+    await createWorld({ topicText: trimmed, origin: "typed" });
+  };
+
+  if (isLoading) {
+    return (
+      <StudentShell>
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="text-center space-y-2">
+            <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="font-body text-sm font-bold text-muted">Loading world catalog…</p>
+          </div>
+        </main>
+      </StudentShell>
+    );
+  }
+
+  return (
+    <StudentShell
+      displayName={homeData?.student.displayName}
+      sparksTotal={homeData?.student.sparksTotal}
+    >
+      <main className="flex-1 max-w-[1100px] w-full mx-auto px-4 md:px-6 py-5 md:py-8 space-y-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <Link
+              href="/worlds"
+              prefetch={false}
+              className="inline-flex min-h-[44px] items-center font-body text-[14px] font-bold text-primary hover:underline ui-focus-ring rounded-[var(--radius-sm)]"
+            >
+              Back to Worlds
+            </Link>
+            <h1 className="font-display font-bold text-[28px] md:text-[34px] text-ink leading-[1.1]">
+              Add a new world
+            </h1>
+          </div>
+        </div>
+
+        {error && (
+          <Card tone="feedback" padding="md" role="status">
+            <p className="font-body text-[15px] font-semibold text-ink">{error}</p>
+          </Card>
+        )}
+
+        {/* 1. Typed topic box (only when AI is allowed) */}
+        {aiAllowed && (
+          <section aria-labelledby="new-world-typed-heading" className="space-y-3">
+            <Card tone="hero" padding="lg" className="space-y-4">
+              <div className="space-y-1">
+                <h2
+                  id="new-world-typed-heading"
+                  className="font-display font-bold text-[22px] text-ink"
+                >
+                  What do you want to learn?
+                </h2>
+                <p className="font-body text-[14px] text-muted-on-sky">
+                  Type any topic and Gaps will put together a custom world map for you.
+                </p>
+              </div>
+
+              <form onSubmit={handleTypedSubmit} className="flex flex-col sm:flex-row gap-2.5">
+                <label htmlFor="new-world-topic-input" className="sr-only">
+                  What do you want to learn?
+                </label>
+                <input
+                  id="new-world-topic-input"
+                  data-testid="new-world-topic-input"
+                  type="text"
+                  value={topicText}
+                  onChange={(e) => setTopicText(e.target.value)}
+                  placeholder="Write any topic you want to learn"
+                  className="flex-1 min-w-0 min-h-[46px] px-4 rounded-[var(--radius-md)] border-2 border-sky-lip bg-surface font-body text-[15px] text-ink placeholder:text-muted ui-focus-ring"
+                />
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  disabled={busyAction || topicText.trim().length < 2}
+                  data-testid="new-world-topic-submit"
+                >
+                  {busyAction ? "Creating…" : "Start world"}
+                </Button>
+              </form>
+
+              {gatedNotice && (
+                <div
+                  role="status"
+                  data-testid="new-world-gated-notice"
+                  className="rounded-[var(--radius-md)] bg-surface border border-feedback-line p-3.5 space-y-1.5"
+                >
+                  <p className="font-body text-[14px] text-ink">{gatedNotice.message}</p>
+                  {gatedNotice.offerSolveWithMe && (
+                    <Link
+                      href="/solve"
+                      prefetch={false}
+                      className="inline-flex min-h-[44px] items-center font-body text-[14px] font-bold text-primary hover:underline"
+                    >
+                      Try Solve with me
+                    </Link>
+                  )}
+                </div>
+              )}
+            </Card>
+          </section>
+        )}
+
+        {/* Optional non-production open-topic preview card when OPEN_TOPIC_STUDENT_ENTRY=true */}
+        {openTopicEntryEnabled && <OpenTopicCard />}
+
+        {/* 2. Suggested for level */}
+        {suggestions.length > 0 && (
+          <section
+            aria-labelledby="new-world-suggested-heading"
+            className="space-y-3"
+            data-testid="new-world-suggestions"
+          >
+            <h2
+              id="new-world-suggested-heading"
+              className="font-display font-bold text-[22px] text-ink"
+            >
+              Suggested for {formatSuggestionLevelLabel(level)}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {suggestions.map((sug) => (
+                <SuggestionRow
+                  key={sug.id}
+                  suggestion={sug}
+                  aiAllowed={aiAllowed}
+                  disabled={busyAction}
+                  onSelect={(item) =>
+                    createWorld(
+                      item.kind === "course"
+                        ? { courseId: item.courseId, origin: "suggested" }
+                        : { topicText: item.topicText, origin: "suggested" },
+                    )
+                  }
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* 3. Browse categories & courses */}
+        <section
+          aria-labelledby="new-world-browse-heading"
+          className="space-y-4"
+          data-testid="new-world-browse"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2
+              id="new-world-browse-heading"
+              className="font-display font-bold text-[22px] text-ink"
+            >
+              Browse
+            </h2>
+            <div className="w-full sm:w-72">
+              <label htmlFor="catalog-search-input" className="sr-only">
+                Search courses
+              </label>
+              <input
+                id="catalog-search-input"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search courses"
+                className="w-full min-h-[44px] px-3.5 rounded-[var(--radius-md)] border border-line bg-surface font-body text-[14px] text-ink placeholder:text-muted ui-focus-ring"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-body text-[13px] font-semibold text-muted">
+              {selectedCategoryId ? "Filtered by category" : "All categories"}
+            </p>
+            {selectedCategoryId && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategoryId(null)}
+                className="min-h-[44px] px-3 rounded-[var(--radius-sm)] font-body text-[13px] font-bold text-primary hover:bg-primary-soft cursor-pointer ui-focus-ring"
+              >
+                Show all categories
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {sortedCategories.map((cat) => (
+              <CategoryTile
+                key={cat.id}
+                category={cat}
+                selected={selectedCategoryId === cat.id}
+                onSelect={(clicked) =>
+                  setSelectedCategoryId((prev) => (prev === clicked.id ? null : clicked.id))
+                }
+              />
+            ))}
+          </div>
+
+          <div className="space-y-3 pt-2">
+            {filteredCourses.length === 0 ? (
+              <Card tone="surface" padding="md">
+                <p className="font-body text-[15px] text-muted">
+                  No courses matched that search. Try clearing the filter.
+                </p>
+              </Card>
+            ) : (
+              filteredCourses.map((course) => (
+                <CourseRow
+                  key={course.id}
+                  course={course}
+                  alreadyAdded={existingCourseIds.has(course.id)}
+                  disabled={busyAction}
+                  onAdd={(picked) => createWorld({ courseId: picked.id, origin: "browsed" })}
+                />
+              ))
+            )}
+          </div>
+        </section>
+      </main>
+    </StudentShell>
+  );
+}

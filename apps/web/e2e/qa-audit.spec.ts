@@ -378,18 +378,18 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
       .waitFor({ state: "visible" });
     await assertNoSeriousOrCriticalAxe(page, "Home Ravi (developing)");
 
-    // 4. GapMap + Sheet open (Ravi)
-    await page.goto("/gapmap");
-    const nodeSelector = isDesktop
-      ? "[data-testid='gapmap-desktop-node-MATH-FRAC-ADDUNLIKE']"
-      : "[data-testid='gapmap-node-MATH-FRAC-ADDUNLIKE']";
-    await page.locator(nodeSelector).waitFor({ state: "visible" });
-    await assertNoSeriousOrCriticalAxe(page, "GapMap (no sheet)");
-    await page.locator(nodeSelector).click();
+    // 4. World ConceptMap + Sheet open (Ravi)
+    await page.goto("/worlds");
+    await page.locator("[data-testid^='world-card-'] a").first().click();
+    await page.getByTestId("world-concept-map").waitFor({ state: "visible" });
+    const nodeSelector = "[data-testid='concept-node-MATH-FRAC-ADDUNLIKE']:visible";
+    await page.locator(nodeSelector).first().waitFor({ state: "visible" });
+    await assertNoSeriousOrCriticalAxe(page, "World ConceptMap (no sheet)");
+    await page.locator(nodeSelector).first().click();
     await page.getByRole("dialog").waitFor({ state: "visible" });
-    await assertNoSeriousOrCriticalAxe(page, "GapMap with Sheet open");
+    await assertNoSeriousOrCriticalAxe(page, "World ConceptMap with Sheet open");
 
-    // 5. Meera: Home, Learn (collapsed & expanded + multi-subject if present), Interactive lessons, Play, Solve
+    // 5. Meera: Home, Worlds, Worlds/New, My Map, Interactive lessons, Play, Solve
     await signIn(page, "meera", "333333");
     await page.goto("/home");
     await page
@@ -398,23 +398,17 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
       .waitFor({ state: "visible" });
     await assertNoSeriousOrCriticalAxe(page, "Home Meera (experienced)");
 
-    await page.goto("/learn");
-    const chapterToggle = page.getByTestId("chapter-toggle-A");
-    await chapterToggle.waitFor({ state: "visible" });
-    if ((await chapterToggle.getAttribute("aria-expanded")) === "true") {
-      await chapterToggle.click();
-    }
-    await assertNoSeriousOrCriticalAxe(page, "Learn collapsed");
-    await chapterToggle.click();
-    await page.getByTestId("chapter-content-A").waitFor({ state: "visible" });
-    await assertNoSeriousOrCriticalAxe(page, "Learn expanded");
+    await page.goto("/worlds");
+    await page.locator("[data-testid^='world-card-']").first().waitFor({ state: "visible" });
+    await assertNoSeriousOrCriticalAxe(page, "Worlds list");
 
-    const scienceToggle = page.getByRole("button", { name: "Science", exact: true });
-    if (await scienceToggle.isVisible().catch(() => false)) {
-      await scienceToggle.click();
-      await page.waitForTimeout(150);
-      await assertNoSeriousOrCriticalAxe(page, "Learn Science tab");
-    }
+    await page.goto("/worlds/new");
+    await page.getByTestId("new-world-browse").waitFor({ state: "visible" });
+    await assertNoSeriousOrCriticalAxe(page, "Worlds new catalog");
+
+    await page.goto("/map");
+    await page.getByTestId("my-map-canvas").waitFor({ state: "visible" });
+    await assertNoSeriousOrCriticalAxe(page, "My Map");
 
     await openInteractiveLesson(page, "lesson-maths-frac-part-1", "fraction-slicer-widget");
     await assertNoSeriousOrCriticalAxe(page, "Interactive Lesson Fraction Slicer");
@@ -786,20 +780,17 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
       .waitFor({ state: "visible" });
     await assertInteractiveTargetsMin44(page, "/home");
 
-    for (const route of ["/gapmap", "/play", "/solve", "/profile"]) {
+    for (const route of ["/worlds", "/worlds/new", "/map", "/play", "/solve", "/profile"]) {
       await page.goto(route);
       await page.getByRole("heading", { level: 1 }).waitFor({ state: "visible" });
       await assertInteractiveTargetsMin44(page, route);
     }
 
-    await page.goto("/learn");
-    const qa2Toggle = page.getByTestId("chapter-toggle-A");
-    await qa2Toggle.waitFor({ state: "visible" });
-    if ((await qa2Toggle.getAttribute("aria-expanded")) !== "true") {
-      await qa2Toggle.click();
-    }
-    await page.getByTestId("chapter-content-A").waitFor({ state: "visible" });
-    await assertInteractiveTargetsMin44(page, "/learn expanded");
+    await page.goto("/worlds");
+    await page.locator("[data-testid^='world-card-'] a").first().click();
+    await page.getByTestId("world-concept-map").waitFor({ state: "visible" });
+    const meeraWorldUrl = new URL(page.url()).pathname;
+    await assertInteractiveTargetsMin44(page, "/worlds/[worldId]");
 
     await openInteractiveLesson(page, "lesson-maths-frac-part-1", "fraction-slicer-widget");
     await assertInteractiveTargetsMin44(page, "Fraction Slicer lesson");
@@ -846,8 +837,10 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     for (const route of [
       "/login",
       "/home",
-      "/learn",
-      "/gapmap",
+      "/worlds",
+      "/worlds/new",
+      meeraWorldUrl,
+      "/map",
       "/play",
       "/solve",
       "/profile",
@@ -879,7 +872,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
       isDesktop ? { width: 1440, height: 900 } : { width: 390, height: 844 },
     );
     await signIn(page, "meera", "333333");
-    for (const route of ["/home", "/learn", "/play", "/solve"]) {
+    for (const route of ["/home", "/worlds", "/map", "/play", "/solve"]) {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => {
@@ -961,13 +954,14 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     expect(focusedRing).not.toBeNull();
     expect(focusedRing!.outlineStyle).not.toBe("none");
 
-    // 2. GapMap Sheet focus trap & focus return
+    // 2. World ConceptMap Sheet focus trap & focus return
     await signIn(page, "ravi", "222222");
-    await page.goto("/gapmap");
-    const nodeTestId = isDesktop
-      ? "gapmap-desktop-node-MATH-FRAC-ADDUNLIKE"
-      : "gapmap-node-MATH-FRAC-ADDUNLIKE";
-    const triggerNode = page.getByTestId(nodeTestId);
+    await page.goto("/worlds");
+    await page.locator("[data-testid^='world-card-'] a").first().click();
+    await page.getByTestId("world-concept-map").waitFor({ state: "visible" });
+    const triggerNode = page
+      .locator("[data-testid='concept-node-MATH-FRAC-ADDUNLIKE']:visible")
+      .first();
     await triggerNode.waitFor({ state: "visible" });
     await triggerNode.focus();
     await triggerNode.press("Enter");
@@ -1156,13 +1150,17 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
       .waitFor({ state: "visible" });
     await snap("home-meera");
 
-    await page.goto("/learn");
-    await page.getByTestId("chapter-toggle-A").waitFor({ state: "visible" });
-    await snap("learn");
+    await page.goto("/worlds");
+    await page.locator("[data-testid^='world-card-']").first().waitFor({ state: "visible" });
+    await snap("worlds");
 
-    await page.goto("/gapmap");
-    await page.getByRole("heading", { level: 1 }).waitFor({ state: "visible" });
-    await snap("gapmap");
+    await page.locator("[data-testid^='world-card-'] a").first().click();
+    await page.getByTestId("world-concept-map").waitFor({ state: "visible" });
+    await snap("world-detail");
+
+    await page.goto("/map");
+    await page.getByTestId("my-map-canvas").waitFor({ state: "visible" });
+    await snap("map");
 
     await page.goto("/play");
     await page.getByTestId("play-quest-card").waitFor({ state: "visible" });

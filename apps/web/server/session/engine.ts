@@ -400,7 +400,7 @@ export async function createStepFromItem(
         hints: [[{ t: "text", v: cfg.explanation }]],
         workedExample: {
           steps: [[{ t: "text", v: cfg.explanation }]],
-          result: [{ t: "text", v: "Use this rule to check the circuit or concept." }],
+          result: [{ t: "text", v: "Use this rule to check your reasoning or solution." }],
         },
         visual: null,
       });
@@ -1769,7 +1769,7 @@ export async function processSessionAttempt(
 
     let feedback = "Spot on! That's correct.";
     if (outcome === "not_simplified") {
-      feedback = "Not yet! That fraction is equivalent, but can be simplified further.";
+      feedback = "Not yet! That answer is equivalent, but can be simplified further.";
     } else if (outcome === "unparseable") {
       feedback = "Not quite clear! Check your answer format and try again.";
     } else if (outcome === "incorrect") {

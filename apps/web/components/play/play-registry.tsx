@@ -1,17 +1,18 @@
 "use client";
 
 import React from "react";
-import type { BossBattleInfoDto, QuestDto } from "@gaps/contracts";
+import type { QuestDto, UnitBossInfoDto } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Mascot } from "@/components/ui/Mascot";
 import { Sprinkles } from "@/components/ui/Sprinkles";
+import { QuestSlotRow } from "@/components/worlds/QuestSlotRow";
+import { WorldChip } from "@/components/worlds/WorldChip";
 import { BossCharacter } from "./BossCharacter";
 import {
   formatBossUnlockCopy,
-  getChapterTitle,
   getSparksMilestoneProgress,
-  mapPlayQuestSlot,
+  type BossWorldMeta,
   type PlayBlock,
 } from "./play-helpers";
 
@@ -57,15 +58,6 @@ function CrownIcon() {
   );
 }
 
-function SlotDotIndicator({ chipClass }: { chipClass: string }) {
-  const dotBg = chipClass.includes("bg-green-soft")
-    ? "bg-green"
-    : chipClass.includes("bg-honey-soft")
-      ? "bg-honey"
-      : "bg-primary";
-  return <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dotBg}`} />;
-}
-
 export function PlayQuestCardElement({
   quest,
   onStartQuest,
@@ -96,39 +88,10 @@ export function PlayQuestCardElement({
           </p>
         </div>
 
-        {/* Slot pills on white */}
-        <div className="flex flex-wrap gap-2">
-          {quest.slots.map((slot) => {
-            const appearance = mapPlayQuestSlot(slot);
-            return (
-              <span
-                key={slot.slotId}
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-surface border border-honey-lip/80 px-3 py-1.5 font-body text-[13px] font-semibold text-ink leading-none"
-              >
-                {slot.completed ? (
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    className="text-green-ink shrink-0"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M3.5 8.5L6.5 11.5L12.5 4.5"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                ) : (
-                  <SlotDotIndicator chipClass={appearance.chipClass} />
-                )}
-                <span>{appearance.label}</span>
-              </span>
-            );
-          })}
+        <div className="space-y-2">
+          {quest.slots.map((slot) => (
+            <QuestSlotRow key={slot.slotId} slot={slot} />
+          ))}
         </div>
 
         {isCompleted ? (
@@ -162,16 +125,19 @@ export function PlayQuestCardElement({
 export function PlayBossCardElement({
   boss,
   playedToday,
+  artKey = boss.unitId,
+  worldMeta,
   onStartBoss,
 }: {
-  boss: BossBattleInfoDto;
+  boss: UnitBossInfoDto;
   playedToday: boolean;
-  onStartBoss: (chapterId: string) => void;
+  artKey?: string;
+  worldMeta?: BossWorldMeta;
+  onStartBoss: (unitId: string, worldId: string) => void;
 }) {
   const isLocked = !boss.unlocked;
   const isDefeated = boss.status === "defeated" && boss.unlocked;
   const isReady = !isLocked && !isDefeated;
-  const chapterTitle = getChapterTitle(boss.chapterId);
   const unlockCopy = formatBossUnlockCopy(boss);
   const lastScore = boss.lastResult?.correctN ?? 6;
   const totalN = boss.lastResult?.totalN ?? 8;
@@ -186,13 +152,23 @@ export function PlayBossCardElement({
 
   const innerContent = (
     <>
-      <BossCharacter character={boss.chapterId} size={62} locked={isLocked} defeated={isDefeated} />
+      <BossCharacter character={artKey} size={62} locked={isLocked} defeated={isDefeated} />
 
-      <div className="min-w-0 flex-1 space-y-0.5 text-left">
-        <h3 className="font-display font-bold text-[18px] text-ink leading-[1.2]">{boss.name}</h3>
-        <p className="font-body text-[14px] text-muted leading-[1.35]">{chapterTitle}</p>
+      <div className="min-w-0 flex-1 space-y-1 text-left">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="font-display font-bold text-[18px] text-ink leading-[1.2]">{boss.name}</h3>
+          {worldMeta && (
+            <WorldChip
+              title={worldMeta.title}
+              icon={worldMeta.icon}
+              colour={worldMeta.colour}
+              size="sm"
+            />
+          )}
+        </div>
+        <p className="font-body text-[14px] text-muted leading-[1.35]">{boss.unitTitle}</p>
         {isLocked ? (
-          <p className="font-body text-[13px] text-muted leading-[1.4] pt-1">{unlockCopy}</p>
+          <p className="font-body text-[13px] text-muted leading-[1.4] pt-0.5">{unlockCopy}</p>
         ) : null}
       </div>
 
@@ -203,8 +179,8 @@ export function PlayBossCardElement({
           <Button
             variant="primary"
             size="md"
-            onClick={() => onStartBoss(boss.chapterId)}
-            data-testid={`boss-battle-btn-${boss.chapterId}`}
+            onClick={() => onStartBoss(boss.unitId, boss.worldId)}
+            data-testid={`boss-battle-btn-${boss.unitId}`}
             className="!min-h-[44px] h-[44px] !rounded-full px-5 text-[15px]"
           >
             Battle
@@ -214,7 +190,7 @@ export function PlayBossCardElement({
         {isDefeated ? (
           <div className="flex flex-col items-end gap-1">
             <span
-              data-testid={`boss-defeated-pill-${boss.chapterId}`}
+              data-testid={`boss-defeated-pill-${boss.unitId}`}
               className="inline-flex items-center rounded-full bg-green-soft border border-green-line px-3 py-1 font-body text-[13px] font-bold text-green-ink tabular-nums"
             >
               Beaten {lastScore} of {totalN}
@@ -236,8 +212,8 @@ export function PlayBossCardElement({
     return (
       <button
         type="button"
-        onClick={() => onStartBoss(boss.chapterId)}
-        data-testid={`boss-card-${boss.chapterId}`}
+        onClick={() => onStartBoss(boss.unitId, boss.worldId)}
+        data-testid={`boss-card-${boss.unitId}`}
         className={`w-full rounded-[24px] px-[14px] py-3 flex items-center gap-3 transition-colors hover:bg-surface-2 cursor-pointer ui-focus-ring ${containerStyle}`}
       >
         {innerContent}
@@ -247,7 +223,7 @@ export function PlayBossCardElement({
 
   return (
     <div
-      data-testid={`boss-card-${boss.chapterId}`}
+      data-testid={`boss-card-${boss.unitId}`}
       className={`w-full rounded-[24px] px-[14px] py-3 flex items-center gap-3 ${containerStyle}`}
     >
       {innerContent}
@@ -300,7 +276,7 @@ export function PlayElementRenderer({
 }: {
   block: PlayBlock;
   onStartQuest: () => void;
-  onStartBoss: (chapterId: string) => void;
+  onStartBoss: (unitId: string, worldId: string) => void;
 }) {
   switch (block.type) {
     case "card.quest":
@@ -310,6 +286,8 @@ export function PlayElementRenderer({
         <PlayBossCardElement
           boss={block.data.boss}
           playedToday={block.data.playedToday}
+          artKey={block.data.artKey}
+          worldMeta={block.data.worldMeta}
           onStartBoss={onStartBoss}
         />
       );

@@ -1672,3 +1672,25 @@ direction after a response and no topic-specific implementation. `pnpm demo:open
 writes `docs/demos/open-topic-live-demo.md`. Mock or scripted providers test the wiring only and are
 never reported as a demonstration.
 
+
+
+## Appendix H — Worlds Amendment
+
+Gaps is organised around student-selected **Worlds** (`courses`, `units`, `course_concepts`, and per-student `worlds` rows).
+
+### H.1 Domain & Data Model
+- **Categories** (`categories`): `group` (`school` | `explore`), brand-token `colour` (`primary | primary-mid | green | orange | tangerine | honey`, never purple), and vector `icon` (`ICON_SET`).
+- **Courses** (`courses`): `curated` (UNITS of reviewed content) or `generated` (dynamic open-topic courses created from `POST /api/v1/worlds` `{ topicText }`, checked by the existing topic safety gate and `topic_checks`), with lifecycle `status: ready | preparing | unavailable`.
+- **Shared Knowledge**: Mastery and belief updates remain strictly per concept (`concept_beliefs`) through `packages/domain`. Progress on any concept is reflected in every world whose graph includes it (`course_concepts`), including cross-world prerequisites marked `isBridge: true`.
+- **Student Worlds** (`worlds`): One active/paused/archived enrollment per `(studentId, courseId)` tracking `status` (`active | paused | archived`), `pinned`, `origin`, `focusConceptId`, `startConceptId`, `quickCheckDoneAt`, and `lastOpenedAt`.
+
+### H.2 Architecture & Copy Invariants
+- No screen, route, client component, or server runtime module outside `packages/content`, seeds, and tests embeds subject names, topic words, or hardcoded concept IDs. Enforced in `pnpm verify` by `check:no-hardcoded-content`.
+- Generic student strings live in `apps/web/messages/en.json` and Worlds UI modules, respecting Non-negotiable 9 (`"not yet"`, never `"wrong"`, `"failed"`, or `"incorrect"`). Enforced in `pnpm verify` by `copy:check`.
+- `docs/INTELLIGENCE.md` is not present in this repository; the design draft resides at [docs/drafts/GAPS_INTELLIGENCE_LAYER.md](drafts/GAPS_INTELLIGENCE_LAYER.md) and is not implemented here.
+
+### H.3 Student Screens & APIs
+- Primary navigation: **Home** (`/home`), **Worlds** (`/worlds`), **Play** (`/play`), **My Map** (`/map`), plus persistent **Solve with me** (`/solve`) and Profile (`/profile`). Legacy `/learn` redirects to `/worlds`, and `/gapmap` redirects to `/map`.
+- **Home (`/home`)**: Displays weekly rhythm strip, single primary Continue card (or empty-shelf invitation + inline typed topic entry when `aiAllowed`), cross-world Today's Quest (`QuestSlotRow` with `WorldChip`s), Comeback cards, `My worlds` card grid ending with `+ New world`, and `Suggested for you` while fewer than 3 worlds are active.
+- **Worlds (`/worlds`, `/worlds/new`, `/worlds/[worldId]`)**: Active / Taking a break / Put away tabs; catalog browser ordered `What do you want to learn?` (when AI allowed) -> `Suggested for <level>` -> `Browse` (school before explore); World header controls (Continue, Quick check, Pin, Pause, Put away with confirmation), generalized `ConceptMap` supporting `1..N` units and dashed bridge nodes, unit skill list, and unit boss cards when present.
+- **My Map (`/map`)**: Spiral island layout scaled by skill count (`MapCanvas` + `WorldIsland`) with dotted bridge paths and click-to-zoom-and-open.

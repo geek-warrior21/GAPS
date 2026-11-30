@@ -2,42 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { SOLVE_STARTER_PROMPTS } from "@gaps/content";
 import type { SolveInitResponse, WorldsHomeResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { RichTextViewer } from "@/components/math/RichTextViewer";
-
-const PRESET_PROBLEMS = [
-  {
-    id: "preset-parts",
-    label: "Parts of a whole: Shading fractions",
-    text: "How do I shade 3 parts out of 4?",
-  },
-  {
-    id: "preset-equiv",
-    label: "Equivalent fractions: Equal pieces",
-    text: "How do I find equivalent fractions for 2/3?",
-  },
-  {
-    id: "preset-simplify",
-    label: "Simplifying: Lowest terms",
-    text: "How do I simplify 6/8 to simplest form?",
-  },
-  {
-    id: "preset-add",
-    label: "Adding unlike fractions: Common denominator",
-    text: "How do I add 1/3 and 1/4?",
-  },
-  {
-    id: "preset-mult",
-    label: "Multiplying fractions: Straight across",
-    text: "How do I multiply 2/5 and 3/4?",
-  },
-  {
-    id: "preset-word",
-    label: "Word problem: Sharing rotis",
-    text: "Priya has 3 rotis to share equally among 4 friends. How much does each friend get?",
-  },
-];
 
 export default function SolvePage() {
   const router = useRouter();
@@ -155,7 +123,7 @@ export default function SolvePage() {
         {/* Question Input Card */}
         <div className="p-6 bg-surface rounded-[var(--radius-lg)] border border-line shadow-[0_2px_0_var(--line)] space-y-4">
           <label htmlFor="solve-input" className="block font-body text-[15px] font-bold text-ink">
-            Type your maths question or problem
+            Type your question or problem
           </label>
           <div className="flex flex-col sm:flex-row gap-2">
             <input
@@ -166,7 +134,7 @@ export default function SolvePage() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleSolve();
               }}
-              placeholder="e.g. How do I add 1/3 and 1/4?"
+              placeholder="Write a question or paste a problem you want help with"
               className="flex-1 min-w-0 min-h-[46px] px-4 py-3 rounded-[var(--radius-sm)] border-2 border-line bg-surface-2 font-body text-[15px] text-ink placeholder:text-muted focus:border-primary font-medium ui-focus-ring"
             />
             <button
@@ -187,7 +155,7 @@ export default function SolvePage() {
               Or pick an example to explore:
             </span>
             <div className="flex flex-wrap gap-2">
-              {PRESET_PROBLEMS.map((preset) => (
+              {SOLVE_STARTER_PROMPTS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"

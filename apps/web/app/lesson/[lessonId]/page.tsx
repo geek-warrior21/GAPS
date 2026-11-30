@@ -126,10 +126,10 @@ export default function LessonPage() {
               Try again
             </button>
             <Link
-              href="/learn"
+              href="/worlds"
               className="min-h-[44px] px-4 py-2 bg-surface-2 border border-line text-primary-deep font-body font-bold rounded-[var(--radius-md)] text-[14px] inline-flex items-center ui-focus-ring"
             >
-              Back to Learn
+              Back to Worlds
             </Link>
           </div>
         </div>

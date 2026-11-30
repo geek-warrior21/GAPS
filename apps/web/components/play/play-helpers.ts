@@ -1,7 +1,5 @@
-import type { BossBattleInfoDto, QuestDto } from "@gaps/contracts";
-import { CHAPTERS } from "@gaps/content";
+import type { QuestDto, UnitBossInfoDto } from "@gaps/contracts";
 import { SPARK_MILESTONES } from "@gaps/domain";
-import { mapQuestSlotAppearance } from "@/components/home/home-helpers";
 
 export interface SparksMilestoneProgress {
   readonly sparksTotal: number;
@@ -10,6 +8,13 @@ export interface SparksMilestoneProgress {
   readonly accessoryName: string;
   readonly allUnlocked: boolean;
   readonly percent: number;
+}
+
+export interface BossWorldMeta {
+  readonly id: string;
+  readonly title: string;
+  readonly icon: string;
+  readonly colour: string;
 }
 
 const ACCESSORY_BY_MILESTONE: Readonly<Record<number, string>> = {
@@ -29,11 +34,9 @@ export function toIstDateString(date: Date): string {
   }).format(date);
 }
 
-/**
- * Determines whether a boss battle's latest attempt timestamp occurred today in Asia/Kolkata.
- */
+/** Determines whether a boss battle's latest attempt timestamp occurred today in Asia/Kolkata. */
 export function wasBossPlayedTodayIst(
-  boss: Pick<BossBattleInfoDto, "lastResult">,
+  boss: Pick<UnitBossInfoDto, "lastResult">,
   now: Date = new Date(),
 ): boolean {
   if (!boss.lastResult?.at) return false;
@@ -71,49 +74,62 @@ export function getSparksMilestoneProgress(sparksTotal: number): SparksMilestone
   };
 }
 
-export function getChapterTitle(chapterId: string): string {
-  return CHAPTERS.find((c) => c.id === chapterId)?.title ?? `Chapter ${chapterId}`;
+/** Derives stable visual boss character key from a unit identifier without hardcoding domain copy. */
+export function resolveBossArtKey(unitId: string, ordIndex = 0): string {
+  const upper = unitId.trim().toUpperCase();
+  if (upper === "A" || upper.endsWith("_A") || upper.endsWith("-A")) return "A";
+  if (upper === "B" || upper.endsWith("_B") || upper.endsWith("-B")) return "B";
+  if (upper === "C" || upper.endsWith("_C") || upper.endsWith("-C")) return "C";
+  return ["A", "B", "C", "GENERIC"][ordIndex % 4] ?? "GENERIC";
 }
 
 /**
- * Formats the API's unlockRule into calm student-facing plain copy without recomputing
- * eligibility or inventing numbers not present in the API response.
+ * Formats the API's unlockRule into calm student-facing plain copy using API-supplied
+ * unitTitle without importing curated catalog modules.
  */
-export function formatBossUnlockCopy(boss: BossBattleInfoDto): string {
-  const chapterTitle = getChapterTitle(boss.chapterId);
+export function formatBossUnlockCopy(
+  boss: Pick<UnitBossInfoDto, "unitTitle" | "unlockRule" | "developingOrMasteredCount">,
+): string {
   const reqMatch = /(\d+)\s+of\s+(\d+)/i.exec(boss.unlockRule);
   if (reqMatch) {
     const requiredCount = Number(reqMatch[1]);
-    return `Wakes up when ${requiredCount} skills in ${chapterTitle} are Getting there or better. You have ${boss.developingOrMasteredCount}.`;
+    return `Wakes up when ${requiredCount} skills in ${boss.unitTitle} are Getting there or better. You have ${boss.developingOrMasteredCount}.`;
   }
   return `${boss.unlockRule} You have ${boss.developingOrMasteredCount}.`;
 }
 
-export function mapPlayQuestSlot(slot: QuestDto["slots"][number]) {
-  return mapQuestSlotAppearance(slot.kind);
-}
-
 export type PlayBlock =
   | { type: "card.quest"; data: { quest: QuestDto } }
-  | { type: "card.boss"; data: { boss: BossBattleInfoDto; playedToday: boolean } };
+  | {
+      type: "card.boss";
+      data: {
+        boss: UnitBossInfoDto;
+        playedToday: boolean;
+        artKey: string;
+        worldMeta?: BossWorldMeta;
+      };
+    };
 
 export function buildPlayBlocks(
   quest: QuestDto | null,
-  bosses: readonly BossBattleInfoDto[],
+  bosses: readonly UnitBossInfoDto[],
   now: Date = new Date(),
+  worldMetaById: Readonly<Record<string, BossWorldMeta>> = {},
 ): PlayBlock[] {
   const blocks: PlayBlock[] = [];
   if (quest) {
     blocks.push({ type: "card.quest", data: { quest } });
   }
-  for (const boss of bosses) {
+  bosses.forEach((boss, idx) => {
     blocks.push({
       type: "card.boss",
       data: {
         boss,
         playedToday: wasBossPlayedTodayIst(boss, now),
+        artKey: resolveBossArtKey(boss.unitId, idx),
+        worldMeta: worldMetaById[boss.worldId],
       },
     });
-  }
+  });
   return blocks;
 }

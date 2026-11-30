@@ -61,8 +61,8 @@ export function WeekRhythmRow({ days }: { days: WeekDayState[] }) {
   );
 }
 
-/** Decorative fraction bar model displayed on the Home hero card (non-interactive). */
-function DecorativeFractionBars() {
+/** Decorative skill strip displayed on the Home hero card (non-interactive). */
+function DecorativeSkillBars() {
   return (
     <div className="flex flex-col gap-2 w-full md:max-w-[520px]" aria-hidden="true">
       {/* Quarters bar: 1 part --honey, 3 empty white */}
@@ -108,7 +108,7 @@ export function ContinueBlock({
             {data.title}
           </h2>
 
-          <DecorativeFractionBars />
+          <DecorativeSkillBars />
 
           <p className="font-body text-[15px] text-muted-on-sky">{data.subtitleCopy}</p>
 
@@ -155,7 +155,7 @@ export function ContinueBlock({
             </div>
           </div>
 
-          <DecorativeFractionBars />
+          <DecorativeSkillBars />
 
           <p className="font-body text-[15px] text-muted-on-sky">{data.subtitleCopy}</p>
 
@@ -193,7 +193,7 @@ export function ContinueBlock({
           {data.title}
         </h2>
 
-        <DecorativeFractionBars />
+        <DecorativeSkillBars />
 
         <p className="font-body text-[15px] text-muted-on-sky">{data.subtitleCopy}</p>
 

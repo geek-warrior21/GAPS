@@ -26,6 +26,7 @@ export const BeliefStatusSchema = z.enum([
   "demonstrated",
   "retained",
 ]);
+export type BeliefStatus = z.infer<typeof BeliefStatusSchema>;
 
 export const ReliabilitySchema = z.enum(["missing", "stale", "conflicting", "supported"]);
 

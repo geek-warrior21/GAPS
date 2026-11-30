@@ -55,7 +55,7 @@ export const WELCOME_COPY = {
   backToLevel: "Change level",
   suggestionStarting: "Opening lesson…",
   customTopicLabel: "Type any topic",
-  customTopicPlaceholder: "For example: volcanoes, photosynthesis, gravity",
+  customTopicPlaceholder: "Type any topic or skill you want to learn",
   customTopicSubmit: "Start topic",
   customTopicStarting: "Checking topic…",
   aiPromptCardHeading: "Want to type your own topic?",

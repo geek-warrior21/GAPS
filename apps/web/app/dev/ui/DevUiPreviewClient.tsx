@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import type { RichTextDto } from "@gaps/contracts";
 import { RichTextViewer } from "@/components/math/RichTextViewer";
+import { WorldsDevShowcase } from "./WorldsDevShowcase";
 import {
   Avatar,
   Button,
@@ -361,6 +362,8 @@ export function DevUiPreviewClient() {
             </Sheet>
           </Card>
         </section>
+
+        <WorldsDevShowcase />
       </main>
     </div>
   );
