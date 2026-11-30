@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Frac } from "@/components/ui/Frac";
 import { Mascot } from "@/components/ui/Mascot";
+import { FeedbackPanelScreen } from "@/components/screen/components/InjectedScreens";
 import { SparkIcon, SparksStar } from "@/components/ui/SparksStar";
 import { Sprinkles } from "@/components/ui/Sprinkles";
 import { StatusChip, StatusIcon, type StatusType } from "@/components/ui/StatusIcon";
@@ -341,14 +342,11 @@ export function FeedbackNotYetElement({
 
 export function FeedbackNotSimplifiedElement({ message }: SessionFeedbackNotSimplifiedProps) {
   return (
-    <div
-      data-testid="feedback-not-simplified"
-      role="status"
-      aria-live="polite"
-      className="rounded-[var(--radius-md)] bg-honey-soft border border-honey-lip px-4 py-3 font-body text-[15px] font-semibold text-honey-ink leading-[1.4]"
-    >
-      {message || "That's equal to the answer! Can you write it in simplest form?"}
-    </div>
+    <FeedbackPanelScreen
+      props={{ voice: "brief" }}
+      content={{ variant: "not_simplified", message }}
+      a11y={{ reducedMotion: false, screenReader: false }}
+    />
   );
 }
 
@@ -807,34 +805,12 @@ export function SummarySessionElement({
 
 export function FeedbackBossResultElement({ hit, onNext }: FeedbackBossResultProps) {
   return (
-    <div
-      data-testid="boss-inline-result"
-      role="status"
-      aria-live="polite"
-      className={`rounded-[var(--radius-md)] border px-4 py-3 flex items-center justify-between gap-3 ${
-        hit
-          ? "bg-green-soft border-green-line text-green-ink"
-          : "bg-feedback-bg border-feedback-line text-orange-ink"
-      }`}
-    >
-      <div className="flex items-center gap-2.5">
-        {hit ? (
-          <GreenCheckCircleIcon size={20} />
-        ) : (
-          <span className="h-3.5 w-3.5 rounded-full bg-orange shrink-0" aria-hidden="true" />
-        )}
-        <p className="font-body text-[16px] font-bold leading-none">{hit ? "Hit!" : "Not yet"}</p>
-      </div>
-      <Button
-        variant="text"
-        size="md"
-        onClick={onNext}
-        data-testid="boss-next-btn"
-        className="!min-h-[44px] text-ink"
-      >
-        Next
-      </Button>
-    </div>
+    <FeedbackPanelScreen
+      props={{ voice: "brief" }}
+      content={{ variant: "boss_result", hit }}
+      callbacks={{ onContinue: onNext }}
+      a11y={{ reducedMotion: false, screenReader: false }}
+    />
   );
 }
 

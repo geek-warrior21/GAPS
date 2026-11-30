@@ -386,9 +386,3 @@ export function WhyStatusFooterButton({
     </Button>
   );
 }
-
-export const GAPMAP_ELEMENT_REGISTRY = {
-  "map.concept_graph": ConceptGraphElement,
-  "map.why_status": WhyStatusElement,
-  "status.chip": StatusChipElement,
-} as const;

@@ -10,7 +10,7 @@ import {
   formatRecentTries,
   resolveWhyStatusCopy,
 } from "./gapmap-helpers";
-import { ConceptGraphElement, GAPMAP_ELEMENT_REGISTRY, WhyStatusElement } from "./gapmap-registry";
+import { ConceptGraphElement, WhyStatusElement } from "./GapMapViews";
 
 const SAMPLE_GAPMAP: GapMapResponse = {
   chapters: [
@@ -68,14 +68,8 @@ const SAMPLE_GAPMAP: GapMapResponse = {
   },
 };
 
-describe("GapMap registry, layout, and Why-status copy", () => {
-  it("registers map.concept_graph, map.why_status, and status.chip and wraps any subject graph", () => {
-    expect(Object.keys(GAPMAP_ELEMENT_REGISTRY).sort()).toEqual([
-      "map.concept_graph",
-      "map.why_status",
-      "status.chip",
-    ]);
-
+describe("GapMap layout and Why-status copy", () => {
+  it("computes layout and wraps any subject graph cleanly", () => {
     const blocks = buildGapMapBlocks(SAMPLE_GAPMAP);
     expect(blocks[0].type).toBe("map.concept_graph");
 
@@ -241,7 +235,7 @@ describe("GapMap registry, layout, and Why-status copy", () => {
 
     const files = [
       path.resolve(import.meta.dirname, "./gapmap-helpers.ts"),
-      path.resolve(import.meta.dirname, "./gapmap-registry.tsx"),
+      path.resolve(import.meta.dirname, "./GapMapViews.tsx"),
       path.resolve(import.meta.dirname, "./GapMap.tsx"),
       path.resolve(import.meta.dirname, "../../app/gapmap/page.tsx"),
     ];

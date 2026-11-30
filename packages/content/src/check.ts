@@ -371,6 +371,14 @@ export function checkMisconceptionsCatalog(): CheckFailure[] {
 
 export function checkTemplate<P>(template: Template<P>, numSeeds = 500): CheckFailure[] {
   const failures: CheckFailure[] = [];
+  if (template.visual && template.visualRole !== "prompt" && template.visualRole !== "scaffold") {
+    failures.push({
+      templateId: template.id,
+      conceptId: template.conceptId,
+      check: "template-visual-role",
+      message: `Template ${template.id} defines visual() without visualRole ('prompt' | 'scaffold')`,
+    });
+  }
   const distinctPrompts = new Set<string>();
   const distinctAnswers = new Set<string>();
 

@@ -2585,3 +2585,38 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 ### Follow-ups
 
 - Execute Phase **I3** (`packages/registry` component specs & fixtures, `apps/web/components/screen/Screen.tsx` single renderer, consolidate `item/feedback/sandbox/play` registries + `VisualViewer`, delete orphaned `block`/`learn`/`gapmap` registries, `visualRole` on templates, `/console/components` Playwright & axe checks).
+
+---
+
+## 2026-11-30 — Intelligence Layer Phase I3: Component Registry & Screen Renderer (`@gaps/registry`, `<Screen />`)
+
+### Built
+
+- **`@gaps/registry` ([packages/registry/package.json](../packages/registry/package.json), [src/index.ts](../packages/registry/src/index.ts), [src/prompt-menu.ts](../packages/registry/src/prompt-menu.ts)):**
+  - Authored one module per component across all **39** `§A6` component IDs (`22` plannable, `10` `input.*`, `4` `injected`, `3` `rules_only`), exporting strict `.strict()` Zod prop schemas (zero color/font/size/class/style knobs), bounded word limits, accepted refs, `estSeconds`, `modes`, `a11y.needs`, `fallbackId`, and `2–3` domain-neutral fixtures per component.
+  - Exported `registryForPrompt(mode)` (emitting compact planner menu lines) and wired `ALL_COMPONENT_SPECS` into [scripts/export-plan-schema.ts](../scripts/export-plan-schema.ts), regenerating `packages/contracts/generated/plan.{learn,review,explore}.schema.json`.
+- **Content template `visualRole` ([packages/content/src/types.ts](../packages/content/src/types.ts), [src/check.ts](../packages/content/src/check.ts)):**
+  - Added `visualRole?: "prompt" | "scaffold"` to `Template<P>`, annotated all `10` templates implementing `visual()` (`addlike`, `addunlike`, `compare`×2, `equiv`, `mult`, `numline`×2, `part`×2) with `visualRole: "prompt"`, and enforced `visualRole` validation inside `checkTemplate()`.
+- **Unified `<Screen />` renderer ([apps/web/components/screen/Screen.tsx](../apps/web/components/screen/Screen.tsx), [registry-map.tsx](../apps/web/components/screen/registry-map.tsx)):**
+  - Built static React map for all `39` component IDs, client Zod prop validation + `<ScreenErrorBoundary>` with `fallbackId` fallback + structured client error logging (`logScreenFallback`), live `reducedMotion`/`screenReader` accessibility overrides, and `next/dynamic` code splitting on `VisualInline` and `VisualExtras` (`table`, `bar_chart`, `timeline`, `flow`, `media.image`).
+- **Registry consolidation & deletion ([apps/web/components/](../apps/web/components/)):**
+  - Wrapped `PlayBossCardElement` (`play-registry.tsx`) onto `GameBossView` and `FeedbackNotSimplifiedElement`/`FeedbackBossResultElement` (`feedback-registry.tsx`) onto `FeedbackPanelScreen`; extracted `GapMapViews.tsx` and deleted orphaned `components/home/block-registry.tsx`, `components/learn/learn-registry.tsx`, and `components/gapmap/gapmap-registry.tsx`.
+  - Updated [scripts/check-no-hardcoded-content.ts](../scripts/check-no-hardcoded-content.ts) to scan `packages/registry` and `apps/web/components/screen`.
+- **Pilot Console (`/console/components`, [apps/web/app/(staff)/console/components/page.tsx](<../apps/web/app/(staff)/console/components/page.tsx>)):**
+  - Added staff-gated (`/api/v1/auth/staff-login` `staff_admin` session cookie; HTTP `404` otherwise) catalogue rendering all `39` components across every fixture with role filter pills and interactive `Reduced motion` / `Screen reader` toggles.
+
+### Checks + results
+
+- `pnpm intel:schema`: generated `plan.learn.schema.json` (**29,944 bytes** < 60 KB), `plan.review.schema.json` (**29,945 bytes**), `plan.explore.schema.json` (**29,946 bytes**).
+- `registryForPrompt("learn")`: **1,145** estimated tokens (**4,005** bytes, < 2,500 token cap).
+- `pnpm verify`: passed completely (`typecheck`, `lint`, `format:check`, `content:check` `42` templates × `500` seeds, `check:no-hardcoded-content`, `copy:check`, `db:migrate`, `db:seed`, `vitest run` **96 files / 748 tests**, `next build`, and `playwright test` **120 tests** including `e2e/console-components.spec.ts` `@axe-core/playwright` zero serious/critical violations and unchanged visual regression snapshots across V0.1 & Worlds).
+- Measured initial SSR `<script>` gzip sizes from Next standalone server: `/profile` **179.5 KB**, `/play` **185.6 KB**, `/solve` **191.1 KB** (`<= 200 KB` gzip), `/map` **216.7 KB**, `/worlds` **217.5 KB**, `/login` **226.6 KB**, `/home` **266.5 KB**, `/session` **274.4 KB** (baseline React 19/Next 16 `rootMain` **167.0 KB** gzip + pre-existing shared Zod **37.8 KB** chunk; Screen visuals code-split via `next/dynamic`).
+
+### Assumptions
+
+- Wrapped existing `PlayBossCardElement` and `FeedbackNotSimplifiedElement`/`FeedbackBossResultElement` over shared `<Screen>` view modules while retaining synchronous `VisualViewer` / `SandboxElementRenderer` / `ItemElementRenderer` entrypoints until Phase **I4–I7** switch sessions onto `ResolvedScreen` and remove legacy `Step` views, keeping V0.1 visual snapshots identical (`<= 1%`).
+- `/console/components` serves signed-in `staff_admin` users in both dev and production builds (returning `404` for unauthenticated/student/teacher callers), consistent with Pilot Console staff routes in `SPEC §20`/`§23`.
+
+### Follow-ups
+
+- Execute Phase **I4** (`0005_intel_runtime.sql` migrations, `E1`/`E2` generated-content backfill + belief replay, `server/intel/{jobs,plan-store,screen-resolver,replay-e2}`, `session/engine.ts` rules-compiled `nextStep` + `Screen` runtime, `beliefReducer` + `replay.ts` `E1`-only filter, 50-learner load & 10x idempotency checks).

@@ -35,6 +35,8 @@ const SCAN_ROOTS = [
   "packages/contracts",
   "packages/domain/src/policy",
   "packages/intelligence",
+  "packages/registry",
+  "apps/web/components/screen",
 ];
 
 function isIgnoredDir(name: string): boolean {

@@ -31,6 +31,7 @@ export interface Template<P = unknown> {
   misconceptions?(p: P): Partial<Record<MisconceptionId, Rational | "<" | ">" | "=">>;
   hints(p: P): readonly [RichText, RichText, RichText];
   workedExample(rng: Rng, p: P): { readonly steps: readonly RichText[]; readonly result: RichText };
+  readonly visualRole?: "prompt" | "scaffold";
   visual?(p: P): VisualSpec;
 }
 

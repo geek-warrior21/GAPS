@@ -1,16 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import type { GapMapResponse, HomeDashboardResponse } from "@gaps/contracts";
-import { describe, expect, it, vi } from "vitest";
-import { HOME_BLOCK_REGISTRY, RegisteredHomeBlock } from "./block-registry";
+import { describe, expect, it } from "vitest";
 import { buildContinueBlockData, buildHomeBlocks, summarizeGapMapCounts } from "./home-helpers";
-
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) =>
-    React.createElement("a", { href, ...rest }, children),
-}));
 
 const BASE_GAPMAP: GapMapResponse = {
   chapters: [
@@ -99,17 +91,8 @@ function makeHome(overrides: Partial<HomeDashboardResponse> = {}): HomeDashboard
   };
 }
 
-describe("Home element registry and dashboard blocks", () => {
-  it("registers all four required Home elements", () => {
-    expect(Object.keys(HOME_BLOCK_REGISTRY).sort()).toEqual([
-      "card.comeback",
-      "card.continue",
-      "card.gapmap_preview",
-      "card.quest",
-    ]);
-  });
-
-  it("renders first-visit state for Asha with Quick check (3 min) as sole primary CTA", () => {
+describe("Home dashboard block helpers", () => {
+  it("computes first-visit data for Asha with Quick check (3 min) as primary CTA", () => {
     const home = makeHome();
     const blocks = buildHomeBlocks(home, BASE_GAPMAP);
     expect(blocks.map((b) => b.type)).toEqual([
@@ -118,30 +101,13 @@ describe("Home element registry and dashboard blocks", () => {
       "card.gapmap_preview",
     ]);
 
-    const html = blocks
-      .map((block) =>
-        renderToStaticMarkup(
-          React.createElement(RegisteredHomeBlock, {
-            block,
-            handlers: {
-              onNavigate: vi.fn(),
-              onStartQuest: vi.fn(),
-              onDismissComeback: vi.fn(),
-              onSelectConcept: vi.fn(),
-            },
-          }),
-        ),
-      )
-      .join("\n");
-
-    expect(html).toContain("Let&#x27;s find your starting point");
-    expect(html).toContain("Quick check (3 min)");
-    expect(html).toContain("Just start");
-    expect(html).not.toContain("Session in Progress");
-    expect(html).not.toContain("Review Ready");
-
-    // Exactly one primary button on Home
-    expect((html.match(/\bui-btn-primary\b/g) ?? []).length).toBe(1);
+    const continueData = buildContinueBlockData(home, BASE_GAPMAP);
+    expect(continueData.variant).toBe("first_visit");
+    expect(continueData.subtitleCopy).toBe(
+      "Take a short check, or jump right into Parts of a whole.",
+    );
+    expect(continueData.primaryLabel).toBe("Quick check (3 min)");
+    expect(continueData.secondaryLabel).toBe("Just start");
   });
 
   it("renders developing state for Ravi and unseen comeback card when unlocked", () => {
@@ -239,7 +205,6 @@ describe("Home element registry and dashboard blocks", () => {
   it("contains zero raw hex literals or forbidden copy across Home UI sources", () => {
     const files = [
       path.resolve(import.meta.dirname, "./home-helpers.ts"),
-      path.resolve(import.meta.dirname, "./block-registry.tsx"),
       path.resolve(import.meta.dirname, "../../app/home/page.tsx"),
     ];
     const hexRe = /#[0-9a-fA-F]{3,8}\b/;

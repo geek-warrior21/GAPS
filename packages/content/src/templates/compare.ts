@@ -63,6 +63,7 @@ export const compareLikeTemplate: Template<CompareLikeParams> = {
       result: [{ t: "text", v: `${exA}/${exB} < ${exC}/${exB}` }],
     };
   },
+  visualRole: "prompt",
   visual(p: CompareLikeParams) {
     return {
       type: "fraction_bar",
@@ -170,6 +171,7 @@ export const compareUnlikeTemplate: Template<CompareUnlikeParams> = {
       result: [{ t: "text", v: "Since 10 > 9, 2/3 > 3/5" }],
     };
   },
+  visualRole: "prompt",
   visual(p: CompareUnlikeParams) {
     return {
       type: "fraction_bar",

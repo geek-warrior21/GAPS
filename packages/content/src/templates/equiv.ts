@@ -89,6 +89,7 @@ export const equivMissingNumeratorTemplate: Template<EquivNumParams> = {
       result: [{ t: "text", v: `${exA}/${exB} = ${exAns}/${exD}` }],
     };
   },
+  visualRole: "prompt",
   visual(p: EquivNumParams) {
     return {
       type: "fraction_bar",

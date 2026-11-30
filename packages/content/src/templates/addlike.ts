@@ -71,6 +71,7 @@ export const addLikeSimpleTemplate: Template<AddLikeParams> = {
       ],
     };
   },
+  visualRole: "prompt",
   visual(p: AddLikeParams) {
     return {
       type: "fraction_bar",

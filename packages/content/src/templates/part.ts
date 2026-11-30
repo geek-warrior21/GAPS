@@ -72,6 +72,7 @@ export const partShapeTemplate: Template<PartParams> = {
       ],
     };
   },
+  visualRole: "prompt",
   visual(p: PartParams) {
     return {
       type: "fraction_bar",
@@ -220,6 +221,7 @@ export const partGridTemplate: Template<GridParams> = {
       ],
     };
   },
+  visualRole: "prompt",
   visual(p: GridParams) {
     return {
       type: "area_model",

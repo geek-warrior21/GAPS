@@ -4,9 +4,14 @@
 
 - Updated: 2026-11-30, Asia/Kolkata.
 - **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
-- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I2** (`@gaps/intelligence` pure core, `V01–V17` validator, `nextStep` interpreter, `compileRulesPlan`, `>=90%` line coverage, `domain/src/verify/` split) verified via `pnpm verify`.
-- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I2).
+- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I3** (`@gaps/registry` 39 component specs/fixtures, `registryForPrompt`, `<Screen />` single renderer, `/console/components`, `visualRole` on templates, orphaned registry deletions) verified via `pnpm verify`.
+- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I3).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## Intelligence layer Phase I3 (2026-11-30)
+
+- **What:** Created `@gaps/registry` (all `39` `§A6` component modules with `.strict()` Zod props, `2–3` domain-neutral fixtures, and compact `registryForPrompt(mode)` `< 2,500` tokens), wired `scripts/export-plan-schema.ts`, added `visualRole: 'prompt' | 'scaffold'` across `@gaps/content`, built `apps/web/components/screen/` (`<Screen />`, static 39-component `registry-map`, `ScreenErrorBoundary` + fallback logging, `reducedMotion`/`screenReader` overrides, dynamic visuals), consolidated `play-registry`/`feedback-registry`, deleted orphaned `block`/`learn`/`gapmap` registries, and added `staff_admin`-gated `/console/components` + Playwright axe suite (`pnpm verify` `96` Vitest files / `748` tests, `120` E2E tests).
+- **Next phase:** Phase **I4** (`0005_intel_runtime.sql`, `E1`/`E2` generated-content backfill + belief replay, `server/intel/{jobs,plan-store,screen-resolver,replay-e2}`, `session/engine.ts` rules-compiled `nextStep` + `Screen` runtime with `?legacy=1`, `beliefReducer`/`replay.ts` `E1`-only filter) using `LLM_PROVIDER=mock` / `disabled`.
 
 ## Intelligence layer Phase I2 (2026-11-30)
 

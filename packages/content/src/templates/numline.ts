@@ -66,6 +66,7 @@ export const numlineUnitTemplate: Template<NumlineParams> = {
       ],
     };
   },
+  visualRole: "prompt",
   visual(p: NumlineParams) {
     return {
       type: "number_line",
@@ -134,6 +135,7 @@ export const numlineMixedTemplate: Template<NumlineMixedParams> = {
       ],
     };
   },
+  visualRole: "prompt",
   visual(p: NumlineMixedParams) {
     return {
       type: "number_line",

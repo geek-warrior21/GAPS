@@ -160,6 +160,7 @@ export const addUnlikeTwoTemplate: Template<AddUnlikeParams> = {
       ],
     };
   },
+  visualRole: "prompt",
   visual(p: AddUnlikeParams) {
     return {
       type: "number_line",

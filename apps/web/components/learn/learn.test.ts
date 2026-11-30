@@ -14,11 +14,6 @@ import {
   getNextActionBadgeCopy,
   hasMultipleSubjects,
 } from "./learn-helpers";
-import {
-  HowLessonWorksStrip,
-  LEARN_ELEMENT_REGISTRY,
-  LearnElementRenderer,
-} from "./learn-registry";
 
 const SAMPLE_CHAPTER: ChapterWithConceptsDto = {
   id: "A",
@@ -98,58 +93,9 @@ describe("Learn helpers, registered Learn elements, and Sandbox registry", () =>
     );
   });
 
-  it("renders card.chapter, card.concept_row, and HowLessonWorksStrip cleanly", () => {
-    expect(Object.keys(LEARN_ELEMENT_REGISTRY).sort()).toEqual([
-      "card.chapter",
-      "card.concept_row",
-    ]);
-
-    const expandedHtml = renderToStaticMarkup(
-      React.createElement(LearnElementRenderer, {
-        block: {
-          id: "chapter-A",
-          type: "card.chapter",
-          props: {
-            chapter: SAMPLE_CHAPTER,
-            expanded: true,
-            onToggle: () => {},
-            onStartConcept: () => {},
-          },
-        },
-      }),
-    );
-
-    expect(expandedHtml).toContain("Meet the fractions");
-    expect(expandedHtml).toContain("1 of 3 you can do");
-    expect(expandedHtml).toContain("Parts of a whole");
-    expect(expandedHtml).toContain(">Review<");
-    expect(expandedHtml).toContain(">Practise<");
-    expect(expandedHtml).toContain(">Try this<");
-    expect(expandedHtml).not.toContain("Locked");
-
-    const collapsedHtml = renderToStaticMarkup(
-      React.createElement(LearnElementRenderer, {
-        block: {
-          id: "chapter-A",
-          type: "card.chapter",
-          props: {
-            chapter: SAMPLE_CHAPTER,
-            expanded: false,
-            onToggle: () => {},
-            onStartConcept: () => {},
-          },
-        },
-      }),
-    );
-    expect(collapsedHtml).toContain("Meet the fractions");
-    expect(collapsedHtml).not.toContain('data-testid="concept-row-MATH-FRAC-PART"');
-
-    const stripOpenHtml = renderToStaticMarkup(
-      React.createElement(HowLessonWorksStrip, { open: true, onToggle: () => {} }),
-    );
-    expect(stripOpenHtml).toContain("How a lesson works");
-    expect(stripOpenHtml).toContain("Explore");
-    expect(stripOpenHtml).toContain("Show what you know");
+  it("exports static learn steps and subject helpers", () => {
+    expect(HOW_A_LESSON_WORKS_STEPS.length).toBe(4);
+    expect(countChapterYouCanDo(SAMPLE_CHAPTER)).toEqual({ ready: 1, total: 3 });
   });
 
   it("renders registered sandbox widgets with glossary and circuit labels", () => {

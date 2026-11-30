@@ -150,6 +150,7 @@ export const multTwoFractionsTemplate: Template<MultFractionsParams> = {
       ],
     };
   },
+  visualRole: "prompt",
   visual(p: MultFractionsParams) {
     return {
       type: "area_model",

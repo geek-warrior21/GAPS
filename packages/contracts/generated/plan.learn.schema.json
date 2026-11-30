@@ -447,11 +447,29 @@
                 },
                 "text": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 240
+                  "minLength": 1
                 }
               },
               "required": ["kind", "text"],
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "goal.banner"
+            },
+            "props": {
+              "type": "object",
+              "properties": {},
               "additionalProperties": false
             },
             "ref": {
@@ -495,6 +513,492 @@
                   "additionalProperties": false
                 }
               },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "visual.fraction_bar"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "interactive": {
+                  "type": "boolean"
+                },
+                "highlight": {
+                  "type": "string",
+                  "enum": ["parts", "whole", "compare"]
+                },
+                "animate": {
+                  "type": "boolean"
+                },
+                "textAlternative": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "visual.number_line"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "interactive": {
+                  "type": "boolean"
+                },
+                "labels": {
+                  "type": "string",
+                  "enum": ["all", "ends"]
+                },
+                "animate": {
+                  "type": "boolean"
+                },
+                "textAlternative": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "visual.area_model"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "interactive": {
+                  "type": "boolean"
+                },
+                "textAlternative": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "visual.table"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "highlight": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "textAlternative": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "visual.bar_chart"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "highlight": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "textAlternative": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "visual.timeline"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "highlight": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "textAlternative": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "visual.flow"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "highlight": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "textAlternative": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "media.image"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "altText": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "explain.card"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "length": {
+                  "type": "string",
+                  "enum": ["short", "full"]
+                },
+                "withVisual": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "explain.rephrase"
+            },
+            "props": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "explain.refutation"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "showCounterexample": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "hint.card"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "withVisual": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "worked_example.stepper"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "reveal": {
+                  "type": "string",
+                  "enum": ["all", "stepwise"]
+                },
+                "selfExplain": {
+                  "type": "boolean"
+                },
+                "withVisual": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "reflect.confidence"
+            },
+            "props": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "reflect.helped_most"
+            },
+            "props": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "celebrate.moment"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "intensity": {
+                  "type": "string",
+                  "enum": ["small", "big"]
+                },
+                "line": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["intensity", "line"],
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "nudge.toast"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["line"],
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "break.offer"
+            },
+            "props": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "ref": {
+              "$ref": "#/$defs/__schema6"
+            }
+          },
+          "required": ["c"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "string",
+              "const": "summary.card"
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["line"],
               "additionalProperties": false
             },
             "ref": {

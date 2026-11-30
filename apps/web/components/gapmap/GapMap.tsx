@@ -11,7 +11,7 @@ import {
   GapMapLegendRow,
   WhyStatusElement,
   WhyStatusFooterButton,
-} from "./gapmap-registry";
+} from "./GapMapViews";
 
 interface GapMapProps {
   data: GapMapResponse;

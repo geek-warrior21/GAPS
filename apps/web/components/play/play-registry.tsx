@@ -7,35 +7,8 @@ import { Card } from "@/components/ui/Card";
 import { Mascot } from "@/components/ui/Mascot";
 import { Sprinkles } from "@/components/ui/Sprinkles";
 import { QuestSlotRow } from "@/components/worlds/QuestSlotRow";
-import { WorldChip } from "@/components/worlds/WorldChip";
-import { BossCharacter } from "./BossCharacter";
-import {
-  formatBossUnlockCopy,
-  getSparksMilestoneProgress,
-  type BossWorldMeta,
-  type PlayBlock,
-} from "./play-helpers";
-
-function LockIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-muted shrink-0"
-      role="img"
-      aria-label="Locked"
-    >
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </svg>
-  );
-}
+import { GameBossView } from "@/components/screen/components/GameTutorScreens";
+import { getSparksMilestoneProgress, type BossWorldMeta, type PlayBlock } from "./play-helpers";
 
 function CrownIcon() {
   return (
@@ -135,99 +108,14 @@ export function PlayBossCardElement({
   worldMeta?: BossWorldMeta;
   onStartBoss: (unitId: string, worldId: string) => void;
 }) {
-  const isLocked = !boss.unlocked;
-  const isDefeated = boss.status === "defeated" && boss.unlocked;
-  const isReady = !isLocked && !isDefeated;
-  const unlockCopy = formatBossUnlockCopy(boss);
-  const lastScore = boss.lastResult?.correctN ?? 6;
-  const totalN = boss.lastResult?.totalN ?? 8;
-
-  const containerStyle = isReady
-    ? "bg-surface border-2 border-pin-filled-border shadow-[0_4px_0_var(--primary-tint)]"
-    : isLocked
-      ? "bg-surface-2 border-2 border-dashed border-line"
-      : "bg-surface border border-line";
-
-  const canPlayDefeatedAgain = isDefeated && !playedToday;
-
-  const innerContent = (
-    <>
-      <BossCharacter character={artKey} size={62} locked={isLocked} defeated={isDefeated} />
-
-      <div className="min-w-0 flex-1 space-y-1 text-left">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-display font-bold text-[18px] text-ink leading-[1.2]">{boss.name}</h3>
-          {worldMeta && (
-            <WorldChip
-              title={worldMeta.title}
-              icon={worldMeta.icon}
-              colour={worldMeta.colour}
-              size="sm"
-            />
-          )}
-        </div>
-        <p className="font-body text-[14px] text-muted leading-[1.35]">{boss.unitTitle}</p>
-        {isLocked ? (
-          <p className="font-body text-[13px] text-muted leading-[1.4] pt-0.5">{unlockCopy}</p>
-        ) : null}
-      </div>
-
-      <div className="shrink-0 flex flex-col items-end gap-1.5">
-        {isLocked ? <LockIcon /> : null}
-
-        {isReady ? (
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => onStartBoss(boss.unitId, boss.worldId)}
-            data-testid={`boss-battle-btn-${boss.unitId}`}
-            className="!min-h-[44px] h-[44px] !rounded-full px-5 text-[15px]"
-          >
-            Battle
-          </Button>
-        ) : null}
-
-        {isDefeated ? (
-          <div className="flex flex-col items-end gap-1">
-            <span
-              data-testid={`boss-defeated-pill-${boss.unitId}`}
-              className="inline-flex items-center rounded-full bg-green-soft border border-green-line px-3 py-1 font-body text-[13px] font-bold text-green-ink tabular-nums"
-            >
-              Beaten {lastScore} of {totalN}
-            </span>
-            {playedToday ? (
-              <span className="font-body text-[12px] font-semibold text-muted">Back tomorrow</span>
-            ) : (
-              <span className="font-body text-[12px] font-semibold text-primary-deep">
-                Play again
-              </span>
-            )}
-          </div>
-        ) : null}
-      </div>
-    </>
-  );
-
-  if (canPlayDefeatedAgain) {
-    return (
-      <button
-        type="button"
-        onClick={() => onStartBoss(boss.unitId, boss.worldId)}
-        data-testid={`boss-card-${boss.unitId}`}
-        className={`w-full rounded-[24px] px-[14px] py-3 flex items-center gap-3 transition-colors hover:bg-surface-2 cursor-pointer ui-focus-ring ${containerStyle}`}
-      >
-        {innerContent}
-      </button>
-    );
-  }
-
   return (
-    <div
-      data-testid={`boss-card-${boss.unitId}`}
-      className={`w-full rounded-[24px] px-[14px] py-3 flex items-center gap-3 ${containerStyle}`}
-    >
-      {innerContent}
-    </div>
+    <GameBossView
+      boss={boss}
+      playedToday={playedToday}
+      artKey={artKey}
+      worldMeta={worldMeta}
+      onStartBoss={onStartBoss}
+    />
   );
 }
 
