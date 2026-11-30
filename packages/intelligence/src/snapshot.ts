@@ -184,6 +184,13 @@ export function bandEstimate(estimate: number | null): "low" | "mid" | "high" | 
   return "mid";
 }
 
+export function normalizeSnapshotReliability(raw: string | null | undefined): Reliability {
+  if (raw === "supported" || raw === "medium" || raw === "high") return "supported";
+  if (raw === "conflicting") return "conflicting";
+  if (raw === "stale") return "stale";
+  return "missing";
+}
+
 function normalizeGradeBand(raw: SnapshotGradeBand | string | number): SnapshotGradeBand {
   if (raw === "college" || raw === "other") return raw;
   const n = typeof raw === "number" ? raw : Number.parseInt(String(raw), 10);

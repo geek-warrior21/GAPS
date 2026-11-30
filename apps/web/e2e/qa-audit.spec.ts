@@ -522,7 +522,35 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     await page.getByTestId("feedback-correct").waitFor({ state: "visible" });
     await assertNoSeriousOrCriticalAxe(page, "Session feedback.correct");
 
-    // 6. Escalate (R8 after 3 incorrect attempts on MATH-FRAC-COMPARE)
+    // 6. Escalate (R8 after repeated incorrect attempts on MATH-FRAC-COMPARE with demonstrated prereq)
+    await getDb()
+      .insert(conceptBeliefs)
+      .values({
+        studentId: AARAV_ID,
+        conceptId: "MATH-FRAC-EQUIV",
+        status: "demonstrated",
+        estimate: "0.9000",
+        reliability: "supported",
+        independentN: 3,
+        independentCorrectN: 3,
+        demonstratedAt: new Date(),
+        lastEvidenceAt: new Date(),
+        activeMisconceptionIds: [],
+        policyVersion: "rules-1.0",
+        version: 1,
+      })
+      .onConflictDoUpdate({
+        target: [conceptBeliefs.studentId, conceptBeliefs.conceptId],
+        set: {
+          status: "demonstrated",
+          estimate: "0.9000",
+          reliability: "supported",
+          independentN: 3,
+          independentCorrectN: 3,
+          demonstratedAt: new Date(),
+          lastEvidenceAt: new Date(),
+        },
+      });
     await page.goto("/session?conceptId=MATH-FRAC-COMPARE&mode=learn");
     const submitWrongCompare = async () => {
       const fracs = page.locator(".paper-on-white span[role='img'][aria-label*=' over ']");
@@ -545,7 +573,9 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
       page.waitForResponse((res) => res.url().includes("/attempt") && res.status() === 200),
       page.getByRole("button", { name: "Check", exact: true }).click(),
     ]);
-    await page.waitForTimeout(100);
+    await page.getByTestId("help-worked-example-card").waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Got it — try one", exact: true }).click();
+    await page.getByRole("button", { name: "Check", exact: true }).waitFor({ state: "visible" });
     await submitWrongCompare();
     await page.getByTestId("feedback-not-yet").waitFor({ state: "visible" });
     await page.getByTestId("not-yet-try-again-btn").click();

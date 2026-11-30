@@ -6,6 +6,7 @@ import { closeSqlClients, getDb, type DbClient } from "./client";
 import { syncContent } from "./content-sync";
 import { hashPassword, hashPin } from "./crypto";
 import { loadRootEnv } from "./env";
+import { backfillGeneratedEvidenceAndReplay } from "./replay-e2";
 import {
   attempts,
   bossBattles,
@@ -1267,12 +1268,37 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         updatedBy: adminId,
       },
       {
+        key: "intel_kill_switch",
+        value: { enabled: false },
+        updatedBy: adminId,
+      },
+      {
         key: "solve_enabled_global",
         value: { enabled: true },
         updatedBy: adminId,
       },
     ])
     .onConflictDoNothing();
+
+  const rawIntelModeDev = (process.env.INTEL_MODE_DEV ?? "off").trim().toLowerCase();
+  const individualIntelMode: "off" | "shadow" | "on" =
+    rawIntelModeDev === "shadow" || rawIntelModeDev === "on" ? rawIntelModeDev : "off";
+
+  await db
+    .insert(featureFlags)
+    .values({
+      key: "individual_intel_mode",
+      value: { mode: individualIntelMode },
+      updatedBy: adminId,
+    })
+    .onConflictDoUpdate({
+      target: featureFlags.key,
+      set: {
+        value: { mode: individualIntelMode },
+        updatedBy: adminId,
+        updatedAt: new Date(),
+      },
+    });
 
   await db
     .insert(featureFlags)
@@ -1292,6 +1318,9 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
 
   // 12. Idempotent Worlds Backfill (links any open-topic sessions, attempts, quests, boss battles)
   await backfillWorlds(db);
+
+  // 13. Idempotent E2 backfill & E1-only belief replay (§A20.6)
+  await backfillGeneratedEvidenceAndReplay(db);
 
   return {
     orgId,

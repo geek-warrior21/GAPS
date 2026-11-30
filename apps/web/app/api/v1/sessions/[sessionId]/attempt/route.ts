@@ -12,8 +12,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ session
 
     const body: unknown = await req.json();
     const parsed = SubmitAttemptRequestSchema.parse(body);
+    const url = new URL(req.url);
+    const stepFormat = url.searchParams.get("legacy") === "1" ? "legacy" : "screen";
 
-    const result = await processSessionAttempt(principal.userId, sessionId, parsed);
+    const result = await processSessionAttempt(principal.userId, sessionId, parsed, undefined, {
+      stepFormat,
+    });
     return NextResponse.json(result);
   } catch (err) {
     return errorResponse(err);

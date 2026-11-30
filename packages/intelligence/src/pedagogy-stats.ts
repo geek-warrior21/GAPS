@@ -3,6 +3,7 @@ import type { AttemptMode, AttemptOutcome, EvidenceGrade, MoveFamily } from "@ga
 export interface PedagogyTraceItem {
   readonly kind: "move" | "attempt" | "reflect";
   readonly at: string;
+  readonly seq?: number;
   readonly sessionId: string;
   readonly unitId: string;
   readonly conceptId: string;
@@ -81,7 +82,7 @@ export function projectPedagogyStats(
     .filter(
       (ev) => Date.parse(ev.at) >= cutoffMs && ev.mode !== "boss" && ev.mode !== "quick_check",
     )
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.seq ?? 0) - (b.seq ?? 0));
 
   const counts = new Map<string, { unitId: string; move: MoveFamily; tried: number; ok: number }>();
   const selfReport = { picture: 0, everyday: 0, steps: 0, example: 0, hint: 0 };

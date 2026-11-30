@@ -11,6 +11,7 @@ export * from "./crypto";
 export * from "./content-sync";
 export * from "./backfill";
 export * from "./replay";
+export * from "./replay-e2";
 export * from "./seed";
 export * from "./report-minor-learners";
 export * from "./repos/index";

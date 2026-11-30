@@ -1,0 +1,541 @@
+import {
+  EXPLANATIONS,
+  MISCONCEPTIONS_BY_ID,
+  TEMPLATES,
+  type ConceptExplanation,
+} from "@gaps/content";
+import {
+  ResolvedScreenSchema,
+  type ItemViewDto,
+  type ResolvedScreenDto,
+  type RichTextDto,
+  type StepDto,
+  type VisualSpecDto,
+} from "@gaps/contracts";
+import type { AttemptMode, ComponentId, LearnerSnapshot, Screen } from "@gaps/contracts/intel";
+
+type ComponentDirective = Screen["components"][number];
+
+function serializeRichTextToDto(segments: readonly unknown[]): RichTextDto {
+  return segments.map((raw) => {
+    const seg = raw as Record<string, unknown>;
+    if (seg.t === "frac") {
+      return { t: "frac", n: Number(seg.n), d: Number(seg.d) };
+    }
+    if (seg.t === "mixed") {
+      return { t: "mixed", w: Number(seg.w), n: Number(seg.n), d: Number(seg.d) };
+    }
+    if (seg.t === "math") {
+      return { t: "math", v: String(seg.v ?? "") };
+    }
+    if (seg.t === "blank") {
+      return { t: "blank" };
+    }
+    return { t: "text", v: String(seg.v ?? "") };
+  });
+}
+import {
+  computeAttemptAssistance,
+  type NextStepOutput,
+  type ShownComponentRecord,
+} from "@gaps/intelligence";
+import { getComponentSpec } from "@gaps/registry";
+
+export interface FeedbackBannerSpec {
+  readonly variant: "correct" | "not_yet" | "not_simplified" | "clarify" | "escalate";
+  readonly assisted?: boolean;
+  readonly sparksAwarded?: number;
+  readonly heading?: string;
+  readonly message?: string;
+  readonly richMessage?: RichTextDto;
+  readonly previousAnswer?: string;
+  readonly hintRungUsed?: number;
+  readonly visual?: VisualSpecDto;
+  readonly caption?: string;
+}
+
+export interface SummaryContextData {
+  readonly itemsDone: number;
+  readonly sparksEarned: number;
+  readonly changedSkills: ReadonlyArray<{
+    readonly conceptId: string;
+    readonly title: string;
+    readonly status: "not_assessed" | "needs_support" | "developing" | "demonstrated" | "retained";
+  }>;
+  readonly nextConceptTitle?: string | null;
+  readonly nextConceptStatus?:
+    "not_assessed" | "needs_support" | "developing" | "demonstrated" | "retained";
+}
+
+export interface ResolvedItemPayload {
+  readonly itemView: ItemViewDto;
+  readonly templateId?: string;
+  readonly hints: readonly RichTextDto[];
+  readonly workedExample: {
+    readonly steps: readonly RichTextDto[];
+    readonly result: RichTextDto;
+  };
+  readonly isGeneratedContent?: boolean;
+}
+
+export interface ScreenResolutionInput {
+  readonly decision: NextStepOutput;
+  readonly abstractScreen: Screen;
+  readonly snapshot: LearnerSnapshot;
+  readonly stepSeq: number;
+  readonly mode: AttemptMode;
+  readonly planSource: "plan" | "rules";
+  readonly studentGoal: string;
+  readonly mood: "calm" | "playful" | "focused";
+  readonly progress?: { readonly current: number; readonly total: number; readonly title?: string };
+  readonly item?: ResolvedItemPayload | null;
+  readonly feedback?: FeedbackBannerSpec | null;
+  readonly summary?: SummaryContextData | null;
+  readonly requestedHintRung?: 1 | 2 | 3;
+  readonly conceptTitleById?: ReadonlyMap<
+    string,
+    { readonly studentTitle: string; readonly description: string }
+  >;
+}
+
+export interface ScreenResolutionResult {
+  readonly step: Extract<StepDto, { kind: "screen" }>;
+  readonly itemShownComponents: readonly ShownComponentRecord[];
+  readonly itemAssistanceLevel: 0 | 1 | 2 | 3;
+  readonly activeItemId: string | null;
+  readonly hintSegmentsUsed?: RichTextDto;
+  readonly explanationUsed?: {
+    readonly route: "picture" | "everyday" | "steps";
+    readonly body: RichTextDto;
+    readonly visual?: VisualSpecDto;
+  };
+  readonly workedExampleUsed?: {
+    readonly steps: readonly RichTextDto[];
+    readonly result: RichTextDto;
+  };
+}
+
+const FORBIDDEN_RECURSIVE_KEYS = new Set([
+  "answer",
+  "answerspec",
+  "misconceptionanswers",
+  "misconceptions",
+  "seed",
+  "key",
+  "correctchoiceid",
+  "correctanswer",
+]);
+
+function deepSanitizeForClient(value: unknown): unknown {
+  if (value === null || value === undefined || typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(deepSanitizeForClient);
+  }
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (FORBIDDEN_RECURSIVE_KEYS.has(k.toLowerCase())) {
+      continue;
+    }
+    clean[k] = deepSanitizeForClient(v);
+  }
+  return clean;
+}
+
+function getExplanationForConcept(
+  conceptId: string,
+  titleMap?: ReadonlyMap<string, { readonly studentTitle: string; readonly description: string }>,
+  snapshot?: LearnerSnapshot,
+): ConceptExplanation {
+  const authored = EXPLANATIONS[conceptId];
+  if (authored) return authored;
+  const info = titleMap?.get(conceptId);
+  const title = info?.studentTitle ?? snapshot?.focus.studentTitle ?? "this skill";
+  const desc = info?.description ?? title;
+  return {
+    conceptId,
+    picture: [{ t: "text", v: `Think about ${title}: ${desc}` }],
+    everyday: [{ t: "text", v: `Notice how ${title} works in real examples: ${desc}` }],
+    steps: [{ t: "text", v: `Check one key idea in ${title} step by step: ${desc}` }],
+  };
+}
+
+function parseHintRungFromAction(decision: NextStepOutput, requestedRung?: 1 | 2 | 3): 1 | 2 | 3 {
+  if (requestedRung) return requestedRung;
+  const r = decision.params.hintRung;
+  if (r === 2) return 2;
+  if (r === 3) return 3;
+  return 1;
+}
+
+function requireComponentSpec(id: ComponentId) {
+  const spec = getComponentSpec(id);
+  if (!spec) {
+    throw new Error(`Unknown component ID in screen resolution: ${id}`);
+  }
+  return spec;
+}
+
+/**
+ * Resolves an interpreter `Screen` directive array into a concrete, I9-redacted `ResolvedScreenDto`,
+ * attaches runtime-injected components (`progress.dots`, `feedback.panel`, `label.ai_made`,
+ * `button.dispute`), and derives authoritative item assistance via `computeAttemptAssistance`.
+ */
+export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutionResult {
+  const resolvedComponents: Array<{
+    c: ComponentId;
+    v: number;
+    props: unknown;
+    content?: unknown;
+  }> = [];
+
+  const itemShownComponents: ShownComponentRecord[] = [];
+  let hasItemOnScreen = false;
+  let hasReflectOnScreen = false;
+  let resolvedHint: RichTextDto | undefined;
+  let resolvedExp:
+    | {
+        readonly route: "picture" | "everyday" | "steps";
+        readonly body: RichTextDto;
+        readonly visual?: VisualSpecDto;
+      }
+    | undefined;
+  let resolvedWorkedExample:
+    | {
+        readonly steps: readonly RichTextDto[];
+        readonly result: RichTextDto;
+      }
+    | undefined;
+
+  const focusConceptId = input.decision.params.conceptId ?? input.snapshot.focus.conceptId;
+
+  // 1. Runtime-injected top progress strip (§A6 / §B5)
+  if (input.progress) {
+    resolvedComponents.push({
+      c: "progress.dots",
+      v: 1,
+      props: { mode: "dots" },
+      content: {
+        current: input.progress.current,
+        total: input.progress.total,
+        ...(input.progress.title ? { title: input.progress.title } : {}),
+      },
+    });
+  }
+
+  // 2. Runtime-injected feedback banner when an attempt outcome triggered this screen
+  if (input.feedback) {
+    resolvedComponents.push({
+      c: "feedback.panel",
+      v: 1,
+      props: { voice: "detailed" },
+      content: deepSanitizeForClient(input.feedback),
+    });
+  }
+
+  const directives: ComponentDirective[] = [...input.abstractScreen.components];
+  const needsRetryItemCard =
+    input.item !== null &&
+    input.item !== undefined &&
+    input.decision.then === "RETRY_SAME_ITEM" &&
+    !directives.some((d) => d.c === "item.card");
+
+  const appendResolvedDirective = (dir: ComponentDirective) => {
+    const spec = requireComponentSpec(dir.c);
+    const props = (dir.props ?? {}) as Record<string, unknown>;
+
+    if (dir.c === "goal.banner") {
+      resolvedComponents.push({
+        c: dir.c,
+        v: spec.version,
+        props,
+        content: { studentGoal: input.studentGoal },
+      });
+      return;
+    }
+
+    if (dir.c === "item.card") {
+      if (!input.item) return;
+      hasItemOnScreen = true;
+      const tpl = input.item.templateId
+        ? TEMPLATES.find((t) => t.id === input.item?.templateId)
+        : undefined;
+      const visualRole = tpl?.visualRole ?? "prompt";
+
+      resolvedComponents.push({
+        c: "item.card",
+        v: spec.version,
+        props,
+        content: {
+          item: deepSanitizeForClient(input.item.itemView),
+          visualRole,
+          context: input.mode,
+        },
+      });
+
+      itemShownComponents.push({
+        c: "item.card",
+        role: "item",
+        isPromptVisual: visualRole === "prompt",
+        ref: dir.ref,
+      });
+
+      if (input.item.isGeneratedContent) {
+        resolvedComponents.push({
+          c: "label.ai_made",
+          v: 1,
+          props: { tier: "T3" },
+          content: {
+            text: "AI-created",
+            detail: "Generated for practice — tell your teacher if something does not look right.",
+          },
+        });
+        resolvedComponents.push({
+          c: "button.dispute",
+          v: 1,
+          props: { submitted: false },
+          content: {
+            itemInstanceId: input.item.itemView.id,
+          },
+        });
+      }
+      return;
+    }
+
+    if (dir.c === "hint.card") {
+      const rung = parseHintRungFromAction(input.decision, input.requestedHintRung);
+      const hintIdx = Math.min(
+        Math.max(0, rung - 1),
+        Math.max(0, (input.item?.hints.length ?? 1) - 1),
+      );
+      const segments: RichTextDto = [
+        ...(input.item?.hints[hintIdx] ?? [
+          {
+            t: "text" as const,
+            v: "Look closely at each part of the question and try step by step.",
+          },
+        ]),
+      ];
+      resolvedHint = segments;
+
+      resolvedComponents.push({
+        c: "hint.card",
+        v: spec.version,
+        props,
+        content: {
+          rung,
+          segments,
+          ...(props.withVisual && input.item?.itemView.visual
+            ? { visual: deepSanitizeForClient(input.item.itemView.visual) }
+            : {}),
+        },
+      });
+
+      itemShownComponents.push({
+        c: "hint.card",
+        role: "scaffold",
+        hintRung: rung,
+        ref: dir.ref,
+      });
+      return;
+    }
+
+    if (dir.c === "explain.card" || dir.c === "explain.rephrase") {
+      const refStr = dir.ref ?? "$explanation.everyday";
+      const rawRoute = refStr.replace("$explanation.", "");
+      const route: "picture" | "everyday" | "steps" =
+        rawRoute === "picture" || rawRoute === "steps" ? rawRoute : "everyday";
+      const exp = getExplanationForConcept(focusConceptId, input.conceptTitleById, input.snapshot);
+      const body: RichTextDto = serializeRichTextToDto(exp[route] ?? exp.everyday);
+      const visual =
+        (route === "picture" || Boolean(props.withVisual)) && input.item?.itemView.visual
+          ? input.item.itemView.visual
+          : undefined;
+      resolvedExp = { route, body, visual };
+
+      resolvedComponents.push({
+        c: dir.c,
+        v: spec.version,
+        props,
+        content: {
+          title:
+            route === "picture"
+              ? "Another way to see it"
+              : route === "steps"
+                ? "One step at a time"
+                : "See it in daily life",
+          body,
+          ...(visual ? { visual: deepSanitizeForClient(visual) } : {}),
+          source: "authored",
+          ctaLabel: input.decision.then === "RETRY_SAME_ITEM" ? "Try again" : "Try it myself",
+        },
+      });
+
+      itemShownComponents.push({
+        c: dir.c,
+        role: "teach",
+        ref: dir.ref,
+      });
+      return;
+    }
+
+    if (dir.c === "explain.refutation") {
+      const refMcId = dir.ref?.startsWith("$misconception.")
+        ? dir.ref.slice("$misconception.".length)
+        : undefined;
+      const mc = refMcId ? MISCONCEPTIONS_BY_ID[refMcId] : undefined;
+      const fallbackExp = getExplanationForConcept(
+        focusConceptId,
+        input.conceptTitleById,
+        input.snapshot,
+      );
+
+      resolvedComponents.push({
+        c: "explain.refutation",
+        v: spec.version,
+        props,
+        content: {
+          temptingIdea: mc?.title ?? "That answer matches a common slip on first look.",
+          whyItSlips:
+            mc?.studentFeedback ??
+            "Look closely at how the parts relate before putting them together.",
+          trueIdea:
+            (fallbackExp.everyday[0]?.t === "text" ? fallbackExp.everyday[0].v : undefined) ??
+            "Check the key relationship carefully before trying again.",
+          ctaLabel: "Try again",
+        },
+      });
+
+      itemShownComponents.push({
+        c: "explain.refutation",
+        role: "teach",
+        ref: dir.ref,
+      });
+      return;
+    }
+
+    if (dir.c === "worked_example.stepper") {
+      const we = input.item?.workedExample ?? {
+        steps: [
+          [{ t: "text" as const, v: "Look carefully at the information given in the problem." }],
+        ],
+        result: [{ t: "text" as const, v: "Use each step in order to check the answer." }],
+      };
+      resolvedWorkedExample = we;
+
+      resolvedComponents.push({
+        c: "worked_example.stepper",
+        v: spec.version,
+        props,
+        content: {
+          title: "Here's one worked out",
+          steps: we.steps,
+          result: we.result,
+          ...(props.withVisual && input.item?.itemView.visual
+            ? { visual: deepSanitizeForClient(input.item.itemView.visual) }
+            : {}),
+          ctaLabel: "Got it — try one",
+        },
+      });
+
+      itemShownComponents.push({
+        c: "worked_example.stepper",
+        role: "teach",
+        ref: dir.ref,
+      });
+      return;
+    }
+
+    if (dir.c === "summary.card") {
+      const sum = input.summary ?? {
+        itemsDone: 0,
+        sparksEarned: 0,
+        changedSkills: [],
+      };
+      resolvedComponents.push({
+        c: "summary.card",
+        v: spec.version,
+        props,
+        content: {
+          itemsDone: sum.itemsDone,
+          changedSkills: sum.changedSkills,
+          sparksEarned: sum.sparksEarned,
+          ...(sum.nextConceptTitle !== undefined ? { nextConceptTitle: sum.nextConceptTitle } : {}),
+          ...(sum.nextConceptStatus ? { nextConceptStatus: sum.nextConceptStatus } : {}),
+        },
+      });
+      return;
+    }
+
+    if (dir.c === "reflect.confidence" || dir.c === "reflect.helped_most") {
+      hasReflectOnScreen = true;
+      resolvedComponents.push({
+        c: dir.c,
+        v: spec.version,
+        props,
+        content:
+          dir.c === "reflect.confidence"
+            ? { question: "How clear does this idea feel right now?" }
+            : {
+                question: "What helped you most just now?",
+                options: [
+                  { id: "picture", label: "Visual diagram" },
+                  { id: "everyday", label: "Everyday story" },
+                  { id: "steps", label: "Step breakdown" },
+                  { id: "example", label: "Worked example" },
+                  { id: "hint", label: "The short hint" },
+                ],
+              },
+      });
+      return;
+    }
+
+    resolvedComponents.push({
+      c: dir.c,
+      v: spec.version,
+      props,
+    });
+  };
+
+  for (const dir of directives) {
+    appendResolvedDirective(dir);
+  }
+
+  if (needsRetryItemCard && input.item) {
+    appendResolvedDirective({ c: "item.card", ref: "$item" });
+  }
+
+  // Validate against ResolvedScreenSchema (enforces invariant I9 no answer/seed leaks)
+  const resolvedScreen = ResolvedScreenSchema.parse(
+    deepSanitizeForClient({
+      mood: input.mood,
+      components: resolvedComponents,
+    }),
+  ) as ResolvedScreenDto;
+
+  const awaits: "answer" | "continue" | "choice" = hasItemOnScreen
+    ? "answer"
+    : hasReflectOnScreen
+      ? "choice"
+      : "continue";
+
+  const computed = computeAttemptAssistance(itemShownComponents);
+
+  return {
+    step: {
+      kind: "screen",
+      stepSeq: input.stepSeq,
+      context: input.mode,
+      screen: resolvedScreen,
+      source: input.planSource,
+      awaits,
+    },
+    itemShownComponents,
+    itemAssistanceLevel: computed.level,
+    activeItemId: hasItemOnScreen && input.item ? input.item.itemView.id : null,
+    hintSegmentsUsed: resolvedHint,
+    explanationUsed: resolvedExp,
+    workedExampleUsed: resolvedWorkedExample,
+  };
+}

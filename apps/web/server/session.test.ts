@@ -71,6 +71,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
+          stepFormat: "legacy",
         },
         db,
       );
@@ -135,6 +136,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
+          stepFormat: "legacy",
         },
         db,
       );
@@ -153,6 +155,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 1200,
         },
         db,
+        { stepFormat: "legacy" },
       );
 
       expect(result.outcome).toBe("incorrect");
@@ -175,6 +178,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
+          stepFormat: "legacy",
         },
         db,
       );
@@ -193,6 +197,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 100,
         },
         db,
+        { stepFormat: "legacy" },
       );
 
       // Re-submitting with identical clientAttemptId returns identical attemptId and outcome
@@ -208,6 +213,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 100,
         },
         db,
+        { stepFormat: "legacy" },
       );
 
       expect(second.attemptId).toBe(first.attemptId);
@@ -222,6 +228,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
+          stepFormat: "legacy",
         },
         db,
       );
@@ -246,6 +253,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 100,
         },
         db,
+        { stepFormat: "legacy" },
       );
 
       expect(result.outcome).toBe("correct");
@@ -372,7 +380,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       expect(mapRes.status).toBe(200);
 
       // 3. Start Session endpoint
-      const startReq = new Request("http://localhost/api/v1/sessions/start", {
+      const startReq = new Request("http://localhost/api/v1/sessions/start?legacy=1", {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -388,11 +396,14 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       const activeItemId = asItemStep(startData.initialStep).item.id;
 
       // 4. Help endpoint
-      const helpReq = new Request(`http://localhost/api/v1/sessions/${activeSessionId}/help`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ kind: "hint", rung: 1 }),
-      });
+      const helpReq = new Request(
+        `http://localhost/api/v1/sessions/${activeSessionId}/help?legacy=1`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ kind: "hint", rung: 1 }),
+        },
+      );
       const helpRes = await helpHandler(helpReq, {
         params: Promise.resolve({ sessionId: activeSessionId }),
       });
@@ -400,7 +411,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
 
       // 5. Submit Attempt endpoint
       const attemptReq = new Request(
-        `http://localhost/api/v1/sessions/${activeSessionId}/attempt`,
+        `http://localhost/api/v1/sessions/${activeSessionId}/attempt?legacy=1`,
         {
           method: "POST",
           headers,
@@ -421,10 +432,13 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       expect(attemptData.attemptId).toBeTruthy();
 
       // 6. Advance endpoint
-      const advReq = new Request(`http://localhost/api/v1/sessions/${activeSessionId}/advance`, {
-        method: "POST",
-        headers,
-      });
+      const advReq = new Request(
+        `http://localhost/api/v1/sessions/${activeSessionId}/advance?legacy=1`,
+        {
+          method: "POST",
+          headers,
+        },
+      );
       const advRes = await advanceHandler(advReq, {
         params: Promise.resolve({ sessionId: activeSessionId }),
       });
@@ -506,6 +520,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
+          stepFormat: "legacy",
         },
         db,
       );
@@ -525,6 +540,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 1000,
         },
         db,
+        { stepFormat: "legacy" },
       );
       expect(res1.tryAgain).toBe(true);
 
@@ -541,6 +557,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 1000,
         },
         db,
+        { stepFormat: "legacy" },
       );
       expect(res2.outcome).toBe("incorrect");
       expect(res2.nextStep).not.toBeNull();
@@ -560,6 +577,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 1000,
         },
         db,
+        { stepFormat: "legacy" },
       );
 
       // Attempt 2 Try 2: Second consecutive resolved incorrect -> triggers targeted remediation
@@ -575,6 +593,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 1000,
         },
         db,
+        { stepFormat: "legacy" },
       );
 
       // Targeted remediation triggered: EXPLAIN step with authored visual model
@@ -586,7 +605,9 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       }
 
       // Advance from explanation to next practice question
-      const advanceResult = await advanceLearningSessionStep(aaravId, session.id, db);
+      const advanceResult = await advanceLearningSessionStep(aaravId, session.id, db, {
+        stepFormat: "legacy",
+      });
       expect(advanceResult.step.kind).toBe("item");
     });
   });

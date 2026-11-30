@@ -1,14 +1,32 @@
 import { pathToFileURL } from "node:url";
 import { CONCEPTS, SCIENCE_CONCEPTS } from "@gaps/content";
-import { type CheckedAttempt, type ConceptId, replayBeliefs, toPublicBelief } from "@gaps/domain";
-import { asc, eq } from "drizzle-orm";
+import type { AttemptMode, EvidenceGrade, MoveFamily } from "@gaps/contracts/intel";
+import {
+  type AssistanceLevel,
+  type CheckedAttempt,
+  type ConceptId,
+  replayBeliefs,
+  toPublicBelief,
+} from "@gaps/domain";
+import {
+  type PedagogyTraceItem,
+  type PracticeAttempt,
+  mapActionToMoveFamily,
+  projectPedagogyStats,
+  replayPracticeStatus,
+} from "@gaps/intelligence";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { closeSqlClients, getDb, type DbClient } from "./client";
 import { loadRootEnv } from "./env";
 import {
   attempts,
   conceptBeliefs,
   concepts as conceptsTable,
+  decisionTraces,
+  events,
   itemInstances,
+  pedagogyStats,
+  practiceStatus,
   templates,
 } from "./schema";
 
@@ -16,40 +34,384 @@ export interface ReplayVerificationResult {
   readonly studentId: string;
   readonly ok: boolean;
   readonly conceptsChecked: number;
+  readonly practiceChecked: number;
+  readonly pedagogyChecked: number;
   readonly mismatches: readonly string[];
+}
+
+export const SELF_REPORT_MOVE_FAMILY: Readonly<
+  Record<"picture" | "everyday" | "steps" | "example" | "hint", MoveFamily>
+> = {
+  picture: "EXPLAIN_PICTURE",
+  everyday: "EXPLAIN_EVERYDAY",
+  steps: "EXPLAIN_STEPS",
+  example: "WORKED_EXAMPLE",
+  hint: "HINT_TEXT",
+};
+
+const VALID_ATTEMPT_MODES = new Set<string>([
+  "learn",
+  "review",
+  "explore",
+  "quest",
+  "boss",
+  "quick_check",
+  "diagnostic",
+  "solve_followup",
+]);
+
+function normalizeMode(raw: string | undefined): AttemptMode {
+  if (raw && VALID_ATTEMPT_MODES.has(raw)) {
+    return raw as AttemptMode;
+  }
+  return "learn";
+}
+
+function normalizeAssistance(raw: number): AssistanceLevel {
+  if (raw <= 0) return 0;
+  if (raw === 1) return 1;
+  if (raw === 2) return 2;
+  return 3;
+}
+
+export interface ProjectedPedagogyRow {
+  readonly unitId: string;
+  readonly moveFamily: MoveFamily;
+  readonly tried: number;
+  readonly success: number;
+  readonly selfReportN: number;
+}
+
+/**
+ * Shared projection builder used by both transactional session tracking and
+ * verification replay so incremental writes and full replay always agree.
+ */
+export function buildPedagogyRowsFromItems(
+  items: readonly PedagogyTraceItem[],
+  now: Date | string,
+  windowDays = 30,
+): readonly ProjectedPedagogyRow[] {
+  const { stats } = projectPedagogyStats(items, now, windowDays);
+  const nowMs = (now instanceof Date ? now : new Date(now)).getTime();
+  const cutoffMs = nowMs - windowDays * 24 * 60 * 60 * 1000;
+
+  const map = new Map<
+    string,
+    { unitId: string; moveFamily: MoveFamily; tried: number; success: number; selfReportN: number }
+  >();
+
+  for (const row of stats) {
+    const key = `${row.unitId}|${row.move}`;
+    map.set(key, {
+      unitId: row.unitId,
+      moveFamily: row.move,
+      tried: row.tried,
+      success: row.followedByIndependentCorrect,
+      selfReportN: 0,
+    });
+  }
+
+  for (const item of items) {
+    if (
+      item.kind !== "reflect" ||
+      !item.helpedMostChoice ||
+      Date.parse(item.at) < cutoffMs ||
+      item.mode === "boss" ||
+      item.mode === "quick_check"
+    ) {
+      continue;
+    }
+    const moveFamily = SELF_REPORT_MOVE_FAMILY[item.helpedMostChoice];
+    const key = `${item.unitId}|${moveFamily}`;
+    const existing = map.get(key) ?? {
+      unitId: item.unitId,
+      moveFamily,
+      tried: 0,
+      success: 0,
+      selfReportN: 0,
+    };
+    existing.selfReportN += 1;
+    map.set(key, existing);
+  }
+
+  return [...map.values()].sort((a, b) =>
+    `${a.unitId}|${a.moveFamily}`.localeCompare(`${b.unitId}|${b.moveFamily}`),
+  );
+}
+
+/**
+ * Extracts deterministic PedagogyTraceItem entries from stored traces, attempts, and events.
+ */
+export async function loadStudentPedagogyTraceItems(
+  studentId: string,
+  db: DbClient,
+  since?: Date,
+): Promise<PedagogyTraceItem[]> {
+  const unitByConcept = new Map<string, string>();
+  const conceptRows = await db
+    .select({ id: conceptsTable.id, chapterId: conceptsTable.chapterId })
+    .from(conceptsTable);
+  for (const row of conceptRows) {
+    unitByConcept.set(row.id, row.chapterId);
+  }
+
+  const traceRows = await db
+    .select({
+      id: decisionTraces.id,
+      sessionId: decisionTraces.sessionId,
+      context: decisionTraces.context,
+      result: decisionTraces.result,
+      createdAt: decisionTraces.createdAt,
+    })
+    .from(decisionTraces)
+    .where(
+      since
+        ? and(eq(decisionTraces.studentId, studentId), gte(decisionTraces.createdAt, since))
+        : eq(decisionTraces.studentId, studentId),
+    )
+    .orderBy(asc(decisionTraces.createdAt), asc(decisionTraces.id));
+
+  const attemptRows = await db
+    .select({
+      id: attempts.id,
+      sessionId: attempts.sessionId,
+      stepSeq: attempts.stepSeq,
+      conceptId: attempts.conceptId,
+      mode: attempts.mode,
+      outcome: attempts.outcome,
+      assistance: attempts.assistanceLevel,
+      evidenceGrade: attempts.evidenceGrade,
+      createdAt: attempts.createdAt,
+    })
+    .from(attempts)
+    .where(
+      since
+        ? and(eq(attempts.studentId, studentId), gte(attempts.createdAt, since))
+        : eq(attempts.studentId, studentId),
+    )
+    .orderBy(asc(attempts.createdAt), asc(attempts.stepSeq), asc(attempts.id));
+
+  const reflectEvents = await db
+    .select({
+      id: events.id,
+      sessionId: events.sessionId,
+      payload: events.payload,
+      createdAt: events.createdAt,
+    })
+    .from(events)
+    .where(
+      since
+        ? and(
+            eq(events.studentId, studentId),
+            eq(events.type, "reflect_submitted"),
+            gte(events.createdAt, since),
+          )
+        : and(eq(events.studentId, studentId), eq(events.type, "reflect_submitted")),
+    )
+    .orderBy(asc(events.createdAt), asc(events.id));
+
+  interface TaggedItem {
+    readonly item: PedagogyTraceItem;
+    readonly stepSeq: number;
+    readonly kindRank: number;
+  }
+
+  const tagged: TaggedItem[] = [];
+
+  for (const row of traceRows) {
+    const ctx = (row.context ?? {}) as Record<string, unknown>;
+    const res = (row.result ?? {}) as Record<string, unknown>;
+    const conceptId =
+      typeof ctx.conceptId === "string"
+        ? ctx.conceptId
+        : typeof res.conceptId === "string"
+          ? res.conceptId
+          : null;
+    const unitId =
+      typeof ctx.unitId === "string"
+        ? ctx.unitId
+        : conceptId
+          ? (unitByConcept.get(conceptId) ?? null)
+          : null;
+    if (!conceptId || !unitId) continue;
+
+    const explicitMove =
+      typeof ctx.moveFamily === "string"
+        ? (ctx.moveFamily as MoveFamily)
+        : typeof res.moveFamily === "string"
+          ? (res.moveFamily as MoveFamily)
+          : null;
+    const action = typeof res.action === "string" ? res.action : "";
+    const route = typeof ctx.route === "string" ? ctx.route : undefined;
+    const hasVisual = ctx.hasVisual === true || res.hasVisual === true;
+    const isAiRephrase = ctx.isAiRephrase === true || res.isAiRephrase === true;
+
+    const moveFamily =
+      explicitMove ?? mapActionToMoveFamily(action, { route, hasVisual, isAiRephrase });
+    if (!moveFamily) continue;
+
+    const stepSeq = typeof ctx.stepSeq === "number" ? ctx.stepSeq : 0;
+    const mode = normalizeMode(typeof ctx.mode === "string" ? ctx.mode : undefined);
+
+    tagged.push({
+      stepSeq,
+      kindRank: 0,
+      item: {
+        kind: "move",
+        at: row.createdAt.toISOString(),
+        seq: stepSeq * 10,
+        sessionId: row.sessionId,
+        unitId,
+        conceptId,
+        mode,
+        moveFamily,
+      },
+    });
+  }
+
+  for (const row of reflectEvents) {
+    if (!row.sessionId) continue;
+    const payload = (row.payload ?? {}) as Record<string, unknown>;
+    const choice = payload.choice as PedagogyTraceItem["helpedMostChoice"] | undefined;
+    const conceptId = typeof payload.conceptId === "string" ? payload.conceptId : null;
+    const unitId =
+      typeof payload.unitId === "string"
+        ? payload.unitId
+        : conceptId
+          ? (unitByConcept.get(conceptId) ?? null)
+          : null;
+    if (!choice || !(choice in SELF_REPORT_MOVE_FAMILY) || !unitId) continue;
+    const stepSeq = typeof payload.stepSeq === "number" ? payload.stepSeq : 0;
+    const mode = normalizeMode(typeof payload.mode === "string" ? payload.mode : undefined);
+
+    tagged.push({
+      stepSeq,
+      kindRank: 1,
+      item: {
+        kind: "reflect",
+        at: row.createdAt.toISOString(),
+        seq: stepSeq * 10 + 1,
+        sessionId: row.sessionId,
+        unitId,
+        conceptId: conceptId ?? unitId,
+        mode,
+        helpedMostChoice: choice,
+      },
+    });
+  }
+
+  for (const row of attemptRows) {
+    const unitId = unitByConcept.get(row.conceptId);
+    if (!unitId) continue;
+    tagged.push({
+      stepSeq: row.stepSeq,
+      kindRank: 2,
+      item: {
+        kind: "attempt",
+        at: row.createdAt.toISOString(),
+        seq: row.stepSeq * 10 + 2,
+        sessionId: row.sessionId,
+        unitId,
+        conceptId: row.conceptId,
+        mode: normalizeMode(row.mode),
+        outcome: row.outcome as PedagogyTraceItem["outcome"],
+        assistance: normalizeAssistance(row.assistance),
+        evidenceGrade: row.evidenceGrade as EvidenceGrade,
+      },
+    });
+  }
+
+  tagged.sort((a, b) => {
+    const msDiff = Date.parse(a.item.at) - Date.parse(b.item.at);
+    if (msDiff !== 0) return msDiff;
+    if (a.item.sessionId === b.item.sessionId && a.stepSeq !== b.stepSeq) {
+      return a.stepSeq - b.stepSeq;
+    }
+    return a.kindRank - b.kindRank;
+  });
+
+  return tagged.map((t, index) => ({ ...t.item, seq: index }));
+}
+
+async function hasIntelRuntimeSchema(db: DbClient): Promise<boolean> {
+  const res = await db.execute(sql`
+    SELECT EXISTS (
+      SELECT 1
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'attempts'
+        AND column_name = 'evidence_grade'
+    ) AS has_col
+  `);
+  const row = (
+    Array.isArray(res) ? res[0] : (res as { rows?: Array<{ has_col?: boolean }> }).rows?.[0]
+  ) as { has_col?: boolean } | undefined;
+  return Boolean(row?.has_col);
 }
 
 export async function verifyStudentReplay(
   studentId: string,
   db: DbClient = getDb(),
+  now: Date = new Date(),
 ): Promise<ReplayVerificationResult> {
   const mismatches: string[] = [];
+  const intelSchemaPresent = await hasIntelRuntimeSchema(db);
 
-  // 1. Fetch all stored attempts for this student with their templateIds
-  const storedAttempts = await db
-    .select({
-      attemptId: attempts.id,
-      studentId: attempts.studentId,
-      sessionId: attempts.sessionId,
-      clientAttemptId: attempts.clientAttemptId,
-      itemInstanceId: attempts.itemInstanceId,
-      templateId: itemInstances.templateId,
-      conceptId: attempts.conceptId,
-      mode: attempts.mode,
-      outcome: attempts.outcome,
-      misconceptionId: attempts.misconceptionId,
-      assistance: attempts.assistanceLevel,
-      tryNo: attempts.tryNo,
-      isReview: attempts.isReview,
-      verifierVersion: attempts.verifierVersion,
-      at: attempts.createdAt,
-    })
-    .from(attempts)
-    .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
-    .where(eq(attempts.studentId, studentId))
-    .orderBy(asc(attempts.createdAt), asc(attempts.id));
+  // 1. Fetch all stored attempts for this student with their templateIds & evidence grades
+  const storedAttempts = intelSchemaPresent
+    ? await db
+        .select({
+          attemptId: attempts.id,
+          studentId: attempts.studentId,
+          sessionId: attempts.sessionId,
+          clientAttemptId: attempts.clientAttemptId,
+          itemInstanceId: attempts.itemInstanceId,
+          templateId: itemInstances.templateId,
+          conceptId: attempts.conceptId,
+          mode: attempts.mode,
+          outcome: attempts.outcome,
+          misconceptionId: attempts.misconceptionId,
+          assistance: attempts.assistanceLevel,
+          evidenceGrade: attempts.evidenceGrade,
+          contentTier: attempts.contentTier,
+          tryNo: attempts.tryNo,
+          isReview: attempts.isReview,
+          verifierVersion: attempts.verifierVersion,
+          at: attempts.createdAt,
+        })
+        .from(attempts)
+        .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
+        .where(eq(attempts.studentId, studentId))
+        .orderBy(asc(attempts.createdAt), asc(attempts.id))
+    : (
+        await db
+          .select({
+            attemptId: attempts.id,
+            studentId: attempts.studentId,
+            sessionId: attempts.sessionId,
+            clientAttemptId: attempts.clientAttemptId,
+            itemInstanceId: attempts.itemInstanceId,
+            templateId: itemInstances.templateId,
+            conceptId: attempts.conceptId,
+            mode: attempts.mode,
+            outcome: attempts.outcome,
+            misconceptionId: attempts.misconceptionId,
+            assistance: attempts.assistanceLevel,
+            tryNo: attempts.tryNo,
+            isReview: attempts.isReview,
+            verifierVersion: attempts.verifierVersion,
+            at: attempts.createdAt,
+          })
+          .from(attempts)
+          .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
+          .where(eq(attempts.studentId, studentId))
+          .orderBy(asc(attempts.createdAt), asc(attempts.id))
+      ).map((row) => ({
+        ...row,
+        evidenceGrade: "E1",
+        contentTier: "T1",
+      }));
 
-  // Map to CheckedAttempt
   const checkedAttempts: CheckedAttempt[] = storedAttempts.map((row) => ({
     attemptId: row.attemptId,
     studentId: row.studentId,
@@ -60,12 +422,12 @@ export async function verifyStudentReplay(
     conceptId: row.conceptId as ConceptId,
     mode: row.mode as CheckedAttempt["mode"],
     outcome: row.outcome as CheckedAttempt["outcome"],
-    misconceptionId: row.misconceptionId
-      ? (row.misconceptionId as CheckedAttempt["misconceptionId"])
-      : undefined,
-    assistance: (row.assistance >= 0 && row.assistance <= 3 ? row.assistance : 0) as 0 | 1 | 2 | 3,
-    tryNo: (row.tryNo === 1 || row.tryNo === 2 ? row.tryNo : 1) as 1 | 2,
+    misconceptionId: (row.misconceptionId as CheckedAttempt["misconceptionId"]) ?? undefined,
+    assistance: normalizeAssistance(row.assistance),
+    tryNo: (row.tryNo === 2 ? 2 : 1) as 1 | 2,
     isReview: row.isReview,
+    evidenceGrade: (row.evidenceGrade as EvidenceGrade) ?? "E1",
+    contentTier: (row.contentTier as CheckedAttempt["contentTier"]) ?? "T1",
     verifierVersion: "verify-1.0",
     at: row.at.toISOString(),
   }));
@@ -78,7 +440,7 @@ export async function verifyStudentReplay(
 
   const storedBeliefMap = new Map(storedBeliefs.map((b) => [b.conceptId, b]));
 
-  // 3. For every synced concept across courses (fallback to static catalog if empty), replay and compare
+  // 3. For every synced concept across courses (fallback to static catalog if empty), replay E1 beliefs and compare
   const dbConcepts = await db.select({ id: conceptsTable.id }).from(conceptsTable);
   const conceptIds =
     dbConcepts.length > 0
@@ -102,7 +464,6 @@ export async function verifyStudentReplay(
     const stored = storedBeliefMap.get(conceptId);
 
     if (!stored) {
-      // If not stored, only ok if status is not_assessed with 0 attempts
       if (publicBelief.status !== "not_assessed") {
         mismatches.push(
           `Concept ${conceptId} not found in concept_beliefs table, but replay calculated status "${publicBelief.status}"`,
@@ -125,10 +486,100 @@ export async function verifyStudentReplay(
     }
   }
 
+  if (!intelSchemaPresent) {
+    return {
+      studentId,
+      ok: mismatches.length === 0,
+      conceptsChecked: conceptIds.length,
+      practiceChecked: 0,
+      pedagogyChecked: 0,
+      mismatches,
+    };
+  }
+
+  // 4. Verify E2 practice_status projection
+  const e2Attempts: PracticeAttempt[] = checkedAttempts
+    .filter((a) => a.evidenceGrade === "E2")
+    .map((a) => ({
+      attemptId: a.attemptId,
+      conceptId: a.conceptId,
+      itemInstanceId: a.itemInstanceId,
+      outcome: a.outcome,
+      assistance: a.assistance,
+      evidenceGrade: "E2",
+      at: a.at,
+    }));
+
+  const storedPractice = await db
+    .select()
+    .from(practiceStatus)
+    .where(eq(practiceStatus.studentId, studentId));
+  const storedPracticeMap = new Map(storedPractice.map((r) => [r.conceptId, r]));
+  const practiceConcepts = new Set<string>([
+    ...e2Attempts.map((a) => a.conceptId),
+    ...storedPractice.map((r) => r.conceptId),
+  ]);
+
+  for (const conceptId of practiceConcepts) {
+    const replayedPractice = replayPracticeStatus(conceptId, e2Attempts, {
+      distinctItemsInPack: 3,
+    });
+    const stored = storedPracticeMap.get(conceptId);
+    if (!stored) {
+      if (replayedPractice.status !== "unexplored" || replayedPractice.version !== 0) {
+        mismatches.push(
+          `Practice status ${conceptId} missing in practice_status, replayed="${replayedPractice.status}" v${replayedPractice.version}`,
+        );
+      }
+      continue;
+    }
+    if (stored.status !== replayedPractice.status || stored.version !== replayedPractice.version) {
+      mismatches.push(
+        `Practice status ${conceptId} mismatch: stored="${stored.status}" v${stored.version}, replayed="${replayedPractice.status}" v${replayedPractice.version}`,
+      );
+    }
+  }
+
+  // 5. Verify 30-day rolling pedagogy_stats projection
+  const windowStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const traceItems = await loadStudentPedagogyTraceItems(studentId, db, windowStart);
+  const replayedPedagogy = buildPedagogyRowsFromItems(traceItems, now, 30);
+  const replayedPedagogyMap = new Map(
+    replayedPedagogy.map((r) => [`${r.unitId}|${r.moveFamily}`, r]),
+  );
+
+  const storedPedagogy = await db
+    .select()
+    .from(pedagogyStats)
+    .where(eq(pedagogyStats.studentId, studentId));
+  const storedPedagogyMap = new Map(storedPedagogy.map((r) => [`${r.unitId}|${r.moveFamily}`, r]));
+
+  const allPedagogyKeys = new Set<string>([
+    ...replayedPedagogyMap.keys(),
+    ...storedPedagogyMap.keys(),
+  ]);
+  for (const key of allPedagogyKeys) {
+    const rep = replayedPedagogyMap.get(key);
+    const st = storedPedagogyMap.get(key);
+    const repTried = rep?.tried ?? 0;
+    const repSuccess = rep?.success ?? 0;
+    const repSelf = rep?.selfReportN ?? 0;
+    const stTried = st?.tried ?? 0;
+    const stSuccess = st?.success ?? 0;
+    const stSelf = st?.selfReportN ?? 0;
+    if (repTried !== stTried || repSuccess !== stSuccess || repSelf !== stSelf) {
+      mismatches.push(
+        `Pedagogy ${key} mismatch: stored=(${stTried},${stSuccess},${stSelf}), replayed=(${repTried},${repSuccess},${repSelf})`,
+      );
+    }
+  }
+
   return {
     studentId,
     ok: mismatches.length === 0,
     conceptsChecked: conceptIds.length,
+    practiceChecked: practiceConcepts.size,
+    pedagogyChecked: allPedagogyKeys.size,
     mismatches,
   };
 }
@@ -145,7 +596,7 @@ if (isEntrypoint) {
     .then(async (res) => {
       if (res.ok) {
         process.stdout.write(
-          `✓ Replay verification passed for student ${studentId}: all ${res.conceptsChecked} concept beliefs match stored projections.\n`,
+          `✓ Replay verification passed for student ${studentId}: ${res.conceptsChecked} beliefs, ${res.practiceChecked} practice states, ${res.pedagogyChecked} pedagogy stats match.\n`,
         );
         await closeSqlClients();
         process.exitCode = 0;

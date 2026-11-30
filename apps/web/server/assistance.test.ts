@@ -17,7 +17,7 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     const worldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", worldId, budgetS: 900 },
+      { mode: "learn", worldId, budgetS: 900, stepFormat: "legacy" },
       db,
     );
 
@@ -62,6 +62,7 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
         latencyMs: 1200,
       },
       db,
+      { stepFormat: "legacy" },
     );
 
     expect(result.outcome).toBe("correct");
@@ -86,7 +87,7 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     const worldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", worldId, budgetS: 900 },
+      { mode: "learn", worldId, budgetS: 900, stepFormat: "legacy" },
       db,
     );
 
@@ -129,6 +130,7 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
         latencyMs: 1500,
       },
       db,
+      { stepFormat: "legacy" },
     );
 
     const recorded = await db
@@ -145,7 +147,7 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     const worldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", worldId, budgetS: 900 },
+      { mode: "learn", worldId, budgetS: 900, stepFormat: "legacy" },
       db,
     );
 
@@ -163,7 +165,9 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     );
 
     // Advance to a fresh item 2
-    const advanceRes = await advanceLearningSessionStep(ananyaId, session.id, db);
+    const advanceRes = await advanceLearningSessionStep(ananyaId, session.id, db, {
+      stepFormat: "legacy",
+    });
     expect(advanceRes.step.kind).toBe("item");
     const freshItemStep = advanceRes.step as { item: { id: string } };
     const freshItemId = freshItemStep.item.id;
@@ -187,6 +191,7 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
         latencyMs: 1000,
       },
       db,
+      { stepFormat: "legacy" },
     );
 
     const recorded = await db

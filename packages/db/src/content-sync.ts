@@ -97,13 +97,18 @@ export async function syncContent(db: DbClient = getDb()): Promise<{
   }
 
   // 1. Units (chapters table: Maths + Science)
+  const courseSubjectById = new Map(CURATED_COURSES.map((c) => [c.id, c.subjectId]));
   const allChapters = [...CHAPTERS, ...SCIENCE_CHAPTERS];
+  const chapterSubjectById = new Map<string, string | null>();
   for (const c of allChapters) {
+    const subjectId = courseSubjectById.get(c.courseId) ?? null;
+    chapterSubjectById.set(c.id, subjectId);
     await db
       .insert(chapters)
       .values({
         id: c.id,
         courseId: c.courseId,
+        subjectId,
         strand: c.strand,
         title: c.title,
         ord: c.ord,
@@ -112,6 +117,7 @@ export async function syncContent(db: DbClient = getDb()): Promise<{
         target: chapters.id,
         set: {
           courseId: c.courseId,
+          subjectId,
           strand: c.strand,
           title: c.title,
           ord: c.ord,
@@ -122,11 +128,17 @@ export async function syncContent(db: DbClient = getDb()): Promise<{
   // 2. Concepts (Maths + Science)
   const allConcepts = [...CONCEPTS, ...SCIENCE_CONCEPTS];
   for (const c of allConcepts) {
+    const subjectId = chapterSubjectById.get(c.chapterId) ?? null;
     await db
       .insert(concepts)
       .values({
         id: c.id,
         chapterId: c.chapterId,
+        subjectId,
+        source: "curated",
+        verifiability: "exact",
+        safetyClass: "standard",
+        objective: c.description,
         title: c.title,
         studentTitle: c.studentTitle,
         description: c.description,
@@ -138,6 +150,11 @@ export async function syncContent(db: DbClient = getDb()): Promise<{
         target: concepts.id,
         set: {
           chapterId: c.chapterId,
+          subjectId,
+          source: "curated",
+          verifiability: "exact",
+          safetyClass: "standard",
+          objective: c.description,
           title: c.title,
           studentTitle: c.studentTitle,
           description: c.description,

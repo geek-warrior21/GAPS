@@ -72,6 +72,7 @@ describe("Demo student states: Asha, Ravi comeback transition, and Meera review 
         worldId: raviWorldId,
         focusConceptId: "MATH-FRAC-ADDUNLIKE",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -95,6 +96,7 @@ describe("Demo student states: Asha, Ravi comeback transition, and Meera review 
         latencyMs: 1800,
       },
       db,
+      { stepFormat: "legacy" },
     );
 
     expect(result.outcome).toBe("correct");

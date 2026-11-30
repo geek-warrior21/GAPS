@@ -304,4 +304,25 @@ describe("beliefReducer", () => {
     expect(replayed.status).toBe("demonstrated");
     expect("history" in toPublicBelief(replayed)).toBe(false);
   });
+
+  it("ignores E2 and E3 attempts completely (invariant I13)", () => {
+    let b = createInitialBeliefState(concept);
+    b = beliefReducer(b, makeAttempt(1, { outcome: "correct", evidenceGrade: "E2" }), ctx);
+    b = beliefReducer(b, makeAttempt(2, { outcome: "correct", evidenceGrade: "E2" }), ctx);
+    b = beliefReducer(b, makeAttempt(3, { outcome: "correct", evidenceGrade: "E3" }), ctx);
+    b = beliefReducer(b, makeAttempt(4, { outcome: "incorrect", evidenceGrade: "E2" }), ctx);
+    expect(b.status).toBe("not_assessed");
+    expect(b.history).toHaveLength(0);
+
+    const mixed = [
+      makeAttempt(1, { outcome: "correct", evidenceGrade: "E1" }),
+      makeAttempt(2, { outcome: "incorrect", evidenceGrade: "E2" }),
+      makeAttempt(3, { outcome: "correct", evidenceGrade: "E3" }),
+      makeAttempt(4, { outcome: "correct", evidenceGrade: "E1" }),
+    ];
+    const e1Only = mixed.filter((a) => a.evidenceGrade === "E1");
+    expect(toPublicBelief(replayBeliefs(concept, mixed, ctx))).toEqual(
+      toPublicBelief(replayBeliefs(concept, e1Only, ctx)),
+    );
+  });
 });

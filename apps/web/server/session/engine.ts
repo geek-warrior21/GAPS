@@ -59,6 +59,7 @@ import {
   getDb,
   getItemInstance,
   getStudentWorld,
+  gte,
   itemInstances,
   learningSessions,
   listCourses,
@@ -69,6 +70,16 @@ import {
   users,
   type DbClient,
 } from "@gaps/db";
+import type { LearnerSnapshot, LessonPlan } from "@gaps/contracts/intel";
+import {
+  computeAttemptAssistance,
+  createInitialRuntimeState,
+  nextStep as evaluateIntelNextStep,
+  type IntelRuntimeEvent,
+  type IntelRuntimeState,
+  type NextStepOutput,
+  type ShownComponentRecord,
+} from "@gaps/intelligence";
 import type {
   ComebackCardDto,
   ItemViewDto,
@@ -107,6 +118,31 @@ import {
   type LoadedCourseGraph,
 } from "../worlds/course-graph";
 import { buildWorldSummaryDto, markWorldOpened } from "../worlds/service";
+import {
+  syncPracticeStatusOnAttemptTx,
+  syncReflectPedagogyTx,
+  syncSessionPedagogyOnAttemptTx,
+} from "../intel/pedagogy-sync";
+import {
+  buildSessionSnapshot,
+  enqueuePlanAheadForWorld,
+  getOrCompileSessionPlan,
+  resolveStudentIntelContext,
+} from "../intel/plan-store";
+import {
+  buildResolvedItemPayload,
+  extractItemViewFromStep,
+  isIntelRuntimeMode,
+  mergeShownComponentsForItem,
+  projectResolutionToLegacyStep,
+  recordIntelDecisionTrace,
+  type StepFormat,
+} from "../intel/runtime-helper";
+import {
+  resolveScreenStep,
+  type FeedbackBannerSpec,
+  type ResolvedItemPayload,
+} from "../intel/screen-resolver";
 
 export class EngineError extends Error {
   readonly statusCode: number;
@@ -254,6 +290,8 @@ function buildGenericExplanation(concept: Pick<ConceptDbRecord, "studentTitle" |
  *   generated open-topic courses build a structured choice item via bank, authored lesson check,
  *   or DynamicCurriculum fallback.
  */
+const VALID_ITM_ULID_RE = /^itm_[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$/;
+
 export async function createStepFromItem(
   db: DbClient,
   conceptId: ConceptId,
@@ -262,8 +300,10 @@ export async function createStepFromItem(
   context: "learn" | "review" | "quest" | "boss" | "quick_check" | "diagnostic" = "learn",
   targetDiff?: 1 | 2 | 3,
   studentId?: string,
+  avoidTemplateIds?: readonly string[],
 ): Promise<{ itemInstanceId: string; step: StepDto }> {
   const staticTemplates = findStaticTemplatesForConcept(conceptId);
+  const avoidSet = new Set(avoidTemplateIds ?? []);
 
   if (staticTemplates.length > 0) {
     let template: Template<unknown>;
@@ -272,12 +312,14 @@ export async function createStepFromItem(
       template = found ?? staticTemplates[Math.floor(Math.random() * staticTemplates.length)]!;
     } else if (targetDiff !== undefined) {
       const matchingDiff = staticTemplates.filter((t) => t.difficulty === targetDiff);
-      template =
-        matchingDiff.length > 0
-          ? matchingDiff[Math.floor(Math.random() * matchingDiff.length)]!
-          : staticTemplates[Math.floor(Math.random() * staticTemplates.length)]!;
+      const diffPool = matchingDiff.length > 0 ? matchingDiff : staticTemplates;
+      const freshInDiff = diffPool.filter((t) => !avoidSet.has(t.id));
+      const pool = freshInDiff.length > 0 ? freshInDiff : diffPool;
+      template = pool[Math.floor(Math.random() * pool.length)]!;
     } else {
-      template = staticTemplates[Math.floor(Math.random() * staticTemplates.length)]!;
+      const freshAll = staticTemplates.filter((t) => !avoidSet.has(t.id));
+      const pool = freshAll.length > 0 ? freshAll : staticTemplates;
+      template = pool[Math.floor(Math.random() * pool.length)]!;
     }
 
     const seed = Math.floor(Math.random() * 100000) + 1;
@@ -334,7 +376,7 @@ export async function createStepFromItem(
       options: choices,
     };
     const itemId = generateDomainId("itemInstance");
-    const createdItem = await findOrCreateItemInstance(db, {
+    let createdItem = await findOrCreateItemInstance(db, {
       id: itemId,
       templateId: picked.templateId,
       templateVersion: 1,
@@ -350,6 +392,24 @@ export async function createStepFromItem(
       },
       visual: null,
     });
+    if (!VALID_ITM_ULID_RE.test(createdItem.id) || !Array.isArray(createdItem.prompt)) {
+      createdItem = await findOrCreateItemInstance(db, {
+        id: generateDomainId("itemInstance"),
+        templateId: `ses_${picked.templateId}`,
+        templateVersion: 1,
+        seed: picked.seed,
+        conceptId,
+        prompt: [{ t: "text", v: picked.prompt }],
+        answer: serializeForDb(answerSpec),
+        misconceptionAnswers: {},
+        hints: [[{ t: "text", v: picked.explanation }]],
+        workedExample: {
+          steps: [[{ t: "text", v: picked.explanation }]],
+          result: [{ t: "text", v: `Look carefully at how each part fits together.` }],
+        },
+        visual: null,
+      });
+    }
 
     const step: StepDto = {
       kind: "item",
@@ -1143,11 +1203,76 @@ export async function initSolveWithMe(
   };
 }
 
+const ITEM_DELIVERY_ACTIONS = new Set([
+  "DIAGNOSE",
+  "RETRIEVAL_REVIEW",
+  "REVIEW_PREREQUISITE",
+  "GUIDED_PRACTICE",
+  "INDEPENDENT_PRACTICE",
+  "CHALLENGE",
+  "REQUEST_REVIEW",
+]);
+
+function getActionPreferenceTemplates(
+  plan: LessonPlan,
+  currentItemTemplateId?: string,
+): string | undefined {
+  const prefs = plan.itemPolicy?.preferTemplates ?? [];
+  if (prefs.length === 0) return undefined;
+  return prefs.find((t) => t !== currentItemTemplateId) ?? prefs[0];
+}
+
+async function materializeItemPayloadForIntel(
+  db: DbClient,
+  params: {
+    readonly studentId: string;
+    readonly fallbackConceptId: ConceptId;
+    readonly stepSeq: number;
+    readonly decision: NextStepOutput;
+    readonly mode: "learn" | "review" | "explore";
+    readonly courseKind: string;
+    readonly plan: LessonPlan;
+    readonly currentItemTemplateId?: string;
+    readonly avoidTemplateIds?: readonly string[];
+  },
+): Promise<ResolvedItemPayload | null> {
+  if (!ITEM_DELIVERY_ACTIONS.has(params.decision.action)) {
+    return null;
+  }
+  const targetConceptId = (params.decision.params.conceptId ??
+    params.fallbackConceptId) as ConceptId;
+  const stepCtx = params.mode === "review" ? "review" : "learn";
+  const preferredTpl = getActionPreferenceTemplates(params.plan, params.currentItemTemplateId);
+  const { itemInstanceId, step: rawStep } = await createStepFromItem(
+    db,
+    targetConceptId,
+    params.stepSeq,
+    preferredTpl,
+    stepCtx,
+    params.decision.params.difficulty,
+    params.studentId,
+    params.avoidTemplateIds,
+  );
+  const itemRow = await getItemInstance(db, itemInstanceId);
+  const rawView = extractItemViewFromStep(rawStep);
+  if (!itemRow || !rawView) return null;
+  const isGeneratedContent =
+    params.courseKind === "generated" ||
+    itemRow.source === "pack" ||
+    itemRow.templateId.startsWith("dyn_");
+  return buildResolvedItemPayload(itemRow, rawView.input, isGeneratedContent);
+}
+
+export type StartLearningSessionOptions = StartSessionRequest & {
+  readonly stepFormat?: StepFormat;
+};
+
 export async function startLearningSession(
   studentId: string,
-  options: StartSessionRequest,
+  options: StartLearningSessionOptions,
   db: DbClient = getDb(),
 ): Promise<StartSessionResponse> {
+  const stepFormat: StepFormat = options.stepFormat ?? "screen";
   if (options.mode === "quest") {
     return startDailyQuestSession(studentId, db);
   }
@@ -1259,8 +1384,11 @@ export async function startLearningSession(
     };
   }
 
-  // learn / review / solve_followup require a valid worldId owned by the student
-  if ((options.mode === "learn" || options.mode === "review") && !options.worldId) {
+  // learn / review / explore / solve_followup require a valid worldId owned by the student
+  if (
+    (options.mode === "learn" || options.mode === "review" || options.mode === "explore") &&
+    !options.worldId
+  ) {
     throw new EngineError(
       `worldId is required for ${options.mode} sessions`,
       400,
@@ -1290,10 +1418,11 @@ export async function startLearningSession(
     );
   }
 
-  const [graph, beliefRows, studentLevel] = await Promise.all([
+  const [graph, beliefRows, studentLevel, intelCtx] = await Promise.all([
     loadCourseGraph(worldRow.course.id, db),
     studentRepo.getConceptBeliefs(),
     deriveStudentLevel(db, studentId),
+    resolveStudentIntelContext(db, studentId),
   ]);
 
   if (graph.ownConcepts.length === 0) {
@@ -1325,7 +1454,186 @@ export async function startLearningSession(
 
   await markWorldOpened(studentId, worldId, db);
 
-  const context = options.mode === "review" ? "review" : "learn";
+  const sessionId = generateDomainId("session");
+
+  if (isIntelRuntimeMode(options.mode)) {
+    const beliefMap = dbBeliefsToDomainMap(beliefRows);
+    const focusNode = graph.allConcepts.find((c) => c.id === focusConceptId);
+    const focusBeliefRow = beliefRows.find((b) => b.conceptId === focusConceptId);
+    const entryMode =
+      options.mode === "explore"
+        ? "explore"
+        : options.mode === "review"
+          ? "review"
+          : worldRow.world.lastOpenedAt
+            ? "continue"
+            : "start";
+
+    const snapshot = await buildSessionSnapshot(db, {
+      studentId,
+      worldId,
+      conceptId: focusConceptId,
+      mode: options.mode,
+      entry: entryMode,
+      budgetSeconds: options.budgetS ?? 900,
+      graph,
+      beliefsMap: beliefMap,
+      courseKind: worldRow.course.kind,
+      aiRephraseAllowed: false,
+    });
+
+    const compiled = await getOrCompileSessionPlan(db, {
+      studentId,
+      worldId,
+      conceptId: focusConceptId,
+      mode: options.mode,
+      contentVersion: worldRow.course.contentVersion,
+      snapshot,
+      beliefIndependentN: focusBeliefRow?.independentN ?? 0,
+      allowBetaComponents: intelCtx.allowBetaComponents,
+    });
+
+    const initRuntime = createInitialRuntimeState(snapshot);
+    const decision = evaluateIntelNextStep(
+      compiled.plan,
+      initRuntime,
+      { type: "session_start" },
+      {
+        snapshot,
+        basis: compiled.basis,
+        cohortAllowBeta: intelCtx.allowBetaComponents,
+        contentVersion: worldRow.course.contentVersion,
+        aiRephraseAllowed: false,
+      },
+    );
+
+    const itemPayload = await materializeItemPayloadForIntel(db, {
+      studentId,
+      fallbackConceptId: focusConceptId,
+      stepSeq: 1,
+      decision,
+      mode: options.mode,
+      courseKind: worldRow.course.kind,
+      plan: compiled.plan,
+    });
+
+    const titleById = new Map(
+      graph.allConcepts.map((c) => [
+        c.id,
+        { studentTitle: c.studentTitle, description: c.description },
+      ]),
+    );
+
+    const resolved = resolveScreenStep({
+      decision,
+      abstractScreen: decision.screen,
+      snapshot,
+      stepSeq: 1,
+      mode: options.mode,
+      planSource: "rules",
+      studentGoal: compiled.plan.studentGoal,
+      mood: compiled.plan.voice.mood,
+      progress: { current: 1, total: 5, title: focusNode?.studentTitle },
+      item: itemPayload,
+      conceptTitleById: titleById,
+    });
+
+    let returnedStep: StepDto = resolved.step;
+    if (stepFormat === "legacy") {
+      if (itemPayload) {
+        returnedStep =
+          projectResolutionToLegacyStep({
+            decision,
+            resolved,
+            mode: options.mode,
+            currentStepSeq: 1,
+          }) ?? resolved.step;
+      } else {
+        const legacyFallback = await createStepFromItem(
+          db,
+          focusConceptId,
+          1,
+          undefined,
+          options.mode === "review" ? "review" : "learn",
+          undefined,
+          studentId,
+        );
+        returnedStep = legacyFallback.step;
+      }
+    }
+
+    const itemAssistanceComponents: Record<string, ShownComponentRecord[]> = {};
+    if (resolved.activeItemId) {
+      itemAssistanceComponents[resolved.activeItemId] = [...resolved.itemShownComponents];
+    }
+
+    const createdSession = await studentRepo.createSession({
+      id: sessionId,
+      worldId,
+      mode: options.mode,
+      focusConceptId,
+      planId: compiled.planId,
+      status: "active",
+      budgetS: options.budgetS,
+      stepSeq: 1,
+      currentStep: serializeForDb(resolved.step) as Record<string, unknown>,
+      beatCursor: serializeForDb(decision.state) as Record<string, unknown>,
+      moveUses: serializeForDb(decision.state.moveUses) as Record<string, unknown>,
+      caps: serializeForDb({
+        maxExplanations: compiled.plan.pacing.maxExplanations,
+        breakAfterMisses: compiled.plan.pacing.breakAfterMisses,
+      }) as Record<string, unknown>,
+      counters: serializeForDb({
+        worldId,
+        courseId: worldRow.course.id,
+        courseKind: worldRow.course.kind,
+        contentVersion: worldRow.course.contentVersion,
+        intelSnapshot: snapshot,
+        intelBasis: compiled.basis,
+        intelPlanId: compiled.planId,
+        intelPlan: compiled.plan,
+        activeItemStartStepSeq: resolved.activeItemId ? 1 : 0,
+        completedSteps: 0,
+        correctN: 0,
+        consecutiveIndependentCorrect: 0,
+        consecutiveIncorrect: 0,
+        remediationCount: 0,
+        recentTemplateIds: [],
+        prereqRouteTaken: false,
+        itemAssistance: {},
+        itemAssistanceComponents,
+      }) as Record<string, unknown>,
+    });
+
+    await recordIntelDecisionTrace(studentRepo, {
+      id: generateDomainId("decision"),
+      sessionId,
+      decision,
+      planId: compiled.planId,
+      stepSeq: 1,
+      conceptId: focusConceptId,
+      unitId: focusNode?.unitId ?? worldRow.course.id,
+      mode: options.mode,
+      snapshotHash: compiled.basisHash,
+    });
+
+    return {
+      session: {
+        id: createdSession.id,
+        studentId: createdSession.studentId,
+        worldId: createdSession.worldId,
+        mode: createdSession.mode as LearningSessionDto["mode"],
+        focusConceptId: (createdSession.focusConceptId as ConceptId) ?? null,
+        status: "active",
+        budgetS: createdSession.budgetS,
+        stepSeq: createdSession.stepSeq,
+        startedAt: createdSession.startedAt.toISOString(),
+      },
+      initialStep: returnedStep,
+    };
+  }
+
+  const context = "learn" as const;
   const { step } = await createStepFromItem(
     db,
     focusConceptId,
@@ -1336,7 +1644,6 @@ export async function startLearningSession(
     studentId,
   );
 
-  const sessionId = generateDomainId("session");
   const createdSession = await studentRepo.createSession({
     id: sessionId,
     worldId,
@@ -1349,6 +1656,7 @@ export async function startLearningSession(
     counters: {
       worldId,
       courseId: worldRow.course.id,
+      courseKind: worldRow.course.kind,
       completedSteps: 0,
       correctN: 0,
       consecutiveIndependentCorrect: 0,
@@ -1356,6 +1664,7 @@ export async function startLearningSession(
       remediationCount: 0,
       recentTemplateIds: [],
       prereqRouteTaken: false,
+      activeItemStartStepSeq: 1,
     },
   });
 
@@ -1377,12 +1686,18 @@ export async function startLearningSession(
   };
 }
 
+export type ProcessAttemptOptions = {
+  readonly stepFormat?: StepFormat;
+};
+
 export async function processSessionAttempt(
   studentId: string,
   sessionId: string,
   payload: SubmitAttemptRequest,
   rootDb: DbClient = getDb(),
+  options: ProcessAttemptOptions = {},
 ): Promise<SubmitAttemptResponse> {
+  const stepFormat: StepFormat = options.stepFormat ?? "screen";
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
     await tx.execute(
@@ -1439,9 +1754,13 @@ export async function processSessionAttempt(
       throw new EngineError("Learning session is no longer active", 400, "SESSION_INACTIVE");
     }
 
-    // 2. Validate active item matches payload
-    const currentStepObj = session.currentStep as { kind?: string; item?: ItemViewDto } | null;
-    const currentStepItem = currentStepObj?.item;
+    const currentCounters = (session.counters as Record<string, unknown> | null) ?? {};
+
+    // 2. Validate active item matches payload (extracts from both Screen and legacy Step shapes)
+    const currentStepItem =
+      extractItemViewFromStep(session.currentStep) ??
+      (currentCounters.pendingRetryItemView as ItemViewDto | undefined) ??
+      null;
     if (!currentStepItem?.id) {
       throw new EngineError("No active item in current step", 409, "NO_ACTIVE_ITEM");
     }
@@ -1467,13 +1786,19 @@ export async function processSessionAttempt(
     const isQuickCheck = session.mode === "quick_check";
     const isQuest = session.mode === "quest";
 
+    const activeItemStartStepSeq =
+      typeof currentCounters.activeItemStartStepSeq === "number" &&
+      currentCounters.activeItemStartStepSeq > 0
+        ? currentCounters.activeItemStartStepSeq
+        : session.stepSeq;
+
     const priorStepAttempts = await db
       .select({ outcome: attempts.outcome })
       .from(attempts)
       .where(
         and(
           eq(attempts.sessionId, sessionId),
-          eq(attempts.stepSeq, session.stepSeq),
+          gte(attempts.stepSeq, activeItemStartStepSeq),
           eq(attempts.itemInstanceId, item.id),
         ),
       );
@@ -1547,19 +1872,32 @@ export async function processSessionAttempt(
       (isDiagnostic || isBoss || isQuickCheck || outcome === "correct" || effectiveTryNo >= 2);
     const tryAgain = !isResolved;
 
-    const currentCounters = (session.counters as Record<string, unknown> | null) ?? {};
     const questSlotsForAttempt = (currentCounters.slots as QuestSlot[] | undefined) ?? [];
     const slotIndexForAttempt = (currentCounters.slotIndex as number | undefined) ?? 0;
     const attemptWorldId = isQuest
       ? (questSlotsForAttempt[slotIndexForAttempt]?.worldId ?? session.worldId ?? null)
       : (session.worldId ?? null);
 
-    const itemAssistanceMap = (currentCounters.itemAssistance as Record<string, number>) ?? {};
-    const serverItemAssistance = itemAssistanceMap[item.id] ?? 0;
-    const effectiveAssistance = Math.max(serverItemAssistance, payload.assistanceLevel ?? 0) as
-      0 | 1 | 2 | 3;
+    // Authoritative evidence grade & content tier (§A5 / invariant I13)
+    const conceptMeta = await getConceptDbRecord(db, conceptId);
+    const isGeneratedContent =
+      conceptMeta?.courseKind === "generated" ||
+      item.source === "pack" ||
+      item.templateId.startsWith("dyn_");
+    const contentTier: "T1" | "T3" = isGeneratedContent ? "T3" : "T1";
+    const evidenceGrade: "E1" | "E2" = isGeneratedContent ? "E2" : "E1";
+
+    // Authoritative assistance from what was shown on screen with the item (invariant I18)
+    const shownComponentsMap =
+      (currentCounters.itemAssistanceComponents as
+        Record<string, ShownComponentRecord[]> | undefined) ?? {};
+    const shownOnItem = shownComponentsMap[item.id] ?? [];
+    const assistanceComputed = computeAttemptAssistance(shownOnItem);
+    const effectiveAssistance = assistanceComputed.level;
+    const assistanceSource = [...assistanceComputed.source];
 
     const attemptId = generateDomainId("attempt");
+    const attemptCreatedAt = new Date();
     await studentRepo.recordAttempt({
       id: attemptId,
       sessionId,
@@ -1573,161 +1911,177 @@ export async function processSessionAttempt(
       outcome,
       misconceptionId,
       assistanceLevel: effectiveAssistance,
+      assistanceSource,
+      evidenceGrade,
+      contentTier,
       tryNo: effectiveTryNo,
       isReview: session.mode === "review",
       mode: session.mode,
       verifierVersion: verifyResult.verifierVersion,
       latencyMs: payload.latencyMs,
+      createdAt: attemptCreatedAt,
     });
 
-    // 5. Update Belief State (authoritative pure beliefReducer over stored evidence)
+    // 5. Update Belief State (E1 only; E2 updates practice_status separately per I13)
     let updatedBelief: ReturnType<typeof toPublicBelief> | undefined;
     let comebackCardDto: ComebackCardDto | null = null;
     let sparksAwarded = 0;
     let reconciledMisconceptions: readonly MisconceptionId[] = [];
+    let justBecameDemonstrated = false;
 
     if (isResolved && !isDiagnostic && !isBoss) {
-      const storedConceptAttempts = await db
-        .select({
-          attemptId: attempts.id,
-          studentId: attempts.studentId,
-          sessionId: attempts.sessionId,
-          clientAttemptId: attempts.clientAttemptId,
-          itemInstanceId: attempts.itemInstanceId,
-          templateId: itemInstances.templateId,
-          conceptId: attempts.conceptId,
-          mode: attempts.mode,
-          outcome: attempts.outcome,
-          misconceptionId: attempts.misconceptionId,
-          assistance: attempts.assistanceLevel,
-          tryNo: attempts.tryNo,
-          isReview: attempts.isReview,
-          verifierVersion: attempts.verifierVersion,
-          at: attempts.createdAt,
-        })
-        .from(attempts)
-        .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
-        .where(and(eq(attempts.studentId, studentId), eq(attempts.conceptId, conceptId)))
-        .orderBy(asc(attempts.createdAt), asc(attempts.id));
+      if (evidenceGrade === "E2") {
+        await syncPracticeStatusOnAttemptTx(db, { studentId, conceptId });
+      } else {
+        const storedConceptAttempts = await db
+          .select({
+            attemptId: attempts.id,
+            studentId: attempts.studentId,
+            sessionId: attempts.sessionId,
+            clientAttemptId: attempts.clientAttemptId,
+            itemInstanceId: attempts.itemInstanceId,
+            templateId: itemInstances.templateId,
+            conceptId: attempts.conceptId,
+            mode: attempts.mode,
+            outcome: attempts.outcome,
+            misconceptionId: attempts.misconceptionId,
+            assistance: attempts.assistanceLevel,
+            evidenceGrade: attempts.evidenceGrade,
+            contentTier: attempts.contentTier,
+            tryNo: attempts.tryNo,
+            isReview: attempts.isReview,
+            verifierVersion: attempts.verifierVersion,
+            at: attempts.createdAt,
+          })
+          .from(attempts)
+          .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
+          .where(and(eq(attempts.studentId, studentId), eq(attempts.conceptId, conceptId)))
+          .orderBy(asc(attempts.createdAt), asc(attempts.id));
 
-      const updatedAttempts: CheckedAttempt[] = storedConceptAttempts.map((row) => ({
-        attemptId: row.attemptId,
-        studentId: row.studentId,
-        sessionId: row.sessionId,
-        clientAttemptId: row.clientAttemptId,
-        itemInstanceId: row.itemInstanceId,
-        templateId: row.templateId,
-        conceptId: row.conceptId as ConceptId,
-        mode: row.mode as CheckedAttempt["mode"],
-        outcome: row.outcome as CheckedAttempt["outcome"],
-        misconceptionId: row.misconceptionId ? (row.misconceptionId as MisconceptionId) : undefined,
-        assistance: (row.assistance >= 0 && row.assistance <= 3 ? row.assistance : 0) as
-          0 | 1 | 2 | 3,
-        tryNo: (row.tryNo === 1 || row.tryNo === 2 ? row.tryNo : 1) as 1 | 2,
-        isReview: row.isReview,
-        verifierVersion: (row.verifierVersion as "verify-1.0") || "verify-1.0",
-        at: row.at.toISOString(),
-      }));
+        const updatedAttempts: CheckedAttempt[] = storedConceptAttempts.map((row) => ({
+          attemptId: row.attemptId,
+          studentId: row.studentId,
+          sessionId: row.sessionId,
+          clientAttemptId: row.clientAttemptId,
+          itemInstanceId: row.itemInstanceId,
+          templateId: row.templateId,
+          conceptId: row.conceptId as ConceptId,
+          mode: row.mode as CheckedAttempt["mode"],
+          outcome: row.outcome as CheckedAttempt["outcome"],
+          misconceptionId: row.misconceptionId
+            ? (row.misconceptionId as MisconceptionId)
+            : undefined,
+          assistance: (row.assistance >= 0 && row.assistance <= 3 ? row.assistance : 0) as
+            0 | 1 | 2 | 3,
+          tryNo: (row.tryNo === 1 || row.tryNo === 2 ? row.tryNo : 1) as 1 | 2,
+          isReview: row.isReview,
+          evidenceGrade: (row.evidenceGrade as "E1" | "E2" | "E3") ?? "E1",
+          contentTier: (row.contentTier as "T1" | "T2" | "T3") ?? "T1",
+          verifierVersion: (row.verifierVersion as "verify-1.0") || "verify-1.0",
+          at: row.at.toISOString(),
+        }));
 
-      const staticCount = TEMPLATES.filter((t) => t.conceptId === conceptId).length;
-      const transitionHistory = replayTransitions(conceptId, updatedAttempts, {
-        templatesForConcept: staticCount > 0 ? Math.min(3, staticCount) : 1,
-      });
-      const newState = transitionHistory.state;
-      updatedBelief = toPublicBelief(newState);
-
-      const existingBelief = await studentRepo.getConceptBelief(conceptId);
-      reconciledMisconceptions = reconcileActiveMisconceptions(
-        (existingBelief?.activeMisconceptionIds as MisconceptionId[]) ?? [],
-        detection,
-        outcome === "correct",
-        effectiveAssistance === 0,
-      );
-
-      const eligibleIndependent = newState.history.filter((a) => a.assistance === 0);
-
-      await studentRepo.upsertConceptBelief({
-        studentId,
-        conceptId,
-        status: newState.status,
-        estimate: newState.estimate ? String(newState.estimate) : null,
-        reliability: newState.reliability,
-        demonstratedAt: newState.demonstratedAt ? new Date(newState.demonstratedAt) : null,
-        retainedAt: newState.retainedAt ? new Date(newState.retainedAt) : null,
-        firstNeedsSupportAt: newState.firstNeedsSupportAt
-          ? new Date(newState.firstNeedsSupportAt)
-          : null,
-        lastEvidenceAt: new Date(),
-        activeMisconceptionIds: [...reconciledMisconceptions],
-        independentN: eligibleIndependent.length,
-        independentCorrectN: eligibleIndependent.filter((a) => a.outcome === "correct").length,
-      });
-
-      if (outcome === "correct" && effectiveTryNo === 1 && effectiveAssistance === 0) {
-        const spk = await studentRepo.awardSparks(attemptId, "first_try_correct", 2);
-        if (spk.awarded) sparksAwarded += 2;
-      }
-
-      if (
-        newState.status === "demonstrated" &&
-        existingBelief?.status !== "demonstrated" &&
-        existingBelief?.status !== "retained"
-      ) {
-        const spk = await studentRepo.awardSparks(attemptId, "mastery_demonstrated", 20);
-        if (spk.awarded) sparksAwarded += 20;
-
-        const now = new Date();
-        await studentRepo.scheduleReview({
-          id: `rev_warmup_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          conceptId,
-          kind: "warmup",
-          dueAt: new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000),
+        const staticCount = TEMPLATES.filter((t) => t.conceptId === conceptId).length;
+        const transitionHistory = replayTransitions(conceptId, updatedAttempts, {
+          templatesForConcept: staticCount > 0 ? Math.min(3, staticCount) : 1,
         });
-        await studentRepo.scheduleReview({
-          id: `rev_retention_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          conceptId,
-          kind: "retention",
-          dueAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-        });
+        const newState = transitionHistory.state;
+        updatedBelief = toPublicBelief(newState);
 
-        const conceptRow = await getConceptDbRecord(db, conceptId);
-        const achievedAt =
-          newState.demonstratedAt ?? newState.lastEvidenceAt ?? new Date().toISOString();
-        const comebackData = buildComebackCard({
+        const existingBelief = await studentRepo.getConceptBelief(conceptId);
+        justBecameDemonstrated =
+          newState.status === "demonstrated" &&
+          existingBelief?.status !== "demonstrated" &&
+          existingBelief?.status !== "retained";
+
+        reconciledMisconceptions = reconcileActiveMisconceptions(
+          (existingBelief?.activeMisconceptionIds as MisconceptionId[]) ?? [],
+          detection,
+          outcome === "correct",
+          effectiveAssistance === 0,
+        );
+
+        const eligibleIndependent = newState.history.filter((a) => a.assistance === 0);
+
+        await studentRepo.upsertConceptBelief({
+          studentId,
           conceptId,
-          studentTitle: conceptRow?.studentTitle ?? conceptId,
           status: newState.status,
-          firstNeedsSupportAt: newState.firstNeedsSupportAt,
-          achievedAt,
-          demonstratedAt: newState.demonstratedAt,
-          history: updatedAttempts,
+          estimate: newState.estimate ? String(newState.estimate) : null,
+          reliability: newState.reliability,
+          demonstratedAt: newState.demonstratedAt ? new Date(newState.demonstratedAt) : null,
+          retainedAt: newState.retainedAt ? new Date(newState.retainedAt) : null,
+          firstNeedsSupportAt: newState.firstNeedsSupportAt
+            ? new Date(newState.firstNeedsSupportAt)
+            : null,
+          lastEvidenceAt: new Date(),
+          activeMisconceptionIds: [...reconciledMisconceptions],
+          independentN: eligibleIndependent.length,
+          independentCorrectN: eligibleIndependent.filter((a) => a.outcome === "correct").length,
         });
 
-        if (comebackData) {
-          const cardMessage = renderComebackMessage(comebackData);
-          const cardId = `cmk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-          const insertedCard = await studentRepo.createComebackCard({
-            id: cardId,
+        if (outcome === "correct" && effectiveTryNo === 1 && effectiveAssistance === 0) {
+          const spk = await studentRepo.awardSparks(attemptId, "first_try_correct", 2);
+          if (spk.awarded) sparksAwarded += 2;
+        }
+
+        if (justBecameDemonstrated) {
+          const spk = await studentRepo.awardSparks(attemptId, "mastery_demonstrated", 20);
+          if (spk.awarded) sparksAwarded += 20;
+
+          const now = new Date();
+          await studentRepo.scheduleReview({
+            id: `rev_warmup_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             conceptId,
-            transitionEventId: attemptId,
-            pastAttemptIds: [...comebackData.pastAttemptIds],
-            presentAttemptIds: [...comebackData.presentAttemptIds],
-            message: {
-              headline: "Your hard work paid off!",
-              story: cardMessage,
-              pastPrompt: `Initial practice on ${comebackData.pastDate}`,
-              presentPrompt: `Demonstrated today!`,
-            },
+            kind: "warmup",
+            dueAt: new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000),
+          });
+          await studentRepo.scheduleReview({
+            id: `rev_retention_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            conceptId,
+            kind: "retention",
+            dueAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
           });
 
-          comebackCardDto = {
-            id: insertedCard.id,
+          const conceptRow = await getConceptDbRecord(db, conceptId);
+          const achievedAt =
+            newState.demonstratedAt ?? newState.lastEvidenceAt ?? new Date().toISOString();
+          const comebackData = buildComebackCard({
             conceptId,
-            message: insertedCard.message as ComebackCardDto["message"],
-            pastAttemptIds: insertedCard.pastAttemptIds,
-            presentAttemptIds: insertedCard.presentAttemptIds,
-            createdAt: insertedCard.createdAt.toISOString(),
-          };
+            studentTitle: conceptRow?.studentTitle ?? conceptId,
+            status: newState.status,
+            firstNeedsSupportAt: newState.firstNeedsSupportAt,
+            achievedAt,
+            demonstratedAt: newState.demonstratedAt,
+            history: updatedAttempts,
+          });
+
+          if (comebackData) {
+            const cardMessage = renderComebackMessage(comebackData);
+            const cardId = `cmk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            const insertedCard = await studentRepo.createComebackCard({
+              id: cardId,
+              conceptId,
+              transitionEventId: attemptId,
+              pastAttemptIds: [...comebackData.pastAttemptIds],
+              presentAttemptIds: [...comebackData.presentAttemptIds],
+              message: {
+                headline: "Your hard work paid off!",
+                story: cardMessage,
+                pastPrompt: `Initial practice on ${comebackData.pastDate}`,
+                presentPrompt: `Demonstrated today!`,
+              },
+            });
+
+            comebackCardDto = {
+              id: insertedCard.id,
+              conceptId,
+              message: insertedCard.message as ComebackCardDto["message"],
+              pastAttemptIds: insertedCard.pastAttemptIds,
+              presentAttemptIds: insertedCard.presentAttemptIds,
+              createdAt: insertedCard.createdAt.toISOString(),
+            };
+          }
         }
       }
     }
@@ -1801,7 +2155,355 @@ export async function processSessionAttempt(
       return { graph: null, domainConcepts: [] };
     };
 
-    if (tryAgain) {
+    const sessionSparksBefore =
+      typeof currentCounters.sessionSparksEarned === "number"
+        ? currentCounters.sessionSparksEarned
+        : 0;
+    const sessionSparksNext = sessionSparksBefore + sparksAwarded;
+    const changedSkillsMap =
+      (currentCounters.changedSkills as
+        | Array<{
+            conceptId: string;
+            title: string;
+            status: "not_assessed" | "needs_support" | "developing" | "demonstrated" | "retained";
+          }>
+        | undefined) ?? [];
+    const nextChangedSkills = [...changedSkillsMap];
+    if (updatedBelief) {
+      const idx = nextChangedSkills.findIndex((s) => s.conceptId === conceptId);
+      const skillEntry = {
+        conceptId,
+        title: conceptMeta?.studentTitle ?? conceptId,
+        status: updatedBelief.status,
+      };
+      if (idx >= 0) nextChangedSkills[idx] = skillEntry;
+      else nextChangedSkills.push(skillEntry);
+    }
+
+    if (isIntelRuntimeMode(session.mode) && currentCounters.intelPlan && session.beatCursor) {
+      const intelPlan = currentCounters.intelPlan as LessonPlan;
+      const intelSnapshot = currentCounters.intelSnapshot as LearnerSnapshot;
+      const intelBasis = currentCounters.intelBasis as NonNullable<
+        typeof currentCounters.intelBasis
+      >;
+      const intelPlanId =
+        typeof currentCounters.intelPlanId === "string"
+          ? currentCounters.intelPlanId
+          : (session.planId ?? "pln_rules");
+      const contentVersion =
+        typeof currentCounters.contentVersion === "number" ? currentCounters.contentVersion : 1;
+      const courseKind =
+        typeof currentCounters.courseKind === "string" ? currentCounters.courseKind : "curated";
+
+      const storedBeat = session.beatCursor as unknown as IntelRuntimeState;
+      const runtimeState: IntelRuntimeState = {
+        ...storedBeat,
+        stepSeq: session.stepSeq,
+        shownComponentsOnItem: [...shownOnItem],
+        ...(updatedBelief ? { focusStatus: updatedBelief.status } : {}),
+      };
+
+      const intelEvent: IntelRuntimeEvent = {
+        type: "attempt",
+        outcome,
+        tryNo: effectiveTryNo,
+        assistance: effectiveAssistance,
+        misconceptionId: misconceptionId ?? undefined,
+        isReview: session.mode === "review",
+        justBecameDemonstrated,
+      };
+
+      const { graph } = await loadSessionGraph();
+      const intelCtx = await resolveStudentIntelContext(db, studentId);
+      const rawDecision = evaluateIntelNextStep(intelPlan, runtimeState, intelEvent, {
+        snapshot: intelSnapshot,
+        basis: intelBasis as NonNullable<Parameters<typeof evaluateIntelNextStep>[3]["basis"]>,
+        cohortAllowBeta: intelCtx.allowBetaComponents,
+        contentVersion,
+        aiRephraseAllowed: false,
+      });
+
+      const reachMaxItems =
+        !tryAgain && completedSteps >= 6 && ITEM_DELIVERY_ACTIONS.has(rawDecision.action);
+      const decision: NextStepOutput = reachMaxItems
+        ? {
+            ...rawDecision,
+            action: "ADVANCE",
+            then: "END",
+            screen: {
+              components: [
+                {
+                  c: "summary.card",
+                  ref: "$summary",
+                  props: { line: "Every try today moved your skill forward." },
+                },
+              ],
+            },
+          }
+        : rawDecision;
+
+      teachingAction = decision.action as TeachingAction;
+      if (
+        decision.action === "EXPLAIN" ||
+        decision.action === "WORKED_EXAMPLE" ||
+        decision.action === "VISUALIZE"
+      ) {
+        remediationCount += 1;
+      }
+
+      const isDone = decision.action === "ADVANCE" && !tryAgain;
+      sessionCompleted = isDone;
+      const targetSeq = session.stepSeq + 1;
+
+      const currentItemPayload = buildResolvedItemPayload(
+        item,
+        currentStepItem.input,
+        isGeneratedContent,
+      );
+
+      let nextItemPayload: ResolvedItemPayload | null = null;
+      if (tryAgain) {
+        nextItemPayload = currentItemPayload;
+      } else if (!isDone) {
+        const legacySkipWorkedExample =
+          stepFormat === "legacy" && decision.action === "WORKED_EXAMPLE";
+        const effectiveMaterializeDecision: NextStepOutput = legacySkipWorkedExample
+          ? { ...decision, action: "INDEPENDENT_PRACTICE" }
+          : decision;
+        nextItemPayload = await materializeItemPayloadForIntel(db, {
+          studentId,
+          fallbackConceptId: (session.focusConceptId as ConceptId) ?? conceptId,
+          stepSeq: targetSeq,
+          decision: effectiveMaterializeDecision,
+          mode: session.mode,
+          courseKind,
+          plan: intelPlan,
+          currentItemTemplateId: item.templateId,
+          avoidTemplateIds: recentTemplateIds,
+        });
+      }
+
+      let feedbackBanner: FeedbackBannerSpec | null = null;
+      if (outcome === "not_simplified") {
+        feedbackBanner = {
+          variant: "not_simplified",
+          heading: "Simplest form",
+          message: feedback,
+          previousAnswer: payload.rawAnswer,
+        };
+      } else if (outcome === "unparseable") {
+        feedbackBanner = {
+          variant: "clarify",
+          heading: "Check format",
+          message: feedback,
+          previousAnswer: payload.rawAnswer,
+        };
+      } else if (tryAgain) {
+        feedbackBanner = {
+          variant: "not_yet",
+          heading: "Not yet. Here's a hint.",
+          message: feedback,
+          previousAnswer: payload.rawAnswer,
+          ...(decision.params.hintRung ? { hintRungUsed: decision.params.hintRung } : {}),
+        };
+      } else if (decision.action === "REQUEST_REVIEW") {
+        feedbackBanner = {
+          variant: "escalate",
+          message: feedback,
+        };
+      }
+
+      const titleById = new Map(
+        (graph?.allConcepts ?? []).map((c) => [
+          c.id,
+          { studentTitle: c.studentTitle, description: c.description },
+        ]),
+      );
+
+      const resolved = resolveScreenStep({
+        decision,
+        abstractScreen: decision.screen,
+        snapshot: intelSnapshot,
+        stepSeq: targetSeq,
+        mode: session.mode,
+        planSource: "rules",
+        studentGoal: intelPlan.studentGoal,
+        mood: intelPlan.voice.mood,
+        progress: {
+          current: Math.min(5, Math.max(1, completedSteps + (tryAgain ? 0 : 1))),
+          total: 5,
+          title: conceptMeta?.studentTitle,
+        },
+        item: tryAgain ? currentItemPayload : (nextItemPayload ?? currentItemPayload),
+        feedback: feedbackBanner,
+        summary: isDone
+          ? {
+              itemsDone: completedSteps,
+              sparksEarned: sessionSparksNext,
+              changedSkills: nextChangedSkills,
+            }
+          : null,
+        conceptTitleById: titleById,
+      });
+
+      const nextActiveItemId = resolved.activeItemId;
+      const updatedShownMap: Record<string, ShownComponentRecord[]> = { ...shownComponentsMap };
+      if (nextActiveItemId) {
+        // When advancing to a fresh item step (!tryAgain and new item step), start its screen component log clean;
+        // on tryAgain / same active item step, accumulate shown components.
+        updatedShownMap[nextActiveItemId] = tryAgain
+          ? mergeShownComponentsForItem(
+              updatedShownMap[nextActiveItemId] ?? [],
+              resolved.itemShownComponents,
+            )
+          : [...resolved.itemShownComponents];
+      }
+
+      const nextItemStartSeq =
+        nextActiveItemId && nextActiveItemId !== item.id ? targetSeq : activeItemStartStepSeq;
+
+      const updatedStoredStep = resolved.step;
+      let persistedLegacyOrScreenNextStep: StepDto | null =
+        stepFormat === "legacy"
+          ? projectResolutionToLegacyStep({
+              decision,
+              resolved,
+              mode: session.mode,
+              feedbackText: feedback,
+              tryAgain,
+              isFormatRetry,
+              currentStepSeq: session.stepSeq,
+              fallbackItem: tryAgain ? currentStepItem : null,
+            })
+          : updatedStoredStep;
+
+      let legacyServedNewItem = false;
+      let legacyExplainTriggered = false;
+      if (stepFormat === "legacy") {
+        if (tryAgain && !isFormatRetry) {
+          teachingAction = "GIVE_HINT";
+        } else if (outcome === "incorrect" && !tryAgain) {
+          if (!currentCounters.legacyExplainTriggered && decision.state.incorrectOnConcept >= 4) {
+            legacyExplainTriggered = true;
+            remediationCount += 1;
+            teachingAction = "EXPLAIN";
+            const expObj =
+              EXPLANATIONS[conceptId] ??
+              buildGenericExplanation({
+                studentTitle: conceptMeta?.studentTitle ?? conceptId,
+                description: conceptMeta?.description ?? conceptId,
+              });
+            const expVisual =
+              findStaticTemplatesForConcept(conceptId)[0]?.visual?.(
+                findStaticTemplatesForConcept(conceptId)[0]!.generate(createRng(1))!,
+              ) ?? undefined;
+            persistedLegacyOrScreenNextStep = {
+              kind: "explanation",
+              stepSeq: targetSeq,
+              route: "picture",
+              body: [...expObj.picture] as RichTextDto,
+              ...(expVisual ? { visual: serializeForDb(expVisual) as VisualSpecDto } : {}),
+              source: "authored",
+              then: "continue",
+            };
+          } else if (decision.action === "WORKED_EXAMPLE" && nextItemPayload) {
+            teachingAction = "INDEPENDENT_PRACTICE";
+            legacyServedNewItem = true;
+            persistedLegacyOrScreenNextStep = {
+              kind: "item",
+              stepSeq: targetSeq,
+              context: session.mode === "review" ? "review" : "learn",
+              item: nextItemPayload.itemView,
+              help: ["hint", "explain", "worked_example"],
+            };
+          }
+        }
+      }
+
+      nextStep = persistedLegacyOrScreenNextStep;
+
+      const effectivePersistedSeq =
+        stepFormat === "legacy" && tryAgain ? session.stepSeq : targetSeq;
+
+      const keepPendingRetry =
+        !legacyServedNewItem && !isResolved && decision.then === "RETRY_OR_CONTINUE";
+
+      const updatedCounters = {
+        ...currentCounters,
+        completedSteps,
+        correctN,
+        consecutiveIndependentCorrect,
+        consecutiveIncorrect,
+        remediationCount,
+        ...(legacyExplainTriggered ? { legacyExplainTriggered: true } : {}),
+        recentTemplateIds,
+        prereqRouteTaken: decision.state.prereqRouteTaken,
+        sessionSparksEarned: sessionSparksNext,
+        changedSkills: nextChangedSkills,
+        activeItemStartStepSeq: legacyServedNewItem ? targetSeq : nextItemStartSeq,
+        itemAssistanceComponents: updatedShownMap,
+        ...(keepPendingRetry
+          ? {
+              pendingRetryItemId: item.id,
+              pendingRetryItemView: currentStepItem,
+            }
+          : {
+              pendingRetryItemId: null,
+              pendingRetryItemView: null,
+            }),
+      };
+
+      await studentRepo.updateSession(sessionId, {
+        status: isDone ? "completed" : "active",
+        ...(isDone ? { endedAt: new Date() } : {}),
+        stepSeq: effectivePersistedSeq,
+        currentStep: serializeForDb(
+          ((stepFormat === "legacy" && tryAgain) || legacyServedNewItem) && nextStep
+            ? nextStep
+            : updatedStoredStep,
+        ) as Record<string, unknown>,
+        beatCursor: serializeForDb(decision.state) as Record<string, unknown>,
+        moveUses: serializeForDb(decision.state.moveUses) as Record<string, unknown>,
+        counters: serializeForDb(updatedCounters) as Record<string, unknown>,
+      });
+
+      const resolvedUnitId =
+        graph?.allConcepts.find((c) => c.id === (decision.params.conceptId ?? conceptId))?.unitId ??
+        conceptMeta?.chapterId ??
+        (typeof currentCounters.courseId === "string" ? currentCounters.courseId : conceptId);
+
+      const traceCreatedAt = new Date(Math.max(Date.now(), attemptCreatedAt.getTime() + 1));
+      await recordIntelDecisionTrace(studentRepo, {
+        id: generateDomainId("decision"),
+        sessionId,
+        triggerEventId: attemptId,
+        decision,
+        planId: intelPlanId,
+        stepSeq: effectivePersistedSeq,
+        conceptId: decision.params.conceptId ?? conceptId,
+        unitId: resolvedUnitId,
+        mode: session.mode,
+        createdAt: traceCreatedAt,
+      });
+
+      await syncSessionPedagogyOnAttemptTx(db, {
+        studentId,
+        sessionId,
+        conceptId,
+        mode: session.mode,
+        newAttemptId: attemptId,
+        now: new Date(Math.max(Date.now(), traceCreatedAt.getTime() + 1)),
+      });
+
+      if (isDone && attemptWorldId) {
+        await enqueuePlanAheadForWorld(db, {
+          studentId,
+          worldId: attemptWorldId,
+          conceptId: (session.focusConceptId as ConceptId) ?? conceptId,
+          mode: session.mode,
+        });
+      }
+    } else if (tryAgain) {
       teachingAction = isFormatRetry ? "ASK_CLARIFICATION" : "GIVE_HINT";
       nextStep = {
         kind: "feedback_then_retry",
@@ -2398,12 +3100,18 @@ export async function processSessionAttempt(
   });
 }
 
+export type RequestHelpOptions = {
+  readonly stepFormat?: StepFormat;
+};
+
 export async function requestSessionHelp(
   studentId: string,
   sessionId: string,
   req: RequestHelpRequest,
   rootDb: DbClient = getDb(),
+  options: RequestHelpOptions = {},
 ): Promise<RequestHelpResponse> {
+  const stepFormat: StepFormat = options.stepFormat ?? "screen";
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
     await tx.execute(
@@ -2417,31 +3125,44 @@ export async function requestSessionHelp(
       throw new EngineError("Active session not found", 404);
     }
 
-    const currentStep = session.currentStep as { item?: { id: string } } | null;
-    if (!currentStep?.item?.id) {
+    const counters = (session.counters as Record<string, unknown>) ?? {};
+    const currentStepItem =
+      extractItemViewFromStep(session.currentStep) ??
+      (counters.pendingRetryItemView as ItemViewDto | undefined) ??
+      null;
+    if (!currentStepItem?.id) {
       throw new EngineError("No active item in current step", 400);
     }
 
-    const item = await getItemInstance(db, currentStep.item.id);
+    const item = await getItemInstance(db, currentStepItem.id);
     if (!item) {
       throw new EngineError("Item not found", 404);
     }
 
+    const conceptMeta = await getConceptDbRecord(db, item.conceptId);
+    const isGeneratedContent =
+      conceptMeta?.courseKind === "generated" ||
+      item.source === "pack" ||
+      item.templateId.startsWith("dyn_");
+
     let computedAssistanceLevel = 1;
     let responsePayload: RequestHelpResponse;
+    let addedComponents: ShownComponentRecord[] = [];
+    let screenStep: StepDto | undefined;
 
     if (req.kind === "hint") {
       const hints = (item.hints as unknown[]) ?? [];
-      const rungIndex = Math.min(Math.max((req.rung ?? 1) - 1, 0), Math.max(hints.length - 1, 0));
+      const rung = (req.rung && req.rung >= 1 && req.rung <= 3 ? req.rung : 1) as 1 | 2 | 3;
+      const rungIndex = Math.min(Math.max(rung - 1, 0), Math.max(hints.length - 1, 0));
       const hintContent = hints[rungIndex] ?? [{ t: "text", v: "Read the prompt carefully." }];
-      computedAssistanceLevel = Math.min(3, rungIndex + 1);
+      addedComponents = [{ c: "hint.card", role: "scaffold", hintRung: rung }];
       responsePayload = {
         kind: "hint",
         content: hintContent,
-        assistanceLevel: computedAssistanceLevel,
+        assistanceLevel: rung,
       };
     } else if (req.kind === "worked_example") {
-      computedAssistanceLevel = 3;
+      addedComponents = [{ c: "worked_example.stepper", role: "teach" }];
       responsePayload = {
         kind: "worked_example",
         content: item.workedExample,
@@ -2450,7 +3171,7 @@ export async function requestSessionHelp(
     } else if (req.kind === "explanation") {
       const conceptId = item.conceptId;
       const authored = EXPLANATIONS[conceptId];
-      const dbConcept = authored ? null : await getConceptDbRecord(db, conceptId);
+      const dbConcept = authored ? null : conceptMeta;
       const explanation =
         authored ??
         buildGenericExplanation(
@@ -2458,7 +3179,7 @@ export async function requestSessionHelp(
         );
       const route = req.route ?? "picture";
       const content = explanation[route];
-      computedAssistanceLevel = 2;
+      addedComponents = [{ c: "explain.card", role: "teach" }];
       responsePayload = {
         kind: "explanation",
         content,
@@ -2468,25 +3189,152 @@ export async function requestSessionHelp(
       throw new EngineError("Unsupported help kind", 400);
     }
 
-    const counters = (session.counters as Record<string, unknown>) ?? {};
+    const existingMap =
+      (counters.itemAssistanceComponents as Record<string, ShownComponentRecord[]> | undefined) ??
+      {};
+    const updatedForItem = mergeShownComponentsForItem(existingMap[item.id] ?? [], addedComponents);
+    const computed = computeAttemptAssistance(updatedForItem);
+    computedAssistanceLevel = Math.max(computed.level, responsePayload.assistanceLevel);
+
     const itemAssistance = (counters.itemAssistance as Record<string, number>) ?? {};
     const currentAssistance = itemAssistance[item.id] ?? 0;
     const updatedItemAssistance = {
       ...itemAssistance,
       [item.id]: Math.max(currentAssistance, computedAssistanceLevel),
     };
+    const updatedComponentsMap = {
+      ...existingMap,
+      [item.id]: updatedForItem,
+    };
+
+    const helpEventId = generateDomainId("event");
+    await studentRepo.recordEvent({
+      id: helpEventId,
+      sessionId,
+      type: "help_requested",
+      payload: {
+        kind: req.kind,
+        ...(req.route ? { route: req.route } : {}),
+        ...(req.rung ? { rung: req.rung } : {}),
+        itemInstanceId: item.id,
+        conceptId: item.conceptId,
+      },
+    });
+
+    let nextSeq = session.stepSeq;
+    let nextCurrentStep: unknown = session.currentStep;
+    let nextBeatCursor = session.beatCursor;
+    let nextMoveUses = session.moveUses;
+    const extraCounters: Record<string, unknown> = {};
+
+    if (isIntelRuntimeMode(session.mode) && counters.intelPlan && session.beatCursor) {
+      nextSeq = session.stepSeq + 1;
+      const intelPlan = counters.intelPlan as LessonPlan;
+      const intelSnapshot = counters.intelSnapshot as LearnerSnapshot;
+      const intelBasis = counters.intelBasis as NonNullable<typeof counters.intelBasis>;
+      const intelPlanId =
+        typeof counters.intelPlanId === "string"
+          ? counters.intelPlanId
+          : (session.planId ?? "pln_rules");
+      const contentVersion =
+        typeof counters.contentVersion === "number" ? counters.contentVersion : 1;
+
+      const runtimeState = {
+        ...(session.beatCursor as unknown as IntelRuntimeState),
+        stepSeq: session.stepSeq,
+        shownComponentsOnItem: updatedForItem,
+      };
+      const helpEvent: IntelRuntimeEvent = {
+        type: "help",
+        kind: req.kind === "explanation" ? "explain" : req.kind,
+        route: req.route,
+      };
+      const decision = evaluateIntelNextStep(intelPlan, runtimeState, helpEvent, {
+        snapshot: intelSnapshot,
+        basis: intelBasis as NonNullable<Parameters<typeof evaluateIntelNextStep>[3]["basis"]>,
+        contentVersion,
+        aiRephraseAllowed: false,
+      });
+
+      const resolvedItemPayload = buildResolvedItemPayload(
+        item,
+        currentStepItem.input,
+        isGeneratedContent,
+      );
+      const completedSteps =
+        typeof counters.completedSteps === "number" ? counters.completedSteps : 0;
+      const resolved = resolveScreenStep({
+        decision,
+        abstractScreen:
+          req.kind === "hint"
+            ? {
+                components: [
+                  ...decision.screen.components,
+                  ...(decision.screen.components.some((c) => c.c === "item.card")
+                    ? []
+                    : [{ c: "item.card" as const, ref: "$item" as const }]),
+                ],
+              }
+            : decision.screen,
+        snapshot: intelSnapshot,
+        stepSeq: nextSeq,
+        mode: session.mode,
+        planSource: "rules",
+        studentGoal: intelPlan.studentGoal,
+        mood: intelPlan.voice.mood,
+        progress: {
+          current: Math.min(5, Math.max(1, completedSteps + 1)),
+          total: 5,
+          title: conceptMeta?.studentTitle,
+        },
+        item: resolvedItemPayload,
+        requestedHintRung: req.kind === "hint" ? ((req.rung ?? 1) as 1 | 2 | 3) : undefined,
+      });
+
+      screenStep = resolved.step;
+      nextBeatCursor = serializeForDb(decision.state);
+      nextMoveUses = serializeForDb(decision.state.moveUses);
+      if (stepFormat === "screen") {
+        nextCurrentStep = serializeForDb(resolved.step);
+      }
+      if (!resolved.activeItemId) {
+        extraCounters.pendingRetryItemId = item.id;
+        extraCounters.pendingRetryItemView = currentStepItem;
+      }
+
+      await recordIntelDecisionTrace(studentRepo, {
+        id: generateDomainId("decision"),
+        sessionId,
+        triggerEventId: helpEventId,
+        decision,
+        planId: intelPlanId,
+        stepSeq: nextSeq,
+        conceptId: item.conceptId,
+        unitId: conceptMeta?.chapterId ?? (counters.courseId as string) ?? item.conceptId,
+        mode: session.mode,
+      });
+    }
 
     await db
       .update(learningSessions)
       .set({
+        stepSeq: nextSeq,
+        currentStep: nextCurrentStep as Record<string, unknown>,
+        beatCursor: nextBeatCursor as Record<string, unknown>,
+        moveUses: nextMoveUses as Record<string, unknown>,
         counters: serializeForDb({
           ...counters,
+          ...extraCounters,
           itemAssistance: updatedItemAssistance,
+          itemAssistanceComponents: updatedComponentsMap,
         }) as Record<string, unknown>,
       })
       .where(and(eq(learningSessions.id, sessionId), eq(learningSessions.studentId, studentId)));
 
-    return responsePayload;
+    return {
+      ...responsePayload,
+      ...(stepFormat === "screen" && screenStep ? { step: screenStep } : {}),
+    };
   });
 }
 
@@ -2642,11 +3490,19 @@ export async function getWorldsHome(
   };
 }
 
+export type AdvanceSessionOptions = {
+  readonly stepFormat?: StepFormat;
+  readonly reflectChoice?: "picture" | "everyday" | "steps" | "example" | "hint";
+  readonly reflectConfidence?: "lost" | "getting_there" | "got_it";
+};
+
 export async function advanceLearningSessionStep(
   studentId: string,
   sessionId: string,
   rootDb: DbClient = getDb(),
-): Promise<{ step: StepDto }> {
+  options: AdvanceSessionOptions = {},
+): Promise<{ step: StepDto; sessionCompleted?: boolean }> {
+  const stepFormat: StepFormat = options.stepFormat ?? "screen";
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
     await tx.execute(
@@ -2678,7 +3534,216 @@ export async function advanceLearningSessionStep(
       throw new EngineError("No concept available to advance session", 400, "CONCEPT_NOT_FOUND");
     }
 
+    const counters = (session.counters as Record<string, unknown>) ?? {};
+    const conceptMeta = await getConceptDbRecord(db, conceptId);
     const nextSeq = session.stepSeq + 1;
+
+    if (options.reflectChoice && conceptMeta) {
+      await studentRepo.recordEvent({
+        id: generateDomainId("event"),
+        sessionId,
+        type: "reflect_submitted",
+        payload: {
+          unitId: conceptMeta.chapterId,
+          conceptId,
+          choice: options.reflectChoice,
+          ...(options.reflectConfidence ? { confidence: options.reflectConfidence } : {}),
+          stepSeq: session.stepSeq,
+          mode: session.mode,
+        },
+      });
+      await syncReflectPedagogyTx(db, {
+        studentId,
+        conceptId,
+        choice: options.reflectChoice,
+      });
+    }
+
+    if (isIntelRuntimeMode(session.mode) && counters.intelPlan && session.beatCursor) {
+      const intelPlan = counters.intelPlan as LessonPlan;
+      const intelSnapshot = counters.intelSnapshot as LearnerSnapshot;
+      const intelBasis = counters.intelBasis as NonNullable<typeof counters.intelBasis>;
+      const intelPlanId =
+        typeof counters.intelPlanId === "string"
+          ? counters.intelPlanId
+          : (session.planId ?? "pln_rules");
+      const contentVersion =
+        typeof counters.contentVersion === "number" ? counters.contentVersion : 1;
+      const courseKind = typeof counters.courseKind === "string" ? counters.courseKind : "curated";
+
+      const pendingRetryItemView = counters.pendingRetryItemView as ItemViewDto | undefined;
+      if (pendingRetryItemView && stepFormat === "screen") {
+        const storedItem = await getItemInstance(db, pendingRetryItemView.id);
+        if (storedItem) {
+          const itemPayload = buildResolvedItemPayload(
+            storedItem,
+            pendingRetryItemView.input,
+            courseKind === "generated" ||
+              storedItem.source === "pack" ||
+              storedItem.templateId.startsWith("dyn_"),
+          );
+          const completedSteps =
+            typeof counters.completedSteps === "number" ? counters.completedSteps : 0;
+          const retryDecision: NextStepOutput = {
+            situation: "session_start",
+            situationClass: "progress",
+            action: "INDEPENDENT_PRACTICE",
+            params: { conceptId },
+            screen: { components: [{ c: "item.card", ref: "$item" }] },
+            source: "plan",
+            reasonCode: "RESUME_ITEM_AFTER_HELP",
+            fallbackUsed: false,
+            state: {
+              ...(session.beatCursor as unknown as IntelRuntimeState),
+              stepSeq: nextSeq,
+            },
+          };
+          const resolved = resolveScreenStep({
+            decision: retryDecision,
+            abstractScreen: retryDecision.screen,
+            snapshot: intelSnapshot,
+            stepSeq: nextSeq,
+            mode: session.mode,
+            planSource: "rules",
+            studentGoal: intelPlan.studentGoal,
+            mood: intelPlan.voice.mood,
+            progress: {
+              current: Math.min(5, Math.max(1, completedSteps + 1)),
+              total: 5,
+              title: conceptMeta?.studentTitle,
+            },
+            item: itemPayload,
+          });
+          await studentRepo.updateSession(sessionId, {
+            stepSeq: nextSeq,
+            currentStep: serializeForDb(resolved.step) as Record<string, unknown>,
+            counters: {
+              ...counters,
+              pendingRetryItemId: null,
+              pendingRetryItemView: null,
+            },
+          });
+          return { step: resolved.step, sessionCompleted: false };
+        }
+      }
+
+      const runtimeState = {
+        ...(session.beatCursor as unknown as IntelRuntimeState),
+        stepSeq: session.stepSeq,
+      };
+      const decision = evaluateIntelNextStep(
+        intelPlan,
+        runtimeState,
+        { type: "continue" },
+        {
+          snapshot: intelSnapshot,
+          basis: intelBasis as NonNullable<Parameters<typeof evaluateIntelNextStep>[3]["basis"]>,
+          contentVersion,
+          aiRephraseAllowed: false,
+        },
+      );
+
+      const isDone = decision.action === "ADVANCE";
+      const itemPayload = isDone
+        ? null
+        : await materializeItemPayloadForIntel(db, {
+            studentId,
+            fallbackConceptId: conceptId,
+            stepSeq: nextSeq,
+            decision,
+            mode: session.mode,
+            courseKind,
+            plan: intelPlan,
+          });
+
+      const completedSteps =
+        typeof counters.completedSteps === "number" ? counters.completedSteps : 0;
+      const sparksEarned =
+        typeof counters.sessionSparksEarned === "number" ? counters.sessionSparksEarned : 0;
+      const changedSkills =
+        (counters.changedSkills as
+          | Array<{
+              conceptId: string;
+              title: string;
+              status: "not_assessed" | "needs_support" | "developing" | "demonstrated" | "retained";
+            }>
+          | undefined) ?? [];
+
+      const resolved = resolveScreenStep({
+        decision,
+        abstractScreen: decision.screen,
+        snapshot: intelSnapshot,
+        stepSeq: nextSeq,
+        mode: session.mode,
+        planSource: "rules",
+        studentGoal: intelPlan.studentGoal,
+        mood: intelPlan.voice.mood,
+        progress: {
+          current: Math.min(5, Math.max(1, completedSteps + 1)),
+          total: 5,
+          title: conceptMeta?.studentTitle,
+        },
+        item: itemPayload,
+        summary: isDone ? { itemsDone: completedSteps, sparksEarned, changedSkills } : null,
+      });
+
+      const shownMap =
+        (counters.itemAssistanceComponents as Record<string, ShownComponentRecord[]> | undefined) ??
+        {};
+      const nextShownMap: Record<string, ShownComponentRecord[]> = { ...shownMap };
+      if (resolved.activeItemId) {
+        nextShownMap[resolved.activeItemId] = [...resolved.itemShownComponents];
+      }
+
+      const returnedStep: StepDto =
+        stepFormat === "legacy" && !isDone
+          ? (projectResolutionToLegacyStep({
+              decision,
+              resolved,
+              mode: session.mode,
+              currentStepSeq: session.stepSeq,
+            }) ?? resolved.step)
+          : resolved.step;
+
+      await studentRepo.updateSession(sessionId, {
+        status: isDone ? "completed" : "active",
+        ...(isDone ? { endedAt: new Date() } : {}),
+        stepSeq: nextSeq,
+        currentStep: serializeForDb(resolved.step) as Record<string, unknown>,
+        beatCursor: serializeForDb(decision.state) as Record<string, unknown>,
+        moveUses: serializeForDb(decision.state.moveUses) as Record<string, unknown>,
+        counters: serializeForDb({
+          ...counters,
+          activeItemStartStepSeq: resolved.activeItemId ? nextSeq : counters.activeItemStartStepSeq,
+          itemAssistanceComponents: nextShownMap,
+          pendingRetryItemId: null,
+          pendingRetryItemView: null,
+        }) as Record<string, unknown>,
+      });
+
+      await recordIntelDecisionTrace(studentRepo, {
+        id: generateDomainId("decision"),
+        sessionId,
+        decision,
+        planId: intelPlanId,
+        stepSeq: nextSeq,
+        conceptId: decision.params.conceptId ?? conceptId,
+        unitId: conceptMeta?.chapterId ?? (counters.courseId as string) ?? conceptId,
+        mode: session.mode,
+      });
+
+      if (isDone && session.worldId) {
+        await enqueuePlanAheadForWorld(db, {
+          studentId,
+          worldId: session.worldId,
+          conceptId,
+          mode: session.mode,
+        });
+      }
+
+      return { step: returnedStep, sessionCompleted: isDone };
+    }
+
     const { step } = await createStepFromItem(
       db,
       conceptId,
@@ -2692,6 +3757,10 @@ export async function advanceLearningSessionStep(
     await studentRepo.updateSession(sessionId, {
       stepSeq: nextSeq,
       currentStep: serializeForDb(step) as Record<string, unknown>,
+      counters: {
+        ...counters,
+        activeItemStartStepSeq: nextSeq,
+      },
     });
 
     return { step };

@@ -1,0 +1,38 @@
+import { pathToFileURL } from "node:url";
+import { closeSqlClients, getDb, loadRootEnv } from "@gaps/db";
+import { log } from "../log";
+import { getWorkerConcurrency, runWorkerBatch } from "./jobs";
+
+/** Standalone intel job worker entrypoint respecting `INTEL_WORKER_CONCURRENCY`. */
+export async function runIntelWorkerOnce(): Promise<number> {
+  loadRootEnv();
+  const db = getDb();
+  const concurrency = getWorkerConcurrency();
+  const res = await runWorkerBatch(db, { concurrency });
+  log.info("intel.worker.batch_done", {
+    concurrency,
+    processedCount: res.processedCount,
+  });
+  return res.processedCount;
+}
+
+const isEntrypoint =
+  typeof process !== "undefined" &&
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isEntrypoint) {
+  runIntelWorkerOnce()
+    .then(async (count) => {
+      process.stdout.write(`✓ Intel worker processed ${count} job(s).\n`);
+      await closeSqlClients();
+      process.exitCode = 0;
+    })
+    .catch(async (err: unknown) => {
+      log.error("intel.worker.error", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      await closeSqlClients();
+      process.exitCode = 1;
+    });
+}

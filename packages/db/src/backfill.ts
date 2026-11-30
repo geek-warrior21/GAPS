@@ -155,7 +155,13 @@ export async function backfillWorlds(db: DbClient = getDb()): Promise<BackfillRe
 
   // 1. Existing open-topic lesson sessions -> generated courses + worlds.
   const openSessions = await db
-    .select()
+    .select({
+      id: learningSessions.id,
+      studentId: learningSessions.studentId,
+      worldId: learningSessions.worldId,
+      counters: learningSessions.counters,
+      startedAt: learningSessions.startedAt,
+    })
     .from(learningSessions)
     .where(eq(learningSessions.mode, "lesson"));
 
@@ -331,7 +337,11 @@ export async function backfillWorlds(db: DbClient = getDb()): Promise<BackfillRe
 
   // 5. Backfill learning_sessions.worldId for per-world session modes.
   const worldSessionRows = await db
-    .select()
+    .select({
+      id: learningSessions.id,
+      studentId: learningSessions.studentId,
+      focusConceptId: learningSessions.focusConceptId,
+    })
     .from(learningSessions)
     .where(
       and(

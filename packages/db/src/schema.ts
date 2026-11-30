@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -25,18 +27,29 @@ export const organizations = pgTable("organizations", {
 });
 
 // Cohorts
-export const cohorts = pgTable("cohorts", {
-  id: text("id").primaryKey(),
-  orgId: text("org_id")
-    .notNull()
-    .references(() => organizations.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  grade: smallint("grade").notNull(),
-  joinCode: text("join_code").notNull().unique(),
-  aiEnabled: boolean("ai_enabled").default(false).notNull(),
-  solveEnabled: boolean("solve_enabled").default(true).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export const cohorts = pgTable(
+  "cohorts",
+  {
+    id: text("id").primaryKey(),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    grade: smallint("grade").notNull(),
+    joinCode: text("join_code").notNull().unique(),
+    aiEnabled: boolean("ai_enabled").default(false).notNull(),
+    solveEnabled: boolean("solve_enabled").default(true).notNull(),
+    intelMode: text("intel_mode").default("off").notNull(), // off | shadow | on
+    exploreEnabled: boolean("explore_enabled").default(false).notNull(),
+    exploreRequestsEnabled: boolean("explore_requests_enabled").default(false).notNull(),
+    allowBetaComponents: boolean("allow_beta_components").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("cohorts_grade_check", sql`${t.grade} >= 6 AND ${t.grade} <= 12`),
+    check("cohorts_intel_mode_check", sql`${t.intelMode} IN ('off', 'shadow', 'on')`),
+  ],
+);
 
 // Users
 export const users = pgTable(
@@ -189,6 +202,7 @@ export const chapters = pgTable("chapters", {
   courseId: text("course_id")
     .notNull()
     .references(() => courses.id),
+  subjectId: text("subject_id"),
   strand: text("strand").notNull(),
   title: text("title").notNull(),
   ord: integer("ord").notNull(),
@@ -201,6 +215,12 @@ export const concepts = pgTable("concepts", {
   chapterId: text("chapter_id")
     .notNull()
     .references(() => chapters.id),
+  subjectId: text("subject_id"),
+  source: text("source").default("curated").notNull(), // curated | generated
+  verifiability: text("verifiability").default("exact").notNull(), // exact | rubric | open
+  safetyClass: text("safety_class").default("standard").notNull(), // standard | caution | restricted
+  objective: text("objective"),
+  topicId: text("topic_id"),
   title: text("title").notNull(),
   studentTitle: text("student_title").notNull(),
   description: text("description").notNull(),
@@ -284,6 +304,7 @@ export const templates = pgTable(
 );
 
 // Item Instances
+// Item Instances (Materialized items from templates or generated packs)
 export const itemInstances = pgTable(
   "item_instances",
   {
@@ -294,6 +315,8 @@ export const itemInstances = pgTable(
     conceptId: text("concept_id")
       .notNull()
       .references(() => concepts.id),
+    source: text("source").default("template").notNull(), // template | pack
+    packItemId: text("pack_item_id"),
     prompt: jsonb("prompt").notNull(),
     answer: jsonb("answer").notNull(),
     misconceptionAnswers: jsonb("misconception_answers").default({}).notNull(),
@@ -305,6 +328,38 @@ export const itemInstances = pgTable(
   (t) => [uniqueIndex("item_instances_unique_idx").on(t.templateId, t.templateVersion, t.seed)],
 );
 
+// Lesson Plans (Rules-compiled or planner-generated)
+export const lessonPlans = pgTable(
+  "lesson_plans",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    worldId: text("world_id").references(() => worlds.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => concepts.id),
+    mode: text("mode").notNull(), // learn | review | explore
+    basis: jsonb("basis").notNull(),
+    snapshot: jsonb("snapshot").notNull(),
+    plan: jsonb("plan").notNull(),
+    status: text("status").default("active").notNull(), // active | shadow | superseded | failed | fallback
+    provider: text("provider").default("rules").notNull(),
+    model: text("model").default("rules-1.0").notNull(),
+    promptVersion: text("prompt_version").default("rules-1.0").notNull(),
+    validation: jsonb("validation").default({ ok: true, errors: [] }).notNull(),
+    repairCount: integer("repair_count").default(0).notNull(),
+    latencyMs: integer("latency_ms").default(0).notNull(),
+    costMicroInr: numeric("cost_micro_inr").default("0").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    activatedAt: timestamp("activated_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("lesson_plans_lookup_idx").on(t.studentId, t.worldId, t.mode, t.status, t.createdAt),
+  ],
+);
+
 // Learning Sessions
 export const learningSessions = pgTable("learning_sessions", {
   id: text("id").primaryKey(),
@@ -312,12 +367,16 @@ export const learningSessions = pgTable("learning_sessions", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   worldId: text("world_id").references(() => worlds.id, { onDelete: "set null" }),
-  mode: text("mode").notNull(), // learn | review | quest | boss | quick_check | solve_followup
+  mode: text("mode").notNull(), // learn | review | explore | quest | boss | quick_check | solve_followup
   focusConceptId: text("focus_concept_id").references(() => concepts.id),
+  planId: text("plan_id").references(() => lessonPlans.id, { onDelete: "set null" }),
   status: text("status").default("active").notNull(), // active | completed | abandoned
   budgetS: integer("budget_s").default(900).notNull(),
   stepSeq: integer("step_seq").default(0).notNull(),
   currentStep: jsonb("current_step"),
+  beatCursor: jsonb("beat_cursor"),
+  moveUses: jsonb("move_uses").default({}).notNull(),
+  caps: jsonb("caps").default({}).notNull(),
   counters: jsonb("counters").default({}).notNull(),
   plan: jsonb("plan").default({}).notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
@@ -350,6 +409,9 @@ export const attempts = pgTable(
     outcome: text("outcome").notNull(), // correct | incorrect | unparseable | not_simplified
     misconceptionId: text("misconception_id"),
     assistanceLevel: smallint("assistance_level").default(0).notNull(),
+    assistanceSource: jsonb("assistance_source").default([]).notNull(),
+    evidenceGrade: text("evidence_grade").default("E1").notNull(), // E1 | E2 | E3
+    contentTier: text("content_tier").default("T1").notNull(), // T1 | T2 | T3
     tryNo: smallint("try_no").default(1).notNull(),
     isReview: boolean("is_review").default(false).notNull(),
     mode: text("mode").notNull(),
@@ -358,7 +420,11 @@ export const attempts = pgTable(
     response: jsonb("response").default({}).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex("attempts_session_client_idx").on(t.sessionId, t.clientAttemptId)],
+  (t) => [
+    uniqueIndex("attempts_session_client_idx").on(t.sessionId, t.clientAttemptId),
+    check("attempts_evidence_grade_check", sql`${t.evidenceGrade} IN ('E1', 'E2', 'E3')`),
+    check("attempts_content_tier_check", sql`${t.contentTier} IN ('T1', 'T2', 'T3')`),
+  ],
 );
 
 // Events (Append-only)
@@ -413,23 +479,32 @@ export const studentState = pgTable("student_state", {
 });
 
 // Decision Traces
-export const decisionTraces = pgTable("decision_traces", {
-  id: text("id").primaryKey(),
-  studentId: text("student_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  sessionId: text("session_id")
-    .notNull()
-    .references(() => learningSessions.id, { onDelete: "cascade" }),
-  triggerEventId: text("trigger_event_id"),
-  context: jsonb("context").notNull(),
-  result: jsonb("result").notNull(),
-  policyVersion: text("policy_version").default("rules-1.0").notNull(),
-  provider: text("provider").default("rules").notNull(),
-  fallbackUsed: boolean("fallback_used").default(false).notNull(),
-  latencyMs: integer("latency_ms").default(0).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export const decisionTraces = pgTable(
+  "decision_traces",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => learningSessions.id, { onDelete: "cascade" }),
+    triggerEventId: text("trigger_event_id"),
+    situation: text("situation"),
+    source: text("source").default("rules_default").notNull(), // referee | plan | rules_default | shadow
+    planId: text("plan_id"),
+    beatId: text("beat_id"),
+    moveId: text("move_id"),
+    context: jsonb("context").notNull(),
+    result: jsonb("result").notNull(),
+    policyVersion: text("policy_version").default("rules-1.0").notNull(),
+    provider: text("provider").default("rules").notNull(),
+    fallbackUsed: boolean("fallback_used").default(false).notNull(),
+    latencyMs: integer("latency_ms").default(0).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("decision_traces_session_created_idx").on(t.sessionId, t.createdAt)],
+);
 
 // Review Schedule
 export const reviewSchedule = pgTable(
@@ -616,3 +691,92 @@ export const deletionRequests = pgTable("deletion_requests", {
   completedAt: timestamp("completed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+// Pedagogy Stats (30-day rolling projection over moves + outcomes, rebuildable by replay)
+export const pedagogyStats = pgTable(
+  "pedagogy_stats",
+  {
+    studentId: text("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    unitId: text("unit_id")
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
+    moveFamily: text("move_family").notNull(),
+    tried: integer("tried").default(0).notNull(),
+    success: integer("success").default(0).notNull(),
+    selfReportN: integer("self_report_n").default(0).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.studentId, t.unitId, t.moveFamily] })],
+);
+
+// Cohort Priors (Aggregated move success rates per concept across intel-enabled cohorts)
+export const cohortPriors = pgTable(
+  "cohort_priors",
+  {
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    moveFamily: text("move_family").notNull(),
+    n: integer("n").default(0).notNull(),
+    studentsN: integer("students_n").default(0).notNull(),
+    successRate: doublePrecision("success_rate").default(0).notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.conceptId, t.moveFamily] })],
+);
+
+// Practice Status (Projection over E2 evidence only; never merges with mastery)
+export const practiceStatus = pgTable(
+  "practice_status",
+  {
+    studentId: text("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    status: text("status").default("unexplored").notNull(), // unexplored | explored | practising | confident
+    version: integer("version").default(0).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.studentId, t.conceptId] })],
+);
+
+// Learner Preferences (Optional interests and reading level)
+export const learnerPrefs = pgTable("learner_prefs", {
+  studentId: text("student_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  interests: text("interests")
+    .array()
+    .default(sql`ARRAY[]::text[]`)
+    .notNull(),
+  readingLevel: text("reading_level").default("standard").notNull(), // simple | standard
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Background Jobs (Idempotent workers using SELECT ... FOR UPDATE SKIP LOCKED)
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(), // plan_ahead | plan_refresh | author_topic | regrade | priors_rollup
+    dedupeKey: text("dedupe_key"),
+    payload: jsonb("payload").default({}).notNull(),
+    runAfter: timestamp("run_after", { withTimezone: true }).defaultNow().notNull(),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    attempts: integer("attempts").default(0).notNull(),
+    lastError: text("last_error"),
+    status: text("status").default("pending").notNull(), // pending | running | done | failed
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("jobs_status_run_after_idx").on(t.status, t.runAfter),
+    uniqueIndex("jobs_active_dedupe_idx")
+      .on(t.dedupeKey)
+      .where(sql`${t.dedupeKey} IS NOT NULL AND ${t.status} IN ('pending', 'running')`),
+  ],
+);

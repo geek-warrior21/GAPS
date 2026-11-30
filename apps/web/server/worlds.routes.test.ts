@@ -995,7 +995,13 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
     // Demonstrate MATH-FRAC-PART via 3 independent correct attempts in World A
     const sessRes = await startLearningSession(
       student.studentId,
-      { mode: "learn", worldId: wA, focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      {
+        mode: "learn",
+        worldId: wA,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+        stepFormat: "legacy",
+      },
       db,
     );
     let step = sessRes.initialStep;
@@ -1015,6 +1021,7 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
           latencyMs: 1200,
         },
         db,
+        { stepFormat: "legacy" },
       );
       if (!res.nextStep) break;
       step = res.nextStep;

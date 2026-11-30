@@ -247,13 +247,34 @@ QUESTION CONTEXT: ${context.currentQuestion?.promptText ?? "None"}
     }
 
     const freshItemAssistance = (freshCounters.itemAssistance as Record<string, number>) ?? {};
+    const freshItemAssistanceComponents =
+      (freshCounters.itemAssistanceComponents as Record<
+        string,
+        Array<{ c: string; role: string; hintRung?: number }>
+      >) ?? {};
     let mergedItemAssistance = freshItemAssistance;
+    let mergedItemAssistanceComponents = freshItemAssistanceComponents;
     if (tutorAssistance > 0 && context.currentQuestion?.itemInstanceId) {
       const itemId = context.currentQuestion.itemInstanceId;
       const existingLevel = freshItemAssistance[itemId] ?? 0;
       mergedItemAssistance = {
         ...freshItemAssistance,
         [itemId]: Math.max(existingLevel, tutorAssistance),
+      };
+      const existingComps = freshItemAssistanceComponents[itemId] ?? [];
+      const tutorComp =
+        assistantActionType === "hint"
+          ? {
+              c: "hint.card",
+              role: "scaffold",
+              hintRung: Math.min(3, Math.max(1, newHintsCount || 1)),
+            }
+          : assistantActionType === "example"
+            ? { c: "worked_example.stepper", role: "teach" }
+            : { c: "explain.card", role: "teach" };
+      mergedItemAssistanceComponents = {
+        ...freshItemAssistanceComponents,
+        [itemId]: [...existingComps, tutorComp],
       };
     }
 
@@ -265,6 +286,7 @@ QUESTION CONTEXT: ${context.currentQuestion?.promptText ?? "None"}
       tutorMessages: updatedMessages,
       hintsRevealed: Math.max(freshHintsRevealed, newHintsCount),
       itemAssistance: mergedItemAssistance,
+      itemAssistanceComponents: mergedItemAssistanceComponents,
     };
 
     await tx

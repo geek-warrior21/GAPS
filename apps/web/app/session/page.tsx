@@ -25,7 +25,7 @@ function SessionContent() {
   const worldIdParam = searchParams.get("worldId");
   const conceptId = searchParams.get("conceptId") as ConceptId | null;
   const modeParam = (searchParams.get("mode") || "learn") as
-    "learn" | "review" | "diagnostic" | "quick_check" | "quest" | "boss";
+    "learn" | "review" | "explore" | "diagnostic" | "quick_check" | "quest" | "boss";
 
   const [session, setSession] = useState<LearningSessionDto | null>(null);
   const [initialStep, setInitialStep] = useState<StepDto | null>(null);

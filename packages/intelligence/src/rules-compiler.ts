@@ -129,6 +129,9 @@ export function compileRulesPlan(snapshot: LearnerSnapshot): LessonPlan {
     }
 
     const maxIndepItems = budgetSeconds < 180 ? 1 : budgetSeconds < 360 ? 3 : 5;
+    const alreadyDemonstrated =
+      snapshot.focus.belief?.status === "demonstrated" ||
+      snapshot.focus.belief?.status === "retained";
     arc.push({
       id: "r_indep",
       purpose: "independent",
@@ -137,7 +140,12 @@ export function compileRulesPlan(snapshot: LearnerSnapshot): LessonPlan {
         conceptId: focusId,
       },
       screen: { components: [{ c: "item.card", ref: "$item" }] },
-      until: maxIndepItems === 1 ? { items: 1 } : { demonstrated: true, maxItems: maxIndepItems },
+      until:
+        maxIndepItems === 1
+          ? { items: 1 }
+          : alreadyDemonstrated
+            ? { items: maxIndepItems }
+            : { demonstrated: true, maxItems: maxIndepItems },
     });
 
     arc.push({

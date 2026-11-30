@@ -4,9 +4,14 @@
 
 - Updated: 2026-11-30, Asia/Kolkata.
 - **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
-- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I3** (`@gaps/registry` 39 component specs/fixtures, `registryForPrompt`, `<Screen />` single renderer, `/console/components`, `visualRole` on templates, orphaned registry deletions) verified via `pnpm verify`.
-- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I3).
+- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I4** (`0005_intel_runtime.sql`, `E1`-only belief reducer + `E2` backfill/replay, `server/intel/{jobs,worker,plan-store,screen-resolver,pedagogy-sync,runtime-helper}`, `Screen` runtime on rules-compiled plans, `?legacy=1` opt-in) verified via `pnpm verify`.
+- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I4).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## Intelligence layer Phase I4 (2026-11-30)
+
+- **What:** Added migration `0005_intel_runtime.sql` (`lesson_plans` with `world_id`, `pedagogy_stats`, `cohort_priors`, `practice_status`, `learner_prefs`, `jobs`, `cohorts.intel_mode`, `attempts.{evidence_grade,content_tier,assistance_source}`, `decision_traces` trace columns, `individual_intel_mode` + `intel_kill_switch`), restricted `beliefReducer`/`replay` strictly to `E1` evidence while backfilling generated-content attempts to `E2`/`T3` (`replay-e2.ts`), built `server/intel/{jobs,worker,plan-store,screen-resolver,pedagogy-sync,runtime-helper}` and wired `session/engine.ts` + `SessionPlayer.tsx` + `tutor` onto rules-compiled `Screen` plans with server-derived `I18` assistance, `REQUEST_REVIEW`/`REVIEW_PREREQUISITE` escalation handling, and `plan_ahead` stub queuing (`pnpm verify`: `98` Vitest files / `756` tests, `120` Playwright tests).
+- **Next phase:** Phase **I5** (`plan`/`plan_repair` gateway purposes + `C1`/`C2`, mock fault fixtures, `server/intel/{planner,shadow}.ts` per `(student, world)`, shadow tracing, beat-boundary `on` switching, deleting `teaching/llm-engine.ts` and prototype `lesson/planner*.ts`) using `LLM_PROVIDER=mock` / `disabled`.
 
 ## Intelligence layer Phase I3 (2026-11-30)
 

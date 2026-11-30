@@ -540,6 +540,9 @@ async function generateTopicMapForCourse(params: {
     const conceptRowsToInsert = normalized.value.concepts.map((c, idx) => ({
       id: keyToConceptId.get(c.key)!,
       chapterId: unitId,
+      source: "generated",
+      verifiability: "rubric",
+      objective: c.objective,
       title: c.title,
       studentTitle: c.studentTitle,
       description: c.objective,

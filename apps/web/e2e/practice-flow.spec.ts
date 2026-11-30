@@ -160,7 +160,17 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
       outcome?: string;
       tryAgain?: boolean;
       sparksAwarded?: number;
-      nextStep?: { kind?: string; stepSeq?: number; item?: { id?: string } } | null;
+      nextStep?: {
+        kind?: string;
+        stepSeq?: number;
+        item?: { id?: string };
+        screen?: {
+          components?: Array<{
+            c?: string;
+            content?: { item?: { id?: string } };
+          }>;
+        };
+      } | null;
     };
 
     const capturedPayloads: AttemptPayload[] = [];
@@ -240,9 +250,12 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
     expect(retryResponseJson?.outcome).toBe("incorrect");
     expect(retryResponseJson?.tryAgain).toBe(true);
     expect(retryResponseJson?.sparksAwarded).toBe(0);
-    expect(retryResponseJson?.nextStep?.kind).toBe("feedback_then_retry");
-    expect(retryResponseJson?.nextStep?.stepSeq).toBe(1);
-    expect(retryResponseJson?.nextStep?.item?.id).toBe(capturedPayloads[0]!.itemInstanceId);
+    expect(retryResponseJson?.nextStep?.kind).toBe("screen");
+    expect(retryResponseJson?.nextStep?.stepSeq).toBe(2);
+    const retryScreenComps = retryResponseJson?.nextStep?.screen?.components ?? [];
+    expect(retryScreenComps.some((c) => c.c === "feedback.panel")).toBe(true);
+    const retryItemCard = retryScreenComps.find((c) => c.c === "item.card");
+    expect(retryItemCard?.content?.item?.id).toBe(capturedPayloads[0]!.itemInstanceId);
 
     const attemptsAfterRetry = await db
       .select()
@@ -257,15 +270,19 @@ test.describe("Practice Flow Browser Regressions (R18, R19, R21)", () => {
       .from(learningSessions)
       .where(eq(learningSessions.id, capturedSessionId!));
     expect(sessionRow?.status).toBe("active");
-    expect(sessionRow?.stepSeq).toBe(1);
+    expect(sessionRow?.stepSeq).toBe(2);
     const counters = (sessionRow?.counters as Record<string, unknown> | null) ?? {};
     expect(counters.completedSteps ?? 0).toBe(0);
     const currentStep = sessionRow?.currentStep as {
       kind?: string;
       item?: { id?: string };
+      screen?: {
+        components?: Array<{ c?: string; content?: { item?: { id?: string } } }>;
+      };
     } | null;
-    expect(currentStep?.kind).toBe("feedback_then_retry");
-    expect(currentStep?.item?.id).toBe(capturedPayloads[0]!.itemInstanceId);
+    expect(currentStep?.kind).toBe("screen");
+    const dbItemCard = currentStep?.screen?.components?.find((c) => c.c === "item.card");
+    expect(dbItemCard?.content?.item?.id).toBe(capturedPayloads[0]!.itemInstanceId);
 
     const sparksAfter = await db
       .select({ id: sparksLedger.id })

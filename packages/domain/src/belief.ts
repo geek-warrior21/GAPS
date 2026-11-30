@@ -155,6 +155,9 @@ export function beliefReducer(
       `Attempt conceptId ${a.conceptId} does not match belief conceptId ${b.conceptId}`,
     );
   }
+  if (a.evidenceGrade !== undefined && a.evidenceGrade !== "E1") {
+    return b;
+  }
   if (a.outcome !== "correct" && a.outcome !== "incorrect") {
     return b;
   }

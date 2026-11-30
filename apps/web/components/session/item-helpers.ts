@@ -215,10 +215,33 @@ export function getInitialOrderTokens(item: ItemViewDto): string[] {
   return fromPrompt;
 }
 
-export function isItemStep(
-  step: StepDto,
-): step is Extract<StepDto, { kind: "item" | "feedback_then_retry" | "clarify" }> {
-  return step.kind === "item" || step.kind === "feedback_then_retry" || step.kind === "clarify";
+export function extractItemFromStep(step: StepDto | null | undefined): ItemViewDto | null {
+  if (!step) return null;
+  if (step.kind === "item" || step.kind === "feedback_then_retry" || step.kind === "clarify") {
+    return step.item;
+  }
+  if (step.kind === "screen") {
+    const itemComp = step.screen.components.find((comp) => comp.c === "item.card");
+    const content = itemComp?.content as { item?: ItemViewDto } | undefined;
+    if (content?.item) {
+      return content.item;
+    }
+  }
+  return null;
+}
+
+export function extractScreenComponents(step: StepDto | null | undefined) {
+  return step?.kind === "screen" ? step.screen.components : [];
+}
+
+export function isSummaryStep(step: StepDto | null | undefined): boolean {
+  if (!step) return false;
+  if (step.kind === "summary") return true;
+  return step.kind === "screen" && step.screen.components.some((comp) => comp.c === "summary.card");
+}
+
+export function isItemStep(step: StepDto): boolean {
+  return extractItemFromStep(step) !== null;
 }
 
 /**

@@ -20,6 +20,7 @@
     "@gaps/content": "workspace:*",
     "@gaps/contracts": "workspace:*",
     "@gaps/domain": "workspace:*",
+    "@gaps/intelligence": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "postgres": "^4.1.1"
   },

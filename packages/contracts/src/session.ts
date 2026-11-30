@@ -105,6 +105,7 @@ export const RequestHelpResponseSchema = z.object({
   kind: z.enum(["hint", "explanation", "worked_example"]),
   content: z.unknown(),
   assistanceLevel: z.number(),
+  step: StepSchema.optional(),
 });
 export type RequestHelpResponse = z.infer<typeof RequestHelpResponseSchema>;
 

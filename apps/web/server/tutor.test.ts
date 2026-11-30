@@ -118,7 +118,7 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   it("triggers misconception-aware assistance after an incorrect attempt", async () => {
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900, stepFormat: "legacy" },
       db,
     );
 
@@ -137,6 +137,7 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
         latencyMs: 1200,
       },
       db,
+      { stepFormat: "legacy" },
     );
 
     // Ask the tutor why it was incorrect

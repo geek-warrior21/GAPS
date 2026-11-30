@@ -180,7 +180,9 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     let guard = 0;
     while (step.kind !== "item" && guard < 4) {
       guard += 1;
-      const adv = await advanceLearningSessionStep(studentId, sessionId, db);
+      const adv = await advanceLearningSessionStep(studentId, sessionId, db, {
+        stepFormat: "legacy",
+      });
       step = adv.step;
     }
     expect(step.kind).toBe("item");
@@ -201,6 +203,7 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
         latencyMs: 500,
       },
       db,
+      { stepFormat: "legacy" },
     );
     return { res, itemId: step.item.id };
   }
@@ -223,6 +226,7 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
           worldId: worldByStudent.get(studentId)!,
           focusConceptId: conceptId,
           budgetS: 900,
+          stepFormat: "legacy",
         },
         db,
       );
@@ -263,6 +267,7 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
         worldId: worldByStudent.get(studentA)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -310,6 +315,7 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
         worldId: worldByStudent.get(studentB)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -342,6 +348,7 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
         worldId: worldByStudent.get(studentId)!,
         focusConceptId: "MATH-FRAC-EQUIV",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -488,6 +495,7 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
         worldId: worldByStudent.get(studentId)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );

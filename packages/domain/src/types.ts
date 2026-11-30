@@ -152,6 +152,9 @@ export interface Parsed {
 
 export type AssistanceLevel = 0 | 1 | 2 | 3;
 
+export type EvidenceGrade = "E1" | "E2" | "E3";
+export type ContentTier = "T1" | "T2" | "T3";
+
 export interface CheckedAttempt {
   readonly attemptId: string;
   readonly studentId: string;
@@ -166,6 +169,8 @@ export interface CheckedAttempt {
   readonly assistance: AssistanceLevel;
   readonly tryNo: 1 | 2;
   readonly isReview: boolean;
+  readonly evidenceGrade?: EvidenceGrade;
+  readonly contentTier?: ContentTier;
   readonly verifierVersion: typeof VERIFIER_VERSION;
   readonly at: string;
 }

@@ -132,7 +132,9 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     let guard = 0;
     while (cur.kind !== "item" && cur.kind !== "feedback_then_retry" && guard < 4) {
       guard += 1;
-      const adv = await advanceLearningSessionStep(studentId, sessionId, db);
+      const adv = await advanceLearningSessionStep(studentId, sessionId, db, {
+        stepFormat: "legacy",
+      });
       cur = adv.step;
     }
     if (cur.kind !== "item" && cur.kind !== "feedback_then_retry") {
@@ -165,6 +167,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         worldId: worldByStudent.get(studentId)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -188,6 +191,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
           latencyMs: 500,
         },
         db,
+        { stepFormat: "legacy" },
       ),
       processSessionAttempt(
         studentId,
@@ -201,6 +205,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
           latencyMs: 500,
         },
         db,
+        { stepFormat: "legacy" },
       ),
       processSessionAttempt(
         studentId,
@@ -214,6 +219,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
           latencyMs: 500,
         },
         db,
+        { stepFormat: "legacy" },
       ),
     ]);
 
@@ -234,6 +240,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         latencyMs: 500,
       },
       db,
+      { stepFormat: "legacy" },
     );
     expect(r4.attemptId).toBe(r1.attemptId);
     expect(r4.outcome).toBe("correct");
@@ -256,6 +263,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         worldId: worldByStudent.get(studentId)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -276,6 +284,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         latencyMs: 400,
       },
       db,
+      { stepFormat: "legacy" },
     );
 
     // Simulate a legacy row whose response cache was empty {}
@@ -293,6 +302,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         latencyMs: 400,
       },
       db,
+      { stepFormat: "legacy" },
     );
 
     expect(retried.attemptId).toBe(first.attemptId);
@@ -310,6 +320,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         worldId: worldByStudent.get(studentId)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -351,6 +362,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
           latencyMs: 300,
         },
         db,
+        { stepFormat: "legacy" },
       ),
     ).rejects.toMatchObject({
       statusCode: 409,
@@ -370,6 +382,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         latencyMs: 300,
       },
       db,
+      { stepFormat: "legacy" },
     );
     expect(miss1.outcome).toBe("incorrect");
     expect(miss1.tryAgain).toBe(true);
@@ -388,6 +401,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         latencyMs: 300,
       },
       db,
+      { stepFormat: "legacy" },
     );
     expect(hit2.outcome).toBe("correct");
     expect(hit2.tryAgain).toBe(false);
@@ -413,6 +427,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
           latencyMs: 300,
         },
         db,
+        { stepFormat: "legacy" },
       ),
     ).rejects.toMatchObject({ statusCode: 409 });
   });
@@ -432,6 +447,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         worldId: worldByStudent.get(studentId)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -452,8 +468,11 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
           latencyMs: 500,
         },
         db,
+        { stepFormat: "legacy" },
       ),
-      requestSessionHelp(studentId, session.id, { kind: "hint", rung: 1 }, db),
+      requestSessionHelp(studentId, session.id, { kind: "hint", rung: 1 }, db, {
+        stepFormat: "legacy",
+      }),
     ]);
 
     expect(attemptRes.outcome).toBe("correct");
@@ -486,6 +505,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
           latencyMs: 500,
         },
         db,
+        { stepFormat: "legacy" },
       ),
       handleTutorTurn(
         studentId,
@@ -524,6 +544,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         worldId: worldByStudent.get(studentProv)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -531,7 +552,9 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     const loadedP = await getItemInstance(db, stepP.item.id);
     const correctP = formatCorrectAnswer(deserializeAnswerSpec(loadedP!.answer));
 
-    await requestSessionHelp(studentProv, sProv.id, { kind: "hint", rung: 2 }, db);
+    await requestSessionHelp(studentProv, sProv.id, { kind: "hint", rung: 2 }, db, {
+      stepFormat: "legacy",
+    });
     const assistedAttempt = await processSessionAttempt(
       studentProv,
       sProv.id,
@@ -544,6 +567,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         latencyMs: 500,
       },
       db,
+      { stepFormat: "legacy" },
     );
 
     expect(assistedAttempt.outcome).toBe("correct");
@@ -572,6 +596,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         worldId: worldByStudent.get(studentId)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -593,6 +618,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
           latencyMs: 250,
         },
         db,
+        { stepFormat: "legacy" },
       );
       expect(res.outcome).toBe("unparseable");
       expect(res.tryAgain).toBe(true);
@@ -623,6 +649,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         latencyMs: 400,
       },
       db,
+      { stepFormat: "legacy" },
     );
     expect(good.outcome).toBe("correct");
     expect(good.tryAgain).toBe(false);
@@ -639,6 +666,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         worldId: worldByStudent.get(studentId)!,
         focusConceptId: "MATH-FRAC-SIMPLIFY",
         budgetS: 900,
+        stepFormat: "legacy",
       },
       db,
     );
@@ -665,6 +693,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         latencyMs: 300,
       },
       db,
+      { stepFormat: "legacy" },
     );
     expect(miss1.outcome).toBe("incorrect");
     expect(miss1.tryAgain).toBe(true);
@@ -682,6 +711,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         latencyMs: 300,
       },
       db,
+      { stepFormat: "legacy" },
     );
     expect(notSimp.outcome).toBe("not_simplified");
     expect(notSimp.tryAgain).toBe(true);
@@ -700,6 +730,7 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         latencyMs: 300,
       },
       db,
+      { stepFormat: "legacy" },
     );
     expect(hit.outcome).toBe("correct");
     expect(hit.tryAgain).toBe(false);

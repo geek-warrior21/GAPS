@@ -387,6 +387,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
   test("S10: Home page resumes unfinished session directly from Continue card without separate dark banner", async ({
     page,
   }) => {
+    await resetStudentEvidence(["stu_01J00000000000000000000003"]);
     // Sign in as Aarav (starts a session)
     await page.goto("/login?tab=class");
     await page.fill("#joinCode", "DEMO7A");
@@ -1823,7 +1824,35 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
       "Got it. Now try one without help.",
     );
 
-    // 2. Escalation (R8): 2 consecutive resolved misses on MATH-FRAC-COMPARE (prereq MATH-FRAC-EQUIV weak)
+    // 2. Escalation (R8): 2 consecutive resolved misses on MATH-FRAC-COMPARE (prereq MATH-FRAC-EQUIV already demonstrated)
+    await getDb()
+      .insert(conceptBeliefs)
+      .values({
+        studentId: aaravId,
+        conceptId: "MATH-FRAC-EQUIV",
+        status: "demonstrated",
+        estimate: "0.9000",
+        reliability: "supported",
+        independentN: 3,
+        independentCorrectN: 3,
+        demonstratedAt: new Date(),
+        lastEvidenceAt: new Date(),
+        activeMisconceptionIds: [],
+        policyVersion: "rules-1.0",
+        version: 1,
+      })
+      .onConflictDoUpdate({
+        target: [conceptBeliefs.studentId, conceptBeliefs.conceptId],
+        set: {
+          status: "demonstrated",
+          estimate: "0.9000",
+          reliability: "supported",
+          independentN: 3,
+          independentCorrectN: 3,
+          demonstratedAt: new Date(),
+          lastEvidenceAt: new Date(),
+        },
+      });
     await page.goto("/session?conceptId=MATH-FRAC-COMPARE&mode=learn");
     const submitWrongCompare = async () => {
       const fracs = page.locator(".paper-on-white span[role='img'][aria-label*=' over ']");
@@ -1842,6 +1871,9 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.getByTestId("not-yet-try-again-btn").click();
     await expect(page.getByTestId("feedback-not-yet")).toHaveCount(0);
     await page.getByRole("button", { name: "Check", exact: true }).click();
+    // Second miss on item 1 triggers R11 worked example before Step 2 guided practice
+    await expect(page.getByTestId("help-worked-example-card")).toBeVisible();
+    await page.getByRole("button", { name: "Got it — try one", exact: true }).click();
     // Wait until Step 2 loads before answering the second compare item
     await expect(page.getByRole("img", { name: "Step 2 of 5" })).toBeVisible();
     await submitWrongCompare();

@@ -2620,3 +2620,33 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 ### Follow-ups
 
 - Execute Phase **I4** (`0005_intel_runtime.sql` migrations, `E1`/`E2` generated-content backfill + belief replay, `server/intel/{jobs,plan-store,screen-resolver,replay-e2}`, `session/engine.ts` rules-compiled `nextStep` + `Screen` runtime, `beliefReducer` + `replay.ts` `E1`-only filter, 50-learner load & 10x idempotency checks).
+
+---
+
+## 2026-11-30 — Intelligence Layer Phase I4: Runtime on Rules-Compiled Plans
+
+### Built
+
+- **Database schema, migration & `E2` backfill ([packages/db/migrations/0005_intel_runtime.sql](../packages/db/migrations/0005_intel_runtime.sql), [schema.ts](../packages/db/src/schema.ts), [replay-e2.ts](../packages/db/src/replay-e2.ts), [replay.ts](../packages/db/src/replay.ts), [seed.ts](../packages/db/src/seed.ts)):**
+  - Added Phase I4 schema additions per `§A19` and `§A20`: `chapters.subject_id`, `concepts.{subject_id, source, verifiability, safety_class, objective, topic_id}`, `cohorts.{intel_mode, explore_enabled, explore_requests_enabled, allow_beta_components}` (plus `cohorts.grade` `6–12` check constraint), `lesson_plans` (with `world_id`), `learning_sessions.{plan_id, beat_cursor, move_uses, caps}`, `item_instances.{source, pack_item_id}`, `attempts.{evidence_grade, content_tier, assistance_source}`, `decision_traces.{situation, source, plan_id, beat_id, move_id}`, `pedagogy_stats`, `cohort_priors`, `practice_status`, `learner_prefs`, `jobs` (partial unique `dedupe_key` index for active jobs), and default `feature_flags` (`individual_intel_mode`, `intel_kill_switch`).
+  - Enforced invariant `I13` across `beliefReducer` ([packages/domain/src/belief.ts](../packages/domain/src/belief.ts)) and DB replay (`replay.ts`): only `evidence_grade === "E1"` attempts feed `concept_beliefs`, while `E2` attempts update `practice_status` (`replay-e2.ts`). Wired idempotent pre-build generated-content `E2` backfill + belief replay into `db:seed` / `replay-e2.ts` (`intel.i4_e2_backfill` logs `attemptsMarkedE2`, `beliefsChanged`, `learnersAffected`) and verified in [replay-e2.test.ts](../packages/db/src/replay-e2.test.ts).
+- **Server intelligence runtime ([apps/web/server/intel/](../apps/web/server/intel/), [packages/intelligence/src/](../packages/intelligence/src/)):**
+  - Built DB-backed `FOR UPDATE SKIP LOCKED` job queue ([jobs.ts](../apps/web/server/intel/jobs.ts), [worker.ts](../apps/web/server/intel/worker.ts)), allowlisted snapshot builder & rules plan store ([plan-store.ts](../apps/web/server/intel/plan-store.ts) + `normalizeSnapshotReliability` in [snapshot.ts](../packages/intelligence/src/snapshot.ts)), server ref/visual/hint/worked-example resolver with client `I9` key stripping ([screen-resolver.ts](../apps/web/server/intel/screen-resolver.ts)), transactional `(studentId, unitId)` advisory-locked pedagogy reconciliation ([pedagogy-sync.ts](../apps/web/server/intel/pedagogy-sync.ts)), and `?legacy=1` `StepDto` projection helper ([runtime-helper.ts](../apps/web/server/intel/runtime-helper.ts)).
+- **Session engine, tutor & client `Screen` integration ([apps/web/server/session/engine.ts](../apps/web/server/session/engine.ts), [apps/web/components/session/SessionPlayer.tsx](../apps/web/components/session/SessionPlayer.tsx), [apps/web/server/tutor/](../apps/web/server/tutor/)):**
+  - Routed `learn`, `review`, and `explore` sessions through `evaluateIntelNextStep` on rules-compiled plans (`Screen` steps default; `?legacy=1` opt-in retained until I7; Quest, Boss, Quick Check, and Diagnostic unchanged per `§A20.1`).
+  - Wired `/attempt`, `/help`, `/advance`, and `/tutor` to write `decision_traces`, `events`, and `pedagogy_stats`, compute `attempts.assistance_level` & `assistance_source` exclusively from server-rendered screen components (`I18`, ignoring spoofed client `assistanceLevel`), keep `keepPendingRetry` strictly to unresolved `RETRY_OR_CONTINUE` help loops, enqueue `plan_ahead` job stubs at session end per `(student, world)`, and handle both `REQUEST_REVIEW` (`R8`) and `REVIEW_PREREQUISITE` escalations in `SessionPlayer.tsx`.
+  - Normalized legacy PG `number_line` `{ n, d }` rational strings and legacy `"early"`/`"low"` concept belief `reliability` values inside snapshot building, and added [intel-runtime.test.ts](../apps/web/server/intel-runtime.test.ts) covering Screen flows with `LLM_PROVIDER=disabled`, `E2`/`T3` disclosure + replay parity, `/help` spoof protection, 12-job 4-worker `SKIP LOCKED` claims, 10x concurrent `clientAttemptId` idempotency, and 50-learner load (`p95 <= 800 ms`).
+
+### Checks + results
+
+- `pnpm verify`: passed completely (`typecheck` across all workspaces, `eslint .` + `@gaps/web lint` with 0 errors/warnings, `prettier --check .`, `content:check` `42` templates × `500` seeds, `check:no-hardcoded-content` `427` files, `copy:check`, `db:migrate` `0005_intel_runtime.sql`, `db:seed` `intel.i4_e2_backfill`, `vitest run` **98 files / 756 tests** including `intel-runtime.test.ts` and `replay-e2.test.ts`, `next build`, and `playwright test` **120 tests** across Desktop Chrome, Mobile Chrome, and Dev Server).
+
+### Assumptions
+
+- Legacy `?legacy=1` API projection (`stepFormat: "legacy"`) remains opt-in across V0.1/Worlds backend unit suites (`assistance`, `evidence-integrity`, `practice-flow`, `ravi-comeback`, `session`, `tutor`, `worlds.routes`) until Phase I7 removes legacy session routes and `?legacy=1`.
+- Normalized historical V0.1 `concept_beliefs.reliability` aliases (`"early"`, `"low"`) at snapshot build time to `"missing"` so `LearnerSnapshotSchema` remains strict without breaking pre-existing belief rows.
+- Updated `R19` (`practice-flow.spec.ts`), `S10` (isolated Aarav reset before resume test), and `S31`/`QA1b` (pre-demonstrated `MATH-FRAC-EQUIV` and stepping through `R11` worked example) to match the Phase I4 Screen wire schema and L3 `R11` -> `R8` flow without relaxing any idempotency or escalation assertion.
+
+### Follow-ups
+
+- Execute Phase **I5** (`plan` and `plan_repair` gateway purposes + `C1`/`C2`, `LLM_PROVIDER=mock` planner fixtures & fault scenarios, `server/intel/{planner,shadow}.ts` per `(student, world)` + daily `plan_ahead`, shadow tracing, beat-boundary `on` switching, delete `teaching/llm-engine.ts` and prototype `lesson/planner*.ts`).

@@ -15,6 +15,7 @@ import {
   type DbClient,
 } from "@gaps/db";
 import type { RichTextDto, VisualSpecDto } from "@gaps/contracts";
+import { extractItemViewFromStep } from "../intel/runtime-helper";
 import { EngineError } from "../session/engine";
 
 export interface TutorContext {
@@ -115,14 +116,11 @@ export async function buildTutorContext(
     throw new EngineError("Learning session is not active", 400);
   }
 
-  // 1. Current Step & Concept resolved from DB (works for curated and generated worlds)
-  const currentStep = session.currentStep as {
-    kind?: string;
-    item?: { id: string; conceptId: string };
-  } | null;
+  // 1. Current Step & Concept resolved from DB (works for curated, generated, screen, and legacy steps)
+  const extractedItem = extractItemViewFromStep(session.currentStep);
 
   let conceptId: ConceptId | null =
-    (currentStep?.item?.conceptId as ConceptId | undefined) ??
+    (extractedItem?.conceptId as ConceptId | undefined) ??
     (session.focusConceptId as ConceptId | undefined) ??
     null;
 
@@ -173,12 +171,14 @@ export async function buildTutorContext(
 
   // 3. Question Metadata (if active item)
   let currentQuestion: TutorContext["currentQuestion"] | undefined;
-  if (currentStep?.kind === "item" && currentStep.item?.id) {
-    const itemInstance = await getItemInstance(db, currentStep.item.id);
+  if (extractedItem?.id) {
+    const itemInstance = await getItemInstance(db, extractedItem.id);
     if (itemInstance) {
       currentQuestion = {
         itemInstanceId: itemInstance.id,
-        promptText: richTextToPlainText(itemInstance.prompt),
+        promptText: richTextToPlainText(
+          Array.isArray(itemInstance.prompt) ? itemInstance.prompt : extractedItem.prompt,
+        ),
         visual: (itemInstance.visual as VisualSpecDto) ?? undefined,
         hints: (itemInstance.hints as unknown[]) ?? [],
         workedExample: itemInstance.workedExample,
