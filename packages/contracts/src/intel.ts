@@ -13,6 +13,11 @@ import {
   WorldIdSchema,
 } from "./domain";
 
+export type AttemptMode = z.infer<typeof AttemptModeSchema>;
+export type AttemptOutcome = z.infer<typeof AttemptOutcomeSchema>;
+export type BeliefStatus = z.infer<typeof BeliefStatusSchema>;
+export type Reliability = z.infer<typeof ReliabilitySchema>;
+
 export const SubjectIdSchema = z.enum(["MATH", "SCI", "ENG", "SST", "HINDI", "COMP", "EXPLORE"]);
 export type SubjectId = z.infer<typeof SubjectIdSchema>;
 

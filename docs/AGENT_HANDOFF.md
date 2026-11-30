@@ -4,9 +4,14 @@
 
 - Updated: 2026-11-30, Asia/Kolkata.
 - **Status: ACTIVE (Gem).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
-- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I1** (`packages/contracts` schemas, `ResolvedScreen` + `screen` Step kind, `ai-notice-v2`, JSON Schema exporter & `fixtures/intel/`) verified via `pnpm verify`.
-- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I1).
+- **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I2** (`@gaps/intelligence` pure core, `V01–V17` validator, `nextStep` interpreter, `compileRulesPlan`, `>=90%` line coverage, `domain/src/verify/` split) verified via `pnpm verify`.
+- **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I2).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## Intelligence layer Phase I2 (2026-11-30)
+
+- **What:** Built `@gaps/intelligence` (`snapshot.ts`, `situations.ts`, `referee.ts`, `envelopes.ts`, `caps.ts`, `assistance.ts`, `refs.ts`, `rules-compiler.ts`, `interpreter.ts`, `pedagogy-stats.ts`, `practice-reducer.ts`, `validate/{text,specs,structure,index}.ts`), refactored `packages/domain/src/verify/` (`exact.ts` + `keyed.ts`/`quantity.ts` I6 scaffolds), added `packages/intelligence` to `check:no-hardcoded-content` and `vitest` 90% coverage checks, and verified 40 golden parity scenarios, 10,000 random valid-plan event sequences, all `V01–V17` failure codes, and PII canary isolation.
+- **Next phase:** Phase **I3** (`packages/registry` component specs, `registryForPrompt`, `components/screen/Screen.tsx` single renderer, registry consolidation/deletions, `visualRole`, `/console/components`) using `LLM_PROVIDER=mock` / `disabled`.
 
 ## Intelligence layer Phase I1 (2026-11-30)
 

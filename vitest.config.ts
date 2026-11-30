@@ -14,7 +14,7 @@ export default defineConfig({
     exclude: ["**/node_modules/**", "**/.next/**", "**/e2e/**"],
     coverage: {
       provider: "v8",
-      include: ["packages/domain/src/**/*.ts"],
+      include: ["packages/domain/src/**/*.ts", "packages/intelligence/src/**/*.ts"],
       exclude: ["**/*.test.ts"],
       thresholds: {
         lines: 90,

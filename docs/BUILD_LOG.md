@@ -2555,3 +2555,33 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 ### Follow-ups
 
 - Execute Phase **I2** (`packages/intelligence` pure core, `snapshot`, `situations`, `referee`, `envelopes`, `caps`, `assistance`, `refs`, `interpreter`, `rules-compiler`, `validate/V01–V17`, `pedagogy-stats`, `practice-reducer`).
+
+---
+
+## 2026-11-30 — Intelligence Layer Phase I2: Pure Core (`packages/intelligence`)
+
+### Built
+
+- **Pure intelligence package ([packages/intelligence](../packages/intelligence/package.json), [src/index.ts](../packages/intelligence/src/index.ts)):**
+  - Pure zero-I/O, zero-clock, zero-`Math.random` modules: `snapshot.ts` (`buildSnapshot`, IST/relative day bucketing, latency buckets, estimate bands, allowlist filtering), `situations.ts` (exact V0.1 `R1–R14` order + `session_start` + `idle`), `referee.ts` (`evaluateRulesDecision`, `buildFallbackDecision`, cap-aware alternates, reducedMotion clamping), `envelopes.ts` (`ENVELOPES` table + `checkActionPreconditions`), `caps.ts` (`FREQUENCY_CAPS`, `canUseActionUnderCaps`, `recordActionInState`), `assistance.ts` (`computeAttemptAssistance` enforcing invariant `I18`), `refs.ts` (symbolic ref grammar, `componentAcceptsRef`, `canResolveRefNow`, `RefResolver` interface), `rules-compiler.ts` (`compileRulesPlan` for `learn`, `review`, `explore`), `interpreter.ts` (`nextStep` implementing `§A8` + runtime guards + replan triggers + dynamic `L2` difficulty progression), `pedagogy-stats.ts` (30-day rolling 5-item projection excluding boss/quick_check), `practice-reducer.ts` (`E2` status projection without mastery pollution), and `validate/{text,specs,structure,index}.ts` (`validatePlan` implementing every `V01–V17` check + `validateFrameText`).
+- **Domain verify reorganization ([packages/domain/src/verify/](../packages/domain/src/verify/index.ts)):**
+  - Split `verify.ts` cleanly into `verify/exact.ts` (`verify-1.0`) plus explicit Phase I6 scaffolds `verify/keyed.ts` (`keyed-1.0`) and `verify/quantity.ts` (`quantity-1.0`), preserving backwards re-export at `verify.ts`.
+- **Guards & coverage config ([scripts/check-no-hardcoded-content.ts](../scripts/check-no-hardcoded-content.ts), [vitest.config.ts](../vitest.config.ts)):**
+  - Added `packages/intelligence` to `check:no-hardcoded-content` scan roots and to `vitest` line coverage thresholds (`>= 90%`).
+- **Verification suites ([golden-parity.test.ts](../packages/intelligence/src/golden-parity.test.ts), [properties.test.ts](../packages/intelligence/src/properties.test.ts), [core.test.ts](../packages/intelligence/src/core.test.ts)):**
+  - Verified all `40` V0.1 golden scenarios (`G01–G40`) match action & reason code through `interpreter(compileRulesPlan(snapshot))`, `10,000` random valid-plan event sequences uphold envelopes/caps/hard-rules/preconditions/`I18`, random `V01–V17` plan mutations trigger expected codes, `§A9` plan validates cleanly against `§A7` snapshot, and the PII canary (`"Zyxwvut Qwerty"`, `"Canary 7Z"`, `"9876543210"`, `"usr_/stu_/coh_..."`) leaks zero PII into serialized snapshots.
+
+### Checks + results
+
+- `pnpm test:coverage`: **94** test files / **740** tests passed (`all files`: **92.78%** lines; `domain/src`: **93.7%**; `intelligence/src`: **91.2%**; `intelligence/src/validate`: **93.25%**).
+- `pnpm check:no-hardcoded-content` (`338` files) and `pnpm copy:check`: passed.
+- `pnpm format && pnpm verify` (`typecheck`, `lint`, `format:check`, `content:check` (`42` templates × `500` seeds), `check:no-hardcoded-content` (`338` files), `copy:check`, `db:migrate`, `db:seed`, `vitest run` **94 files / 740 tests**, `next build`, and `playwright test` **116 tests**): all passed cleanly.
+
+### Assumptions
+
+- Built-in `BUILTIN_COMPONENT_CATALOG` metadata mirrors `§A6` specs inside `packages/intelligence` so validation and promptless pure tests remain decoupled from React until Phase I3 wires `@gaps/registry` through `customSpecs`.
+- When an open/progress rules fallback hits an exhausted session frequency cap (e.g., max explanations or consecutive identical reactive moves on the same item), `referee.ts` steps to the next safe in-envelope alternative so `canUseActionUnderCaps` is never breached even under adversarial sequences.
+
+### Follow-ups
+
+- Execute Phase **I3** (`packages/registry` component specs & fixtures, `apps/web/components/screen/Screen.tsx` single renderer, consolidate `item/feedback/sandbox/play` registries + `VisualViewer`, delete orphaned `block`/`learn`/`gapmap` registries, `visualRole` on templates, `/console/components` Playwright & axe checks).

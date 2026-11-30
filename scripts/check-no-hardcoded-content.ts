@@ -30,7 +30,12 @@ const TOPIC_WORD_EXEMPT_PREFIXES = [
   "packages/content/",
 ];
 
-const SCAN_ROOTS = ["apps/web", "packages/contracts", "packages/domain/src/policy"];
+const SCAN_ROOTS = [
+  "apps/web",
+  "packages/contracts",
+  "packages/domain/src/policy",
+  "packages/intelligence",
+];
 
 function isIgnoredDir(name: string): boolean {
   return name === "node_modules" || name === ".next" || name === "dist" || name === "coverage";
