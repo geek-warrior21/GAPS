@@ -27,8 +27,9 @@
     "copy:check": "tsx scripts/copy-check.ts",
     "build:e2e": "pnpm --filter @gaps/web build:e2e",
     "check:bundle": "tsx scripts/check-bundle.ts",
+    "check:secrets": "tsx scripts/check-secrets.ts",
     "staff:totp": "pnpm --filter @gaps/db staff:totp",
-    "verify": "pnpm check:node && pnpm typecheck && pnpm lint && pnpm format:check && pnpm content:check && pnpm check:no-hardcoded-content && pnpm copy:check && pnpm db:migrate && pnpm db:seed && pnpm test && pnpm build:e2e && pnpm check:bundle && pnpm test:e2e",
+    "verify": "pnpm check:node && pnpm check:secrets && pnpm typecheck && pnpm lint && pnpm format:check && pnpm content:check && pnpm check:no-hardcoded-content && pnpm copy:check && pnpm db:migrate && pnpm db:seed && pnpm test && pnpm build:e2e && pnpm check:bundle && pnpm test:e2e",
     "test:e2e": "pnpm --filter @gaps/web test:e2e",
     "intel:schema": "tsx scripts/export-plan-schema.ts",
     "check:node": "node scripts/check-node.mjs"
