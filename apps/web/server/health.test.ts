@@ -15,6 +15,7 @@ describe("GET /api/v1/health snapshot", () => {
       db: "ok",
       llm: "disabled",
       version: "0.1.0",
+      staffTotp: "dev_key",
     });
   });
 
@@ -31,6 +32,7 @@ describe("GET /api/v1/health snapshot", () => {
       db: "error",
       llm: "disabled",
       version: "0.1.0",
+      staffTotp: "dev_key",
     });
   });
 });

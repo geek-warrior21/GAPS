@@ -63,6 +63,8 @@ export function clientAddress(req: Request): string {
 export const signupLimiter = createRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
 export const learnerLoginLimiter = createRateLimiter({ limit: 60, windowMs: 15 * 60 * 1000 });
 export const googleStartLimiter = createRateLimiter({ limit: 60, windowMs: 15 * 60 * 1000 });
+// Teacher and staff sign-in: far fewer people share an address; per-account lockout applies too.
+export const staffLoginLimiter = createRateLimiter({ limit: 20, windowMs: 15 * 60 * 1000 });
 
 export function enforceRateLimit(limiter: RateLimiter, req: Request): void {
   const result = limiter.hit(clientAddress(req));

@@ -33,9 +33,11 @@ export function verifyPassword(password: string, hash: string): boolean {
  * 32 MiB per hash instead of 128 MiB. Stored as scrypt$N$r$p$salt$key (base64url).
  */
 const SCRYPT_PREFIX = "scrypt";
-const SCRYPT_N = 32768;
+// OWASP password storage guidance for scrypt: N=2^17, r=8, p=1. Each hash stores its own
+// parameters, so a later rehash-on-login can raise them without breaking older hashes.
+const SCRYPT_N = 2 ** 17;
 const SCRYPT_R = 8;
-const SCRYPT_P = 3;
+const SCRYPT_P = 1;
 const SCRYPT_KEY_BYTES = 32;
 const SCRYPT_SALT_BYTES = 16;
 

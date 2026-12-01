@@ -1,14 +1,19 @@
 import {
   and,
+  asc,
   cohorts,
   consentRecords,
+  decryptTotpSecret,
   eq,
   getDb,
+  hashPasswordSalted,
   isNull,
   sql,
+  teacherCohorts,
   users,
   verifyPasswordHash,
   verifyPin,
+  verifyTotpCode,
   type DbClient,
 } from "@gaps/db";
 import type {
@@ -21,6 +26,7 @@ import type {
 } from "@gaps/contracts";
 import { createAuthSession, revokeSessionToken } from "./session";
 import { isDemoAdminAuthAllowed, type RuntimeEnv, runtimeEnv } from "../runtime-policy";
+import { staffTotpKey } from "./totp-key";
 
 export interface AuthResult {
   readonly user: UserProfileDto;
@@ -211,11 +217,38 @@ export async function loginStudent(
   };
 }
 
+/** The one message for every failed staff sign-in, so accounts cannot be probed (A4). */
+export const STAFF_SIGN_IN_FAILED = "Email, password or code not recognised.";
+const STAFF_LOCK_AFTER_FAILURES = 5;
+const STAFF_LOCK_MS = 15 * 60 * 1000;
+
+function staffSignInFailed(): AuthError {
+  return new AuthError(STAFF_SIGN_IN_FAILED, 401, "INVALID_CREDENTIALS");
+}
+
+let staffDummyHashPromise: Promise<string> | null = null;
+/** A real hash to check when no account matches, so timing does not reveal accounts. */
+function staffDummyHash(): Promise<string> {
+  staffDummyHashPromise ??= hashPasswordSalted("gaps-no-such-staff-account-placeholder");
+  return staffDummyHashPromise;
+}
+
+export interface StaffAuthResult extends AuthResult {
+  /** Where the signed-in person lands: a teacher's class overview, or the Pilot Console. */
+  readonly redirectTo: string;
+}
+
+/**
+ * Teacher and staff sign-in (SPEC §11): email + password for teachers; email + password + TOTP
+ * for staff_admin. Every failure gives the same answer. Five failures in a row lock the account
+ * for 15 minutes (the lock is not revealed either). An accepted TOTP code cannot be used again.
+ */
 export async function loginStaff(
   req: StaffLoginRequest,
   db: DbClient = getDb(),
   env: RuntimeEnv = runtimeEnv(),
-): Promise<AuthResult> {
+  nowMs: number = Date.now(),
+): Promise<StaffAuthResult> {
   const email = req.email.trim().toLowerCase();
 
   // Guard: Seeded demo administrator must never authenticate in production
@@ -229,7 +262,6 @@ export async function loginStaff(
     }
   }
 
-  // 1. Find staff user by email
   const [user] = await db
     .select()
     .from(users)
@@ -242,8 +274,9 @@ export async function loginStaff(
     )
     .limit(1);
 
-  if (!user) {
-    throw new AuthError("Invalid email or password", 401, "INVALID_CREDENTIALS");
+  if (!user || !user.passwordHash) {
+    await verifyPasswordHash(req.password, await staffDummyHash());
+    throw staffSignInFailed();
   }
 
   if (!isDemoAdminAuthAllowed(env) && user.id === "usr_01J00000000000000000000002") {
@@ -254,65 +287,67 @@ export async function loginStaff(
     );
   }
 
-  // 2. Check lockout
-  const now = new Date();
-  if (user.status === "locked") {
-    if (user.lockedUntil && user.lockedUntil > now) {
-      throw new AuthError(
-        "Account is locked due to too many failed attempts. Try again in 15 minutes.",
-        423,
-        "ACCOUNT_LOCKED",
-      );
-    }
-  }
-
-  // 3. Verify password
-  if (!user.passwordHash) {
-    throw new AuthError("Staff user has no password configured", 401, "NO_PASSWORD_CONFIGURED");
-  }
-
-  const isPasswordValid = await verifyPasswordHash(req.password, user.passwordHash);
-
-  if (!isPasswordValid) {
-    const newFailed = user.failedLogins + 1;
-    if (newFailed >= 5) {
-      const lockUntil = new Date(now.getTime() + 15 * 60 * 1000);
-      await db
-        .update(users)
-        .set({
-          status: "locked",
-          failedLogins: newFailed,
-          lockedUntil: lockUntil,
-        })
-        .where(eq(users.id, user.id));
-      throw new AuthError(
-        "Account locked due to 5 consecutive failed attempts. Try again in 15 minutes.",
-        423,
-        "ACCOUNT_LOCKED",
-      );
-    }
-
-    await db.update(users).set({ failedLogins: newFailed }).where(eq(users.id, user.id));
-
-    throw new AuthError("Invalid email or password", 401, "INVALID_CREDENTIALS");
-  }
-
-  // 4. Reset failed logins on success
-  if (user.failedLogins > 0 || user.status === "locked") {
+  const now = new Date(nowMs);
+  const recordFailure = async () => {
+    const failed = user.failedLogins + 1;
+    const lock = failed >= STAFF_LOCK_AFTER_FAILURES;
     await db
       .update(users)
       .set({
-        failedLogins: 0,
-        lockedUntil: null,
-        status: "active",
+        failedLogins: failed,
+        ...(lock ? { status: "locked", lockedUntil: new Date(nowMs + STAFF_LOCK_MS) } : {}),
       })
       .where(eq(users.id, user.id));
+    return staffSignInFailed();
+  };
+
+  // A locked account answers like any other failure, and its password is not checked.
+  if (user.status === "locked" && user.lockedUntil && user.lockedUntil > now) {
+    await verifyPasswordHash(req.password, await staffDummyHash());
+    throw staffSignInFailed();
   }
 
-  // 5. Create session (staff session default personal = 30 days)
+  if (!(await verifyPasswordHash(req.password, user.passwordHash))) {
+    throw await recordFailure();
+  }
+
+  let acceptedStep: number | null = null;
+  if (user.role === "staff_admin") {
+    const key = staffTotpKey(env);
+    if (!key.ok || !user.totpSecretEnc || !req.totp) {
+      // No key (production without TOTP_SECRET_KEY) fails closed; a missing code is a failure.
+      throw key.ok ? await recordFailure() : staffSignInFailed();
+    }
+    const secret = decryptTotpSecret(user.totpSecretEnc, key.key);
+    acceptedStep = secret ? verifyTotpCode(secret, req.totp, nowMs, user.totpLastStep) : null;
+    if (acceptedStep === null) throw await recordFailure();
+  }
+
+  await db
+    .update(users)
+    .set({
+      failedLogins: 0,
+      lockedUntil: null,
+      status: "active",
+      ...(acceptedStep !== null ? { totpLastStep: acceptedStep } : {}),
+    })
+    .where(eq(users.id, user.id));
+
+  // Staff session default personal = 30 days
   const { token, expiresAt } = await createAuthSession(user.id, "personal", db);
-  const maxAgeSeconds = Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000));
+  const maxAgeSeconds = Math.max(0, Math.floor((expiresAt.getTime() - nowMs) / 1000));
   const cookieHeader = buildSessionCookie(token, maxAgeSeconds);
+
+  let redirectTo = "/console";
+  if (user.role === "teacher") {
+    const [first] = await db
+      .select({ cohortId: teacherCohorts.cohortId })
+      .from(teacherCohorts)
+      .where(eq(teacherCohorts.teacherId, user.id))
+      .orderBy(asc(teacherCohorts.cohortId))
+      .limit(1);
+    redirectTo = first ? `/teacher/cohorts/${first.cohortId}` : "/teacher";
+  }
 
   const userProfile: UserProfileDto = {
     id: user.id,
@@ -322,16 +357,12 @@ export async function loginStaff(
     email: user.email,
     orgId: user.orgId,
     cohortId: user.cohortId,
-    status: user.status as UserStatus,
+    status: "active",
     consents: [],
     avatar: (user.avatar as Record<string, unknown>) ?? {},
   };
 
-  return {
-    user: userProfile,
-    sessionToken: token,
-    cookieHeader,
-  };
+  return { user: userProfile, sessionToken: token, cookieHeader, redirectTo };
 }
 
 export async function logoutUser(

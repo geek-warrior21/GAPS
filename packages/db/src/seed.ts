@@ -5,6 +5,7 @@ import { backfillWorlds, deterministicWorldId } from "./backfill";
 import { closeSqlClients, getDb, type DbClient } from "./client";
 import { syncContent } from "./content-sync";
 import { hashPassword, hashPin } from "./crypto";
+import { encryptTotpSecret, resolveTotpKey } from "./totp";
 import { loadRootEnv } from "./env";
 import { backfillGeneratedEvidenceAndReplay } from "./replay-e2";
 import {
@@ -36,6 +37,18 @@ export interface SeedResult {
   readonly aaravId: string;
   readonly teacherId: string;
   readonly adminId: string;
+}
+
+/**
+ * The seeded staff admin's TOTP secret (development and tests only; printed by the seed). Stored
+ * encrypted with TOTP_SECRET_KEY, or the fixed development key when none is set.
+ */
+export const DEMO_ADMIN_TOTP_SECRET = "JBSWY3DPEHPK3PXP";
+
+function demoAdminTotpSecretEnc(): string {
+  const resolved = resolveTotpKey(process.env, true);
+  if (!resolved.ok) throw new Error("TOTP_SECRET_KEY is set but is not 32 bytes of base64");
+  return encryptTotpSecret(DEMO_ADMIN_TOTP_SECRET, resolved.key);
 }
 
 export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> {
@@ -199,7 +212,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       displayName: "Staff Admin",
       email: "admin@demo.gaps",
       passwordHash: hashPassword("AdminDemo2026!"),
-      totpSecretEnc: "JBSWY3DPEHPK3PXP",
+      totpSecretEnc: demoAdminTotpSecretEnc(),
       status: "active",
       avatar: { color: "purple", icon: "shield" },
       settings: {},
@@ -210,6 +223,8 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         orgId,
         displayName: "Staff Admin",
         email: "admin@demo.gaps",
+        totpSecretEnc: demoAdminTotpSecretEnc(),
+        totpLastStep: null,
         status: "active",
       },
     });
@@ -1362,7 +1377,9 @@ if (isEntrypoint) {
         `  - Students: Asha (PIN 111111), Ravi (PIN 222222), Meera (PIN 333333), Kabir (PIN 444444), Aarav (PIN 121212)\n`,
       );
       process.stdout.write(`  - Teacher: teacher@demo.gaps (password TeacherDemo2026!)\n`);
-      process.stdout.write(`  - Admin: admin@demo.gaps (password AdminDemo2026!)\n`);
+      process.stdout.write(
+        `  - Admin: admin@demo.gaps (password AdminDemo2026!, TOTP secret ${DEMO_ADMIN_TOTP_SECRET}, dev only)\n`,
+      );
       await closeSqlClients();
       process.exitCode = 0;
     })

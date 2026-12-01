@@ -14,7 +14,8 @@
     "db:migrate": "tsx src/migrate.ts",
     "db:seed": "tsx src/seed.ts",
     "db:reset": "tsx src/reset.ts",
-    "report:minor-learners": "tsx src/report-minor-learners.ts"
+    "report:minor-learners": "tsx src/report-minor-learners.ts",
+    "staff:totp": "tsx src/enroll-staff-totp.ts"
   },
   "dependencies": {
     "@gaps/content": "workspace:*",

@@ -8,7 +8,13 @@ import {
   syncContent,
   users,
 } from "@gaps/db";
-import { AuthError, loginStaff, loginStudent, logoutUser } from "./auth/service";
+import {
+  AuthError,
+  loginStaff,
+  loginStudent,
+  logoutUser,
+  STAFF_SIGN_IN_FAILED,
+} from "./auth/service";
 import { createAuthSession, revokeSessionToken, verifySessionToken } from "./auth/session";
 import { requireCoreConsent, requirePrincipal } from "./auth/guard";
 
@@ -141,7 +147,7 @@ describe("Phase 4: Identity, Auth, Roles, and Consent Gating", () => {
           },
           db,
         ),
-      ).rejects.toThrow("Invalid email or password");
+      ).rejects.toThrow(STAFF_SIGN_IN_FAILED);
     });
   });
 

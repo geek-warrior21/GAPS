@@ -2819,3 +2819,10 @@ One of everything (§A20.5): registry `packages/registry/src/index.ts`; renderer
 - `item-registry.tsx` / `feedback-registry.tsx` / `play-registry.tsx` are still rendered directly beside `Screen` (I3 "wrap"); §A20.5 asks for one registry by build end.
 - Staff TOTP (Gem's out-of-scope implementation reverted); no teacher/staff sign-in UI beyond demo-admin (e2e uses cookies).
 - Session start is not under the learner lock; single DB clock for attempt timestamps (`clock_timestamp()`).
+
+## 2026-12-01 — I7 follow-ups (Prompt A): A1–A6
+
+### Decisions
+
+- **Passwords stay on scrypt** (founder, 2026-12-01): argon2id was the original choice in SPEC §11; the code has used scrypt since Phase 4. New hashes use OWASP's parameters (N=2^17, r=8, p=1, up from N=2^15, r=8, p=3); each hash stores its parameters, so a later rehash-on-login can raise them. Older hashes still verify. SPEC §11 is amended.
+- **Staff TOTP** (founder, 2026-12-01): secrets encrypted with AES-256-GCM under `TOTP_SECRET_KEY` with a stored key version; development falls back to a fixed key; production without a key fails closed and `/api/v1/health` reports it. Codes from the current step ±1 are accepted, each only once. Recovery codes and re-enrolment are follow-ups.

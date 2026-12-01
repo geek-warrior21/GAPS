@@ -10,6 +10,7 @@ import {
   contentPacks,
   courses,
   decisionTraces,
+  DEMO_ADMIN_TOTP_SECRET,
   disputes,
   eq,
   featureFlags,
@@ -26,6 +27,8 @@ import {
   practiceStatus,
   studentState,
   teacherCohorts,
+  totpCodeForStep,
+  totpStepAt,
   users,
   worlds,
 } from "@gaps/db";
@@ -221,10 +224,16 @@ describe("Intelligence Phase I7 APIs, E2 separation, v2 consent & RBAC", () => {
   it("Pilot Console APIs are staff-only: 401 anonymous, 403 for learners and teachers, 200 for staff_admin", async () => {
     const teacherCookie = `gaps_session=${(await createAuthSession(SEED_TEACHER_ID, "personal", db)).token}`;
     const studentCookie = `gaps_session=${(await createAuthSession(SEED_STUDENT_MEERA_ID, "personal", db)).token}`;
+    // Staff admins sign in with a TOTP code (A4); start from a clean last-used step.
+    await db.update(users).set({ totpLastStep: null }).where(eq(users.id, SEED_STAFF_ID));
     const loginRes = await staffLoginHandler(
       makeReq("/api/v1/auth/staff-login", {
         method: "POST",
-        body: { email: "admin@demo.gaps", password: "AdminDemo2026!" },
+        body: {
+          email: "admin@demo.gaps",
+          password: "AdminDemo2026!",
+          totp: totpCodeForStep(DEMO_ADMIN_TOTP_SECRET, totpStepAt(Date.now())),
+        },
       }),
     );
     expect(loginRes.status).toBe(200);

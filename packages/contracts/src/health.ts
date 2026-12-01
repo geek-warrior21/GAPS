@@ -18,6 +18,8 @@ export const HealthResponseSchema = z.object({
   db: DbHealthSchema,
   llm: LlmHealthSchema,
   version: z.string().min(1),
+  /** Staff admin sign-in: "unavailable" when production has no TOTP_SECRET_KEY (fails closed). */
+  staffTotp: z.enum(["ok", "dev_key", "unavailable"]).optional(),
 });
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;

@@ -508,8 +508,10 @@ Each invariant has at least one automated test (Section 25).
 | Role | Sign-in | Can do |
 |---|---|---|
 | Student | Class code + username + 6-digit PIN (staff-generated, printed card). 10 failed attempts lock the account for 15 minutes. Sessions last 8 hours on shared devices, or 30 days if "This is my own device" is ticked. | Own learning only |
-| Teacher | Email + password (argon2id); invited by staff | Read-only view of assigned classes; resolve review flags |
+| Teacher | Email + password (scrypt; argon2id was the original choice); invited by staff | Read-only view of assigned classes; resolve review flags |
 | Staff admin | Email + password + TOTP | Schools, classes, rosters, consents, flags, metrics, content preview, exports, deletion |
+
+> **Amended (2026-12-01, I7 follow-up A4):** Passwords use scrypt (argon2id was the original choice) at OWASP's parameters (N=2^17, r=8, p=1), stored with each hash so a later rehash-on-login can raise them. Teachers and staff sign in at `/staff-login`; staff admins add a TOTP code (RFC 6238, ±1 step, a code is accepted once). TOTP secrets are encrypted with AES-256-GCM under `TOTP_SECRET_KEY` with a stored key version; without the key, production staff-admin sign-in fails closed and `/api/v1/health` reports `staffTotp: "unavailable"`. Every failed staff sign-in gives one answer; 5 failures lock the account for 15 minutes. Recovery codes and TOTP re-enrolment are follow-ups.
 
 Session tokens are random 256-bit values stored hashed, in httpOnly, Secure, SameSite=Lax cookies. State-changing requests must pass an Origin check. Every screen offers "Not you? Switch student" for shared devices.
 
@@ -726,7 +728,7 @@ docs/                SPEC.md, BUILD_PLAN.md, BUILD_LOG.md, RUNBOOK.md, THREAT_MO
 | Styling | Tailwind CSS 4 with design tokens as CSS variables (Section 23); Radix UI primitives allowed for dialog, tabs and tooltip only |
 | Database | PostgreSQL 16; Drizzle ORM + drizzle-kit migrations; postgres.js driver |
 | Validation and contracts | Zod schemas in packages/contracts, shared by server and client |
-| Auth | Custom: @node-rs/argon2 (argon2id) for passwords and PINs; DB-backed sessions; otplib for staff TOTP |
+| Auth | Custom: scrypt for passwords (argon2id was the original choice; see §11); DB-backed sessions; staff TOTP on node:crypto (RFC 6238), no extra dependency |
 | Math display | KaTeX for expressions; a custom <Frac> component for stacked fractions |
 | Visuals | Hand-written SVG React components: FractionBar, NumberLine, AreaModel |
 | GapMap layout | SVG computed from chapter columns and topological rows; no graph library |

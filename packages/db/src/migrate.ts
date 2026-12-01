@@ -5,6 +5,9 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { closeSqlClients, getDb } from "./client";
 import { loadRootEnv } from "./env";
 import { backfillGeneratedEvidenceAndReplay } from "./replay-e2";
+import { encryptTotpSecret, isEncryptedTotpSecret, resolveTotpKey } from "./totp";
+import { users } from "./schema";
+import { eq, isNotNull } from "drizzle-orm";
 
 export interface EvidenceGradeAuditCounts {
   /** Attempts whose grade was NULL before migrations ran (0 on a fresh database). */
@@ -32,6 +35,40 @@ async function countNullGradesBeforeMigration(db: ReturnType<typeof getDb>): Pro
   }
 }
 
+/**
+ * A4: staff TOTP secrets are stored encrypted. Encrypts any secret still stored as plaintext
+ * (the seeded demo admin before 0008). Idempotent; never prints a secret. Returns the count.
+ */
+export async function encryptPlaintextTotpSecrets(
+  db: ReturnType<typeof getDb>,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<number> {
+  const rows = await db
+    .select({ id: users.id, secret: users.totpSecretEnc })
+    .from(users)
+    .where(isNotNull(users.totpSecretEnc));
+  const plaintext = rows.filter((r) => r.secret && !isEncryptedTotpSecret(r.secret));
+  if (plaintext.length === 0) return 0;
+  const resolved = resolveTotpKey(env, env.NODE_ENV !== "production");
+  if (!resolved.ok) {
+    throw new Error(
+      `${plaintext.length} TOTP secret(s) are stored unencrypted and TOTP_SECRET_KEY is ${resolved.reason}`,
+    );
+  }
+  for (const row of plaintext) {
+    try {
+      await db
+        .update(users)
+        .set({ totpSecretEnc: encryptTotpSecret(row.secret!, resolved.key), totpLastStep: null })
+        .where(eq(users.id, row.id));
+    } catch {
+      // Never let a driver error echo the query parameters (they hold the secret).
+      throw new Error(`Could not encrypt the TOTP secret for user ${row.id}`);
+    }
+  }
+  return plaintext.length;
+}
+
 export async function runMigrations(databaseUrl?: string): Promise<EvidenceGradeAuditCounts> {
   loadRootEnv();
   const db = getDb(databaseUrl);
@@ -40,6 +77,7 @@ export async function runMigrations(databaseUrl?: string): Promise<EvidenceGrade
 
   const nullsBeforeMigration = await countNullGradesBeforeMigration(db);
   await migrate(db, { migrationsFolder });
+  await encryptPlaintextTotpSecrets(db);
 
   const [counts] = (await db.execute(sql`
     SELECT

@@ -8,6 +8,7 @@ export {
 export * as schema from "./schema";
 export * from "./schema";
 export * from "./crypto";
+export * from "./totp";
 export * from "./content-sync";
 export * from "./backfill";
 export * from "./replay";

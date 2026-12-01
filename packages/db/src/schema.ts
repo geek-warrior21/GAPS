@@ -65,6 +65,8 @@ export const users = pgTable(
     passwordHash: text("password_hash"),
     pinHash: text("pin_hash"),
     totpSecretEnc: text("totp_secret_enc"),
+    /** Last accepted TOTP step (30-second counter); a code for this step or earlier is refused. */
+    totpLastStep: integer("totp_last_step"),
     status: text("status").notNull(), // pending_consent | active | locked | deleted
     failedLogins: integer("failed_logins").default(0).notNull(),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),

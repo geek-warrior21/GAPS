@@ -2,6 +2,7 @@ import { getLlmHealthStatus, type LlmHealthStatus } from "@gaps/ai";
 import { HealthResponseSchema, type HealthResponse } from "@gaps/contracts";
 import { checkDatabaseHealth, loadRootEnv, type DatabaseHealthResult } from "@gaps/db";
 import { APP_VERSION } from "./env";
+import { staffTotpHealth } from "./auth/totp-key";
 import { log } from "./log";
 
 export interface HealthDependencies {
@@ -26,6 +27,7 @@ export async function getHealthSnapshot(
     db: dbResult.ok ? "ok" : "error",
     llm,
     version,
+    staffTotp: staffTotpHealth(),
   });
 
   if (!dbResult.ok) {

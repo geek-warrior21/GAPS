@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { DEMO_ADMIN, demoAdminTotp } from "./staff-auth";
 import AxeBuilder from "@axe-core/playwright";
 import { ALL_COMPONENT_IDS } from "@gaps/contracts/intel";
 
@@ -37,7 +38,7 @@ test.describe("Pilot Console: /console/components", () => {
     page,
   }) => {
     const staffLogin = await page.request.post("/api/v1/auth/staff-login", {
-      data: { email: "admin@demo.gaps", password: "AdminDemo2026!" },
+      data: { ...DEMO_ADMIN, totp: await demoAdminTotp() },
     });
     expect(staffLogin.status()).toBe(200);
 

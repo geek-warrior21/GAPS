@@ -7,6 +7,11 @@
 - **Node 22.23.5** (`.nvmrc`, `.node-version`). `pnpm verify` starts with `pnpm check:node`, which
   stops when the Node major version differs. pnpm downloads the pinned runtime through
   `devEngines`, so run the gate through `pnpm`, never through a bare `npx`.
+- **Staff sign-in (A4):** teachers and staff use `/staff-login`; staff admins also give a TOTP
+  code. Secrets are encrypted with `TOTP_SECRET_KEY` (32 bytes, base64; see `.env.example`).
+  Production without it fails closed for staff admins. Development uses a fixed dev key; the seeded
+  admin's dev secret is printed by `pnpm db:seed`. Enrol a staff admin with
+  `pnpm staff:totp -- --email <address>`.
 - Record the active agent below before editing, and update it before yielding.
 
 ## Ownership and transfer status

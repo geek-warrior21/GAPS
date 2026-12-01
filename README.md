@@ -145,21 +145,12 @@ Stop an existing server for this checkout before restarting with these settings.
 As a learner, type a topic on `/worlds/new`: the mock provider builds a generated
 world whose items carry the AI label and the dispute button.
 
-To review plans and packs, sign in as the seeded staff admin. Until a staff
-sign-in screen is available, run this in the browser's developer console:
+To review plans and packs, sign in as the seeded staff admin at `/staff-login`
+(`admin@demo.gaps`, password `AdminDemo2026!`). Staff admins also enter a 6-digit
+code from an authenticator app: add the TOTP secret that `pnpm db:seed` prints
+(development only). Teachers sign in at the same page without a code.
 
-```javascript
-await fetch("/api/v1/auth/staff-login", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    email: "admin@demo.gaps",
-    password: "AdminDemo2026!",
-  }),
-});
-```
-
-Then open `/console/plans`, `/console/packs` and `/console/intel`. Mock responses
+You land on `/console`, which links to the plans, packs and intelligence pages. Mock responses
 are tagged `[mock]`; they prove the wiring, not that a real model can teach.
 
 ## AI providers and small checks

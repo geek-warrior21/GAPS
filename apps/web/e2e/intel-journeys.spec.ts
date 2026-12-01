@@ -1,4 +1,5 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
+import { DEMO_ADMIN, DEMO_TEACHER, demoAdminTotp, signInStaffViaUi } from "./staff-auth";
 import AxeBuilder from "@axe-core/playwright";
 import { MockProvider } from "@gaps/ai";
 import {
@@ -215,10 +216,7 @@ test.describe("I7 ★ journeys (production build)", () => {
     }
   });
 
-  test("(3) a teacher sees the plan intent in the learner's timeline", async ({
-    page,
-    context,
-  }) => {
+  test("(3) a teacher sees the plan intent in the learner's timeline", async ({ page }) => {
     const cohortId = await makeCohort({ intelMode: "on", ai: false });
     const studentId = await makeLearner(cohortId, ["ai_personalization"]);
     try {
@@ -250,7 +248,8 @@ test.describe("I7 ★ journeys (production build)", () => {
       const intent = (planRow?.plan as { intent?: string } | undefined)?.intent;
       expect(intent).toBeTruthy();
 
-      await signInAs(context, TEACHER_ID);
+      // A4: the teacher signs in through the /staff-login form, not an injected cookie.
+      await signInStaffViaUi(page, DEMO_TEACHER);
       await page.goto(`/teacher/cohorts/${cohortId}`);
       await page.getByTestId(`teacher-student-${studentId}`).click();
       await expect(page.getByTestId("teacher-timeline")).toBeVisible();
@@ -356,7 +355,8 @@ test.describe("I7 ★ journeys (production build)", () => {
         .where(eq(packItems.conceptId, conceptId))
         .limit(1);
       await context.clearCookies();
-      await signInAs(context, STAFF_ID);
+      // A4: staff sign in through the /staff-login form with a TOTP code.
+      await signInStaffViaUi(page, DEMO_ADMIN, await demoAdminTotp());
       await page.goto("/console/packs");
       await expectNoSeriousAxe(page, "console packs");
       await page.goto(`/console/packs/${item!.packId}`);
