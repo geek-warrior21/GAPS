@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dbTimeoutKind } from "@gaps/db";
 import { ZodError } from "zod";
 import { AuthError } from "./auth/service";
 import { log } from "./log";
@@ -110,6 +111,24 @@ export function errorResponse(err: unknown): NextResponse {
     return NextResponse.json(
       { error: { code: "VALIDATION_ERROR", message: message || "Invalid input" } },
       { status: 400 },
+    );
+  }
+
+  // A stuck lock or runaway statement hit the connection limits (db-timeouts.ts): fail fast and
+  // say so, rather than a generic 500. Retrying is safe (every retryable write is idempotent).
+  const timeout = dbTimeoutKind(err);
+  if (timeout) {
+    log.error(timeout === "lock_timeout" ? "db.lock_timeout" : "db.statement_timeout", {
+      ...sanitizeErrorForLog(err),
+    });
+    return NextResponse.json(
+      {
+        error: {
+          code: timeout === "lock_timeout" ? "DB_LOCK_TIMEOUT" : "DB_STATEMENT_TIMEOUT",
+          message: "The server is busy. Please try again.",
+        },
+      },
+      { status: 503, headers: { "Retry-After": "1" } },
     );
   }
 

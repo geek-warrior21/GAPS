@@ -2861,3 +2861,33 @@ Commits on `feat/intel` after `a92add7`: `bf588e2` A1 · `5a97023` A2 · `90d04a
 - `learningSessions.abandonActiveSessions()` still defaults to excluding mode `lesson`, which no longer exists.
 - Move the learner strings that live in code (Quick Check and retention notes, AnswerPad labels) into `en.json` once the copy review settles.
 - Rotate the Google OAuth client secret; decide whether to rewrite local history before any push.
+
+## 2026-12-01 — Before I8: database reset, wait limits, lock watchdog
+
+### Built
+
+- **Dev database reset.** `pnpm db:reset` on this checkout's database (`gaps_gem_open_topic`) removed the stray `auth_sessions.totp_verified_at` column left by Gem's reverted migration. Checked against migrations: all 9 journal migrations are applied; `pg_dump --schema-only` of the dev database equals a scratch database migrated from empty, except `COMMENT ON SCHEMA public` (dropped when `db:reset` recreates the schema; not migration content); `drizzle-kit generate` reports no schema changes, so `schema.ts` matches the migrations. The main checkout's `gaps` database was not touched.
+- **Database wait limits** (`packages/db/src/db-timeouts.ts`): every connection from `getSqlClient` sets `lock_timeout` and `statement_timeout` at connect time.
+
+  | Setting                   | Default | Meaning                                                                               |
+  | ------------------------- | ------- | ------------------------------------------------------------------------------------- |
+  | `DB_LOCK_TIMEOUT_MS`      | `5000`  | A wait for any lock (including the per-learner advisory lock) longer than this fails. |
+  | `DB_STATEMENT_TIMEOUT_MS` | `30000` | Any statement longer than this is cancelled.                                          |
+
+  `0` disables a limit (Postgres semantics), e.g. for a long one-off migration. Both are in `.env.example`. An API request that hits one returns **503** `DB_LOCK_TIMEOUT` or `DB_STATEMENT_TIMEOUT` ("The server is busy. Please try again.", `Retry-After: 1`) and logs `db.lock_timeout` / `db.statement_timeout` without SQL or parameters. `dbTimeoutKind(err)` classifies driver errors (also when wrapped by Drizzle).
+
+- **Lock watchdog** (`packages/db/src/lock-watchdog.ts`, wired by `apps/web/test/lock-watchdog-setup.ts`): any Vitest test still running after 60 s prints `pg_stat_activity` joined with `pg_locks` (pid, state, wait event, blocking pids, transaction age, locks held or waited for, truncated parameterised query) to stderr, and again each further minute. It uses its own connection, opened only when it fires.
+
+### Checks + results
+
+- `pnpm verify` green: `check:secrets`, 819 unit tests (99 files), `check:bundle`, 119 E2E. No test hit a lock or statement timeout and the watchdog never fired, so the 5 s / 30 s defaults leave room for the existing concurrency tests (50 parallel submissions under one learner lock, R7 parallel starts, start-versus-answer races).
+- New tests: config parsing and defaults; timeout classification (direct and wrapped); both limits present on app connections; a wait on a held advisory lock fails with `lock_timeout` in under 3 s; `pg_sleep` past `statement_timeout` is cancelled; the watchdog reports the blocked waiter, its blocking pid and `advisory ExclusiveLock (waiting)` without the bound value; the API maps both timeouts to 503 without leaking SQL or params.
+
+### Assumptions
+
+- 5 s lock / 30 s statement: the learner lock is held for one attempt or one session start (milliseconds), so 5 s means something is stuck; 30 s is far above any request's queries, and migrations on development data finish well within it.
+- The A5 stall is not reproduced; if it recurs, it now surfaces as `DB_LOCK_TIMEOUT` errors plus a watchdog dump instead of a 7–17 minute hang.
+
+### Follow-ups
+
+- I8: the simulator must count every `dbTimeoutKind(err) !== null` it hits as a violation in its report (founder instruction, 2026-12-01).

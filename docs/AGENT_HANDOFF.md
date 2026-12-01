@@ -29,7 +29,8 @@
 - **What:** A1 test reconciliation (`docs/I7_PORT_TABLE.md` §D), A2 one registry (item, feedback and play registries deleted; `help.row` added), A3 every student route ≤ 200 KB (`check:bundle` in `pnpm verify`; E2E build isolated in `.next-e2e` with a build guard), A4 `/staff-login` with staff TOTP and a `/console` home, A5 session start under the learner lock and an exact Sparks assertion, A6 `docs/COPY_REVIEW_I7.md`. Details in [BUILD_LOG](BUILD_LOG.md).
 - **Gate:** `pnpm verify` now runs `build:e2e` (into `apps/web/.next-e2e`) then `check:bundle` then `test:e2e`. Playwright never reuses a running server; stop anything on ports 3100/3101 before a run.
 - **Open:** one unexplained stalled A5 gate run (passed on re-run); rotate the Google OAuth secret that was in `.env.example`; staff TOTP recovery codes and re-enrolment.
-- **Next phase:** Phase **I8** (simulator and evaluation), when the founder starts it.
+- **Before I8 (done):** dev database reset and checked against migrations; every DB connection sets `lock_timeout` (`DB_LOCK_TIMEOUT_MS`, 5000) and `statement_timeout` (`DB_STATEMENT_TIMEOUT_MS`, 30000); a timeout is a 503 `DB_LOCK_TIMEOUT`/`DB_STATEMENT_TIMEOUT`; tests running over 60 s dump `pg_locks`/`pg_stat_activity`.
+- **Next phase:** Phase **I8** (simulator and evaluation), from the founder's I8 prompt. The simulator must report every lock or statement timeout (`dbTimeoutKind`) as a violation.
 
 ## Intelligence layer Phase I7 rev 2 (2026-12-01)
 

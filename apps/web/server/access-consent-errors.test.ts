@@ -159,6 +159,41 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
       });
     });
 
+    it("maps a lock or statement timeout to a 503 with a clear code, logged without SQL or params", async () => {
+      const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+      try {
+        const lockErr = new Error(
+          "Failed query: select pg_advisory_xact_lock($1) params: stu_secret_child",
+          {
+            cause: Object.assign(new Error("canceling statement due to lock timeout"), {
+              code: "55P03",
+            }),
+          },
+        );
+        const res = errorResponse(lockErr);
+        expect(res.status).toBe(503);
+        expect(res.headers.get("Retry-After")).toBe("1");
+        expect(await res.json()).toEqual({
+          error: { code: "DB_LOCK_TIMEOUT", message: "The server is busy. Please try again." },
+        });
+
+        const stmtErr = Object.assign(new Error("canceling statement due to statement timeout"), {
+          code: "57014",
+        });
+        const res2 = errorResponse(stmtErr);
+        expect(res2.status).toBe(503);
+        expect((await res2.json()).error.code).toBe("DB_STATEMENT_TIMEOUT");
+
+        const logged = stderrSpy.mock.calls.map((c) => String(c[0])).join("\n");
+        expect(logged).toContain("db.lock_timeout");
+        expect(logged).toContain("db.statement_timeout");
+        expect(logged).not.toContain("stu_secret_child");
+        expect(logged).not.toContain("pg_advisory_xact_lock");
+      } finally {
+        stderrSpy.mockRestore();
+      }
+    });
+
     it("returns HTTP 409 (not 500) from boss start route when unit boss is locked", async () => {
       const aaravWorldId = (await listStudentWorlds(db, aaravId))[0]!.world.id;
       const cookie = await cookieFor(aaravId);
