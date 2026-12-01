@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getDb } from "@gaps/db";
+import { getDb, getItemInstance } from "@gaps/db";
 import { ContentReviewSchema, type ContentReview } from "@gaps/contracts";
 import { LESSON_REGISTRY, TEMPLATES } from "@gaps/content";
 import { ITEM_REVIEW_RECORDS, getBankItems, getItemReview } from "@gaps/content/item-bank";
@@ -156,5 +156,28 @@ describe("Practice under a production environment", () => {
   it("unreviewed bank items are never served in production (Fallback 1)", async () => {
     asProduction();
     await expect(createStepFromItem(db, "SCI-ELEC-CIRCUITS", 1)).rejects.toBeDefined();
+  });
+
+  // Ported from the deleted lesson-service tests ("refuses to start any unreviewed lesson … in
+  // production"): curated lesson content now reaches learners only through Fallback 2, and there it
+  // is served in production only once its review record is complete.
+  it("curated lesson content is served in production only when its lesson is reviewed (Fallback 2)", async () => {
+    const lesson = LESSON_REGISTRY["lesson-sci-circuits-1"]!;
+    const original = lesson.review;
+    expect(original?.status).toBe("draft");
+    asProduction();
+    try {
+      await expect(createStepFromItem(db, "SCI-ELEC-CIRCUITS", 1)).rejects.toBeDefined();
+
+      lesson.review = reviewed;
+      const served = await createStepFromItem(db, "SCI-ELEC-CIRCUITS", 1);
+      const inst = await getItemInstance(db, served.itemInstanceId);
+      expect(inst?.templateId).toMatch(/^tpl_lesson_(check|predict)_SCI-ELEC-CIRCUITS$/);
+
+      lesson.review = { ...reviewed, status: "retired" };
+      await expect(createStepFromItem(db, "SCI-ELEC-CIRCUITS", 1)).rejects.toBeDefined();
+    } finally {
+      lesson.review = original;
+    }
   });
 });

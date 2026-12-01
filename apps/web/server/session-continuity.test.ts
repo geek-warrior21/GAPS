@@ -13,7 +13,14 @@ import {
   users,
 } from "@gaps/db";
 import { createAuthSession } from "./auth/session";
-import { getWorldsHome, startDailyQuestSession, startLearningSession } from "./session/engine";
+import {
+  getWorldsHome,
+  processSessionAttempt,
+  requestSessionHelp,
+  startDailyQuestSession,
+  startLearningSession,
+} from "./session/engine";
+import { createStudentRepo } from "@gaps/db";
 import { GET as getSessionHandler } from "@/app/api/v1/sessions/[sessionId]/route";
 import { POST as attemptHandler } from "@/app/api/v1/sessions/[sessionId]/attempt/route";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
@@ -115,6 +122,50 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
       .where(and(eq(learningSessions.studentId, studentId), eq(learningSessions.mode, "learn")));
     expect(practiceSessions).toHaveLength(1);
     expect(practiceSessions[0]!.status).toBe("active");
+  });
+
+  // Ported from R9 ("Abandoned open-topic sessions … reject submissions"): an abandoned session
+  // refuses new answers and help, records nothing, and never loops.
+  it("R9: an abandoned session rejects new answers and help with SESSION_INACTIVE and records no attempt", async () => {
+    const { studentId, worldId } = await createFreshStudent("r9");
+    const started = await startLearningSession(
+      studentId,
+      { mode: "learn", worldId, focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      db,
+    );
+    const view = extractItemViewFromStep(started.initialStep);
+    expect(view).not.toBeNull();
+    await createStudentRepo(studentId, db).updateSession(started.session.id, {
+      status: "abandoned",
+      endedAt: new Date(),
+    });
+
+    for (const clientAttemptId of [
+      "99999999-9999-4999-8999-000000000001",
+      "99999999-9999-4999-8999-000000000002",
+    ]) {
+      await expect(
+        processSessionAttempt(
+          studentId,
+          started.session.id,
+          {
+            clientAttemptId,
+            itemInstanceId: view!.id,
+            rawAnswer: "1/2",
+            assistanceLevel: 0,
+            tryNo: 1,
+            latencyMs: 900,
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ statusCode: 400, code: "SESSION_INACTIVE" });
+    }
+    await expect(
+      requestSessionHelp(studentId, started.session.id, { kind: "hint" }, db),
+    ).rejects.toBeDefined();
+    expect(
+      await createStudentRepo(studentId, db).getAttemptsForSession(started.session.id),
+    ).toEqual([]);
   });
 
   it("R23: Session attempt reproduces 'Learning session not found' on switched accounts/missing session, rejects unauthenticated calls with 401, and resumes valid quest session", async () => {
