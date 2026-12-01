@@ -9,9 +9,23 @@ import {
   buildPlayBlocks,
   formatBossUnlockCopy,
   getSparksMilestoneProgress,
+  playBlockScreen,
   wasBossPlayedTodayIst,
+  type PlayBlock,
 } from "./play-helpers";
-import { PLAY_ELEMENT_REGISTRY, PlayElementRenderer, SparksMilestoneCard } from "./play-registry";
+import { SparksMilestoneCard } from "./SparksMilestoneCard";
+import { Screen } from "../screen/Screen";
+import { SCREEN_REGISTRY_MAP } from "../screen/registry-map";
+
+/** Draws a Play card through the single Screen renderer, as the Play page does. */
+function playCardHtml(block: PlayBlock): string {
+  return renderToStaticMarkup(
+    React.createElement(Screen, {
+      screen: playBlockScreen(block),
+      callbacks: { onStartQuest: () => {}, onStartBoss: () => {} },
+    }),
+  );
+}
 
 const SAMPLE_QUEST: QuestDto = {
   id: "qst_01TEST",
@@ -142,8 +156,10 @@ describe("Play helpers, BossCharacter art, and registered Play elements", () => 
     expect(cardHtml).toContain("120 more Sparks to unlock the");
   });
 
-  it("renders card.quest with WorldChips and card.boss across ready, locked, and defeated/today states", () => {
-    expect(Object.keys(PLAY_ELEMENT_REGISTRY).sort()).toEqual(["card.boss", "card.quest"]);
+  it("renders the quest card (game.quest_slot) with WorldChips and boss cards (game.boss) across ready, locked, and defeated/today states", () => {
+    // Ported from the card.quest / card.boss play registry: both are registry components now.
+    expect(SCREEN_REGISTRY_MAP["game.quest_slot"]).toBeTypeOf("function");
+    expect(SCREEN_REGISTRY_MAP["game.boss"]).toBeTypeOf("function");
 
     const nowSameIstDay = new Date("2026-11-20T14:00:00.000Z");
     const blocksSameDay = buildPlayBlocks(
@@ -162,13 +178,7 @@ describe("Play helpers, BossCharacter art, and registered Play elements", () => 
     expect(blocksSameDay).toHaveLength(4);
     expect(wasBossPlayedTodayIst(DEFEATED_BOSS_PAST, nowSameIstDay)).toBe(true);
 
-    const questHtml = renderToStaticMarkup(
-      React.createElement(PlayElementRenderer, {
-        block: blocksSameDay[0]!,
-        onStartQuest: () => {},
-        onStartBoss: () => {},
-      }),
-    );
+    const questHtml = playCardHtml(blocksSameDay[0]!);
     expect(questHtml).toContain("Today&#x27;s quest");
     expect(questHtml).toContain("3 questions, about 5 minutes. Hints are fine.");
     expect(questHtml).toContain("Keep going");
@@ -176,35 +186,17 @@ describe("Play helpers, BossCharacter art, and registered Play elements", () => 
     expect(questHtml).toContain("Foundations World");
     expect(questHtml).toContain("Discovery World");
 
-    const readyHtml = renderToStaticMarkup(
-      React.createElement(PlayElementRenderer, {
-        block: blocksSameDay[1]!,
-        onStartQuest: () => {},
-        onStartBoss: () => {},
-      }),
-    );
+    const readyHtml = playCardHtml(blocksSameDay[1]!);
     expect(readyHtml).toContain("The Gatekeeper");
     expect(readyHtml).toContain("Foundations World");
     expect(readyHtml).toContain(">Battle<");
 
-    const lockedHtml = renderToStaticMarkup(
-      React.createElement(PlayElementRenderer, {
-        block: blocksSameDay[2]!,
-        onStartQuest: () => {},
-        onStartBoss: () => {},
-      }),
-    );
+    const lockedHtml = playCardHtml(blocksSameDay[2]!);
     expect(lockedHtml).toContain('aria-label="Locked"');
     expect(lockedHtml).toContain("border-dashed");
     expect(lockedHtml).toContain("You have 2.");
 
-    const defeatedSameDayHtml = renderToStaticMarkup(
-      React.createElement(PlayElementRenderer, {
-        block: blocksSameDay[3]!,
-        onStartQuest: () => {},
-        onStartBoss: () => {},
-      }),
-    );
+    const defeatedSameDayHtml = playCardHtml(blocksSameDay[3]!);
     expect(defeatedSameDayHtml).toContain("Beaten 7 of 8");
     expect(defeatedSameDayHtml).toContain("Back tomorrow");
 
@@ -213,13 +205,7 @@ describe("Play helpers, BossCharacter art, and registered Play elements", () => 
       [DEFEATED_BOSS_PAST],
       new Date("2026-11-22T10:00:00.000Z"),
     );
-    const defeatedReplayHtml = renderToStaticMarkup(
-      React.createElement(PlayElementRenderer, {
-        block: laterDayBlocks[1]!,
-        onStartQuest: () => {},
-        onStartBoss: () => {},
-      }),
-    );
+    const defeatedReplayHtml = playCardHtml(laterDayBlocks[1]!);
     expect(defeatedReplayHtml).toContain("Beaten 7 of 8");
     expect(defeatedReplayHtml).toContain("Play again");
   });
@@ -228,7 +214,8 @@ describe("Play helpers, BossCharacter art, and registered Play elements", () => 
     const files = [
       path.resolve(__dirname, "./BossCharacter.tsx"),
       path.resolve(__dirname, "./play-helpers.ts"),
-      path.resolve(__dirname, "./play-registry.tsx"),
+      path.resolve(__dirname, "./SparksMilestoneCard.tsx"),
+      path.resolve(__dirname, "../screen/components/GameTutorScreens.tsx"),
       path.resolve(__dirname, "../../app/play/page.tsx"),
     ];
     for (const filePath of files) {

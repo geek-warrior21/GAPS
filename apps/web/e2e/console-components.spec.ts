@@ -33,7 +33,7 @@ test.describe("Pilot Console: /console/components", () => {
     await expect(page.getByText("Component Registry Catalogue")).toHaveCount(0);
   });
 
-  test("renders all 39 components across every fixture with zero fallbacks and zero axe violations", async ({
+  test("renders every registered component across every fixture with zero fallbacks and zero axe violations", async ({
     page,
   }) => {
     const staffLogin = await page.request.post("/api/v1/auth/staff-login", {

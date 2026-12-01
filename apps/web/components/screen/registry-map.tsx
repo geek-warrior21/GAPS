@@ -27,6 +27,7 @@ import {
   InputOrderScreen,
   InputQuantityScreen,
 } from "./components/InputScreens";
+import { HelpRowScreen } from "./components/HelpRowScreen";
 import { ItemCardScreen } from "./components/ItemCardScreen";
 import {
   BreakOfferScreen,
@@ -101,5 +102,6 @@ export const SCREEN_REGISTRY_MAP: Readonly<Record<ComponentId, ScreenRendererCom
   "button.dispute": adapt(ButtonDisputeScreen),
   "game.quest_slot": adapt(GameQuestSlotScreen),
   "game.boss": adapt(GameBossScreen),
+  "help.row": adapt(HelpRowScreen),
   "tutor.chat": adapt(TutorChatScreen),
 };

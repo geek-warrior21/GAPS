@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ComebackCardDto, ItemViewDto, StepDto } from "@gaps/contracts";
 import { AnswerPad } from "@/components/math/AnswerPad";
 import { VisualViewer } from "@/components/visuals/VisualViewer";
@@ -20,8 +20,11 @@ import {
   isAnswerParseable,
   parseFractionDisplayParts,
 } from "./item-helpers";
-import { ItemElementRenderer } from "./item-registry";
-import { SESSION_ELEMENT_REGISTRY, SessionElementRenderer } from "./feedback-registry";
+import type { ComponentId } from "@gaps/contracts/intel";
+import { getComponentEntry } from "@gaps/registry";
+import { Screen } from "../screen/Screen";
+import type { ScreenActionCallbacks } from "../screen/types";
+import { SCREEN_REGISTRY_MAP } from "../screen/registry-map";
 
 const FRACTION_ITEM: ItemViewDto = {
   id: "itm_01TEST00000000000000000001",
@@ -57,6 +60,33 @@ const COMPARISON_ITEM: ItemViewDto = {
   },
   input: { kind: "comparison" },
 };
+
+// VisualInline only code-splits VisualViewer (next/dynamic), which Next resolves at request time
+// but a bare server render shows as its loading placeholder. Tests draw the viewer itself.
+vi.mock("../screen/components/VisualInline", async () => {
+  const { VisualViewer: Viewer } = await import("@/components/visuals/VisualViewer");
+  return {
+    VisualInline: (props: React.ComponentProps<typeof Viewer>) =>
+      React.createElement(Viewer, props),
+  };
+});
+
+/** Draws one registry component through the single Screen renderer. */
+function screenHtml(
+  c: ComponentId,
+  props: Record<string, unknown>,
+  content?: unknown,
+  callbacks?: ScreenActionCallbacks,
+): string {
+  return renderToStaticMarkup(
+    React.createElement(Screen, {
+      screen: { mood: "calm", components: [{ c, v: 1, props, content }] },
+      callbacks,
+    }),
+  );
+}
+
+const noop = () => {};
 
 const DEMO_COMEBACK: ComebackCardDto = {
   id: "cmk_01TEST",
@@ -267,42 +297,47 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
     expect(html).not.toContain("Check Answer");
   });
 
-  it("registers all 10 feedback, help, celebration, comeback, and summary elements", () => {
-    expect(Object.keys(SESSION_ELEMENT_REGISTRY).sort()).toEqual([
-      "card.comeback",
-      "celebrate.lit_up",
-      "feedback.boss_result",
-      "feedback.clarify",
-      "feedback.correct",
-      "feedback.escalate",
-      "feedback.not_simplified",
-      "feedback.not_yet",
-      "help.explanation",
-      "help.worked_example",
-      "summary.boss",
-      "summary.session",
-    ]);
+  it("draws every former session element through a registered component (one registry, §A20.5)", () => {
+    // Ported from "registers all 10 feedback, help, celebration, comeback, and summary elements":
+    // each element the item, feedback and play registries rendered is now a registry component.
+    const PORTED: Record<string, ComponentId> = {
+      "item.top_bar": "progress.dots",
+      "item.question_card": "item.card",
+      "item.help_row": "help.row",
+      "item.answer_pad": "input.fraction",
+      "feedback.not_yet": "feedback.panel",
+      "feedback.not_simplified": "feedback.panel",
+      "feedback.clarify": "feedback.panel",
+      "feedback.correct": "feedback.panel",
+      "feedback.escalate": "feedback.panel",
+      "feedback.boss_result": "feedback.panel",
+      "help.explanation": "explain.card",
+      "help.worked_example": "worked_example.stepper",
+      "celebrate.lit_up": "celebrate.moment",
+      "card.comeback": "celebrate.moment",
+      "summary.session": "summary.card",
+      "summary.boss": "summary.card",
+      "card.quest": "game.quest_slot",
+      "card.boss": "game.boss",
+    };
+    for (const id of Object.values(PORTED)) {
+      expect(SCREEN_REGISTRY_MAP[id], id).toBeTypeOf("function");
+      expect(getComponentEntry(id), id).not.toBeNull();
+    }
 
-    const notYetNoMcHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "ny-1",
-          type: "feedback.not_yet",
-          props: {
-            misconceptionId: null,
-            hintSegments: [{ t: "text", v: "Count total equal parts first." }],
-            previousAnswer: "3/1",
-            hintRungUsed: 0,
-            loadingHelp: false,
-            pictureExplanation: {
-              visual: { type: "fraction_bar", bars: [{ parts: 4, shaded: 1 }] },
-              caption: "Each strip shows equal parts of one whole.",
-            },
-            onTryAgain: () => {},
-            onHintOrExample: () => {},
-          },
-        },
-      }),
+    const notYetNoMcHtml = screenHtml(
+      "feedback.panel",
+      { voice: "detailed" },
+      {
+        variant: "not_yet",
+        misconceptionId: null,
+        hintSegments: [{ t: "text", v: "Count total equal parts first." }],
+        previousAnswer: "3/1",
+        hintRungUsed: 0,
+        visual: { type: "fraction_bar", bars: [{ parts: 4, shaded: 1 }] },
+        caption: "Each strip shows equal parts of one whole.",
+      },
+      { onTryAgain: noop, onHint: noop, loadingHelp: false },
     );
     expect(notYetNoMcHtml).toContain("Not yet. Here&#x27;s a hint.");
     expect(notYetNoMcHtml).toContain("Count total equal parts first.");
@@ -314,130 +349,99 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
     expect(notYetNoMcHtml).toContain(">Show me a hint (1 of 3)<");
     expect(notYetNoMcHtml).not.toMatch(/wrong|failed|incorrect/i);
 
-    const notYetMcHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "ny-2",
-          type: "feedback.not_yet",
-          props: {
-            misconceptionId: "MC-PART-RATIO",
-            previousAnswer: "3/2",
-            hintRungUsed: 3,
-            loadingHelp: false,
-            onTryAgain: () => {},
-            onHintOrExample: () => {},
-          },
-        },
-      }),
+    const notYetMcHtml = screenHtml(
+      "feedback.panel",
+      { voice: "detailed" },
+      {
+        variant: "not_yet",
+        misconceptionId: "MC-PART-RATIO",
+        previousAnswer: "3/2",
+        hintRungUsed: 3,
+      },
+      { onTryAgain: noop, onHint: noop, loadingHelp: false },
     );
     expect(notYetMcHtml).toContain("Not yet. Look again.");
     expect(notYetMcHtml).toContain("Count the shaded parts first.");
     expect(notYetMcHtml).toContain(">Show me an example<");
 
-    const notSimpHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: { id: "ns", type: "feedback.not_simplified", props: {} },
-      }),
+    const notSimpHtml = screenHtml(
+      "feedback.panel",
+      { voice: "brief" },
+      { variant: "not_simplified" },
     );
     expect(notSimpHtml).toContain("bg-honey-soft");
     expect(notSimpHtml).toContain("Can you write it in simplest form?");
 
-    const clarifyHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: { id: "cl", type: "feedback.clarify", props: {} },
-      }),
-    );
+    const clarifyHtml = screenHtml("feedback.panel", { voice: "brief" }, { variant: "clarify" });
     expect(clarifyHtml).toContain("bg-primary-soft");
     expect(clarifyHtml).toContain('aria-label="3 over 4"');
     expect(clarifyHtml).toContain('aria-label="1 over 3"');
 
-    const correctIndHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "c1",
-          type: "feedback.correct",
-          props: { assisted: false, sparksAwarded: 10, onNext: () => {} },
-        },
-      }),
+    const correctIndHtml = screenHtml(
+      "feedback.panel",
+      { voice: "brief" },
+      { variant: "correct", assisted: false, sparksAwarded: 10 },
+      { onContinue: noop },
     );
     expect(correctIndHtml).toContain("Yes! You did that on your own.");
     expect(correctIndHtml).toContain("+10");
 
-    const correctAssistedHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "c2",
-          type: "feedback.correct",
-          props: { assisted: true, sparksAwarded: 5, onNext: () => {} },
-        },
-      }),
+    const correctAssistedHtml = screenHtml(
+      "feedback.panel",
+      { voice: "brief" },
+      { variant: "correct", assisted: true, sparksAwarded: 5 },
+      { onContinue: noop },
     );
     expect(correctAssistedHtml).toContain("Got it. Now try one without help.");
     expect(correctAssistedHtml).toContain("+5");
 
-    const escalateHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "esc",
-          type: "feedback.escalate",
-          props: { onTryEasier: () => {}, onTakeBreak: () => {} },
-        },
-      }),
+    const escalateHtml = screenHtml(
+      "feedback.panel",
+      { voice: "detailed" },
+      { variant: "escalate" },
+      { onTryEasier: noop, onTakeBreak: noop },
     );
     expect(escalateHtml).toContain("let your teacher know you might like some help");
     expect(escalateHtml).toContain(">Try an easier one<");
     expect(escalateHtml).toContain(">Take a break<");
 
-    const expHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "exp",
-          type: "help.explanation",
-          props: {
-            body: [{ t: "text", v: "Picture one whole split equally." }],
-            onAction: () => {},
-          },
-        },
-      }),
+    const expHtml = screenHtml(
+      "explain.card",
+      { length: "full" },
+      { body: [{ t: "text", v: "Picture one whole split equally." }], ctaLabel: "Try it myself" },
+      { onContinue: noop },
     );
     expect(expHtml).toContain(">Another way to see it<");
     expect(expHtml).toContain(">Try it myself<");
 
-    const weHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "we",
-          type: "help.worked_example",
-          props: {
-            steps: [[{ t: "text", v: "Count total parts." }]],
-            result: [{ t: "text", v: "Answer is 1/2." }],
-            onAction: () => {},
-          },
-        },
-      }),
+    const weHtml = screenHtml(
+      "worked_example.stepper",
+      { reveal: "all" },
+      {
+        steps: [[{ t: "text", v: "Count total parts." }]],
+        result: [{ t: "text", v: "Answer is 1/2." }],
+      },
+      { onContinue: noop },
     );
     expect(weHtml).toContain(">Here&#x27;s one worked out<");
     expect(weHtml).toContain("bg-primary-soft");
     expect(weHtml).toContain(">Got it<");
 
-    const litUpHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "lit",
-          type: "celebrate.lit_up",
-          props: {
-            conceptId: "MATH-FRAC-ADDUNLIKE",
-            previousStatus: "developing",
-            newStatus: "demonstrated",
-            sparksAwarded: 22,
-            comebackCard: DEMO_COMEBACK,
-            nextConceptId: "MATH-FRAC-MULT",
-            nextConceptStatus: "not_assessed",
-            onKeepGoing: () => {},
-            onTakeBreak: () => {},
-          },
-        },
-      }),
+    const litUpHtml = screenHtml(
+      "celebrate.moment",
+      { intensity: "big", line: "You can do this now!" },
+      {
+        variant: "lit_up",
+        skillTitle: getConceptStudentTitle("MATH-FRAC-ADDUNLIKE"),
+        previousStatus: "developing",
+        newStatus: "demonstrated",
+        sparksAwarded: 22,
+        breakdown: formatLitUpSparksBreakdown(22, "demonstrated"),
+        comebackCard: DEMO_COMEBACK,
+        nextConceptTitle: getConceptStudentTitle("MATH-FRAC-MULT"),
+        nextConceptStatus: "not_assessed",
+      },
+      { onContinue: noop, onTakeBreak: noop },
     );
     expect(litUpHtml).toContain("rounded-b-[40px]");
     expect(litUpHtml).toContain("bg-ring-outer");
@@ -449,22 +453,24 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
     expect(litUpHtml).toContain(">Keep going<");
     expect(litUpHtml).toContain(">Take a break<");
 
-    const summaryHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "sum",
-          type: "summary.session",
-          props: {
-            itemsDone: 4,
-            changedSkills: [{ conceptId: "MATH-FRAC-PART", status: "demonstrated" }],
-            sparksEarned: 28,
-            nextConceptId: "MATH-FRAC-NUMLINE",
-            nextConceptStatus: "not_assessed",
-            note: "Victory! 4/4 score in 3 mins",
-            onBackHome: () => {},
+    const summaryHtml = screenHtml(
+      "summary.card",
+      { line: "Nice work today!" },
+      {
+        itemsDone: 4,
+        changedSkills: [
+          {
+            conceptId: "MATH-FRAC-PART",
+            status: "demonstrated",
+            title: getConceptStudentTitle("MATH-FRAC-PART"),
           },
-        },
-      }),
+        ],
+        sparksEarned: 28,
+        note: "Victory! 4/4 score in 3 mins",
+        nextConceptTitle: getConceptStudentTitle("MATH-FRAC-NUMLINE"),
+        nextConceptStatus: "not_assessed",
+      },
+      { onBackHome: noop },
     );
     expect(summaryHtml).toContain(">Nice work today!<");
     expect(summaryHtml).toContain(">Questions done<");
@@ -570,70 +576,61 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
     expect(bossHtml).toContain("The Equal Splitter");
     expect(bossHtml).toContain("Boss battle");
 
-    const bossHitHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "bh",
-          type: "feedback.boss_result",
-          props: { hit: true, onNext: () => {} },
-        },
-      }),
+    const bossHitHtml = screenHtml(
+      "feedback.panel",
+      { voice: "brief" },
+      { variant: "boss_result", hit: true },
+      { onContinue: noop },
     );
     expect(bossHitHtml).toContain(">Hit!<");
     expect(bossHitHtml).toContain("bg-green-soft");
 
-    const bossMissHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "bm",
-          type: "feedback.boss_result",
-          props: { hit: false, onNext: () => {} },
-        },
-      }),
+    const bossMissHtml = screenHtml(
+      "feedback.panel",
+      { voice: "brief" },
+      { variant: "boss_result", hit: false },
+      { onContinue: noop },
     );
     expect(bossMissHtml).toContain(">Not yet<");
     expect(bossMissHtml).toContain("bg-orange");
 
-    const bossDefeatedHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "bd",
-          type: "summary.boss",
-          props: {
-            chapterId: "A",
-            bossName: "The Equal Splitter",
-            defeated: true,
-            sparksEarned: 50,
-            weakConcepts: [],
-            onBackToPlay: () => {},
-            onPractiseConcept: () => {},
-          },
-        },
-      }),
+    const bossDefeatedHtml = screenHtml(
+      "summary.card",
+      { line: "Boss battle done" },
+      {
+        sparksEarned: 50,
+        boss: { chapterId: "A", bossName: "The Equal Splitter", defeated: true, weakConcepts: [] },
+      },
+      { onBackToPlay: noop, onPractiseConcept: noop },
     );
     expect(bossDefeatedHtml).toContain("You beat The Equal Splitter!");
     expect(bossDefeatedHtml).toContain("+50 Sparks");
     expect(bossDefeatedHtml).toContain(">Back to Play<");
 
-    const bossRetreatedHtml = renderToStaticMarkup(
-      React.createElement(SessionElementRenderer, {
-        block: {
-          id: "br",
-          type: "summary.boss",
-          props: {
-            chapterId: "A",
-            bossName: "The Equal Splitter",
-            defeated: false,
-            sparksEarned: 10,
-            weakConcepts: [
-              { conceptId: "MATH-FRAC-COMPARE", status: "needs_support" },
-              { conceptId: "MATH-FRAC-MIXED", status: "developing" },
-            ],
-            onBackToPlay: () => {},
-            onPractiseConcept: () => {},
-          },
+    const bossRetreatedHtml = screenHtml(
+      "summary.card",
+      { line: "Boss battle done" },
+      {
+        sparksEarned: 10,
+        boss: {
+          chapterId: "A",
+          bossName: "The Equal Splitter",
+          defeated: false,
+          weakConcepts: [
+            {
+              conceptId: "MATH-FRAC-COMPARE",
+              status: "needs_support",
+              title: getConceptStudentTitle("MATH-FRAC-COMPARE"),
+            },
+            {
+              conceptId: "MATH-FRAC-MIXED",
+              status: "developing",
+              title: getConceptStudentTitle("MATH-FRAC-MIXED"),
+            },
+          ],
         },
-      }),
+      },
+      { onBackToPlay: noop, onPractiseConcept: noop },
     );
     expect(bossRetreatedHtml).toContain("Good try! Practise these two, then come back:");
     expect(bossRetreatedHtml).toContain("Practise Comparing fractions");
@@ -649,28 +646,28 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
     expect(barHtml).toContain("bg-primary-light");
     expect(barHtml).toContain("bg-empty");
 
-    const topBarHtml = renderToStaticMarkup(
-      React.createElement(ItemElementRenderer, {
-        block: {
-          id: "t",
-          type: "item.top_bar",
-          props: {
-            conceptId: "MATH-FRAC-COMPARE",
-            mode: "quest",
-            seenItemCount: 3,
-            stepSeq: 3,
-            onExit: () => {},
-          },
-        },
-      }),
+    const dots = getProgressDots("quest", 3, 3);
+    const topBarHtml = screenHtml(
+      "progress.dots",
+      { mode: "dots" },
+      {
+        current: dots.activeIndex + 1,
+        total: dots.total,
+        title: getConceptStudentTitle("MATH-FRAC-COMPARE"),
+      },
+      { onExit: noop },
     );
     expect(topBarHtml).toContain('aria-label="Exit"');
     expect(topBarHtml).toContain('aria-label="Step 3 of 5"');
 
     const files = [
       path.resolve(__dirname, "./SessionPlayer.tsx"),
-      path.resolve(__dirname, "./item-registry.tsx"),
-      path.resolve(__dirname, "./feedback-registry.tsx"),
+      path.resolve(__dirname, "../screen/components/InjectedScreens.tsx"),
+      path.resolve(__dirname, "../screen/components/ItemCardScreen.tsx"),
+      path.resolve(__dirname, "../screen/components/HelpRowScreen.tsx"),
+      path.resolve(__dirname, "../screen/components/ReflectMetaScreens.tsx"),
+      path.resolve(__dirname, "../screen/components/TeachScaffoldScreens.tsx"),
+      path.resolve(__dirname, "../screen/components/InputScreens.tsx"),
       path.resolve(__dirname, "./item-helpers.ts"),
       path.resolve(__dirname, "../math/AnswerPad.tsx"),
       path.resolve(__dirname, "../visuals/VisualViewer.tsx"),

@@ -16,6 +16,7 @@ import { entry as feedbackPanel } from "./components/feedback.panel";
 import { entry as gameBoss } from "./components/game.boss";
 import { entry as gameQuestSlot } from "./components/game.quest_slot";
 import { entry as goalBanner } from "./components/goal.banner";
+import { entry as helpRow } from "./components/help.row";
 import { entry as hintCard } from "./components/hint.card";
 import { entry as inputChoice } from "./components/input.choice";
 import { entry as inputCloze } from "./components/input.cloze";
@@ -85,6 +86,7 @@ const ENTRIES_LIST: readonly RegisteredComponent<unknown>[] = [
   buttonDispute as RegisteredComponent<unknown>,
   gameQuestSlot as RegisteredComponent<unknown>,
   gameBoss as RegisteredComponent<unknown>,
+  helpRow as RegisteredComponent<unknown>,
   tutorChat as RegisteredComponent<unknown>,
 ];
 
@@ -146,6 +148,7 @@ export type { ExplainRefutationProps } from "./components/explain.refutation";
 export type { ExplainRephraseProps } from "./components/explain.rephrase";
 export type { FeedbackPanelProps } from "./components/feedback.panel";
 export type { GameBossProps } from "./components/game.boss";
+export type { HelpRowProps } from "./components/help.row";
 export type { GameQuestSlotProps } from "./components/game.quest_slot";
 export type { GoalBannerContent, GoalBannerProps } from "./components/goal.banner";
 export type { HintCardProps } from "./components/hint.card";

@@ -14,19 +14,38 @@ import type {
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import type { StatusType } from "@/components/ui/StatusIcon";
-import { RichTextViewer } from "@/components/math/RichTextViewer";
 import { Screen } from "../screen/Screen";
+import { inputComponentIdFor } from "../screen/components/InputScreens";
 import {
   didBeliefLightUp,
   extractItemFromStep,
   extractScreenComponents,
+  formatLitUpSparksBreakdown,
   getBossMetaForConcept,
+  getConceptStudentTitle,
   getInitialOrderValue,
+  getProgressDots,
+  getSessionModeSubtitle,
   isSummaryStep,
   type HelpRouteKey,
 } from "./item-helpers";
-import { ItemElementRenderer, type ActiveHelpCard, type ItemSlotBlock } from "./item-registry";
-import { SessionElementRenderer, type SummaryChangedSkill } from "./feedback-registry";
+
+interface ActiveHelpCard {
+  readonly kind: "hint" | "explanation" | "worked_example";
+  readonly title: string;
+  readonly content: unknown;
+}
+
+interface SummaryChangedSkill {
+  readonly conceptId: string;
+  readonly status: StatusType;
+}
+
+/** A plan line must be a short non-empty phrase; the note itself travels in the content. */
+function shortLine(text: string | null | undefined, fallback: string): string {
+  const words = (text ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 20);
+  return words.length > 0 ? words.join(" ") : fallback;
+}
 
 interface SessionPlayerProps {
   session: LearningSessionDto;
@@ -94,6 +113,52 @@ function isScreenRetryStep(step: StepDto): boolean {
     const variant = (comp.content as { variant?: string } | undefined)?.variant;
     return variant !== "escalate" && variant !== "correct";
   });
+}
+
+/** The session top bar (exit, title, step dots or boss HP), drawn by the progress.dots component. */
+function SessionTopBar({
+  mode,
+  conceptId,
+  seenItemCount,
+  stepSeq,
+  bossHits = 0,
+  onExit,
+}: {
+  readonly mode: LearningSessionDto["mode"];
+  readonly conceptId: string;
+  readonly seenItemCount: number;
+  readonly stepSeq: number;
+  readonly bossHits?: number;
+  readonly onExit: () => void;
+}) {
+  const isBoss = mode === "boss";
+  const bossMeta = getBossMetaForConcept(conceptId);
+  const dots = getProgressDots(mode, seenItemCount, stepSeq);
+  return (
+    <Screen
+      className="shrink-0"
+      screen={{
+        mood: isBoss ? "playful" : "calm",
+        components: [
+          {
+            c: "progress.dots",
+            v: 1,
+            props: { mode: isBoss ? "boss_hp" : "dots" },
+            content: {
+              current: dots.activeIndex + 1,
+              total: dots.total,
+              bossHp: Math.max(0, 6 - Math.min(6, bossHits)),
+              bossTotal: 6,
+              title: isBoss ? bossMeta.name : getConceptStudentTitle(conceptId),
+              subtitle: getSessionModeSubtitle(mode),
+              bossArtKey: bossMeta.chapterId,
+            },
+          },
+        ],
+      }}
+      callbacks={{ onExit }}
+    />
+  );
 }
 
 export function SessionPlayer({
@@ -688,29 +753,46 @@ export function SessionPlayer({
   if (litUpCelebration) {
     const queuedNextConcept =
       extractItemFromStep(litUpCelebration.queuedNextStep)?.conceptId ?? recommendedNextConceptId;
+    const heading =
+      litUpCelebration.newStatus === "retained" ? "Locked in!" : "You can do this now!";
 
     return (
-      <SessionElementRenderer
-        block={{
-          id: `lit-up-${litUpCelebration.conceptId}`,
-          type: "celebrate.lit_up",
-          props: {
-            conceptId: litUpCelebration.conceptId,
-            previousStatus: litUpCelebration.previousStatus,
-            newStatus: litUpCelebration.newStatus,
-            sparksAwarded: litUpCelebration.sparksAwarded,
-            comebackCard: litUpCelebration.comebackCard,
-            nextConceptId: queuedNextConcept,
-            nextConceptStatus: queuedNextConcept
-              ? (conceptStatuses[queuedNextConcept] ?? "not_assessed")
-              : "not_assessed",
-            onKeepGoing: () =>
-              finalizeAfterResolution(
-                litUpCelebration.queuedNextStep,
-                litUpCelebration.sessionCompleted,
-              ),
-            onTakeBreak: handleExit,
-          },
+      <Screen
+        screen={{
+          mood: "playful",
+          components: [
+            {
+              c: "celebrate.moment",
+              v: 1,
+              props: { intensity: "big", line: heading },
+              content: {
+                variant: "lit_up",
+                skillTitle: getConceptStudentTitle(litUpCelebration.conceptId),
+                previousStatus: litUpCelebration.previousStatus,
+                newStatus: litUpCelebration.newStatus,
+                sparksAwarded: litUpCelebration.sparksAwarded,
+                breakdown: formatLitUpSparksBreakdown(
+                  litUpCelebration.sparksAwarded,
+                  litUpCelebration.newStatus,
+                ),
+                comebackCard: litUpCelebration.comebackCard ?? null,
+                nextConceptTitle: queuedNextConcept
+                  ? getConceptStudentTitle(queuedNextConcept)
+                  : null,
+                nextConceptStatus: queuedNextConcept
+                  ? (conceptStatuses[queuedNextConcept] ?? "not_assessed")
+                  : "not_assessed",
+              },
+            },
+          ],
+        }}
+        callbacks={{
+          onContinue: () =>
+            finalizeAfterResolution(
+              litUpCelebration.queuedNextStep,
+              litUpCelebration.sessionCompleted,
+            ),
+          onTakeBreak: handleExit,
         }}
       />
     );
@@ -740,23 +822,8 @@ export function SessionPlayer({
     const sparksEarned = Math.max(summaryScreenContent?.sparksEarned ?? 0, sessionSparksEarned);
     const summaryChanged =
       changedSkills.length > 0 ? changedSkills : (summaryScreenContent?.changedSkills ?? []);
-    const summaryNote =
-      summaryScreenContent?.note ??
-      (summaryScreenComp?.props as { line?: string } | undefined)?.line ??
-      localSummaryState?.note;
-
-    const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
-      id: "summary-top-bar",
-      type: "item.top_bar",
-      props: {
-        conceptId: session.focusConceptId ?? "",
-        mode: session.mode,
-        seenItemCount: Math.max(1, seenItemIds.length),
-        stepSeq: currentStep.stepSeq,
-        bossHits,
-        onExit: handleExit,
-      },
-    };
+    const planLine = (summaryScreenComp?.props as { line?: string } | undefined)?.line;
+    const summaryNote = summaryScreenContent?.note ?? planLine ?? localSummaryState?.note;
 
     if (isBossMode && isSummaryStep(currentStep)) {
       const bossMeta = summaryScreenContent?.boss ?? {
@@ -772,24 +839,38 @@ export function SessionPlayer({
       return (
         <div className="min-h-screen bg-ground paper flex flex-col">
           <main className="flex-1 flex items-center justify-center px-4 py-8">
-            <SessionElementRenderer
-              block={{
-                id: "boss-summary",
-                type: "summary.boss",
-                props: {
-                  chapterId: bossMeta.chapterId,
-                  bossName: bossMeta.bossName,
-                  defeated: bossMeta.defeated,
-                  sparksEarned,
-                  weakConcepts: bossMeta.weakConcepts,
-                  onBackToPlay: handleExit,
-                  onPractiseConcept: (cid) => {
-                    if (onPracticeConcept) {
-                      onPracticeConcept(cid);
-                    } else {
-                      handleExit();
-                    }
+            <Screen
+              className="w-full"
+              screen={{
+                mood: "playful",
+                components: [
+                  {
+                    c: "summary.card",
+                    v: 1,
+                    props: { line: shortLine(summaryNote, "Boss battle done") },
+                    content: {
+                      sparksEarned,
+                      boss: {
+                        chapterId: bossMeta.chapterId,
+                        bossName: bossMeta.bossName,
+                        defeated: bossMeta.defeated,
+                        weakConcepts: bossMeta.weakConcepts.map((w) => ({
+                          ...w,
+                          title: getConceptStudentTitle(w.conceptId),
+                        })),
+                      },
+                    },
                   },
+                ],
+              }}
+              callbacks={{
+                onBackToPlay: handleExit,
+                onPractiseConcept: (cid) => {
+                  if (onPracticeConcept) {
+                    onPracticeConcept(cid);
+                  } else {
+                    handleExit();
+                  }
                 },
               }}
             />
@@ -798,26 +879,45 @@ export function SessionPlayer({
       );
     }
 
+    const nextConceptId = recommendedNextConceptId ?? session.focusConceptId;
     return (
       <div className="min-h-screen bg-ground paper flex flex-col">
-        <ItemElementRenderer block={topBarBlock} />
+        <SessionTopBar
+          mode={session.mode}
+          conceptId={session.focusConceptId ?? ""}
+          seenItemCount={Math.max(1, seenItemIds.length)}
+          stepSeq={currentStep.stepSeq}
+          bossHits={bossHits}
+          onExit={handleExit}
+        />
         <main className="flex-1 flex items-center justify-center px-4 py-6">
-          <SessionElementRenderer
-            block={{
-              id: "session-summary",
-              type: "summary.session",
-              props: {
-                itemsDone,
-                changedSkills: summaryChanged,
-                sparksEarned,
-                nextConceptId: recommendedNextConceptId ?? session.focusConceptId,
-                nextConceptStatus: recommendedNextConceptId
-                  ? (conceptStatuses[recommendedNextConceptId] ?? "not_assessed")
-                  : "not_assessed",
-                note: summaryNote,
-                onBackHome: onSessionComplete ?? handleExit,
-              },
+          <Screen
+            className="w-full"
+            screen={{
+              mood: "calm",
+              components: [
+                {
+                  c: "summary.card",
+                  v: 1,
+                  props: { line: shortLine(summaryNote, "Nice work today!") },
+                  content: {
+                    itemsDone,
+                    changedSkills: summaryChanged.map((s) => ({
+                      conceptId: s.conceptId,
+                      status: s.status,
+                      title: getConceptStudentTitle(s.conceptId),
+                    })),
+                    sparksEarned,
+                    note: summaryNote ?? null,
+                    nextConceptTitle: nextConceptId ? getConceptStudentTitle(nextConceptId) : null,
+                    nextConceptStatus: recommendedNextConceptId
+                      ? (conceptStatuses[recommendedNextConceptId] ?? "not_assessed")
+                      : "not_assessed",
+                  },
+                },
+              ],
             }}
+            callbacks={{ onBackHome: onSessionComplete ?? handleExit }}
           />
         </main>
       </div>
@@ -829,30 +929,32 @@ export function SessionPlayer({
 
   // Escalation (R8) screen
   if (escalateState) {
-    const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
-      id: "escalate-top-bar",
-      type: "item.top_bar",
-      props: {
-        conceptId: activeConceptId ?? "",
-        mode: session.mode,
-        seenItemCount: Math.max(1, seenItemIds.length),
-        stepSeq: currentStep.stepSeq,
-        onExit: handleExit,
-      },
-    };
-
     return (
       <div className="min-h-screen bg-ground paper flex flex-col">
-        <ItemElementRenderer block={topBarBlock} />
+        <SessionTopBar
+          mode={session.mode}
+          conceptId={activeConceptId ?? ""}
+          seenItemCount={Math.max(1, seenItemIds.length)}
+          stepSeq={currentStep.stepSeq}
+          onExit={handleExit}
+        />
         <main className="flex-1 flex items-center justify-center px-4 py-6">
-          <SessionElementRenderer
-            block={{
-              id: "escalate-card",
-              type: "feedback.escalate",
-              props: {
-                onTryEasier: () => advanceToStep(escalateState.queuedNextStep),
-                onTakeBreak: handleExit,
-              },
+          <Screen
+            className="w-full"
+            screen={{
+              mood: "calm",
+              components: [
+                {
+                  c: "feedback.panel",
+                  v: 1,
+                  props: { voice: "detailed" },
+                  content: { variant: "escalate" },
+                },
+              ],
+            }}
+            callbacks={{
+              onTryEasier: () => advanceToStep(escalateState.queuedNextStep),
+              onTakeBreak: handleExit,
             }}
           />
         </main>
@@ -862,18 +964,6 @@ export function SessionPlayer({
 
   // Non-item Screen steps (PREVIEW, EXPLAIN, WORKED_EXAMPLE, REFLECT, BREAK, CELEBRATE)
   if (!activeItemFromStep) {
-    const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
-      id: "screen-top-bar",
-      type: "item.top_bar",
-      props: {
-        conceptId: activeConceptId ?? "",
-        mode: session.mode,
-        seenItemCount: Math.max(1, seenItemIds.length),
-        stepSeq: currentStep.stepSeq,
-        onExit: handleExit,
-      },
-    };
-
     const componentsWithoutDots = {
       ...currentStep.screen,
       components: currentStep.screen.components
@@ -905,7 +995,13 @@ export function SessionPlayer({
 
     return (
       <div className="min-h-screen bg-ground paper flex flex-col">
-        <ItemElementRenderer block={topBarBlock} />
+        <SessionTopBar
+          mode={session.mode}
+          conceptId={activeConceptId ?? ""}
+          seenItemCount={Math.max(1, seenItemIds.length)}
+          stepSeq={currentStep.stepSeq}
+          onExit={handleExit}
+        />
         <main className="flex-1 max-w-[720px] w-full mx-auto px-4 py-6 flex flex-col gap-4">
           <Screen
             screen={componentsWithoutDots}
@@ -989,68 +1085,19 @@ export function SessionPlayer({
     itemScreenComponents.find((c) => c.c === "hint.card")?.content as
       { segments?: RichTextDto } | undefined
   )?.segments;
-
-  const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
-    id: `top-${currentStep.stepSeq}`,
-    type: "item.top_bar",
-    props: {
-      conceptId: item.conceptId,
-      mode: session.mode,
-      seenItemCount: seenItemIds.length,
-      stepSeq: currentStep.stepSeq,
-      bossHits,
-      onExit: handleExitClick,
-    },
-  };
-
-  const questionCardBlock: ItemSlotBlock<"item.question_card"> = {
-    id: `question-${item.id}`,
-    type: "item.question_card",
-    props: {
-      item,
-      preShownHint,
-      compactPromptOnly: isNotYetCollapsed,
-    },
-  };
-
-  const helpRowBlock: ItemSlotBlock<"item.help_row"> = {
-    id: `help-${item.id}`,
-    type: "item.help_row",
-    props: {
-      hidden: isBossMode || isNotYetCollapsed,
-      loadingHelp: isLoadingHelp,
-      menuOpen: anotherWayOpen,
-      onToggleMenu: () => setAnotherWayOpen((prev) => !prev),
-      onCloseMenu: () => setAnotherWayOpen(false),
-      onRequestHint: handleRequestHint,
-      onRequestAnotherWay: handleRequestAnotherWay,
-      onRequestExample: handleRequestExample,
-      allowAiRephrase: false,
-    },
-  };
-
-  const answerPadBlock: ItemSlotBlock<"item.answer_pad"> = {
-    id: `pad-${item.id}-${padResetNonce}`,
-    type: "item.answer_pad",
-    props: {
-      padKey: `${item.id}:${padResetNonce}`,
-      item,
-      value: rawAnswer,
-      onChange: (val) => {
-        setRawAnswer(val);
-        if (inlineFormatBanner) {
-          setInlineFormatBanner(null);
-        }
-      },
-      onSubmit: () => void handleSubmitAttempt(),
-      disabled: isSubmitting || Boolean(correctBanner || bossResultState),
-      isSubmitting,
-    },
-  };
+  const mood = currentStep.screen.mood;
+  const showHelpRow = !isBossMode && !isNotYetCollapsed;
 
   return (
     <div className="h-[100dvh] md:h-auto md:min-h-screen bg-ground paper flex flex-col overflow-hidden md:overflow-visible">
-      <ItemElementRenderer block={topBarBlock} />
+      <SessionTopBar
+        mode={session.mode}
+        conceptId={item.conceptId}
+        seenItemCount={seenItemIds.length}
+        stepSeq={currentStep.stepSeq}
+        bossHits={bossHits}
+        onExit={handleExitClick}
+      />
 
       <Dialog.Root open={bossExitPromptOpen} onOpenChange={setBossExitPromptOpen}>
         <Dialog.Portal>
@@ -1094,28 +1141,60 @@ export function SessionPlayer({
         <div className="flex-1 min-h-0 flex flex-col md:flex-row md:items-start gap-3 md:gap-6">
           {/* Left column (mobile scrollable question/feedback region; desktop flex-[999_1_560px]) */}
           <div className="flex-1 min-h-0 overflow-y-auto md:overflow-visible px-4 md:px-0 pb-3 md:pb-0 md:flex-[999_1_560px] space-y-3 md:space-y-4">
-            {topGoalBanners.length > 0 && currentStep.kind === "screen" ? (
-              <Screen
-                screen={{
-                  mood: currentStep.screen.mood,
-                  components: topGoalBanners,
-                }}
-              />
+            {topGoalBanners.length > 0 ? (
+              <Screen screen={{ mood, components: topGoalBanners }} />
             ) : null}
-            <ItemElementRenderer block={questionCardBlock} />
-            {itemScreenDisclosures.length > 0 && currentStep.kind === "screen" ? (
+            <Screen
+              screen={{
+                mood,
+                components: [
+                  {
+                    c: "item.card",
+                    v: 1,
+                    props: {},
+                    content: {
+                      item,
+                      context: currentStep.context,
+                      preShownHint,
+                      compact: isNotYetCollapsed,
+                      inputPlacement: "separate",
+                    },
+                  },
+                ],
+              }}
+            />
+            {itemScreenDisclosures.length > 0 ? (
               <Screen
-                screen={{
-                  mood: currentStep.screen.mood,
-                  components: itemScreenDisclosures,
-                }}
+                screen={{ mood, components: itemScreenDisclosures }}
                 callbacks={{
                   onDisputeItem: (itemInstanceId, reason) =>
                     void handleDisputeItem(itemInstanceId, reason),
                 }}
               />
             ) : null}
-            <ItemElementRenderer block={helpRowBlock} />
+            {showHelpRow ? (
+              <Screen
+                screen={{
+                  mood,
+                  components: [
+                    {
+                      c: "help.row",
+                      v: 1,
+                      props: { allowAiRephrase: false },
+                      content: { menuOpen: anotherWayOpen },
+                    },
+                  ],
+                }}
+                callbacks={{
+                  loadingHelp: isLoadingHelp,
+                  onHint: handleRequestHint,
+                  onToggleHelpMenu: () => setAnotherWayOpen((prev) => !prev),
+                  onCloseHelpMenu: () => setAnotherWayOpen(false),
+                  onAnotherWay: handleRequestAnotherWay,
+                  onWorkedExample: handleRequestExample,
+                }}
+              />
+            ) : null}
 
             {/* Network or transport error banner */}
             {errorMsg ? (
@@ -1132,59 +1211,83 @@ export function SessionPlayer({
               <div ref={feedbackScrollRef} className="space-y-3 md:space-y-4">
                 {/* State 1: Not yet (collapses pad on mobile) */}
                 {notYetState ? (
-                  <SessionElementRenderer
-                    block={{
-                      id: `not-yet-${currentStep.stepSeq}`,
-                      type: "feedback.not_yet",
-                      props: {
-                        misconceptionId: notYetState.misconceptionId,
-                        hintSegments: notYetState.hintSegments,
-                        fallbackMessage: notYetState.fallbackMessage,
-                        fallbackText: notYetState.fallbackText,
-                        previousAnswer: notYetState.previousAnswer,
-                        hintRungUsed: hintRung,
-                        loadingHelp: isLoadingHelp,
-                        inlineHelpText: notYetState.inlineHelpText,
-                        onTryAgain: () => setNotYetState(null),
-                        onHintOrExample: handleNotYetHintOrExample,
-                      },
+                  <Screen
+                    screen={{
+                      mood,
+                      components: [
+                        {
+                          c: "feedback.panel",
+                          v: 1,
+                          props: { voice: "detailed" },
+                          content: {
+                            variant: "not_yet",
+                            misconceptionId: notYetState.misconceptionId,
+                            hintSegments: notYetState.hintSegments,
+                            richMessage: notYetState.fallbackMessage,
+                            message: notYetState.fallbackText ?? undefined,
+                            previousAnswer: notYetState.previousAnswer,
+                            hintRungUsed: hintRung,
+                            inlineHelpText: notYetState.inlineHelpText,
+                          },
+                        },
+                      ],
+                    }}
+                    callbacks={{
+                      loadingHelp: isLoadingHelp,
+                      onTryAgain: () => setNotYetState(null),
+                      onHint: handleNotYetHintOrExample,
                     }}
                   />
                 ) : null}
 
                 {/* State 5: Correct banner */}
                 {correctBanner ? (
-                  <SessionElementRenderer
-                    block={{
-                      id: `correct-${currentStep.stepSeq}`,
-                      type: "feedback.correct",
-                      props: {
-                        assisted: correctBanner.assisted,
-                        sparksAwarded: correctBanner.sparksAwarded,
-                        onNext: () =>
-                          finalizeAfterResolution(
-                            correctBanner.nextStep,
-                            correctBanner.sessionCompleted,
-                          ),
-                      },
+                  <Screen
+                    screen={{
+                      mood,
+                      components: [
+                        {
+                          c: "feedback.panel",
+                          v: 1,
+                          props: { voice: "brief" },
+                          content: {
+                            variant: "correct",
+                            assisted: correctBanner.assisted,
+                            sparksAwarded: correctBanner.sparksAwarded,
+                          },
+                        },
+                      ],
+                    }}
+                    callbacks={{
+                      onContinue: () =>
+                        finalizeAfterResolution(
+                          correctBanner.nextStep,
+                          correctBanner.sessionCompleted,
+                        ),
                     }}
                   />
                 ) : null}
 
                 {/* Boss quick inline Hit! / Not yet feedback */}
                 {bossResultState ? (
-                  <SessionElementRenderer
-                    block={{
-                      id: `boss-res-${currentStep.stepSeq}`,
-                      type: "feedback.boss_result",
-                      props: {
-                        hit: bossResultState.hit,
-                        onNext: () => {
-                          const next = bossResultState.nextStep;
-                          const done = bossResultState.sessionCompleted;
-                          setBossResultState(null);
-                          finalizeAfterResolution(next, done);
+                  <Screen
+                    screen={{
+                      mood,
+                      components: [
+                        {
+                          c: "feedback.panel",
+                          v: 1,
+                          props: { voice: "brief" },
+                          content: { variant: "boss_result", hit: bossResultState.hit },
                         },
+                      ],
+                    }}
+                    callbacks={{
+                      onContinue: () => {
+                        const next = bossResultState.nextStep;
+                        const done = bossResultState.sessionCompleted;
+                        setBossResultState(null);
+                        finalizeAfterResolution(next, done);
                       },
                     }}
                   />
@@ -1192,49 +1295,52 @@ export function SessionPlayer({
 
                 {/* Inline Hint / Explanation / Worked Example triggered from Help row */}
                 {activeHelp ? (
-                  activeHelp.kind === "worked_example" ? (
-                    <SessionElementRenderer
-                      block={{
-                        id: "inline-worked-example",
-                        type: "help.worked_example",
-                        props: {
-                          title: "Here's one worked out",
-                          steps: (activeHelp.content as { steps?: RichTextDto[] })?.steps ?? [],
-                          result: (activeHelp.content as { result?: RichTextDto })?.result ?? [
-                            { t: "text", v: "Follow each step carefully." },
-                          ],
-                          ctaLabel: "Got it",
-                          onAction: () => setActiveHelp(null),
-                        },
-                      }}
-                    />
-                  ) : activeHelp.kind === "explanation" ? (
-                    <SessionElementRenderer
-                      block={{
-                        id: "inline-explanation",
-                        type: "help.explanation",
-                        props: {
-                          title: "Another way to see it",
-                          body: Array.isArray(activeHelp.content)
-                            ? (activeHelp.content as RichTextDto)
-                            : [{ t: "text", v: "Take another look." }],
-                          ctaLabel: "Try it myself",
-                          onAction: () => setActiveHelp(null),
-                        },
-                      }}
-                    />
-                  ) : (
-                    <Card tone="surface" padding="md" className="!p-4 shadow-[0_2px_0_var(--line)]">
-                      <p className="font-body text-[14px] font-bold text-primary-deep mb-1.5">
-                        {activeHelp.title}
-                      </p>
-                      {Array.isArray(activeHelp.content) ? (
-                        <div className="font-body text-[15px] text-ink leading-[1.45]">
-                          <RichTextViewer segments={activeHelp.content as RichTextDto} />
-                        </div>
-                      ) : null}
-                    </Card>
-                  )
+                  <Screen
+                    screen={{
+                      mood,
+                      components: [
+                        activeHelp.kind === "worked_example"
+                          ? {
+                              c: "worked_example.stepper" as const,
+                              v: 1,
+                              props: { reveal: "all" },
+                              content: {
+                                title: "Here's one worked out",
+                                steps:
+                                  (activeHelp.content as { steps?: RichTextDto[] })?.steps ?? [],
+                                result: (activeHelp.content as { result?: RichTextDto })
+                                  ?.result ?? [{ t: "text", v: "Follow each step carefully." }],
+                                ctaLabel: "Got it",
+                              },
+                            }
+                          : activeHelp.kind === "explanation"
+                            ? {
+                                c: "explain.card" as const,
+                                v: 1,
+                                props: { length: "full" },
+                                content: {
+                                  title: "Another way to see it",
+                                  body: Array.isArray(activeHelp.content)
+                                    ? (activeHelp.content as RichTextDto)
+                                    : [{ t: "text", v: "Take another look." }],
+                                  ctaLabel: "Try it myself",
+                                },
+                              }
+                            : {
+                                c: "hint.card" as const,
+                                v: 1,
+                                props: {},
+                                content: {
+                                  title: activeHelp.title,
+                                  segments: Array.isArray(activeHelp.content)
+                                    ? (activeHelp.content as RichTextDto)
+                                    : undefined,
+                                },
+                              },
+                      ],
+                    }}
+                    callbacks={{ onContinue: () => setActiveHelp(null) }}
+                  />
                 ) : null}
 
                 {/* Non-item fallback feedback */}
@@ -1263,11 +1369,17 @@ export function SessionPlayer({
           >
             {showNotSimplifiedBanner ? (
               <div className="px-4 md:px-0">
-                <SessionElementRenderer
-                  block={{
-                    id: "banner-not-simplified",
-                    type: "feedback.not_simplified",
-                    props: {},
+                <Screen
+                  screen={{
+                    mood,
+                    components: [
+                      {
+                        c: "feedback.panel",
+                        v: 1,
+                        props: { voice: "brief" },
+                        content: { variant: "not_simplified" },
+                      },
+                    ],
                   }}
                 />
               </div>
@@ -1275,17 +1387,48 @@ export function SessionPlayer({
 
             {showClarifyBanner ? (
               <div className="px-4 md:px-0">
-                <SessionElementRenderer
-                  block={{
-                    id: "banner-clarify",
-                    type: "feedback.clarify",
-                    props: {},
+                <Screen
+                  screen={{
+                    mood,
+                    components: [
+                      {
+                        c: "feedback.panel",
+                        v: 1,
+                        props: { voice: "brief" },
+                        content: { variant: "clarify" },
+                      },
+                    ],
                   }}
                 />
               </div>
             ) : null}
 
-            <ItemElementRenderer block={answerPadBlock} />
+            <Screen
+              key={`pad-${item.id}-${padResetNonce}`}
+              screen={{
+                mood,
+                components: [
+                  {
+                    c: inputComponentIdFor(item.input.kind),
+                    v: 1,
+                    props: {},
+                    content: { input: item.input, prompt: item.prompt },
+                  },
+                ],
+              }}
+              callbacks={{
+                answerValue: rawAnswer,
+                onAnswerChange: (val) => {
+                  setRawAnswer(val);
+                  if (inlineFormatBanner) {
+                    setInlineFormatBanner(null);
+                  }
+                },
+                onSubmitAnswer: () => void handleSubmitAttempt(),
+                disabled: isSubmitting || Boolean(correctBanner || bossResultState),
+                isSubmitting,
+              }}
+            />
           </div>
         </div>
       </div>

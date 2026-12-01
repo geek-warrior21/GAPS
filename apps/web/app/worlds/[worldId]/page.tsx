@@ -10,8 +10,12 @@ import type {
   WorldsHomeResponse,
 } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
-import { resolveBossArtKey, wasBossPlayedTodayIst } from "@/components/play/play-helpers";
-import { PlayBossCardElement } from "@/components/play/play-registry";
+import {
+  bossCardScreen,
+  resolveBossArtKey,
+  wasBossPlayedTodayIst,
+} from "@/components/play/play-helpers";
+import { Screen } from "@/components/screen/Screen";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { STATUS_LABELS, StatusIcon } from "@/components/ui/StatusIcon";
@@ -410,12 +414,14 @@ export default function WorldDetailPage({ params }: { params: Promise<{ worldId:
                 </div>
                 <div className="space-y-3">
                   {detail.bosses.map((boss, idx) => (
-                    <PlayBossCardElement
+                    <Screen
                       key={boss.unitId}
-                      boss={boss}
-                      playedToday={wasBossPlayedTodayIst(boss)}
-                      artKey={resolveBossArtKey(boss.unitId, idx)}
-                      onStartBoss={handleStartBoss}
+                      screen={bossCardScreen({
+                        boss,
+                        playedToday: wasBossPlayedTodayIst(boss),
+                        artKey: resolveBossArtKey(boss.unitId, idx),
+                      })}
+                      callbacks={{ onStartBoss: handleStartBoss }}
                     />
                   ))}
                 </div>

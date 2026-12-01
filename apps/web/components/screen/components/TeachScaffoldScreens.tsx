@@ -160,6 +160,7 @@ export function ExplainRefutationScreen({
 
 export interface HintCardContent {
   readonly rung?: number;
+  readonly title?: string;
   readonly segments?: RichTextDto;
   readonly visual?: VisualSpecDto;
 }
@@ -171,26 +172,28 @@ export function HintCardScreen({
   const showVisual = Boolean(props.withVisual && content?.visual);
 
   return (
-    <div
-      data-testid="screen-hint-card"
+    <Card
+      tone="surface"
+      padding="md"
       role="status"
       aria-live="polite"
-      className="rounded-[var(--radius-md)] border border-primary-tint bg-primary-soft px-4 py-3.5 space-y-2.5"
+      data-testid="screen-hint-card"
+      className="!p-4 shadow-[0_2px_0_var(--line)]"
     >
-      <p className="font-body text-[13px] font-bold text-primary-deep">
-        Hint {content?.rung ? `step ${content.rung}` : ""}
+      <p className="font-body text-[14px] font-bold text-primary-deep mb-1.5">
+        {content?.title ?? (content?.rung ? `Hint ${content.rung}` : "Hint")}
       </p>
       {content?.segments ? (
-        <div className="font-body text-[16px] text-ink leading-[1.45]">
+        <div className="font-body text-[15px] text-ink leading-[1.45]">
           <RichTextViewer segments={content.segments} />
         </div>
       ) : null}
       {showVisual && content?.visual ? (
-        <div className="rounded-[var(--radius-sm)] bg-surface border border-line p-3">
+        <div className="mt-2.5 rounded-[var(--radius-sm)] bg-surface border border-line p-3">
           <VisualInline visual={content.visual} compactBar />
         </div>
       ) : null}
-    </div>
+    </Card>
   );
 }
 

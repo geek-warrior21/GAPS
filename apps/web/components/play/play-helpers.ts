@@ -1,4 +1,4 @@
-import type { QuestDto, UnitBossInfoDto } from "@gaps/contracts";
+import type { QuestDto, ResolvedScreenDto, UnitBossInfoDto } from "@gaps/contracts";
 import { SPARK_MILESTONES } from "@gaps/domain";
 
 export interface SparksMilestoneProgress {
@@ -98,10 +98,11 @@ export function formatBossUnlockCopy(
   return `${boss.unlockRule} You have ${boss.developingOrMasteredCount}.`;
 }
 
+/** A Play card, named by the registry component that draws it. */
 export type PlayBlock =
-  | { type: "card.quest"; data: { quest: QuestDto } }
+  | { type: "game.quest_slot"; data: { quest: QuestDto } }
   | {
-      type: "card.boss";
+      type: "game.boss";
       data: {
         boss: UnitBossInfoDto;
         playedToday: boolean;
@@ -118,11 +119,11 @@ export function buildPlayBlocks(
 ): PlayBlock[] {
   const blocks: PlayBlock[] = [];
   if (quest) {
-    blocks.push({ type: "card.quest", data: { quest } });
+    blocks.push({ type: "game.quest_slot", data: { quest } });
   }
   bosses.forEach((boss, idx) => {
     blocks.push({
-      type: "card.boss",
+      type: "game.boss",
       data: {
         boss,
         playedToday: wasBossPlayedTodayIst(boss, now),
@@ -132,4 +133,35 @@ export function buildPlayBlocks(
     });
   });
   return blocks;
+}
+
+/** The one-component screen that draws a Play card through the registry. */
+export function playBlockScreen(block: PlayBlock): ResolvedScreenDto {
+  if (block.type === "game.quest_slot") {
+    return {
+      mood: "playful",
+      components: [{ c: "game.quest_slot", v: 1, props: {}, content: { quest: block.data.quest } }],
+    };
+  }
+  return bossCardScreen(block.data);
+}
+
+/** A Boss Battle card as a registry screen (Play page and a world's bosses section). */
+export function bossCardScreen(data: {
+  readonly boss: UnitBossInfoDto;
+  readonly playedToday: boolean;
+  readonly artKey: string;
+  readonly worldMeta?: BossWorldMeta;
+}): ResolvedScreenDto {
+  return {
+    mood: "playful",
+    components: [
+      {
+        c: "game.boss",
+        v: 1,
+        props: { playedToday: data.playedToday },
+        content: { boss: data.boss, artKey: data.artKey, worldMeta: data.worldMeta },
+      },
+    ],
+  };
 }

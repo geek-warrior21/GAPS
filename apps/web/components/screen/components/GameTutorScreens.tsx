@@ -1,12 +1,14 @@
 "use client";
 
 import React from "react";
-import type { QuestSlot, UnitBossInfoDto } from "@gaps/contracts";
+import type { QuestDto, QuestSlot, UnitBossInfoDto } from "@gaps/contracts";
 import type { GameBossProps, GameQuestSlotProps, TutorChatProps } from "@gaps/registry";
 import { BossCharacter } from "@/components/play/BossCharacter";
 import { formatBossUnlockCopy, type BossWorldMeta } from "@/components/play/play-helpers";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Mascot } from "@/components/ui/Mascot";
+import { Sprinkles } from "@/components/ui/Sprinkles";
 import { QuestSlotRow } from "@/components/worlds/QuestSlotRow";
 import { WorldChip } from "@/components/worlds/WorldChip";
 import type { ScreenRenderContext } from "../types";
@@ -33,13 +35,84 @@ function LockBadgeIcon() {
 }
 
 export interface GameQuestSlotContent {
+  /** A whole Daily Quest: drawn as the Play quest card. */
+  readonly quest?: QuestDto;
+  /** A single quest slot. */
   readonly slot?: QuestSlot;
+}
+
+function QuestCard({
+  quest,
+  onStartQuest,
+}: {
+  readonly quest: QuestDto;
+  readonly onStartQuest?: () => void;
+}) {
+  const completedCount = quest.slots.filter((s) => s.completed).length;
+  const isCompleted = quest.status === "completed" || completedCount === quest.slots.length;
+  const buttonLabel = completedCount > 0 ? "Keep going" : "Start quest";
+
+  return (
+    <Card
+      tone="honey"
+      padding="none"
+      data-testid="play-quest-card"
+      className="p-5 relative overflow-hidden"
+    >
+      <Sprinkles tone="honey" />
+
+      <div className="relative z-10 space-y-4">
+        <div className="space-y-1 pr-10">
+          <h2 className="font-display font-bold text-[22px] text-ink leading-[1.2]">
+            Today&apos;s quest
+          </h2>
+          <p className="font-body text-[15px] text-quest-muted leading-[1.4]">
+            {quest.slots.length} questions, about 5 minutes. Hints are fine.
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          {quest.slots.map((slot) => (
+            <QuestSlotRow key={slot.slotId} slot={slot} />
+          ))}
+        </div>
+
+        {isCompleted ? (
+          <div className="flex items-center gap-3 pt-1">
+            <Mascot mood="cheer" size={44} />
+            <p className="font-body text-[15px] font-bold text-ink leading-[1.35]">
+              Quest done! Come back tomorrow for a new one.
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 pt-1">
+            <Button
+              variant="primary"
+              size="md"
+              onClick={onStartQuest}
+              data-testid="play-start-quest-btn"
+              className="!min-h-[50px] h-[50px] px-6"
+            >
+              {buttonLabel}
+            </Button>
+            <span className="font-body text-[15px] font-bold text-honey-ink tabular-nums">
+              +20 Sparks
+            </span>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
 }
 
 export function GameQuestSlotScreen({
   content,
   callbacks,
 }: ScreenRenderContext<GameQuestSlotProps, GameQuestSlotContent>) {
+  if (content?.quest) {
+    return <QuestCard quest={content.quest} onStartQuest={callbacks?.onStartQuest} />;
+  }
+
   const slot: QuestSlot = content?.slot ?? {
     slotId: "s1",
     title: "Practice skill",

@@ -248,6 +248,7 @@ export const NON_PLANNABLE_COMPONENT_IDS = [
   "button.dispute",
   "game.quest_slot",
   "game.boss",
+  "help.row",
   "tutor.chat",
 ] as const;
 

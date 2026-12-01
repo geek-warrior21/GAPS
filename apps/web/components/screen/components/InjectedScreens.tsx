@@ -9,8 +9,16 @@ import type {
   ProgressDotsProps,
 } from "@gaps/registry";
 import { RichTextViewer } from "@/components/math/RichTextViewer";
+import { BossCharacter } from "@/components/play/BossCharacter";
+import {
+  getHintButtonLabel,
+  getMisconceptionFeedback,
+  normalizeNotYetBodyText,
+  parseFractionDisplayParts,
+} from "@/components/session/item-helpers";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Frac } from "@/components/ui/Frac";
 import { Mascot } from "@/components/ui/Mascot";
 import { SparkIcon } from "@/components/ui/SparksStar";
 import type { ScreenRenderContext } from "../types";
@@ -30,6 +38,165 @@ export interface FeedbackPanelContent {
   readonly visual?: VisualSpecDto;
   readonly caption?: string;
   readonly hit?: boolean;
+  /** not_yet: misconception the server detected; its feedback line replaces the hint. */
+  readonly misconceptionId?: string | null;
+  /** not_yet: hint already earned for this item. */
+  readonly hintSegments?: RichTextDto;
+  /** not_yet: help fetched from the not-yet panel itself. */
+  readonly inlineHelpText?: RichTextDto | null;
+}
+
+function GreenCheckCircleIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className="shrink-0"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="11" fill="var(--green-ink)" />
+      <path
+        d="M7.5 12.2 10.6 15.2 16.8 9"
+        stroke="var(--surface)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function NotYetPanel({
+  data,
+  callbacks,
+}: {
+  readonly data: FeedbackPanelContent;
+  readonly callbacks: ScreenRenderContext["callbacks"];
+}) {
+  const misconceptionFeedback = getMisconceptionFeedback(data.misconceptionId);
+  const heading =
+    data.heading ?? (misconceptionFeedback ? "Not yet. Look again." : "Not yet. Here's a hint.");
+  const hintDisplaySegments =
+    data.inlineHelpText && data.inlineHelpText.length > 0
+      ? data.inlineHelpText
+      : !misconceptionFeedback && data.hintSegments && data.hintSegments.length > 0
+        ? data.hintSegments
+        : null;
+  const fallbackMessage = data.richMessage;
+  const fracParts = data.previousAnswer ? parseFractionDisplayParts(data.previousAnswer) : null;
+
+  return (
+    <div data-testid="feedback-not-yet" className="space-y-3">
+      <Card
+        tone="feedback"
+        padding="none"
+        role="status"
+        aria-live="polite"
+        className="!rounded-[28px] !p-4"
+      >
+        <div className="flex items-start gap-3">
+          <div className="shrink-0">
+            <Mascot mood="thinking" size={46} />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <h2 className="font-display font-bold text-[24px] md:text-[26px] leading-[1.2] text-ink">
+              {heading}
+            </h2>
+            {misconceptionFeedback ? (
+              <p className="font-body text-[17px] leading-[1.45] text-text">
+                {misconceptionFeedback}
+              </p>
+            ) : hintDisplaySegments ? (
+              <div className="font-body text-[17px] leading-[1.45] text-text">
+                <RichTextViewer segments={hintDisplaySegments} />
+              </div>
+            ) : fallbackMessage && fallbackMessage.length > 0 ? (
+              <div className="font-body text-[17px] leading-[1.45] text-text">
+                <RichTextViewer
+                  segments={fallbackMessage.map((seg, i) =>
+                    i === 0 && seg.t === "text"
+                      ? { ...seg, v: normalizeNotYetBodyText(seg.v) }
+                      : seg,
+                  )}
+                />
+              </div>
+            ) : (
+              <p className="font-body text-[17px] leading-[1.45] text-text">
+                {normalizeNotYetBodyText(
+                  data.message || "Take another look and give it another try.",
+                )}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {data.visual ? (
+          <div className="mt-3 rounded-[16px] bg-surface border border-line p-3 space-y-1.5">
+            <VisualInline visual={data.visual} compactBar />
+            {data.caption ? (
+              <p className="font-body text-[13px] font-semibold text-muted leading-[1.35]">
+                {data.caption}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </Card>
+
+      {data.previousAnswer ? (
+        <div
+          data-testid="your-answer-row"
+          className="rounded-[18px] bg-surface border border-line px-4 py-3 flex items-center justify-between gap-3"
+        >
+          <div className="min-w-0">
+            <p className="font-body text-[15px] font-bold text-ink leading-[1.3]">Your answer</p>
+            <p className="font-body text-[14px] text-muted leading-[1.35]">
+              It stays here so you can change it.
+            </p>
+          </div>
+          <div className="shrink-0 flex items-center gap-1 font-body font-bold text-[20px] text-ink tabular-nums">
+            {fracParts ? (
+              <>
+                {fracParts.whole ? <span>{fracParts.whole}</span> : null}
+                <Frac n={fracParts.n} d={fracParts.d} size="md" />
+              </>
+            ) : (
+              <span>{data.previousAnswer}</span>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {callbacks?.onTryAgain || callbacks?.onHint ? (
+        <div className="flex flex-col md:flex-row gap-2.5">
+          {callbacks.onTryAgain ? (
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={callbacks.onTryAgain}
+              data-testid="not-yet-try-again-btn"
+              className="w-full md:w-auto"
+            >
+              Try again
+            </Button>
+          ) : null}
+          {callbacks.onHint ? (
+            <Button
+              variant="quiet"
+              size="md"
+              onClick={callbacks.onHint}
+              disabled={callbacks.loadingHelp}
+              data-testid="not-yet-hint-btn"
+              className="w-full md:w-auto"
+            >
+              {getHintButtonLabel(data.hintRungUsed ?? 0)}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function FeedbackPanelScreen({
@@ -48,23 +215,7 @@ export function FeedbackPanelScreen({
         className="rounded-[var(--radius-md)] bg-green-soft border border-green-line px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            className="text-green-ink shrink-0"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="10" fill="currentColor" fillOpacity="0.16" />
-            <path
-              d="M7.5 12.5 10.5 15.5 16.5 9"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <GreenCheckCircleIcon size={22} />
           <p className="font-body text-[16px] font-bold text-green-ink leading-[1.35]">
             {data.message ??
               (data.assisted
@@ -119,11 +270,16 @@ export function FeedbackPanelScreen({
         aria-live="polite"
         className="rounded-[var(--radius-md)] bg-primary-soft border border-primary-tint px-4 py-3 font-body text-[15px] font-semibold text-ink leading-[1.45]"
       >
-        {data.message ?? "I couldn't read that. Try a simple number or expression."}
+        {data.message ?? (
+          <>
+            I couldn&apos;t read that. Try a fraction like <Frac n={3} d={4} size="sm" /> or a mixed
+            number like <span className="font-bold tabular-nums">2</span>
+            <Frac n={1} d={3} size="sm" />.
+          </>
+        )}
       </div>
     );
   }
-
   if (data.variant === "boss_result") {
     const hit = Boolean(data.hit);
     return (
@@ -212,149 +368,137 @@ export function FeedbackPanelScreen({
     );
   }
 
-  return (
-    <div data-testid="feedback-not-yet" className="space-y-3">
-      <Card
-        tone="feedback"
-        padding="none"
-        role="status"
-        aria-live="polite"
-        className="!rounded-[28px] !p-4"
-      >
-        <div className="flex items-start gap-3">
-          <div className="shrink-0">
-            <Mascot mood="thinking" size={46} />
-          </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <h2 className="font-display font-bold text-[22px] leading-[1.2] text-ink">
-              {data.heading ?? "Not yet. Here's a hint."}
-            </h2>
-            {data.richMessage ? (
-              <div className="font-body text-[17px] leading-[1.45] text-text">
-                <RichTextViewer segments={data.richMessage} />
-              </div>
-            ) : (
-              <p className="font-body text-[17px] leading-[1.45] text-text">
-                {data.message ?? "Take another look and give it another try."}
-              </p>
-            )}
-          </div>
-        </div>
-        {data.visual ? (
-          <div className="mt-3 rounded-[16px] bg-surface border border-line p-3 space-y-1.5">
-            <VisualInline visual={data.visual} compactBar />
-            {data.caption ? (
-              <p className="font-body text-[13px] font-semibold text-muted leading-[1.35]">
-                {data.caption}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </Card>
-
-      {data.previousAnswer ? (
-        <div
-          data-testid="your-answer-row"
-          className="rounded-[18px] bg-surface border border-line px-4 py-3 flex items-center justify-between gap-3"
-        >
-          <p className="font-body text-[15px] font-bold text-ink">Your answer</p>
-          <span className="font-body font-bold text-[18px] text-ink tabular-nums">
-            {data.previousAnswer}
-          </span>
-        </div>
-      ) : null}
-
-      {callbacks?.onTryAgain || callbacks?.onHint ? (
-        <div className="flex flex-col md:flex-row gap-2.5">
-          {callbacks.onTryAgain ? (
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={callbacks.onTryAgain}
-              data-testid="not-yet-try-again-btn"
-              className="w-full md:w-auto"
-            >
-              Try again
-            </Button>
-          ) : null}
-          {callbacks.onHint ? (
-            <Button
-              variant="quiet"
-              size="md"
-              onClick={callbacks.onHint}
-              disabled={callbacks.loadingHelp}
-              data-testid="not-yet-hint-btn"
-              className="w-full md:w-auto"
-            >
-              Show another hint
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
+  return <NotYetPanel data={data} callbacks={callbacks} />;
 }
 
 export interface ProgressDotsContent {
+  /** 1-based number of the current step. */
   readonly current?: number;
   readonly total?: number;
+  /** Boss hit points left, out of `bossTotal` (6 hits defeat a boss). */
   readonly bossHp?: number;
+  readonly bossTotal?: number;
   readonly title?: string;
+  readonly subtitle?: string | null;
+  /** Boss art key (the unit's chapter) for the boss top bar. */
+  readonly bossArtKey?: string;
 }
 
+function CloseXIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+/** The session top bar: exit, the concept or boss title, and step dots or boss HP. */
 export function ProgressDotsScreen({
   props,
   content,
+  callbacks,
 }: ScreenRenderContext<ProgressDotsProps, ProgressDotsContent>) {
-  const current = Math.max(0, content?.current ?? 1);
-  const total = Math.max(1, content?.total ?? 6);
-  const title = content?.title;
-
-  if (props.mode === "boss_hp") {
-    const bossHp = content?.bossHp ?? total;
-    const pct = Math.max(0, Math.min(100, Math.round((bossHp / total) * 100)));
-    return (
-      <div
-        data-testid="screen-progress-boss-hp"
-        className="w-full rounded-[var(--radius-md)] border border-line bg-surface px-4 py-3 space-y-2"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-body text-[14px] font-bold text-ink">{title ?? "Challenge"}</span>
-          <span className="font-body text-[13px] font-semibold text-muted tabular-nums">
-            {bossHp} of {total} left
-          </span>
-        </div>
-        <div className="h-2.5 w-full rounded-full bg-surface-2 overflow-hidden">
-          <div className="h-full rounded-full bg-orange" style={{ width: `${pct}%` }} />
-        </div>
-      </div>
-    );
-  }
+  const isBoss = props.mode === "boss_hp";
+  const total = Math.max(1, content?.total ?? 5);
+  const activeIndex = Math.min(total - 1, Math.max(0, (content?.current ?? 1) - 1));
+  const bossTotal = Math.max(1, content?.bossTotal ?? 6);
+  const bossRemainingHp = Math.max(0, Math.min(bossTotal, content?.bossHp ?? bossTotal));
+  const bossHpPct = Math.round((bossRemainingHp / bossTotal) * 100);
+  const title = content?.title ?? "";
+  const subtitle = content?.subtitle;
 
   return (
     <div
-      data-testid="screen-progress-dots"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-line bg-surface px-4 py-2.5"
+      role="region"
+      aria-label="Session progress"
+      className="grid grid-cols-[auto_1fr_auto] items-center gap-3 w-full max-w-[1160px] mx-auto px-4 md:px-6 pt-3 pb-2 shrink-0"
     >
-      {title ? <span className="font-body text-[14px] font-bold text-ink">{title}</span> : null}
-      <div
-        className="flex items-center gap-1.5"
-        role="img"
-        aria-label={`Step ${current} of ${total}`}
-      >
-        {Array.from({ length: total }).map((_, idx) => (
-          <span
-            key={idx}
-            className={`h-2.5 rounded-full ${
-              idx < current
-                ? "w-5 bg-primary"
-                : idx === current
-                  ? "w-3 bg-primary-tint"
-                  : "w-2.5 bg-line"
-            }`}
+      {callbacks?.onExit ? (
+        <button
+          type="button"
+          onClick={callbacks.onExit}
+          aria-label="Exit"
+          data-testid="session-exit-btn"
+          className="inline-flex h-[44px] min-w-[44px] items-center justify-center rounded-full border-2 border-line bg-surface px-0 md:px-3.5 text-ink hover:bg-surface-2 transition-colors cursor-pointer ui-focus-ring"
+        >
+          <CloseXIcon />
+          <span className="hidden md:inline font-body text-[14px] font-bold ml-1.5">Exit</span>
+        </button>
+      ) : (
+        <span aria-hidden="true" />
+      )}
+
+      {isBoss ? (
+        <div className="min-w-0 flex items-center justify-center gap-2.5">
+          <BossCharacter character={content?.bossArtKey ?? "boss"} size={40} />
+          <div className="min-w-0">
+            <p className="font-display font-bold text-[18px] text-ink truncate leading-[1.2]">
+              {title}
+            </p>
+            <p className="font-body text-[11px] font-semibold text-muted leading-tight">
+              {subtitle}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="min-w-0 text-center">
+          <p className="font-body text-[15px] font-semibold text-ink truncate leading-[1.3]">
+            {title}
+          </p>
+          {subtitle ? (
+            <p className="font-body text-[11px] font-semibold text-muted leading-tight">
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+      )}
+
+      {isBoss ? (
+        <div
+          role="img"
+          aria-label={`Boss HP: ${bossRemainingHp} of ${bossTotal} left`}
+          data-testid="boss-hp-bar"
+          className="w-[100px] md:w-[144px] h-[12px] rounded-[var(--radius-xs)] bg-empty overflow-hidden shrink-0"
+        >
+          <div
+            className="h-full bg-tangerine rounded-[var(--radius-xs)] transition-[width] duration-200"
+            style={{ width: `${bossHpPct}%` }}
           />
-        ))}
-      </div>
+        </div>
+      ) : (
+        <div
+          role="img"
+          aria-label={`Step ${activeIndex + 1} of ${total}`}
+          className="flex items-center gap-1.5"
+        >
+          {Array.from({ length: total }).map((_, idx) => {
+            const isDone = idx < activeIndex;
+            const isCurrent = idx === activeIndex;
+            return (
+              <span
+                key={idx}
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full transition-colors ${
+                  isCurrent
+                    ? "bg-honey shadow-[0_0_0_3px_var(--honey-soft)]"
+                    : isDone
+                      ? "bg-primary"
+                      : "bg-empty"
+                }`}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

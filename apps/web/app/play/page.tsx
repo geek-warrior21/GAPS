@@ -7,8 +7,13 @@ import type { QuestDto, UnitBossInfoDto, WorldsHomeResponse } from "@gaps/contra
 import { StudentShell } from "@/components/common/StudentShell";
 import { Card } from "@/components/ui/Card";
 import { SparksStar } from "@/components/ui/SparksStar";
-import { buildPlayBlocks, type BossWorldMeta } from "@/components/play/play-helpers";
-import { PlayElementRenderer, SparksMilestoneCard } from "@/components/play/play-registry";
+import {
+  buildPlayBlocks,
+  playBlockScreen,
+  type BossWorldMeta,
+} from "@/components/play/play-helpers";
+import { SparksMilestoneCard } from "@/components/play/SparksMilestoneCard";
+import { Screen } from "@/components/screen/Screen";
 
 export default function PlayPage() {
   const router = useRouter();
@@ -131,8 +136,8 @@ export default function PlayPage() {
     () => buildPlayBlocks(effectiveQuest, bosses, new Date(), worldMetaById),
     [effectiveQuest, bosses, worldMetaById],
   );
-  const questBlocks = blocks.filter((b) => b.type === "card.quest");
-  const bossBlocks = blocks.filter((b) => b.type === "card.boss");
+  const questBlocks = blocks.filter((b) => b.type === "game.quest_slot");
+  const bossBlocks = blocks.filter((b) => b.type === "game.boss");
 
   if (isLoading) {
     return (
@@ -169,11 +174,10 @@ export default function PlayPage() {
           <div className="space-y-4">
             {questBlocks.length > 0 ? (
               questBlocks.map((block, idx) => (
-                <PlayElementRenderer
+                <Screen
                   key={`quest-${idx}`}
-                  block={block}
-                  onStartQuest={handleStartQuest}
-                  onStartBoss={handleStartBoss}
+                  screen={playBlockScreen(block)}
+                  callbacks={{ onStartQuest: handleStartQuest, onStartBoss: handleStartBoss }}
                 />
               ))
             ) : (
@@ -217,11 +221,10 @@ export default function PlayPage() {
             ) : (
               <div className="space-y-3">
                 {bossBlocks.map((block) => (
-                  <PlayElementRenderer
+                  <Screen
                     key={`boss-${block.data.boss.worldId}-${block.data.boss.unitId}`}
-                    block={block}
-                    onStartQuest={handleStartQuest}
-                    onStartBoss={handleStartBoss}
+                    screen={playBlockScreen(block)}
+                    callbacks={{ onStartQuest: handleStartQuest, onStartBoss: handleStartBoss }}
                   />
                 ))}
               </div>

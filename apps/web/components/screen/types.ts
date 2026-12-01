@@ -9,23 +9,16 @@ export interface ScreenActionCallbacks {
   readonly loading?: boolean;
   readonly loadingHelp?: boolean;
 
-  readonly multiSelectIds?: readonly string[];
-  readonly onMultiSelectChange?: (ids: string[]) => void;
-
-  readonly matchPairs?: Readonly<Record<string, string>>;
-  readonly onMatchChange?: (pairs: Record<string, string>) => void;
-
-  readonly clozeValue?: string;
-  readonly onClozeChange?: (value: string) => void;
-
-  readonly quantityUnit?: string;
-  readonly onQuantityUnitChange?: (unit: string) => void;
-
   readonly onContinue?: () => void;
   readonly onTryAgain?: () => void;
   readonly onHint?: () => void;
-  readonly onExplain?: () => void;
+  /** Help row: open or close the "Another way" menu, and pick one of its routes. */
+  readonly onToggleHelpMenu?: () => void;
+  readonly onCloseHelpMenu?: () => void;
+  readonly onAnotherWay?: (route: "picture" | "everyday" | "steps") => void;
   readonly onWorkedExample?: () => void;
+  /** Session top bar: leave the session. */
+  readonly onExit?: () => void;
   readonly onTryEasier?: () => void;
   readonly onTakeBreak?: () => void;
   readonly onSwitchTopic?: () => void;

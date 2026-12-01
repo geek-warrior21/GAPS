@@ -113,7 +113,7 @@ the whole invariant.
 
 | Role            | The one implementation                                                                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Registry        | `packages/registry/src/index.ts` (39 component specs in `components/`, `prompt-menu.ts`)                                                                      |
+| Registry        | `packages/registry/src/index.ts` (40 component specs in `components/`, `prompt-menu.ts`)                                                                      |
 | Renderer        | `apps/web/components/screen/Screen.tsx` (`registry-map.tsx`, `error-boundary.tsx`)                                                                            |
 | Planner         | `packages/ai/src/pipelines/planner.ts` + `apps/web/server/intel/planner.ts` (+ `shadow.ts`, `plan-store.ts`)                                                  |
 | Author pipeline | `packages/ai/src/pipelines/author.ts` + `apps/web/server/intel/author.ts` (+ `promotion.ts`, `disputes.ts`)                                                   |
@@ -135,6 +135,8 @@ Leftover pre-intel modules still present:
 | `packages/ai/src/providers/mock-demo-fixtures.ts`                                                                 | Mock                                                                                | open-topic demo                                                                    | Prune in I7                                                               |
 | `packages/content/src/lessons/registry.ts` (fixed `LessonPlan` shell)                                             | Curriculum source                                                                   | `session/engine.ts`, `lesson/service.ts`, dev planner route                        | Delete shell in I7                                                        |
 | Routes `/api/v1/{lessons,open-lessons,curriculum}/*`, `/api/v1/dev/{lesson-planner,open-topic,teaching-engine}/*` | Parallel APIs                                                                       | the modules above                                                                  | Delete in I7 (`dev/*` is not named in the plan; it goes with its modules) |
+
+**Update, 2026-12-01 (I7 and its follow-ups).** Every leftover in the table above is gone except `server/tutor/*` (converted: rules-only `tutor.chat`, through the gateway), `server/runtime-policy.ts` (kept: review and dev-tools policy) and `packages/content/src/lessons/registry.ts` (kept as curated data for the item fallback). I7 deleted the lesson, teaching and open-topic modules, the legacy `Step` path, the old routes and `mock-demo-fixtures.ts`. The follow-ups deleted `item-registry.tsx`, `feedback-registry.tsx` and `play-registry.tsx` (their elements are registry components drawn by `Screen`) and `server/dev-tools.ts`. `VisualViewer.tsx` remains as the visual primitive behind the `visual.*` components and `VisualInline`.
 
 Already gone as planned: `teaching/llm-engine.ts`, `lesson/planner.ts`, `lesson/planner-fixtures.ts`
 (I5), `server/dynamic-curriculum/*` (I6), and the `block`/`learn`/`gapmap` registries (I3).
