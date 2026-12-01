@@ -17,13 +17,19 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-01, Asia/Kolkata.
-- **Status: IDLE (Clau stopped after I7; I8 not started).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on
-  branch `feat/intel`. I7 taken over from Gem on 2026-12-01 at Part 0; reviewed and kept/reverted as
-  listed in docs/BUILD_LOG.md. Gem's paused work stays on `wip/gem-paused-2026-12-01` (`315d99d`) until
-  the founder deletes it.
+- **Status: IDLE (Clau stopped after the I7 follow-ups A1–A6; I8 not started).** Workspace
+  `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Gem's paused work stays on
+  `wip/gem-paused-2026-12-01` (`315d99d`) until the founder deletes it.
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## I7 follow-ups, Prompt A (2026-12-01)
+
+- **What:** A1 test reconciliation (`docs/I7_PORT_TABLE.md` §D), A2 one registry (item, feedback and play registries deleted; `help.row` added), A3 every student route ≤ 200 KB (`check:bundle` in `pnpm verify`; E2E build isolated in `.next-e2e` with a build guard), A4 `/staff-login` with staff TOTP and a `/console` home, A5 session start under the learner lock and an exact Sparks assertion, A6 `docs/COPY_REVIEW_I7.md`. Details in [BUILD_LOG](BUILD_LOG.md).
+- **Gate:** `pnpm verify` now runs `build:e2e` (into `apps/web/.next-e2e`) then `check:bundle` then `test:e2e`. Playwright never reuses a running server; stop anything on ports 3100/3101 before a run.
+- **Open:** one unexplained stalled A5 gate run (passed on re-run); rotate the Google OAuth secret that was in `.env.example`; staff TOTP recovery codes and re-enrolment.
+- **Next phase:** Phase **I8** (simulator and evaluation), when the founder starts it.
 
 ## Intelligence layer Phase I7 rev 2 (2026-12-01)
 

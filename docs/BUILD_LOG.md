@@ -2826,3 +2826,38 @@ One of everything (§A20.5): registry `packages/registry/src/index.ts`; renderer
 
 - **Passwords stay on scrypt** (founder, 2026-12-01): argon2id was the original choice in SPEC §11; the code has used scrypt since Phase 4. New hashes use OWASP's parameters (N=2^17, r=8, p=1, up from N=2^15, r=8, p=3); each hash stores its parameters, so a later rehash-on-login can raise them. Older hashes still verify. SPEC §11 is amended.
 - **Staff TOTP** (founder, 2026-12-01): secrets encrypted with AES-256-GCM under `TOTP_SECRET_KEY` with a stored key version; development falls back to a fixed key; production without a key fails closed and `/api/v1/health` reports it. Codes from the current step ±1 are accepted, each only once. Recovery codes and re-enrolment are follow-ups.
+
+### Built
+
+Commits on `feat/intel` after `a92add7`: `bf588e2` A1 · `5a97023` A2 · `90d04af` A3 · `f0a7e85` AGENTS.md duplicate block · `cfa23d0` OAuth credentials removed from `.env.example` · `97e2582` A4 · `3918033` A5 · A6 (`docs: I7 copy for review`).
+
+- **A1 Test-count reconciliation** (`docs/I7_PORT_TABLE.md` §D): 914 → 793 unit and 122 → 101 E2E tests, accounted for file by file. Of 162 tests in deleted files, 63 went with their feature, 98 are ported, 1 is retired. Three lost rules restored on the new path: an abandoned session refuses answers (R9), curated lesson content needs review in production (Fallback 2), and simultaneous starts never create two active sessions (R7, landed in A5 with its fix). `server/dev-tools.ts` (guard of the deleted `/api/v1/dev` routes) removed.
+- **A2 One registry**: `item-registry`, `feedback-registry` and `play-registry` deleted; every element they drew is a `packages/registry` component drawn by `Screen` (`progress.dots`, `item.card`, `input.*` through `AnswerPad`, `feedback.panel`, `hint.card`, `explain.card`, `worked_example.stepper`, `celebrate.moment`, `summary.card`, `game.quest_slot`, `game.boss`), plus new `help.row` (rules_only). `e2e/session-screens-visual.spec.ts` holds lesson, quest, boss and summary screens within 1% of their pre-port baselines.
+- **A3 First-load JS**: every student route ≤ 200 KB gzipped (before → after: `/session` 261.0 → 176.1, `/worlds/[worldId]` 257.6 → 179.3, `/home` 234.2 → 177.2, `/play` 234.1 → 145.4; `/login` 189.7 → 190.3, `/signup` 189.1 → 189.8, `/` 183.7 → 184.4, others unchanged). Each component and its props schema is its own chunk, kept once loaded; the session player, Play and the world page preload what they show. `check:bundle` (manifest-based, polyfills excluded) runs in `pnpm verify`. The E2E build lives in `.next-e2e` (built once by `build:e2e`), the Playwright dev server in `.next-e2e-dev`, servers are never reused, and a global guard stops the run if the build disappears or changes.
+- **A4 Teacher and staff sign-in**: `/staff-login`; staff admins add a TOTP code; `/console` home. Details under Decisions above.
+- **A5**: session start runs under the learner lock; Journey 3 checks exact Sparks.
+- **A6**: `docs/COPY_REVIEW_I7.md` lists 162 new `en.json` strings and 17 new strings in code, with where they show and who sees them.
+
+### Checks + results
+
+- `pnpm verify` before each commit, all green: A1 795 unit / 101 E2E; A2 795 / 111; A3 797 / 111; A4 807 / 119; A5 809 / 119; A6 809 / 119. Every run includes `check:bundle` (15 routes ≤ 200 KB) from A3 on.
+- One A5 gate run failed and is unexplained: S16 (boss row stayed `active`), Journey 3 (quest +20 row missing) and five files that stalled 7–17 minutes on hook and test timeouts. The same suite passed alone (809/809), S16 and Journey 3 passed 3/3 in isolation, and the re-run gate passed. Logged as a watch item below.
+- Known intermittent: `intel-runtime.test.ts` "50 concurrent submissions p95 ≤ 800 ms" failed once under load during A2 (875 ms) and passed 3/3 alone.
+
+### Assumptions
+
+- `help.row` is a new non-plannable registry component (§A6 amended): no existing component held the help controls, and keeping it separate preserves the on-screen order for generated items.
+- Every `input.*` component now draws the shared `AnswerPad` (the separate multi-select, match, cloze and quantity screens were second implementations).
+- Component chunks: one loader per component, cached once loaded, instead of `next/dynamic` (which flashed a placeholder between screens and depended on timers). Pages preload the components they show after first paint; this is not first-load JS.
+- First-load JS excludes `noModule` polyfills, which supported browsers never download; earlier I3/I7 figures included them (~38 KB too high).
+- A4: the dev-only demo-admin shortcut signs in through the TOTP check with the fixed dev secret and clears the demo admin's last-used step first. Pages refuse teachers with 404 (`/console`); console APIs refuse them with 403.
+- The `.env.example` credentials (added in `a8d4e34`) were blanked at the founder's choice; they remain in local history (never pushed) and must be rotated in Google Cloud.
+
+### Follow-ups
+
+- Investigate the one stalled A5 gate run (see Checks).
+- Development databases that ran Gem's reverted `0008_i7_staff_totp` keep a stray nullable `auth_sessions.totp_verified_at` column and journal row; harmless, removable by hand.
+- Staff TOTP recovery codes and re-enrolment flow (founder: follow-ups only); a rehash-on-login to raise older password hashes to the new scrypt parameters.
+- `learningSessions.abandonActiveSessions()` still defaults to excluding mode `lesson`, which no longer exists.
+- Move the learner strings that live in code (Quick Check and retention notes, AnswerPad labels) into `en.json` once the copy review settles.
+- Rotate the Google OAuth client secret; decide whether to rewrite local history before any push.
