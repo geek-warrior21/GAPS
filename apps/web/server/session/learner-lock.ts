@@ -1,4 +1,4 @@
-import { sql } from "@gaps/db";
+import { sql, type DbClient } from "@gaps/db";
 
 /**
  * Minimal transaction surface needed for the learner lock (a Drizzle transaction or client).
@@ -38,4 +38,19 @@ export async function bumpLearnerStateVersion(tx: SqlExecutor, studentId: string
     throw new Error("Failed to increment student_state.state_version");
   }
   return version;
+}
+
+/**
+ * Runs `fn` in one transaction that holds the learner lock from the start. Nested calls (a start
+ * that delegates to another start) become savepoints and re-take the same re-entrant lock.
+ */
+export async function withLearnerLock<T>(
+  db: DbClient,
+  studentId: string,
+  fn: (tx: DbClient) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    await lockLearner(tx, studentId);
+    return fn(tx as unknown as DbClient);
+  });
 }

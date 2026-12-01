@@ -19,10 +19,13 @@ import {
 } from "./step-shape";
 import { getWorldDetail } from "./worlds/service";
 import {
+  attempts,
   consentRecords,
   createOrUnarchiveWorld,
   createStudentRepo,
+  eq,
   getDb,
+  sparksLedger,
   studentState,
   users,
 } from "@gaps/db";
@@ -94,6 +97,7 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
     expect(stepContext(questSessionRes.initialStep)).toBe("quest");
 
     const initialSparks = await studentRepo.getSparksTotal();
+    const journeyStart = new Date();
 
     // 3. Complete each of the 3 slots
     let currentStep = questSessionRes.initialStep;
@@ -141,7 +145,37 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
       }
     }
 
-    expect(sparksAwardedSum).toBeGreaterThanOrEqual(0);
+    // Exactly the Sparks SPEC §19.7 owes for what happened (I7 follow-up A5): +10 per independent
+    // correct answer, +5 per assisted one, +30 per newly demonstrated concept, +20 for finishing
+    // the quest. Checked row by row against the ledger and the attempts behind it.
+    const sessionAttempts = await db
+      .select()
+      .from(attempts)
+      .where(eq(attempts.sessionId, questSessionRes.session.id));
+    const ledger = (
+      await db.select().from(sparksLedger).where(eq(sparksLedger.studentId, testStudentId))
+    ).filter((row) => row.createdAt >= journeyStart);
+    expect(ledger.every((row) => ["correct", "demonstrated", "quest"].includes(row.kind))).toBe(
+      true,
+    );
+    const correctAttempts = sessionAttempts.filter((a) => a.outcome === "correct");
+    const correctRows = ledger.filter((row) => row.kind === "correct");
+    expect(correctRows.map((row) => row.sourceId).sort()).toEqual(
+      correctAttempts.map((a) => a.id).sort(),
+    );
+    let expectedSparks = 0;
+    for (const attempt of correctAttempts) {
+      const owed = attempt.assistanceLevel === 0 ? 10 : 5;
+      expect(correctRows.find((row) => row.sourceId === attempt.id)?.amount).toBe(owed);
+      expectedSparks += owed;
+    }
+    const demonstratedRows = ledger.filter((row) => row.kind === "demonstrated");
+    for (const row of demonstratedRows) expect(row.amount).toBe(30);
+    expectedSparks += 30 * demonstratedRows.length;
+    const questRows = ledger.filter((row) => row.kind === "quest");
+    expect(questRows.map((row) => row.amount)).toEqual([20]);
+    expectedSparks += 20;
+    expect(sparksAwardedSum).toBe(expectedSparks);
 
     // 4. Verify quest completion
     const refreshedQuest = await getDailyQuest(testStudentId, db);
@@ -152,6 +186,7 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
     // 5. Verify +20 sparks were awarded for quest completion
     const endSparks = await studentRepo.getSparksTotal();
     expect(endSparks).toBeGreaterThanOrEqual(initialSparks + 20);
+    expect(endSparks - initialSparks).toBe(sparksAwardedSum);
 
     // 6. Test idempotency: Calling awardSparks again for the quest returns awarded: false
     const duplicateAward = await studentRepo.awardSparks(refreshedQuest!.id, "quest", 20);

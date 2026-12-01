@@ -124,6 +124,39 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
     expect(practiceSessions[0]!.status).toBe("active");
   });
 
+  // Ported from R7 ("Concurrent and repeated lesson starts never create duplicate active
+  // sessions"): lessons are learn sessions now, so the rule applies to them.
+  it("R7: concurrent and repeated learn-session starts never create duplicate active sessions", async () => {
+    const { studentId, worldId } = await createFreshStudent("r7");
+    const starts = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        startLearningSession(
+          studentId,
+          { mode: "learn", worldId, focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+          db,
+        ),
+      ),
+    );
+    const active = await db
+      .select({ id: learningSessions.id })
+      .from(learningSessions)
+      .where(and(eq(learningSessions.studentId, studentId), eq(learningSessions.status, "active")));
+    expect(active).toHaveLength(1);
+    expect(starts.map((s) => s.session.id)).toContain(active[0]!.id);
+
+    // A repeated start (a refresh) leaves exactly one active session as well.
+    await startLearningSession(
+      studentId,
+      { mode: "learn", worldId, focusConceptId: "MATH-FRAC-PART", budgetS: 900 },
+      db,
+    );
+    const after = await db
+      .select({ id: learningSessions.id })
+      .from(learningSessions)
+      .where(and(eq(learningSessions.studentId, studentId), eq(learningSessions.status, "active")));
+    expect(after).toHaveLength(1);
+  });
+
   // Ported from R9 ("Abandoned open-topic sessions … reject submissions"): an abandoned session
   // refuses new answers and help, records nothing, and never loops.
   it("R9: an abandoned session rejects new answers and help with SESSION_INACTIVE and records no attempt", async () => {

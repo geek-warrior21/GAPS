@@ -227,4 +227,90 @@ describe("Per-learner write serialisation across worlds (SPEC §19.8, I7 Part 0.
     expect(replay.mismatches).toEqual([]);
     expect(replay.ok).toBe(true);
   });
+
+  it("a session start in one world racing an attempt in another keeps state_version gap-free and beliefs equal to replay (A5)", async () => {
+    const [startRow] = await db
+      .select({ v: studentState.stateVersion })
+      .from(studentState)
+      .where(eq(studentState.studentId, studentId));
+    let expectedVersion = startRow!.v;
+    let accepted = 0;
+    let refused = 0;
+
+    for (let round = 0; round < 5; round++) {
+      const sessA = await startLearningSession(
+        studentId,
+        { mode: "learn", worldId: worldFractions, budgetS: 900 },
+        db,
+      );
+      const a = await answerFor(sessA.initialStep, sessA.session.id);
+      const [attempt, startB] = await Promise.allSettled([
+        processSessionAttempt(
+          studentId,
+          sessA.session.id,
+          {
+            clientAttemptId: crypto.randomUUID(),
+            itemInstanceId: a.itemId,
+            rawAnswer: a.raw,
+            assistanceLevel: 0,
+            tryNo: 1,
+            latencyMs: 900,
+          },
+          getDb(),
+        ),
+        startLearningSession(
+          studentId,
+          { mode: "learn", worldId: worldElectricity, budgetS: 900 },
+          getDb(),
+        ),
+      ]);
+      expect(startB.status).toBe("fulfilled");
+
+      if (attempt.status === "fulfilled") {
+        // The answer committed before the start abandoned its session: one version step.
+        expectedVersion += 1;
+        accepted += 1;
+        expect(attempt.value.stateVersion).toBe(expectedVersion);
+      } else {
+        // The start won the lock first and abandoned session A: the answer is refused cleanly.
+        refused += 1;
+        expect(attempt.reason).toMatchObject({ code: "SESSION_INACTIVE" });
+        const rows = await db.execute(
+          sql`SELECT count(*)::int AS n FROM attempts WHERE session_id = ${sessA.session.id}`,
+        );
+        expect(Number((rows as unknown as Array<{ n: number }>)[0]!.n)).toBe(0);
+      }
+
+      const [now] = await db
+        .select({ v: studentState.stateVersion })
+        .from(studentState)
+        .where(eq(studentState.studentId, studentId));
+      expect(now!.v).toBe(expectedVersion);
+
+      const active = await db
+        .select({ id: learningSessions.id })
+        .from(learningSessions)
+        .where(
+          sql`${learningSessions.studentId} = ${studentId} AND ${learningSessions.status} = 'active'`,
+        );
+      expect(active).toHaveLength(1);
+    }
+    expect(accepted + refused).toBe(5);
+
+    const ledger = await db
+      .select()
+      .from(sparksLedger)
+      .where(eq(sparksLedger.studentId, studentId));
+    const keys = ledger.map((r) => `${r.sourceId}:${r.kind}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    const [endRow] = await db
+      .select({ sparks: studentState.sparksTotal })
+      .from(studentState)
+      .where(eq(studentState.studentId, studentId));
+    expect(endRow!.sparks).toBe(ledger.reduce((sum, r) => sum + r.amount, 0));
+
+    const replay = await verifyStudentReplay(studentId, db);
+    expect(replay.mismatches).toEqual([]);
+    expect(replay.ok).toBe(true);
+  });
 });

@@ -118,7 +118,7 @@ import type {
 } from "@gaps/contracts";
 import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gateway";
 import { getStudentOnboardingAndAiStatus } from "../auth/welcome";
-import { bumpLearnerStateVersion, lockLearner } from "./learner-lock";
+import { bumpLearnerStateVersion, lockLearner, withLearnerLock } from "./learner-lock";
 import { awardSpecSparks } from "./sparks";
 import { SCREEN_COPY } from "../copy";
 import { renderComebackMessage } from "../comeback";
@@ -1132,7 +1132,23 @@ class WorldNotFoundEngineError extends EngineError {
 }
 
 /** Starts a boss battle inside a specific world and eligible unit. */
+/**
+ * startUnitBossBattle under the per-learner lock (SPEC §19.8, I7 follow-up A5): abandoning the active
+ * session and creating the new one happen in one transaction, so two simultaneous starts can
+ * never leave two active sessions.
+ */
 export async function startUnitBossBattle(
+  studentId: string,
+  unitId: string,
+  worldId: string,
+  db: DbClient = getDb(),
+): Promise<StartSessionResponse> {
+  return withLearnerLock(db, studentId, (tx) =>
+    startUnitBossBattleUnlocked(studentId, unitId, worldId, tx),
+  );
+}
+
+async function startUnitBossBattleUnlocked(
   studentId: string,
   unitId: string,
   worldId: string,
@@ -1374,7 +1390,19 @@ export async function getDailyQuest(
   };
 }
 
+/**
+ * startDailyQuestSession under the per-learner lock (SPEC §19.8, I7 follow-up A5): abandoning the active
+ * session and creating the new one happen in one transaction, so two simultaneous starts can
+ * never leave two active sessions.
+ */
 export async function startDailyQuestSession(
+  studentId: string,
+  db: DbClient = getDb(),
+): Promise<StartSessionResponse> {
+  return withLearnerLock(db, studentId, (tx) => startDailyQuestSessionUnlocked(studentId, tx));
+}
+
+async function startDailyQuestSessionUnlocked(
   studentId: string,
   db: DbClient = getDb(),
 ): Promise<StartSessionResponse> {
@@ -1500,7 +1528,22 @@ export async function startDailyQuestSession(
 }
 
 /** Runs Quick Check independently per world using that world's course concept graph. */
+/**
+ * startWorldQuickCheck under the per-learner lock (SPEC §19.8, I7 follow-up A5): abandoning the active
+ * session and creating the new one happen in one transaction, so two simultaneous starts can
+ * never leave two active sessions.
+ */
 export async function startWorldQuickCheck(
+  studentId: string,
+  worldId: string,
+  db: DbClient = getDb(),
+): Promise<StartSessionResponse> {
+  return withLearnerLock(db, studentId, (tx) =>
+    startWorldQuickCheckUnlocked(studentId, worldId, tx),
+  );
+}
+
+async function startWorldQuickCheckUnlocked(
   studentId: string,
   worldId: string,
   db: DbClient = getDb(),
@@ -1756,7 +1799,22 @@ async function materializeItemPayloadForIntel(
 
 export type StartLearningSessionOptions = StartSessionRequest;
 
+/**
+ * startLearningSession under the per-learner lock (SPEC §19.8, I7 follow-up A5): abandoning the active
+ * session and creating the new one happen in one transaction, so two simultaneous starts can
+ * never leave two active sessions.
+ */
 export async function startLearningSession(
+  studentId: string,
+  options: StartLearningSessionOptions,
+  db: DbClient = getDb(),
+): Promise<StartSessionResponse> {
+  return withLearnerLock(db, studentId, (tx) =>
+    startLearningSessionUnlocked(studentId, options, tx),
+  );
+}
+
+async function startLearningSessionUnlocked(
   studentId: string,
   options: StartLearningSessionOptions,
   db: DbClient = getDb(),
