@@ -113,6 +113,7 @@ import type {
 } from "@gaps/contracts";
 import { checkStudentAiPermission } from "../ai/gateway";
 import { bumpLearnerStateVersion, lockLearner } from "./learner-lock";
+import { awardSpecSparks } from "./sparks";
 import { renderComebackMessage } from "../comeback";
 import { log } from "../log";
 import {
@@ -2438,6 +2439,7 @@ export async function processSessionAttempt(
     let sparksAwarded = 0;
     let reconciledMisconceptions: readonly MisconceptionId[] = [];
     let justBecameDemonstrated = false;
+    let justBecameRetained = false;
 
     if (isResolved && !isDiagnostic && !isBoss) {
       if (evidenceGrade === "E2") {
@@ -2519,6 +2521,8 @@ export async function processSessionAttempt(
           newState.status === "demonstrated" &&
           existingBelief?.status !== "demonstrated" &&
           existingBelief?.status !== "retained";
+        justBecameRetained =
+          newState.status === "retained" && existingBelief?.status !== "retained";
 
         reconciledMisconceptions = reconcileActiveMisconceptions(
           (existingBelief?.activeMisconceptionIds as MisconceptionId[]) ?? [],
@@ -2546,14 +2550,35 @@ export async function processSessionAttempt(
           independentCorrectN: eligibleIndependent.filter((a) => a.outcome === "correct").length,
         });
 
-        if (outcome === "correct" && effectiveTryNo === 1 && effectiveAssistance === 0) {
-          const spk = await studentRepo.awardSparks(attemptId, "first_try_correct", 2);
-          if (spk.awarded) sparksAwarded += 2;
+        // SPEC §19.7: +10 independent / +5 assisted correct, +30 demonstrated, +50 retained.
+        if (outcome === "correct") {
+          sparksAwarded += await awardSpecSparks(
+            db,
+            studentId,
+            "correct",
+            attemptId,
+            attemptCreatedAt,
+            effectiveAssistance,
+          );
+        }
+        if (justBecameRetained) {
+          sparksAwarded += await awardSpecSparks(
+            db,
+            studentId,
+            "retained",
+            attemptId,
+            attemptCreatedAt,
+          );
         }
 
         if (justBecameDemonstrated) {
-          const spk = await studentRepo.awardSparks(attemptId, "mastery_demonstrated", 20);
-          if (spk.awarded) sparksAwarded += 20;
+          sparksAwarded += await awardSpecSparks(
+            db,
+            studentId,
+            "demonstrated",
+            attemptId,
+            attemptCreatedAt,
+          );
 
           const now = new Date();
           await studentRepo.scheduleReview({
@@ -2568,10 +2593,16 @@ export async function processSessionAttempt(
             kind: "retention",
             dueAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
           });
+        }
 
+        // SPEC §19.7: a Comeback Card when a concept becomes demonstrated OR retained and
+        // first_needs_support_at is at least 24 hours earlier (buildComebackCard applies the rule).
+        if (justBecameDemonstrated || justBecameRetained) {
           const conceptRow = await getConceptDbRecord(db, conceptId);
           const achievedAt =
-            newState.demonstratedAt ?? newState.lastEvidenceAt ?? new Date().toISOString();
+            (justBecameRetained ? newState.retainedAt : newState.demonstratedAt) ??
+            newState.lastEvidenceAt ??
+            new Date().toISOString();
           const comebackData = buildComebackCard({
             conceptId,
             studentTitle: conceptRow?.studentTitle ?? conceptId,
@@ -2595,7 +2626,8 @@ export async function processSessionAttempt(
                 headline: "Your hard work paid off!",
                 story: cardMessage,
                 pastPrompt: `Initial practice on ${comebackData.pastDate}`,
-                presentPrompt: `Demonstrated today!`,
+                presentPrompt:
+                  newState.status === "retained" ? `Remembered today!` : `Demonstrated today!`,
               },
             });
 
@@ -3231,11 +3263,9 @@ export async function processSessionAttempt(
       if (totalCount >= 8) {
         sessionCompleted = true;
         const isDefeated = correctCount >= 6;
-        const finishSpk = await studentRepo.awardSparks(bossId, "boss_finish", 10);
-        if (finishSpk.awarded) sparksAwarded += 10;
+        sparksAwarded += await awardSpecSparks(db, studentId, "boss_finish", bossId, new Date());
         if (isDefeated) {
-          const winSpk = await studentRepo.awardSparks(bossId, "boss_win", 40);
-          if (winSpk.awarded) sparksAwarded += 40;
+          sparksAwarded += await awardSpecSparks(db, studentId, "boss_win", bossId, new Date());
         }
 
         await studentRepo.updateBossBattle(bossId, {
@@ -3329,8 +3359,7 @@ export async function processSessionAttempt(
           completedAt: new Date(),
         });
 
-        const qSpk = await studentRepo.awardSparks(questId, "quest", 20);
-        if (qSpk.awarded) sparksAwarded += 20;
+        sparksAwarded += await awardSpecSparks(db, studentId, "quest", questId, new Date());
 
         nextStep = {
           kind: "summary",
@@ -3759,6 +3788,10 @@ export async function requestSessionHelp(
 
     if (!session || session.status !== "active") {
       throw new EngineError("Active session not found", 404);
+    }
+    // SPEC §26 S16: a Boss Battle serves no hints, explanations or worked examples.
+    if (session.mode === "boss") {
+      throw new EngineError("Help is not available in a Boss Battle", 409, "HELP_NOT_AVAILABLE");
     }
 
     const counters = (session.counters as Record<string, unknown>) ?? {};

@@ -17,6 +17,7 @@ import {
   syncContent,
   and,
   eq,
+  gte,
 } from "@gaps/db";
 import {
   MockProvider,
@@ -1101,7 +1102,9 @@ describe("Open-topic lessons as persisted sessions", () => {
 
     it("call accounting stores metadata only, never the prompt or the output", async () => {
       const studentId = await createStudent("accounting");
-      const before = await db.select().from(llmCalls);
+      // Only rows written during this test (the shared llm_calls table grows across runs).
+      const startedAt = new Date(Date.now() - 1000);
+      const before = await db.select().from(llmCalls).where(gte(llmCalls.createdAt, startedAt));
       const caller = createModelCaller({ db, studentId, provider: new MockProvider() });
       await new OpenTopicEngine(caller, 1000).planOpening({
         topic: "unmistakable-topic-marker",
@@ -1110,7 +1113,7 @@ describe("Open-topic lessons as persisted sessions", () => {
         allowedSimulations: [],
         learnerEvidence: [],
       });
-      const after = await db.select().from(llmCalls);
+      const after = await db.select().from(llmCalls).where(gte(llmCalls.createdAt, startedAt));
       const added = after.filter((row) => !before.some((b) => b.id === row.id));
       expect(added.some((row) => row.purpose === "lesson_open" && row.outcome === "ok")).toBe(true);
       const callEvents = await db

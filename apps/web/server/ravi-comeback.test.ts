@@ -9,6 +9,7 @@ import {
   syncContent,
 } from "@gaps/db";
 import { getWorldsHome, processSessionAttempt, startLearningSession } from "./session/engine";
+import { extractItemViewFromStep } from "./intel/runtime-helper";
 
 function extractAnswerString(answer: unknown): string {
   if (!answer || typeof answer !== "object") {
@@ -72,16 +73,16 @@ describe("Demo student states: Asha, Ravi comeback transition, and Meera review 
         worldId: raviWorldId,
         focusConceptId: "MATH-FRAC-ADDUNLIKE",
         budgetS: 900,
-        stepFormat: "legacy",
       },
       db,
     );
 
-    if (!("item" in initialStep)) {
-      throw new Error("Expected initial item step for Ravi");
+    const itemView = extractItemViewFromStep(initialStep);
+    if (!itemView) {
+      throw new Error("Expected initial item screen step for Ravi");
     }
 
-    const storedItem = await getItemInstance(db, initialStep.item.id);
+    const storedItem = await getItemInstance(db, itemView.id);
     const correctAnswer = extractAnswerString(storedItem?.answer);
 
     const result = await processSessionAttempt(
@@ -89,14 +90,13 @@ describe("Demo student states: Asha, Ravi comeback transition, and Meera review 
       session.id,
       {
         clientAttemptId: "33333333-3333-4333-8333-000000000001",
-        itemInstanceId: initialStep.item.id,
+        itemInstanceId: itemView.id,
         rawAnswer: correctAnswer,
         assistanceLevel: 0,
         tryNo: 1,
         latencyMs: 1800,
       },
       db,
-      { stepFormat: "legacy" },
     );
 
     expect(result.outcome).toBe("correct");

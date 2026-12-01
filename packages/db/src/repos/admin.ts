@@ -145,6 +145,16 @@ export function createAdminRepo(adminId: string, db: DbClient): AdminRepo {
       // Cascade delete student user record
       await this.deleteStudentHard(studentId);
 
+      // SPEC §26 S15: audit the erasure with ids only, never content or names.
+      await db.insert(auditLog).values({
+        id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        actorId: adminId,
+        action: "student_deleted",
+        targetType: "student",
+        targetId: studentId,
+        metadata: { deletionRequestId: request.id },
+      });
+
       return request;
     },
 

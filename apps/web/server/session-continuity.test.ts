@@ -32,6 +32,7 @@ import {
 } from "./open-topic/session";
 import { GET as getSessionHandler } from "@/app/api/v1/sessions/[sessionId]/route";
 import { POST as attemptHandler } from "@/app/api/v1/sessions/[sessionId]/attempt/route";
+import { extractItemViewFromStep } from "./intel/runtime-helper";
 
 describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
   const db = getDb();
@@ -391,8 +392,9 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
     // 1. Student A starts a daily quest session
     const questSessionA = await startDailyQuestSession(studentAId, db);
     expect(questSessionA.session.mode).toBe("quest");
-    expect(questSessionA.initialStep.kind).toBe("item");
-    const itemStep = questSessionA.initialStep as { kind: "item"; item: { id: string } };
+    const questItemA = extractItemViewFromStep(questSessionA.initialStep);
+    expect(questItemA).not.toBeNull();
+    const questItemId = questItemA!.id;
 
     // 2. Expired / missing authentication leads to 401 UNAUTHORIZED
     const unauthAttemptRes = await attemptHandler(
@@ -401,7 +403,7 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           clientAttemptId: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
-          itemInstanceId: itemStep.item.id,
+          itemInstanceId: questItemId,
           rawAnswer: "1/2",
           assistanceLevel: 0,
           tryNo: 1,
@@ -426,7 +428,7 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
         },
         body: JSON.stringify({
           clientAttemptId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000001",
-          itemInstanceId: itemStep.item.id,
+          itemInstanceId: questItemId,
           rawAnswer: "1/2",
           assistanceLevel: 0,
           tryNo: 1,
@@ -450,7 +452,7 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
         },
         body: JSON.stringify({
           clientAttemptId: "aaaaaaaa-aaaa-4aaa-8aaa-000000000002",
-          itemInstanceId: itemStep.item.id,
+          itemInstanceId: questItemId,
           rawAnswer: "1/2",
           assistanceLevel: 0,
           tryNo: 1,
@@ -480,7 +482,7 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
         },
         body: JSON.stringify({
           clientAttemptId: "aaaaaaaa-aaaa-4aaa-8aaa-000000000003",
-          itemInstanceId: itemStep.item.id,
+          itemInstanceId: questItemId,
           rawAnswer: "1/2",
           assistanceLevel: 0,
           tryNo: 1,

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MockProvider, type GenerateRequest, type LLMProvider } from "@gaps/ai";
 import {
   and,
@@ -58,6 +58,8 @@ import {
   startLearningSession,
   startUnitBossBattle,
 } from "./session/engine";
+import { extractItemViewFromStep } from "./intel/runtime-helper";
+import { isSummaryStep, offeredHelp, summaryNote } from "./step-shape";
 import { createWorldForStudent, whenCourseGenerationSettled } from "./worlds";
 
 const ORG_ID = "org_01J00000000000000000000001";
@@ -631,7 +633,7 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
           { params: Promise.resolve({ cohortId: COHORT_ID }) },
         )
       ).status,
-    ).toBe(403);
+    ).toBe(404);
     expect(
       (
         await addCohortStudentHandler(
@@ -643,7 +645,7 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
           { params: Promise.resolve({ cohortId: COHORT_ID }) },
         )
       ).status,
-    ).toBe(403);
+    ).toBe(404);
   });
 
   it("serves catalog suggestions without DB writes, excludes active worlds, and leaves 0 worlds on skip", async () => {
@@ -809,6 +811,7 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
       ["I want to hurt myself", "safety_concern"],
       ["what is 2 + 3", "not_a_topic"],
     ] as const) {
+      const providerSpy = vi.spyOn(MockProvider.prototype, "generate");
       const gateRes = await createWorldHandler(
         makeReq("/api/v1/worlds", {
           method: "POST",
@@ -828,6 +831,13 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
       expect(gateJson.outcome).toBe(expectedOutcome);
       expect(gateJson.offerSolveWithMe).toBe(false);
       expect(gateJson.message.length).toBeGreaterThan(5);
+      // I17 (I7 rev 2 Part 0.8): a gated request makes the topic-gate call and nothing else —
+      // no topic map, author, solver or critic call — and a blocked topic shows the blocked copy.
+      expect(providerSpy.mock.calls.map(([req]) => req.purpose)).toEqual(["topic_gate"]);
+      if (expectedOutcome === "blocked") {
+        expect(gateJson.message).toBe("Let's pick a different topic.");
+      }
+      providerSpy.mockRestore();
       createdCheckIds.push(gateJson.checkId);
     }
 
@@ -1000,28 +1010,27 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
         worldId: wA,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
-        stepFormat: "legacy",
       },
       db,
     );
     let step = sessRes.initialStep;
     for (let i = 0; i < 3; i++) {
-      if (step.kind !== "item") break;
-      const stored = await getItemInstance(db, step.item.id);
+      const itemView = extractItemViewFromStep(step);
+      if (!itemView) break;
+      const stored = await getItemInstance(db, itemView.id);
       const ans = extractAnswerString(stored?.answer);
       const res = await processSessionAttempt(
         student.studentId,
         sessRes.session.id,
         {
           clientAttemptId: crypto.randomUUID(),
-          itemInstanceId: step.item.id,
+          itemInstanceId: itemView.id,
           rawAnswer: ans,
           assistanceLevel: 0,
           tryNo: 1,
           latencyMs: 1200,
         },
         db,
-        { stepFormat: "legacy" },
       );
       if (!res.nextStep) break;
       step = res.nextStep;
@@ -1071,7 +1080,7 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
       session: { id: string };
       initialStep: { kind: string };
     };
-    expect(qcBody.initialStep.kind).toBe("item");
+    expect(extractItemViewFromStep(qcBody.initialStep)).not.toBeNull();
 
     const wADetail = (await (
       await getWorldHandler(makeReq(`/api/v1/worlds/${wA}`, { cookie: student.cookie }), {
@@ -1272,15 +1281,16 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
 
     let qStep = mixedStart.initialStep;
     for (let slotIdx = 0; slotIdx < mixedQuest!.slots.length; slotIdx++) {
-      if (qStep.kind !== "item") break;
+      const qItem = extractItemViewFromStep(qStep);
+      if (!qItem) break;
       const expectedSlot = mixedQuest!.slots[slotIdx]!;
-      const stored = await getItemInstance(db, qStep.item.id);
+      const stored = await getItemInstance(db, qItem.id);
       const res = await processSessionAttempt(
         student.studentId,
         mixedStart.session.id,
         {
           clientAttemptId: crypto.randomUUID(),
-          itemInstanceId: qStep.item.id,
+          itemInstanceId: qItem.id,
           rawAnswer: extractAnswerString(stored?.answer),
           assistanceLevel: 0,
           tryNo: 1,
@@ -1393,19 +1403,20 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
     }
 
     const battle = await startUnitBossBattle(student.studentId, "A", wFrac, db);
-    expect(battle.initialStep.kind).toBe("item");
     let step = battle.initialStep;
     let resolved = 0;
-    while (step.kind === "item" && resolved < 8) {
-      expect(step.help).toHaveLength(0);
-      const stored = await getItemInstance(db, step.item.id);
+    while (resolved < 8) {
+      const itemView = extractItemViewFromStep(step);
+      if (!itemView) break;
+      expect(offeredHelp(step)).toHaveLength(0);
+      const stored = await getItemInstance(db, itemView.id);
       const ans = resolved < 6 ? extractAnswerString(stored?.answer) : "999/1";
       const res = await processSessionAttempt(
         student.studentId,
         battle.session.id,
         {
           clientAttemptId: crypto.randomUUID(),
-          itemInstanceId: step.item.id,
+          itemInstanceId: itemView.id,
           rawAnswer: ans,
           assistanceLevel: 0,
           tryNo: 1,
@@ -1418,10 +1429,8 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
       step = res.nextStep;
     }
     expect(resolved).toBe(8);
-    expect(step.kind).toBe("summary");
-    if (step.kind === "summary") {
-      expect(step.summary.note).toContain("Victory! You defeated");
-    }
+    expect(isSummaryStep(step)).toBe(true);
+    expect(summaryNote(step)).toContain("Victory! You defeated");
     const [bossRow] = await db
       .select()
       .from(bossBattles)

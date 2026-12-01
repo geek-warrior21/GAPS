@@ -3,6 +3,7 @@ import { errorResponse } from "@/server/api";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { extractItemViewFromStep } from "@/server/intel/runtime-helper";
 import { createStudentRepo, getDb } from "@gaps/db";
+import { auditForeignSessionRequest } from "@/server/auth/access-audit";
 
 export async function GET(req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
   try {
@@ -18,6 +19,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ sessionI
     const session = await repo.getSession(sessionId);
 
     if (!session) {
+      await auditForeignSessionRequest(principal.userId, sessionId, db);
       return NextResponse.json(
         { error: { code: "NOT_FOUND", message: "Session not found" } },
         { status: 404 },

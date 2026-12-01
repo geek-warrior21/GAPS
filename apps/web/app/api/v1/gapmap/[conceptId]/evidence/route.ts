@@ -15,9 +15,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ conceptI
     let targetStudentId: string;
     if (principal.role === "student") {
       if (queryStudentId && queryStudentId !== principal.userId) {
+        // SPEC §26 S9: never confirm that another learner exists.
         return NextResponse.json(
-          { error: { code: "FORBIDDEN", message: "Access denied" } },
-          { status: 403 },
+          { error: { code: "NOT_FOUND", message: "Student not found" } },
+          { status: 404 },
         );
       }
       targetStudentId = principal.userId;

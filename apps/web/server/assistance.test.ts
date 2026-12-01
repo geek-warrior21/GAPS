@@ -7,6 +7,7 @@ import {
   startLearningSession,
 } from "./session/engine";
 import { handleTutorTurn } from "./tutor/service";
+import { extractItemViewFromStep } from "./intel/runtime-helper";
 
 describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
   const db = getDb();
@@ -17,12 +18,13 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     const worldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", worldId, budgetS: 900, stepFormat: "legacy" },
+      { mode: "learn", worldId, budgetS: 900 },
       db,
     );
 
-    const itemStep = initialStep as { item: { id: string; conceptId: string } };
-    const itemId = itemStep.item.id;
+    const itemView = extractItemViewFromStep(initialStep);
+    expect(itemView).toBeTruthy();
+    const itemId = itemView!.id;
     const itemInstance = await getItemInstance(db, itemId);
     expect(itemInstance).toBeDefined();
 
@@ -62,7 +64,6 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
         latencyMs: 1200,
       },
       db,
-      { stepFormat: "legacy" },
     );
 
     expect(result.outcome).toBe("correct");
@@ -78,7 +79,7 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     expect(recordedAttempts[0]?.assistanceLevel).toBeGreaterThanOrEqual(1);
 
     // 4. Invariant §3: Assisted attempt cannot promote mastery to demonstrated
-    const belief = await studentRepo.getConceptBelief(itemStep.item.conceptId);
+    const belief = await studentRepo.getConceptBelief(itemView!.conceptId);
     expect(belief?.status).not.toBe("demonstrated");
   });
 
@@ -87,12 +88,13 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     const worldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", worldId, budgetS: 900, stepFormat: "legacy" },
+      { mode: "learn", worldId, budgetS: 900 },
       db,
     );
 
-    const itemStep = initialStep as { item: { id: string } };
-    const itemId = itemStep.item.id;
+    const itemView = extractItemViewFromStep(initialStep);
+    expect(itemView).toBeTruthy();
+    const itemId = itemView!.id;
     const itemInstance = await getItemInstance(db, itemId);
 
     // Student asks for visual help
@@ -130,7 +132,6 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
         latencyMs: 1500,
       },
       db,
-      { stepFormat: "legacy" },
     );
 
     const recorded = await db
@@ -147,12 +148,13 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     const worldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", worldId, budgetS: 900, stepFormat: "legacy" },
+      { mode: "learn", worldId, budgetS: 900 },
       db,
     );
 
     // Turn 1: On item 1, request help
-    const item1 = (initialStep as { item: { id: string } }).item;
+    const item1 = extractItemViewFromStep(initialStep)!;
+    expect(item1).toBeTruthy();
     await handleTutorTurn(
       ananyaId,
       session.id,
@@ -165,12 +167,11 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     );
 
     // Advance to a fresh item 2
-    const advanceRes = await advanceLearningSessionStep(ananyaId, session.id, db, {
-      stepFormat: "legacy",
-    });
-    expect(advanceRes.step.kind).toBe("item");
-    const freshItemStep = advanceRes.step as { item: { id: string } };
-    const freshItemId = freshItemStep.item.id;
+    const advanceRes = await advanceLearningSessionStep(ananyaId, session.id, db);
+    expect(advanceRes.step.kind).toBe("screen");
+    const freshItem = extractItemViewFromStep(advanceRes.step);
+    expect(freshItem).toBeTruthy();
+    const freshItemId = freshItem!.id;
     expect(freshItemId).not.toBe(item1.id);
 
     const itemInstance = await getItemInstance(db, freshItemId);
@@ -191,7 +192,6 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
         latencyMs: 1000,
       },
       db,
-      { stepFormat: "legacy" },
     );
 
     const recorded = await db

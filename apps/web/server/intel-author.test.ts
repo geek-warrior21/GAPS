@@ -1422,7 +1422,14 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
 
     const llmBefore = spy.mock.calls.length;
     const batchStartedAt = new Date();
-    await runWorkerBatch(db, { maxJobs: 10 });
+    // Run the worker until this test's catalog jobs are done; jobs left pending by other suites
+    // in the shared queue may be claimed first (bounded so a stuck queue still fails the test).
+    const catalogJobIds = catJson.jobs.map((j) => j.jobId);
+    for (let round = 0; round < 10; round++) {
+      await runWorkerBatch(db, { maxJobs: 10 });
+      const rows = await db.select().from(jobs).where(inArray(jobs.id, catalogJobIds));
+      if (rows.every((r) => r.status === "done" || r.status === "failed")) break;
+    }
 
     const newCalls = spy.mock.calls.slice(llmBefore);
     expect(newCalls.length).toBeGreaterThan(0);
@@ -1994,22 +2001,20 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
       .where(
         and(
           eq(sparksLedger.studentId, stuRegrade.studentId),
-          eq(sparksLedger.kind, "mastery_demonstrated"),
+          eq(sparksLedger.kind, "demonstrated"),
         ),
       );
     const sparksFreshMastery = await db
       .select()
       .from(sparksLedger)
       .where(
-        and(
-          eq(sparksLedger.studentId, stuFresh.studentId),
-          eq(sparksLedger.kind, "mastery_demonstrated"),
-        ),
+        and(eq(sparksLedger.studentId, stuFresh.studentId), eq(sparksLedger.kind, "demonstrated")),
       );
+    // SPEC §19.7 (founder decision 2026-12-01): +30 under (attemptId, "demonstrated").
     expect(sparksRegradeMastery).toHaveLength(1);
-    expect(sparksRegradeMastery[0]!.amount).toBe(20);
+    expect(sparksRegradeMastery[0]!.amount).toBe(30);
     expect(sparksFreshMastery).toHaveLength(1);
-    expect(sparksFreshMastery[0]!.amount).toBe(20);
+    expect(sparksFreshMastery[0]!.amount).toBe(30);
 
     const cbRegrade = await db
       .select()

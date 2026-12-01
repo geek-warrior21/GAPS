@@ -8,6 +8,7 @@ import {
   syncContent,
 } from "@gaps/db";
 import { processSessionAttempt, startLearningSession } from "./session/engine";
+import { extractItemViewFromStep } from "./intel/runtime-helper";
 import { createAuthSession } from "./auth/session";
 import { buildTutorContext } from "./tutor/context";
 import { getTutorHistory, handleTutorTurn } from "./tutor/service";
@@ -118,11 +119,12 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
   it("triggers misconception-aware assistance after an incorrect attempt", async () => {
     const { session, initialStep } = await startLearningSession(
       ananyaId,
-      { mode: "learn", worldId: ananyaWorldId, budgetS: 900, stepFormat: "legacy" },
+      { mode: "learn", worldId: ananyaWorldId, budgetS: 900 },
       db,
     );
 
-    const itemStep = initialStep as { item: { id: string } };
+    const itemView = extractItemViewFromStep(initialStep);
+    expect(itemView).toBeTruthy();
 
     // Submit an intentionally incorrect attempt with a common error
     await processSessionAttempt(
@@ -130,14 +132,13 @@ describe("Phase 8: Context-Aware AI Maths Tutor", () => {
       session.id,
       {
         clientAttemptId: crypto.randomUUID(),
-        itemInstanceId: itemStep.item.id,
+        itemInstanceId: itemView!.id,
         rawAnswer: "999/1",
         tryNo: 1,
         assistanceLevel: 0,
         latencyMs: 1200,
       },
       db,
-      { stepFormat: "legacy" },
     );
 
     // Ask the tutor why it was incorrect

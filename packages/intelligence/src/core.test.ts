@@ -265,6 +265,23 @@ describe("rules-compiler, refs, assistance (I18), text guards, pedagogy stats & 
     ).toBe(true);
   });
 
+  it("rejects markup, styles and code in plan-written text with V13 (I12)", () => {
+    for (const text of [
+      "Let us <b>look closely</b> today",
+      "Read this <script>run()</script>",
+      "Try ```code``` here",
+      'A calm <span style="color: red">start</span>',
+      "Open javascript:go now",
+      "Hello {{name}} let us begin",
+    ]) {
+      expect(
+        validateFrameText(text, { path: "t", maxWords: 20 }).map((e) => e.code),
+        text,
+      ).toContain("V13");
+    }
+    expect(validateFrameText("A calm start for today", { path: "t", maxWords: 20 })).toEqual([]);
+  });
+
   it("validates frame text word limits, math notation, answer key leak, safety, and trait labels", () => {
     expect(validateFrameText("Let us explore step by step.", { path: "t", maxWords: 10 })).toEqual(
       [],

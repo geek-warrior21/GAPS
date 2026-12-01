@@ -17,6 +17,8 @@ const PERSONAL_QUESTION_RE =
   /\b(your (family|parents|mother|father|sister|brother|home|house|address|feelings|body|location|identity|school|real name|age)|where do you live|how old are you|who do you live with)\b/i;
 const AI_SELF_REF_RE =
   /\b(i am an? ai|as an? ai|artificial intelligence|language model|chatgpt|openai|groq|llm)\b/i;
+/** I12: plans carry no markup, styles or code (HTML tags, code fences, inline styles, script URLs, templates). */
+const MARKUP_OR_CODE_RE = /<\/?[a-z!][^>]*>|```|\bstyle\s*=|\bjavascript:|\{\{|\}\}/i;
 const BANNED_COPY_RE = /\b(wrong|failed|incorrect|hurry|quick|quickly|fast|easy|easily)\b/i;
 const TRAIT_LEXICON_RE =
   /\b(visual learner|auditory learner|kinesthetic learner|reading learner|weak|slow|smart|lazy|anxious|gifted|stupid|dumb|hopeless|talentless|bad at)\b/i;
@@ -94,6 +96,7 @@ export function validateFrameText(text: string, opts: ValidateFrameTextOptions):
 
   if (
     URL_RE.test(text) ||
+    MARKUP_OR_CODE_RE.test(text) ||
     EMAIL_RE.test(text) ||
     PHONE_RE.test(text) ||
     PERSONAL_QUESTION_RE.test(text) ||
@@ -104,7 +107,8 @@ export function validateFrameText(text: string, opts: ValidateFrameTextOptions):
     errors.push({
       code: "V13",
       path: opts.path,
-      message: "Plan-written text fails safety, PII, AI-reference, or student-copy rules",
+      message:
+        "Plan-written text fails safety, PII, markup/code, AI-reference, or student-copy rules",
     });
   }
 

@@ -1963,7 +1963,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
         "Adding and subtracting unlike fractions lit up on your GapMap.",
       );
       await expect(litUp.getByTestId("card-comeback")).toContainText("That's a comeback!");
-      await expect(litUp.getByTestId("lit-up-sparks-pill")).toContainText("+22 Sparks");
+      await expect(litUp.getByTestId("lit-up-sparks-pill")).toContainText("+40 Sparks"); // SPEC §19.7: +10 right answer, +30 new skill
 
       // Reduced motion: verify zero running CSS animations inside celebration
       const runningAnimationsCount = await page.evaluate(() => {

@@ -75,7 +75,8 @@ export async function assertCanAccessCohort(
     const teacherRepo = createTeacherRepo(principal.userId, db);
     const isAssigned = await teacherRepo.isAssignedToCohort(cohortId);
     if (!isAssigned) {
-      throw new AuthError("Not assigned to this cohort", 403, "FORBIDDEN");
+      // SPEC §26 S10: out-of-scope access is indistinguishable from a missing cohort.
+      throw new AuthError("Cohort not found", 404, "NOT_FOUND");
     }
   } else if (principal.role !== "staff_admin") {
     throw new AuthError(`Access denied for role '${principal.role}'`, 403, "FORBIDDEN");
@@ -88,7 +89,7 @@ export async function assertCanAccessCohort(
 
   if (principal.role === "staff_admin") {
     if (!principal.orgId || cohort.orgId !== principal.orgId) {
-      throw new AuthError("Access denied for this organisation", 403, "FORBIDDEN");
+      throw new AuthError("Cohort not found", 404, "NOT_FOUND");
     }
   }
 
@@ -108,13 +109,14 @@ export async function assertCanAccessStudent(
 ): Promise<typeof users.$inferSelect> {
   if (principal.role === "student") {
     if (principal.userId !== studentId) {
-      throw new AuthError("Access denied", 403, "FORBIDDEN");
+      // SPEC §26 S9/S10: never confirm that another learner exists.
+      throw new AuthError("Student not found", 404, "NOT_FOUND");
     }
   } else if (principal.role === "teacher") {
     const teacherRepo = createTeacherRepo(principal.userId, db);
     const isAssigned = await teacherRepo.isAssignedToStudent(studentId);
     if (!isAssigned) {
-      throw new AuthError("Not assigned to this student", 403, "FORBIDDEN");
+      throw new AuthError("Student not found", 404, "NOT_FOUND");
     }
   } else if (principal.role !== "staff_admin") {
     throw new AuthError(`Access denied for role '${principal.role}'`, 403, "FORBIDDEN");
@@ -132,7 +134,7 @@ export async function assertCanAccessStudent(
 
   if (principal.role === "staff_admin") {
     if (!principal.orgId || student.orgId !== principal.orgId) {
-      throw new AuthError("Access denied for this organisation", 403, "FORBIDDEN");
+      throw new AuthError("Student not found", 404, "NOT_FOUND");
     }
   }
 

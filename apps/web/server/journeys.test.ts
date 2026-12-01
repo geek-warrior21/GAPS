@@ -8,6 +8,15 @@ import {
   startUnitBossBattle,
   startWorldQuickCheck,
 } from "./session/engine";
+import { extractItemViewFromStep } from "./intel/runtime-helper";
+import {
+  explanationSource,
+  isExplanationStep,
+  isSummaryStep,
+  offeredHelp,
+  stepContext,
+  stepHasItem,
+} from "./step-shape";
 import { getWorldDetail } from "./worlds/service";
 import {
   consentRecords,
@@ -81,10 +90,8 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
     // 2. Start quest session
     const questSessionRes = await startDailyQuestSession(testStudentId, db);
     expect(questSessionRes.session.mode).toBe("quest");
-    expect(questSessionRes.initialStep.kind).toBe("item");
-    if (questSessionRes.initialStep.kind === "item") {
-      expect(questSessionRes.initialStep.context).toBe("quest");
-    }
+    expect(stepHasItem(questSessionRes.initialStep)).toBe(true);
+    expect(stepContext(questSessionRes.initialStep)).toBe("quest");
 
     const initialSparks = await studentRepo.getSparksTotal();
 
@@ -93,11 +100,9 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
     let sparksAwardedSum = 0;
 
     for (let slot = 0; slot < 3; slot++) {
-      expect(currentStep.kind === "item" || currentStep.kind === "feedback_then_retry").toBe(true);
-      const itemInstanceId =
-        currentStep.kind === "item" || currentStep.kind === "feedback_then_retry"
-          ? currentStep.item.id
-          : "";
+      const questItem = extractItemViewFromStep(currentStep);
+      expect(questItem).not.toBeNull();
+      const itemInstanceId = questItem!.id;
 
       let attemptRes = await processSessionAttempt(
         testStudentId,
@@ -185,26 +190,26 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
     // 2. Start Boss Battle A
     const bossSessionRes = await startUnitBossBattle(testStudentId, "A", worldId, db);
     expect(bossSessionRes.session.mode).toBe("boss");
-    expect(bossSessionRes.initialStep.kind).toBe("item");
-    if (bossSessionRes.initialStep.kind === "item") {
-      expect(bossSessionRes.initialStep.context).toBe("boss");
-      expect(bossSessionRes.initialStep.help).toHaveLength(0); // Invariant: no hints during boss battle
-    }
+    expect(stepHasItem(bossSessionRes.initialStep)).toBe(true);
+    expect(stepContext(bossSessionRes.initialStep)).toBe("boss");
+    expect(offeredHelp(bossSessionRes.initialStep)).toHaveLength(0); // Invariant: no hints during boss battle
 
     // 3. Verify 8 items progression
     let currentStep = bossSessionRes.initialStep;
     let resolvedCount = 0;
 
     for (let i = 0; i < 8; i++) {
-      expect(currentStep.kind).toBe("item");
-      if (currentStep.kind !== "item") break;
+      expect(offeredHelp(currentStep)).toHaveLength(0);
+      const bossItem = extractItemViewFromStep(currentStep);
+      expect(bossItem).not.toBeNull();
+      if (!bossItem) break;
 
       const attemptRes = await processSessionAttempt(
         testStudentId,
         bossSessionRes.session.id,
         {
           clientAttemptId: crypto.randomUUID(),
-          itemInstanceId: currentStep.item.id,
+          itemInstanceId: bossItem.id,
           rawAnswer: "1",
           assistanceLevel: 0,
           tryNo: 1,
@@ -221,26 +226,23 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
 
     expect(resolvedCount).toBe(8);
     // After 8 items, next step should be summary
-    expect(currentStep.kind).toBe("summary");
+    expect(isSummaryStep(currentStep)).toBe(true);
   });
 
   it("Journey 5: Quick Check starts at grade entry, adapts, and completes with starting point", async () => {
     const qcRes = await startWorldQuickCheck(testStudentId, worldId, db);
     expect(qcRes.session.mode).toBe("quick_check");
-    expect(qcRes.initialStep.kind).toBe("item");
-    if (qcRes.initialStep.kind === "item") {
-      expect(qcRes.initialStep.context).toBe("quick_check");
-      expect(qcRes.initialStep.item.conceptId).toBe("MATH-FRAC-EQUIV"); // Grade 7 entry
-    }
+    expect(stepContext(qcRes.initialStep)).toBe("quick_check");
+    const qcItem = extractItemViewFromStep(qcRes.initialStep);
+    expect(qcItem?.conceptId).toBe("MATH-FRAC-EQUIV"); // Grade 7 entry
 
     // Submit answer to advance
-    const qcItemId = qcRes.initialStep.kind === "item" ? qcRes.initialStep.item.id : "";
     const attemptRes = await processSessionAttempt(
       testStudentId,
       qcRes.session.id,
       {
         clientAttemptId: crypto.randomUUID(),
-        itemInstanceId: qcItemId,
+        itemInstanceId: qcItem!.id,
         rawAnswer: "1/2",
         assistanceLevel: 0,
         tryNo: 1,
@@ -259,9 +261,7 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
     });
 
     expect(solveRes.conceptId).toBe("MATH-FRAC-ADDUNLIKE");
-    expect(solveRes.initialStep.kind).toBe("explanation");
-    if (solveRes.initialStep.kind === "explanation") {
-      expect(solveRes.initialStep.source).toBe("authored");
-    }
+    expect(isExplanationStep(solveRes.initialStep)).toBe(true);
+    expect(explanationSource(solveRes.initialStep)).toBe("authored");
   });
 });

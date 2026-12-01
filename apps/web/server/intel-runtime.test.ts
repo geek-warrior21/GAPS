@@ -805,7 +805,7 @@ describe("Phase I4: Intelligence runtime on rules-compiled plans", () => {
       },
       db,
     );
-    expect(assistedSolve.sparksAwarded).toBe(0);
+    expect(assistedSolve.sparksAwarded).toBe(5); // SPEC §19.7: assisted correct +5
 
     const nextItem = extractItemViewFromStep(assistedSolve.nextStep)!;
     const nextStored = await getItemInstance(db, nextItem.id);
@@ -838,7 +838,7 @@ describe("Phase I4: Intelligence runtime on rules-compiled plans", () => {
 
     const uniqueAttemptIds = new Set(results.map((r) => r.attemptId));
     expect(uniqueAttemptIds.size).toBe(1);
-    expect(results[0]?.sparksAwarded).toBe(2);
+    expect(results[0]?.sparksAwarded).toBe(10); // SPEC §19.7: +10 independent correct
 
     const attRows = await db
       .select()
@@ -851,10 +851,16 @@ describe("Phase I4: Intelligence runtime on rules-compiled plans", () => {
       );
     expect(attRows).toHaveLength(1);
 
+    // Exactly one award for the shared attempt (the earlier assisted solve has its own +5 row).
     const sparksRows = await db
       .select()
       .from(sparksLedger)
-      .where(eq(sparksLedger.studentId, studentId));
+      .where(
+        and(
+          eq(sparksLedger.studentId, studentId),
+          eq(sparksLedger.sourceId, results[0]!.attemptId),
+        ),
+      );
     expect(sparksRows).toHaveLength(1);
 
     const pedRows = await db

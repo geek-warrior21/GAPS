@@ -22,7 +22,6 @@ import {
   type ConceptId,
   type MisconceptionId,
   replayTransitions,
-  SPARK_AMOUNTS,
   toPublicBelief,
   parseEvidenceGrade,
 } from "@gaps/domain";
@@ -31,6 +30,7 @@ import { makeIntelId } from "./ids";
 import { enqueueJob, type JobRow } from "./jobs";
 import { syncPracticeStatusOnAttemptTx } from "./pedagogy-sync";
 import { bumpLearnerStateVersion } from "../session/learner-lock";
+import { awardSpecSparks } from "../session/sparks";
 
 export class PackReviewError extends Error {
   readonly statusCode: number;
@@ -433,12 +433,14 @@ export async function runRegradeForPack(
       const studentTitle = conceptMetaRows[0]?.studentTitle ?? conceptId;
 
       if (transitionHistory.currentDemonstration) {
-        const spk = await studentRepo.awardSparks(
+        // SPEC §19.7 (same helper as the live engine): +30 under (attemptId, "demonstrated").
+        sparksGranted += await awardSpecSparks(
+          txDb,
+          studentId,
+          "demonstrated",
           transitionHistory.currentDemonstration.attemptId,
-          "mastery_demonstrated",
-          20,
+          new Date(),
         );
-        if (spk.awarded) sparksGranted += 20;
 
         const comebackData = buildComebackCard({
           conceptId,
@@ -474,12 +476,45 @@ export async function runRegradeForPack(
       }
 
       if (transitionHistory.retentionTransition) {
-        const spk = await studentRepo.awardSparks(
-          transitionHistory.retentionTransition.retentionAttemptId,
+        const retentionAttemptId = transitionHistory.retentionTransition.retentionAttemptId;
+        sparksGranted += await awardSpecSparks(
+          txDb,
+          studentId,
           "retained",
-          SPARK_AMOUNTS.retained,
+          retentionAttemptId,
+          new Date(),
         );
-        if (spk.awarded) sparksGranted += SPARK_AMOUNTS.retained;
+        // SPEC §19.7: a Comeback Card also when a concept becomes retained (24-hour rule applies).
+        const retainedCard = buildComebackCard({
+          conceptId,
+          studentTitle,
+          status: "retained",
+          firstNeedsSupportAt: newState.firstNeedsSupportAt,
+          achievedAt: newState.retainedAt ?? newState.lastEvidenceAt ?? new Date().toISOString(),
+          demonstratedAt: newState.demonstratedAt,
+          history: checkedAttempts,
+        });
+        if (retainedCard) {
+          const alreadyCreated = (await studentRepo.getComebackCards()).some(
+            (c) => c.transitionEventId === retentionAttemptId,
+          );
+          if (!alreadyCreated) {
+            await studentRepo.createComebackCard({
+              id: `cmk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+              conceptId,
+              transitionEventId: retentionAttemptId,
+              pastAttemptIds: [...retainedCard.pastAttemptIds],
+              presentAttemptIds: [...retainedCard.presentAttemptIds],
+              message: {
+                headline: "Your hard work paid off!",
+                story: renderComebackMessage(retainedCard),
+                pastPrompt: `Initial practice on ${retainedCard.pastDate}`,
+                presentPrompt: "Remembered today!",
+              },
+            });
+            comebackCardsCreated += 1;
+          }
+        }
       }
     }
 

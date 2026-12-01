@@ -27,6 +27,7 @@ import {
   startLearningSession,
 } from "./session/engine";
 import type { StepDto } from "@gaps/contracts";
+import { extractItemViewFromStep } from "./intel/runtime-helper";
 import { startOrResumeLessonSession, submitLessonActivityResponse } from "./lesson/service";
 import { getBankItem } from "./teaching/item-bank";
 
@@ -177,18 +178,18 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     clientAttemptId: string,
   ) {
     let step = startStep;
+    let itemView = extractItemViewFromStep(step);
     let guard = 0;
-    while (step.kind !== "item" && guard < 4) {
+    while (!itemView && guard < 4) {
       guard += 1;
-      const adv = await advanceLearningSessionStep(studentId, sessionId, db, {
-        stepFormat: "legacy",
-      });
+      const adv = await advanceLearningSessionStep(studentId, sessionId, db);
       step = adv.step;
+      itemView = extractItemViewFromStep(step);
     }
-    expect(step.kind).toBe("item");
-    if (step.kind !== "item") throw new Error("Expected item step");
+    expect(itemView).not.toBeNull();
+    if (!itemView) throw new Error("Expected item step");
 
-    const loaded = await getItemInstance(db, step.item.id);
+    const loaded = await getItemInstance(db, itemView.id);
     expect(loaded).not.toBeNull();
     const correctRaw = formatCorrectAnswer(deserializeAnswerSpec(loaded!.answer));
     const res = await processSessionAttempt(
@@ -196,16 +197,15 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
       sessionId,
       {
         clientAttemptId,
-        itemInstanceId: step.item.id,
+        itemInstanceId: itemView.id,
         rawAnswer: correctRaw,
         assistanceLevel: 0,
         tryNo: 1,
         latencyMs: 500,
       },
       db,
-      { stepFormat: "legacy" },
     );
-    return { res, itemId: step.item.id };
+    return { res, itemId: itemView.id };
   }
 
   it("R1: Two correct practice answers on heuristic concepts never record misconceptionId or set needs_support", async () => {
@@ -226,7 +226,6 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
           worldId: worldByStudent.get(studentId)!,
           focusConceptId: conceptId,
           budgetS: 900,
-          stepFormat: "legacy",
         },
         db,
       );
@@ -267,7 +266,6 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
         worldId: worldByStudent.get(studentA)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
-        stepFormat: "legacy",
       },
       db,
     );
@@ -295,8 +293,8 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
 
     expect(lastStatus).toBe("demonstrated");
     expect(seenTemplates.size).toBeGreaterThanOrEqual(2);
-    // nA * (+2 first try correct) + 20 mastery
-    expect(masterySparks).toBe(nA * 2 + 20);
+    // SPEC §19.7: nA * (+10 independent correct) + 30 demonstrated
+    expect(masterySparks).toBe(nA * 10 + 30);
     expect((await verifyStudentReplay(studentA, db)).ok).toBe(true);
 
     // Part B: Demonstrate in adaptive lesson, then answer 1 correct practice item -> stays demonstrated, no demotion, no re-awarded +20 Sparks
@@ -315,7 +313,6 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
         worldId: worldByStudent.get(studentB)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
-        stepFormat: "legacy",
       },
       db,
     );
@@ -328,9 +325,9 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
 
     expect(pracRes.outcome).toBe("correct");
     expect(pracRes.belief?.status).toBe("demonstrated");
-    // Only +2 first-try sparks, NOT +20 re-demonstration
-    expect(pracRes.sparksAwarded).toBe(2);
-    expect(await repoB.getSparksTotal()).toBe(sparksBeforePractice + 2);
+    // Only +10 independent-correct Sparks (SPEC §19.7), NOT +30 re-demonstration
+    expect(pracRes.sparksAwarded).toBe(10);
+    expect(await repoB.getSparksTotal()).toBe(sparksBeforePractice + 10);
     expect((await verifyStudentReplay(studentB, db)).ok).toBe(true);
   });
 
@@ -348,7 +345,6 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
         worldId: worldByStudent.get(studentId)!,
         focusConceptId: "MATH-FRAC-EQUIV",
         budgetS: 900,
-        stepFormat: "legacy",
       },
       db,
     );
@@ -377,8 +373,9 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     let n = 0;
     while (!done && n < 10) {
       n += 1;
-      expect(step.kind).toBe("item");
-      const itemId = step.kind === "item" ? step.item.id : "";
+      const diagItem = extractItemViewFromStep(step);
+      expect(diagItem).not.toBeNull();
+      const itemId = diagItem!.id;
       const res = await processSessionAttempt(
         studentId,
         diagSession.id,
@@ -497,7 +494,6 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
         worldId: worldByStudent.get(studentId)!,
         focusConceptId: "MATH-FRAC-PART",
         budgetS: 900,
-        stepFormat: "legacy",
       },
       db,
     );

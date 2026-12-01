@@ -255,7 +255,7 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
       const adminACookie = await cookieFor(adminAId);
       const aaravCookie = await cookieFor(aaravId);
 
-      // Unassigned teacher -> 403 on student-only map and cross-cohort evidence
+      // Unassigned teacher -> 403 on the student-only map, 404 on cross-cohort evidence (SPEC §26 S10)
       const tMapRes = await myMapHandler(
         new Request(`http://localhost/api/v1/map`, {
           headers: { Cookie: teacherBCookie },
@@ -269,9 +269,9 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
         }),
         { params: Promise.resolve({ conceptId: "MATH-FRAC-PART" }) },
       );
-      expect(tEvRes.status).toBe(403);
+      expect(tEvRes.status).toBe(404);
 
-      // Cross-org staff admin -> 403
+      // Cross-org staff admin -> 403 on the map, 404 on evidence (SPEC §26 S10)
       const aMapRes = await myMapHandler(
         new Request(`http://localhost/api/v1/map`, {
           headers: { Cookie: adminBCookie },
@@ -285,16 +285,16 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
         }),
         { params: Promise.resolve({ conceptId: "MATH-FRAC-PART" }) },
       );
-      expect(aEvRes.status).toBe(403);
+      expect(aEvRes.status).toBe(404);
 
-      // Another student -> 403 on querying another student's evidence
+      // Another student -> 404 (SPEC §26 S9) on querying another student's evidence
       const sEvRes = await evidenceHandler(
         new Request(`http://localhost/api/v1/gapmap/MATH-FRAC-PART/evidence?studentId=${meeraId}`, {
           headers: { Cookie: aaravCookie },
         }),
         { params: Promise.resolve({ conceptId: "MATH-FRAC-PART" }) },
       );
-      expect(sEvRes.status).toBe(403);
+      expect(sEvRes.status).toBe(404);
 
       // Assigned teacher & same-org admin -> 200 on evidence
       const okTeacherRes = await evidenceHandler(
@@ -323,7 +323,7 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
         }),
         { params: Promise.resolve({ cohortId: cohortAId }) },
       );
-      expect(rosterRes.status).toBe(403);
+      expect(rosterRes.status).toBe(404);
 
       const addRes = await addStudentHandler(
         new Request(`http://localhost/api/v1/cohorts/${cohortAId}/students`, {
@@ -333,7 +333,7 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
         }),
         { params: Promise.resolve({ cohortId: cohortAId }) },
       );
-      expect(addRes.status).toBe(403);
+      expect(addRes.status).toBe(404);
 
       const consentRes = await consentHandler(
         new Request(`http://localhost/api/v1/students/${meeraId}/consent`, {
@@ -347,7 +347,7 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
         }),
         { params: Promise.resolve({ studentId: meeraId }) },
       );
-      expect(consentRes.status).toBe(403);
+      expect(consentRes.status).toBe(404);
 
       const pinRes = await resetPinHandler(
         new Request(`http://localhost/api/v1/students/${meeraId}/reset-pin`, {
@@ -357,7 +357,7 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
         }),
         { params: Promise.resolve({ studentId: meeraId }) },
       );
-      expect(pinRes.status).toBe(403);
+      expect(pinRes.status).toBe(404);
     });
   });
 

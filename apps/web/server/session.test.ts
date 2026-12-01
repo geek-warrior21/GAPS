@@ -25,21 +25,20 @@ import { POST as helpHandler } from "@/app/api/v1/sessions/[sessionId]/help/rout
 import { POST as advanceHandler } from "@/app/api/v1/sessions/[sessionId]/advance/route";
 import { GET as worldMapHandler } from "@/app/api/v1/worlds/[id]/map/route";
 import { GET as homeHandler } from "@/app/api/v1/home/route";
+import { extractItemViewFromStep } from "./intel/runtime-helper";
+import { rendersComponent, stepSeqOf } from "./step-shape";
 
 function asItemStep(step: unknown) {
-  if (
-    !step ||
-    typeof step !== "object" ||
-    !("kind" in step) ||
-    (step as { kind: string }).kind !== "item"
-  ) {
-    throw new Error("Expected item step");
+  const item = extractItemViewFromStep(step);
+  if (!step || typeof step !== "object" || !item) {
+    throw new Error("Expected screen step containing item.card");
   }
-  return step as {
-    kind: "item";
-    stepSeq: number;
-    context: string;
-    item: { id: string; conceptId: string; prompt: unknown; input: unknown; visual?: unknown };
+  const s = step as { stepSeq: number; context: string };
+  return {
+    kind: "screen" as const,
+    stepSeq: s.stepSeq,
+    context: s.context,
+    item,
   };
 }
 
@@ -71,7 +70,6 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
-          stepFormat: "legacy",
         },
         db,
       );
@@ -136,7 +134,6 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
-          stepFormat: "legacy",
         },
         db,
       );
@@ -155,19 +152,22 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 1200,
         },
         db,
-        { stepFormat: "legacy" },
       );
 
       expect(result.outcome).toBe("incorrect");
       expect(result.tryAgain).toBe(true);
-      expect(result.teachingAction).toBe("GIVE_HINT");
+      // "999/999" (a whole read as a ratio) is a detected misconception, so rules-1.0 R9 applies:
+      // EXPLAIN with misconception feedback, then retry the same item (R10 GIVE_HINT is for a
+      // first miss without a misconception).
+      expect(result.misconceptionId).toBe("MC-PART-RATIO");
+      expect(result.teachingAction).toBe("EXPLAIN");
       // INVARIANT §10: Student copy says "not yet", never "wrong" or "failed"
       expect(result.feedback.toLowerCase()).toContain("not yet");
       expect(result.feedback.toLowerCase()).not.toContain("wrong");
       expect(result.feedback.toLowerCase()).not.toContain("failed");
-      expect(result.nextStep && "stepSeq" in result.nextStep ? result.nextStep.stepSeq : null).toBe(
-        1,
-      );
+      expect(result.nextStep?.kind).toBe("screen");
+      expect(stepSeqOf(result.nextStep)).toBe(2);
+      expect(extractItemViewFromStep(result.nextStep)?.id).toBe(itemStep.item.id);
     });
 
     it("enforces attempt idempotency returning cached response", async () => {
@@ -178,7 +178,6 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
-          stepFormat: "legacy",
         },
         db,
       );
@@ -197,7 +196,6 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 100,
         },
         db,
-        { stepFormat: "legacy" },
       );
 
       // Re-submitting with identical clientAttemptId returns identical attemptId and outcome
@@ -213,7 +211,6 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 100,
         },
         db,
-        { stepFormat: "legacy" },
       );
 
       expect(second.attemptId).toBe(first.attemptId);
@@ -228,7 +225,6 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
-          stepFormat: "legacy",
         },
         db,
       );
@@ -253,16 +249,13 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 100,
         },
         db,
-        { stepFormat: "legacy" },
       );
 
       expect(result.outcome).toBe("correct");
       expect(result.tryAgain).toBe(false);
-      expect(result.sparksAwarded).toBe(2); // +2 for first_try_correct
+      expect(result.sparksAwarded).toBe(10); // SPEC §19.7: +10 independent correct
       expect(result.totalSparks).toBeGreaterThan(0);
-      expect(result.nextStep && "stepSeq" in result.nextStep ? result.nextStep.stepSeq : null).toBe(
-        2,
-      );
+      expect(stepSeqOf(result.nextStep)).toBe(2);
     });
   });
 
@@ -380,7 +373,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       expect(mapRes.status).toBe(200);
 
       // 3. Start Session endpoint
-      const startReq = new Request("http://localhost/api/v1/sessions/start?legacy=1", {
+      const startReq = new Request("http://localhost/api/v1/sessions/start", {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -396,14 +389,11 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       const activeItemId = asItemStep(startData.initialStep).item.id;
 
       // 4. Help endpoint
-      const helpReq = new Request(
-        `http://localhost/api/v1/sessions/${activeSessionId}/help?legacy=1`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ kind: "hint", rung: 1 }),
-        },
-      );
+      const helpReq = new Request(`http://localhost/api/v1/sessions/${activeSessionId}/help`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ kind: "hint", rung: 1 }),
+      });
       const helpRes = await helpHandler(helpReq, {
         params: Promise.resolve({ sessionId: activeSessionId }),
       });
@@ -411,7 +401,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
 
       // 5. Submit Attempt endpoint
       const attemptReq = new Request(
-        `http://localhost/api/v1/sessions/${activeSessionId}/attempt?legacy=1`,
+        `http://localhost/api/v1/sessions/${activeSessionId}/attempt`,
         {
           method: "POST",
           headers,
@@ -432,13 +422,10 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       expect(attemptData.attemptId).toBeTruthy();
 
       // 6. Advance endpoint
-      const advReq = new Request(
-        `http://localhost/api/v1/sessions/${activeSessionId}/advance?legacy=1`,
-        {
-          method: "POST",
-          headers,
-        },
-      );
+      const advReq = new Request(`http://localhost/api/v1/sessions/${activeSessionId}/advance`, {
+        method: "POST",
+        headers,
+      });
       const advRes = await advanceHandler(advReq, {
         params: Promise.resolve({ sessionId: activeSessionId }),
       });
@@ -512,7 +499,7 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       expect(studentWorlds[0]?.focusConceptId).toBeTruthy();
     });
 
-    it("triggers EXPLAIN step with visual model on repeated struggle and advances via advance step", async () => {
+    it("triggers WORKED_EXAMPLE remediation screen on repeated struggle and advances via advance step", async () => {
       const { session, initialStep } = await startLearningSession(
         aaravId,
         {
@@ -520,14 +507,13 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           worldId: aaravWorldId,
           focusConceptId: "MATH-FRAC-PART",
           budgetS: 900,
-          stepFormat: "legacy",
         },
         db,
       );
 
       const itemStep1 = asItemStep(initialStep);
 
-      // Attempt 1: First try miss -> prompts try again
+      // Attempt 1: First try miss -> prompts try again with feedback.panel + item.card
       const res1 = await processSessionAttempt(
         aaravId,
         session.id,
@@ -540,11 +526,10 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 1000,
         },
         db,
-        { stepFormat: "legacy" },
       );
       expect(res1.tryAgain).toBe(true);
 
-      // Attempt 1 Try 2: Resolved incorrect
+      // Attempt 1 Try 2: Resolved incorrect -> triggers WORKED_EXAMPLE screen in rules-1.0
       const res2 = await processSessionAttempt(
         aaravId,
         session.id,
@@ -557,58 +542,16 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
           latencyMs: 1000,
         },
         db,
-        { stepFormat: "legacy" },
       );
       expect(res2.outcome).toBe("incorrect");
-      expect(res2.nextStep).not.toBeNull();
+      expect(res2.teachingAction).toBe("WORKED_EXAMPLE");
+      expect(res2.nextStep?.kind).toBe("screen");
+      expect(rendersComponent(res2.nextStep, "worked_example.stepper")).toBe(true);
 
-      const itemStep2 = asItemStep(res2.nextStep);
-
-      // Attempt 2 Try 1: Another miss -> try again
-      await processSessionAttempt(
-        aaravId,
-        session.id,
-        {
-          clientAttemptId: "88888888-8888-4888-8888-000000000003",
-          itemInstanceId: itemStep2.item.id,
-          rawAnswer: "99/99",
-          assistanceLevel: 0,
-          tryNo: 1,
-          latencyMs: 1000,
-        },
-        db,
-        { stepFormat: "legacy" },
-      );
-
-      // Attempt 2 Try 2: Second consecutive resolved incorrect -> triggers targeted remediation
-      const res4 = await processSessionAttempt(
-        aaravId,
-        session.id,
-        {
-          clientAttemptId: "88888888-8888-4888-8888-000000000004",
-          itemInstanceId: itemStep2.item.id,
-          rawAnswer: "99/99",
-          assistanceLevel: 0,
-          tryNo: 2,
-          latencyMs: 1000,
-        },
-        db,
-        { stepFormat: "legacy" },
-      );
-
-      // Targeted remediation triggered: EXPLAIN step with authored visual model
-      expect(res4.teachingAction).toBe("EXPLAIN");
-      expect(res4.nextStep?.kind).toBe("explanation");
-      if (res4.nextStep?.kind === "explanation") {
-        expect(res4.nextStep.source).toBe("authored");
-        expect(res4.nextStep.body.length).toBeGreaterThan(0);
-      }
-
-      // Advance from explanation to next practice question
-      const advanceResult = await advanceLearningSessionStep(aaravId, session.id, db, {
-        stepFormat: "legacy",
-      });
-      expect(advanceResult.step.kind).toBe("item");
+      // Advance from worked example to next practice question
+      const advanceResult = await advanceLearningSessionStep(aaravId, session.id, db);
+      expect(advanceResult.step.kind).toBe("screen");
+      expect(extractItemViewFromStep(advanceResult.step)).not.toBeNull();
     });
   });
 });
