@@ -40,6 +40,7 @@ import {
   type ShownComponentRecord,
 } from "@gaps/intelligence";
 import { getComponentSpec } from "@gaps/registry";
+import { aiMadeLabel, SCREEN_COPY } from "../copy";
 
 export interface FeedbackBannerSpec {
   readonly variant: "correct" | "not_yet" | "not_simplified" | "clarify" | "escalate";
@@ -110,6 +111,8 @@ export interface ScreenResolutionInput {
   readonly feedback?: FeedbackBannerSpec | null;
   readonly summary?: SummaryContextData | null;
   readonly requestedHintRung?: 1 | 2 | 3;
+  /** D-I4: picks the class or no-class AI-made label wording. */
+  readonly learnerHasClass?: boolean;
   readonly conceptTitleById?: ReadonlyMap<
     string,
     { readonly studentTitle: string; readonly description: string }
@@ -329,10 +332,7 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
           c: "label.ai_made",
           v: 1,
           props: { tier: "T3" },
-          content: {
-            text: "Made by Gaps AI and checked by AI.",
-            detail: "Tell your teacher if something does not look right.",
-          },
+          content: { text: aiMadeLabel(input.learnerHasClass ?? false) },
         });
         resolvedComponents.push({
           c: "button.dispute",
@@ -356,7 +356,7 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
         ...(input.item?.hints[hintIdx] ?? [
           {
             t: "text" as const,
-            v: "Look closely at each part of the question and try step by step.",
+            v: SCREEN_COPY.defaultHint,
           },
         ]),
       ];
@@ -412,17 +412,20 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
         content: {
           title:
             route === "picture"
-              ? "Another way to see it"
+              ? SCREEN_COPY.routeAnotherWay
               : route === "steps"
-                ? "One step at a time"
-                : "See it in daily life",
+                ? SCREEN_COPY.routeSteps
+                : SCREEN_COPY.routeEveryday,
           body,
           ...(visual ? { visual: deepSanitizeForClient(visual) } : {}),
           source:
             packExplanations && (input.isPackT3 ?? input.item?.isGeneratedContent)
               ? "ai"
               : "authored",
-          ctaLabel: input.decision.then === "RETRY_SAME_ITEM" ? "Try again" : "Try it myself",
+          ctaLabel:
+            input.decision.then === "RETRY_SAME_ITEM"
+              ? SCREEN_COPY.ctaTryAgain
+              : SCREEN_COPY.ctaTryItMyself,
         },
       });
 
@@ -455,8 +458,7 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
         v: spec.version,
         props,
         content: {
-          temptingIdea:
-            mc?.title ?? packMc?.title ?? "That answer matches a common slip on first look.",
+          temptingIdea: mc?.title ?? packMc?.title ?? SCREEN_COPY.misconceptionFallback,
           whyItSlips:
             mc?.studentFeedback ??
             packMc?.studentFeedback ??
@@ -464,7 +466,7 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
           trueIdea:
             (fallbackExp.everyday[0]?.t === "text" ? fallbackExp.everyday[0].v : undefined) ??
             "Check the key relationship carefully before trying again.",
-          ctaLabel: "Try again",
+          ctaLabel: SCREEN_COPY.ctaTryAgain,
         },
       });
 
@@ -490,13 +492,13 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
         v: spec.version,
         props,
         content: {
-          title: "Here's one worked out",
+          title: SCREEN_COPY.workedExampleTitle,
           steps: we.steps,
           result: we.result,
           ...(props.withVisual && input.item?.itemView.visual
             ? { visual: deepSanitizeForClient(input.item.itemView.visual) }
             : {}),
-          ctaLabel: "Got it — try one",
+          ctaLabel: SCREEN_COPY.workedExampleCta,
         },
       });
 
@@ -539,13 +541,13 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
           dir.c === "reflect.confidence"
             ? { question: "How clear does this idea feel right now?" }
             : {
-                question: "What helped you most just now?",
+                question: SCREEN_COPY.helpedMostQuestion,
                 options: [
-                  { id: "picture", label: "Visual diagram" },
-                  { id: "everyday", label: "Everyday story" },
-                  { id: "steps", label: "Step breakdown" },
-                  { id: "example", label: "Worked example" },
-                  { id: "hint", label: "The short hint" },
+                  { id: "picture", label: SCREEN_COPY.helpedPicture },
+                  { id: "everyday", label: SCREEN_COPY.helpedEveryday },
+                  { id: "steps", label: SCREEN_COPY.helpedSteps },
+                  { id: "example", label: SCREEN_COPY.helpedExample },
+                  { id: "hint", label: SCREEN_COPY.helpedHint },
                 ],
               },
       });

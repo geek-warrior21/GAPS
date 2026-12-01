@@ -184,50 +184,6 @@ async function captureStudentRoutesForViewport(
     `Learn Expanded Chapter (${label})`,
   );
 
-  // Interactive Maths Lesson: Fraction Slicer
-  await page.goto(`${BASE_URL}/lesson/lesson-maths-frac-part-1`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(800);
-  const exploreMathsBtn = page.getByRole("button", { name: "Explore", exact: true }).first();
-  if (await exploreMathsBtn.isVisible().catch(() => false)) {
-    await exploreMathsBtn.click();
-  }
-  const fractionSlicer = page.getByTestId("fraction-slicer-widget");
-  await fractionSlicer.waitFor({ state: "visible", timeout: 10000 });
-  await fractionSlicer.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(400);
-  await saveScreenshot(
-    page,
-    `lesson_${viewportTag}.png`,
-    `Lesson Player (${label} - Fractions Interactive)`,
-  );
-  await saveScreenshot(
-    page,
-    `fraction_slicer_${viewportTag}.png`,
-    `Fraction Slicer Workbench (${label})`,
-  );
-
-  // Interactive Science Lesson: Circuit Workbench (closed & glowing)
-  await page.goto(`${BASE_URL}/lesson/lesson-sci-circuits-1`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(800);
-  const exploreSciBtn = page.getByRole("button", { name: "Explore", exact: true }).first();
-  if (await exploreSciBtn.isVisible().catch(() => false)) {
-    await exploreSciBtn.click();
-  }
-  const circuitWidget = page.getByTestId("circuit-workbench-widget");
-  await circuitWidget.waitFor({ state: "visible", timeout: 10000 });
-  const circuitBadge = page.getByTestId("circuit-status-badge");
-  if ((await circuitBadge.innerText()).includes("Circuit open")) {
-    await page.getByTestId("toggle-circuit-switch").click();
-    await page.waitForTimeout(300);
-  }
-  await circuitWidget.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(400);
-  await saveScreenshot(
-    page,
-    `circuit_workbench_${viewportTag}.png`,
-    `Circuit Workbench (${label})`,
-  );
-
   // Capture Asha (first visit Home + all-grey GapMap)
   await page.goto(`${BASE_URL}/profile`, { waitUntil: "networkidle" });
   await page.getByTestId("profile-sign-out-btn").click();

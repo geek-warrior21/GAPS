@@ -9,10 +9,6 @@ export type LlmPurpose =
   | "plan"
   /** Adaptive session plan repair (C2 plan-repair-1.0). */
   | "plan_repair"
-  /** Open-topic teaching: choose a short opening sequence for a learning goal. */
-  | "lesson_open"
-  /** Open-topic teaching: choose the next step from the learner's responses. */
-  | "lesson_step"
   /** Topic safety gate: screen typed topics against §A13 / C3 policy. */
   | "topic_gate"
   /** Topic map generator (C4, map-1.1): concepts + categoryId + icon for generated world. */
@@ -23,12 +19,8 @@ export type LlmPurpose =
   | "solve_check"
   /** Concept pack critic review (C7, critic-1.0). */
   | "critic"
-  /** Dynamic curriculum: decompose any topic into concepts and misconceptions. */
-  | "curriculum_decompose"
-  /** Dynamic curriculum: generate interactive assessment items on the fly. */
-  | "curriculum_generate_item"
-  /** Dynamic curriculum: semantically evaluate student reasoning and explanations. */
-  | "curriculum_evaluate_reasoning";
+  /** Voice rephrase (C8, rephrase-1.1). */
+  | "rephrase";
 
 export interface GenerateRequest<T> {
   purpose: LlmPurpose;

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const DEV_TOOLS_SPEC = /(dev-tools|open-topic|welcome-ai|worlds-ai)\.spec\.ts/;
+const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai)\.spec\.ts/;
 // Next allows dev-server assets only from its own origin, which is localhost.
 const DEV_SERVER_URL = "http://localhost:3101";
 
@@ -72,9 +72,6 @@ export default defineConfig({
         // and the player, not that a real model can teach.
         LLM_PROVIDER: "mock",
         AI_ZDR_CONFIRMED: "true",
-        // The student-facing any-topic entry is off by default. It is switched
-        // on here so its consent controls can be exercised in a browser.
-        OPEN_TOPIC_STUDENT_ENTRY: "true",
       },
     },
   ],

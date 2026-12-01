@@ -8,23 +8,13 @@ export const CONCEPT_LITERAL_RE = /\b(MATH|SCI)-[A-Z0-9_-]+\b/g;
 export const TOPIC_WORD_RE =
   /\b(fractions|numerator|denominator|photosynthesis|circuits|conductor|condenser|volcano|volcanoes|lcm|hcf)\b/gi;
 
-export const CONCEPT_LITERAL_ALLOW_PREFIXES = [
-  "apps/web/app/dev/",
-  "apps/web/app/api/v1/dev/",
-  "apps/web/server/teaching/",
-  "apps/web/server/lesson/",
-  "apps/web/components/lesson/",
-  "apps/web/e2e/",
-];
+export const CONCEPT_LITERAL_ALLOW_PREFIXES = ["apps/web/app/dev/", "apps/web/e2e/"];
 
 export const TOPIC_WORD_EXEMPT_PREFIXES = [
   ...CONCEPT_LITERAL_ALLOW_PREFIXES,
   "apps/web/components/math/",
   "apps/web/components/ui/Frac.tsx",
   "apps/web/server/tutor/",
-  "apps/web/server/open-topic/",
-  "apps/web/server/lesson/",
-  "apps/web/server/teaching/",
   "packages/domain/src/policy/adaptive-selector.ts",
   "packages/ai/src/prompts/",
   "packages/content/",

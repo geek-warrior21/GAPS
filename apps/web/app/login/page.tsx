@@ -295,7 +295,7 @@ export default function StudentLoginPage() {
         setIsLoading(false);
         return;
       }
-      router.push("/dev/open-topic");
+      router.push("/console/plans");
       router.refresh();
     } catch {
       setFeedback(resolveLoginFeedback({ networkOffline: true }));

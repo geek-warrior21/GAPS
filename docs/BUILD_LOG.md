@@ -2774,3 +2774,48 @@ All body/UI foreground-on-background pairs meet or exceed WCAG AA `4.5:1`; no to
 - Move `attempts`, `decision_traces`, and `events` timestamp assignment to PostgreSQL `clock_timestamp()` as the single source of truth so `nextMonotonicSessionTimestamp` can be deleted.
 - Replace bounded `WELCOME_COURSE_WAIT_MS` (`10_000 ms`) with an async `"preparing"` redirect once real model latency is measured (added to [docs/INTEL_PLAN.md](INTEL_PLAN.md) Key-Day Checklist).
 - Execute Phase **I7** (`doc 3 §B9` / `§A20.9`).
+
+## 2026-12-01 — Intelligence Layer Phase I7 (rev 2): Explore, practice track and adult surfaces
+
+I7 taken over from Gem on 2026-12-01 at Part 0 (Gem's partial Part 0/Part 1 work, uncommitted, typecheck failing on a missing `OrderEntry` type); reviewed and kept/reverted as listed. Gem's state is preserved on `wip/gem-paused-2026-12-01` (`315d99d`), kept for the founder to delete.
+
+Commits: `1d48253` decisions D-I1–D-I5 and stabilise follow-ups · `70d06f4` intel I6: follow-ups (Part 0A) · `428cbf0` acceptance suite and ported invariant tests (Part 0B) · `54fbdb2` under-13 planning rule and housekeeping (Part 0C) · this commit (Part 1).
+
+### Built (Part 1)
+
+- **Student.** Explore lives in `/worlds/new` (typed box, only when the gateway's `isTopicRequestEntryAllowed` allows, plus browse); 429 copy "You've explored a lot today — come back tomorrow". `label.ai_made` + `button.dispute` on every generated item (D-I4 copy, `aiMadeLabel(learnerHasClass)`); dispute picker + "Thanks for telling us. We'll check this question." ConceptMap / My Map practice states (outline + "AI-checked"), GapMap "Why this status?" with "Checked by AI, not yet by a teacher." / "…by a person." Profile → "How I like to learn" (`LearningPrefsCard`, up to 3 §A7 interests + reading level, optional). Pack input kinds (`order`, `match`, `multi_select`) in `AnswerPad`. Quest/boss summaries read real beliefs (`summarySkillRows`), not a fabricated status.
+- **Teacher.** `/teacher`, `/teacher/cohorts/[id]` (class overview + review queue with content disputes for that class), `/teacher/cohorts/[id]/students/[studentId]` (timeline: "Why this lesson?" plan intent + moves used). Restricted/blocked topic requests are never shown per student (`topic_checks` holds no student id).
+- **Pilot Console.** `/console/plans` (+ `[id]`: snapshot, plan, validation, rendered screens, traces), `/console/packs` (+ `[id]`: solver/critic reports, review/promote/quarantine/retire), `/console/intel` (§A17 metrics, cohort `intel_mode` + Explore flags, individual intel mode, catalog generation). Staff-only (`requirePageRole` / `requireStaffConsole` = `staff_admin`); every API has a 401/403/200 role test.
+- **C8 rephrase** prompt + numeric-grounding guard (Gem, reviewed, kept).
+- **Copy** from server code moved to `apps/web/messages/en.json` (`screen.*`, `map.*`, `profile.learn*`, `home.aiNoticeV2*`) via `server/copy.ts`; topic-gate messages moved to `@gaps/content` explore policy (they name example topics).
+
+### Deleted (D-I2: ported first, see docs/I7_PORT_TABLE.md)
+
+`server/teaching/*`, `server/lesson/*`, `server/open-topic/*` except `topic-gate.ts`, `components/lesson/*`, `components/learn/OpenTopicCard.tsx`, `app/lesson/*`, `app/dev/{open-topic,lesson-planner}`, `/api/v1/{lessons/*,open-lessons,curriculum/*,dev/*}`, legacy `Step` variants + `?legacy=1`, `OPEN_TOPIC_STUDENT_ENTRY`, `open_lesson` welcome action, `scripts/open-topic-demo.ts`, `packages/ai/src/providers/mock-demo-fixtures.ts`, mock `lesson_open`/`lesson_step`/`curriculum_*` purposes, `packages/contracts/src/dynamic-curriculum.ts`. The item bank (Fallback 1) moved to `packages/content/src/item-bank.ts`; curated lesson content stays as data. Grep proof: zero references outside the S24 test that asserts the deleted dev routes return 404.
+
+One of everything (§A20.5): registry `packages/registry/src/index.ts`; renderer `apps/web/components/screen/Screen.tsx`; planner `packages/ai/src/pipelines/planner.ts` + `apps/web/server/intel/planner.ts`; author `packages/ai/src/pipelines/author.ts` + `apps/web/server/intel/author.ts`; gateway `apps/web/server/ai/gateway.ts`.
+
+### Checks + results
+
+- `pnpm verify` (Node 22.23.5): passed: check:node, typecheck, lint, format:check, content:check, check:no-hardcoded-content (408 files), copy:check (en.json + 52 student UI files), db:migrate, db:seed, Vitest **95 files / 793 tests**, next build, Playwright **101 tests** (Desktop, Mobile and the dev-server project)
+- ★ journeys (Playwright, Desktop + Mobile): `e2e/intel-journeys.spec.ts` (prod build) (1) planned screens in arc order, (3) teacher sees plan intent, (4) staff promote → regrade → ConceptMap mastery, + console pages; `e2e/intel-ai.spec.ts` (dev server, mock provider, 1280×800 + 390×844) (2) typed topic → generated world → lesson → AI label → dispute, (5) 12-year-old gated `under_13` with only `ai_free_text`, 15-year-old opts in and gets a ready model plan. axe zero serious/critical on every new page.
+- First-load JS (gzip, SSR `<script>` tags, standalone server): `/profile` 183.5 KB, `/play` 185.3, `/teacher` 178.2, `/console/*` 178–180 (≤ 200); `/map` 220.7, `/worlds` 221.4, `/login` 227.8, `/home` 272.2, `/session` 303.1 (> 200). I3 baseline: `/map` 216.7, `/worlds` 217.5, `/login` 226.6, `/home` 266.5, `/session` 274.4.
+
+### Assumptions
+
+- Journey (2) uses a typed topic (rev 2 wording) rather than a catalog topic; the catalog path is covered by `intel-author.test.ts`.
+- Journeys (2) and (5) run on the dev server because the production server runs with the provider disabled; plans for (1), (3), (5) are produced in the test process with `MockProvider`, the way the `plan_ahead` job produces them; (4) runs the regrade job in the test, standing in for the worker.
+- `RichTextViewer` blank span gained `role="img"` (pre-existing axe `aria-prohibited-attr`, surfaced by the new journey).
+- Console `JsonBlock`/`DataTable` scroll regions are focusable with a label (axe `scrollable-region-focusable`).
+- New copy wording (Home v2 card, dispute picker, console and teacher labels) is mine; flagged for founder review.
+- `copy:check` now also scans Profile, Session, `components/{screen,session,profile,gapmap}` (52 files). It skips a literal only when it is an `===`/`!==` operand (an API enum such as the `"incorrect"` outcome); a guard test pins that rendered or assigned text with a forbidden word still fails.
+- e2e boss helpers in `qa-audit.spec.ts` / `student-journey.spec.ts` and the acceptance item reader now read the screen's `item.card` (`extractItemViewFromStep`); the legacy `currentStep.item` read is gone. Profile reading-level choices are 44 px chips (visually hidden native radios); the 20 px radios failed QA2a.
+- `intel-i7.routes.test.ts`: Gem's vacuous `toContain("…".slice(0, 0))` ("valid JSON") replaced with `JSON.parse` not throwing.
+- Interactive Fraction Slicer / Circuit Workbench checks in `qa-audit.spec.ts` (QA1a axe, QA2a 44 px, QA4 throttled 44 px) are retired with the deleted `/lesson` page, per docs/I7_PORT_TABLE.md; the `lesson-frac` snapshot is retired and the session snapshot carries the 1% bound.
+
+### Follow-ups
+
+- `/session` first-load JS grew ~29 KB over I3 (Screen with client-side registry prop validation is now the only session path); `/home`, `/worlds`, `/map`, `/login` were already over the 200 KB target at I3.
+- `item-registry.tsx` / `feedback-registry.tsx` / `play-registry.tsx` are still rendered directly beside `Screen` (I3 "wrap"); §A20.5 asks for one registry by build end.
+- Staff TOTP (Gem's out-of-scope implementation reverted); no teacher/staff sign-in UI beyond demo-admin (e2e uses cookies).
+- Session start is not under the learner lock; single DB clock for attempt timestamps (`clock_timestamp()`).

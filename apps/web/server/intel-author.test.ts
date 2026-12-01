@@ -691,9 +691,10 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
       }),
     );
     expect(t3Res.status).toBe(429);
-    expect(((await t3Res.json()) as { error: { code: string } }).error.code).toBe(
-      "EXPLORE_BUDGET_EXCEEDED",
-    );
+    const t3Err = ((await t3Res.json()) as { error: { code: string; message: string } }).error;
+    expect(t3Err.code).toBe("EXPLORE_BUDGET_EXCEEDED");
+    // I7 rev 2: the budget 429 is a friendly message from en.json.
+    expect(t3Err.message).toBe("You've explored a lot today — come back tomorrow");
 
     // Reusing existing topic created by g10B succeeds even at budget limit
     const tReuseAtLimit = await createWorldHandler(
@@ -1723,6 +1724,18 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
       if (answerKey.kind === "choice") {
         const key = String(answerKey.key);
         return ["a", "b", "c", "d"].find((opt) => opt !== key) ?? "z";
+      }
+      if (answerKey.kind === "multi_select") {
+        return JSON.stringify(["__wrong__"]);
+      }
+      if (answerKey.kind === "order") {
+        const keyArr = Array.isArray(answerKey.key) ? (answerKey.key as string[]) : ["a", "b"];
+        return JSON.stringify([...keyArr].reverse());
+      }
+      if (answerKey.kind === "match") {
+        const keyObj = (answerKey.key as Record<string, string>) ?? { l1: "r1" };
+        const entries = Object.entries(keyObj).map(([k]) => [k, "__wrong__"]);
+        return JSON.stringify(Object.fromEntries(entries));
       }
       if (answerKey.kind === "quantity") {
         return JSON.stringify({ value: "999999", unit: "wrong" });

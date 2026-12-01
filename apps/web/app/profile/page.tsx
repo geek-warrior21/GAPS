@@ -8,6 +8,7 @@ import { StudentShell } from "@/components/common/StudentShell";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { LearningPrefsCard } from "@/components/profile/LearningPrefsCard";
 import { SparksStar } from "@/components/ui/SparksStar";
 import {
   WELCOME_COPY,
@@ -196,6 +197,8 @@ export default function ProfilePage() {
                 </Link>
               </Card>
             )}
+
+            {user.role === "student" && <LearningPrefsCard />}
 
             {user.role === "student" && user.ai && (
               <Card tone="surface" data-testid="profile-ai-card" className="space-y-4">

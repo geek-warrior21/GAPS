@@ -8,6 +8,7 @@ import {
   consentRecords,
   events,
   learningSessions,
+  practiceStatus,
   quests,
   reviewSchedule,
   sparksLedger,
@@ -28,6 +29,8 @@ export interface StudentRepo {
   ): Promise<typeof studentState.$inferSelect>;
   getConceptBeliefs(): Promise<(typeof conceptBeliefs.$inferSelect)[]>;
   getConceptBelief(conceptId: string): Promise<typeof conceptBeliefs.$inferSelect | null>;
+  getPracticeStatuses(): Promise<(typeof practiceStatus.$inferSelect)[]>;
+  getPracticeStatus(conceptId: string): Promise<typeof practiceStatus.$inferSelect | null>;
   upsertConceptBelief(
     belief: typeof conceptBeliefs.$inferInsert,
   ): Promise<typeof conceptBeliefs.$inferSelect>;
@@ -157,6 +160,21 @@ export function createStudentRepo(studentId: string, db: DbClient): StudentRepo 
         .from(conceptBeliefs)
         .where(
           and(eq(conceptBeliefs.studentId, studentId), eq(conceptBeliefs.conceptId, conceptId)),
+        )
+        .limit(1);
+      return rows[0] ?? null;
+    },
+
+    async getPracticeStatuses() {
+      return db.select().from(practiceStatus).where(eq(practiceStatus.studentId, studentId));
+    },
+
+    async getPracticeStatus(conceptId: string) {
+      const rows = await db
+        .select()
+        .from(practiceStatus)
+        .where(
+          and(eq(practiceStatus.studentId, studentId), eq(practiceStatus.conceptId, conceptId)),
         )
         .limit(1);
       return rows[0] ?? null;

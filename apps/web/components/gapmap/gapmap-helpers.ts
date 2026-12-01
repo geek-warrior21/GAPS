@@ -39,6 +39,10 @@ export interface ConceptEvidencePayload {
   independentN: number;
   independentCorrectN: number;
   attempts: GapMapAttemptSummary[];
+  /** E2 practice track (AI-checked), separate from mastery (§A5). */
+  practiceStatus?: "unexplored" | "explored" | "practising" | "confident";
+  /** D-I4 "Why this status?" line, class or no-class variant, from the server. */
+  practiceNotice?: string;
 }
 
 export const ALL_STATUSES: readonly StatusType[] = [

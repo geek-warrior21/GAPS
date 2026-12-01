@@ -4,7 +4,7 @@ import { verifySessionToken, type Principal } from "./auth/session";
 import { areDevToolsEnabled, type RuntimeEnv, runtimeEnv } from "./runtime-policy";
 
 /**
- * Access control for developer tools (/dev/* pages and /api/v1/dev/* routes).
+ * Access control for developer tools (/dev/* pages; the /api/v1/dev/* routes were deleted in I7).
  *
  * These tools return preview lesson plans, answer keys and synthetic-engine
  * controls. They are unavailable in production, off elsewhere unless

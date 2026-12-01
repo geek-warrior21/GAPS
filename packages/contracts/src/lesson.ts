@@ -454,7 +454,6 @@ export const WelcomeCompleteRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("skip") }),
   z.object({ action: z.literal("world"), worldId: WorldIdSchema }),
   z.object({ action: z.literal("suggestion"), suggestionId: z.string().min(1).max(64) }),
-  z.object({ action: z.literal("open_lesson"), lessonId: z.string().min(1).max(128) }),
 ]);
 export type WelcomeCompleteRequest = z.infer<typeof WelcomeCompleteRequestSchema>;
 

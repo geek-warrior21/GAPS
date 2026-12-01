@@ -112,8 +112,6 @@ async function currentItem(sessionId: string): Promise<CurrentItem> {
     const comps = (step.screen as { components: Array<{ c: string; content?: { item?: Item } }> })
       .components;
     item = comps.find((c) => c.c === "item.card")?.content?.item;
-  } else {
-    item = (step?.item as Item | undefined) ?? undefined;
   }
   if (!item) {
     item = (sess?.counters as { pendingRetryItemView?: Item } | null)?.pendingRetryItemView;

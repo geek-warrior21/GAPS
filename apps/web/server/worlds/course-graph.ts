@@ -43,6 +43,7 @@ export interface LoadedCourseConcept {
   readonly gradeMin: number;
   readonly gradeMax: number;
   readonly topoOrder: number;
+  readonly source: "curated" | "generated";
   readonly isBridge: boolean;
   readonly bridgeCourseId: string | null;
   readonly bridgeCourseTitle: string | null;
@@ -193,6 +194,7 @@ export async function loadCourseGraph(courseId: string, db: DbClient): Promise<L
         gradeMin: row.concept.gradeMin,
         gradeMax: row.concept.gradeMax,
         topoOrder: row.concept.topoOrder,
+        source: row.concept.source === "generated" ? "generated" : "curated",
         isBridge: true,
         bridgeCourseId: row.course.id,
         bridgeCourseTitle: row.course.studentTitle,
@@ -214,6 +216,7 @@ export async function loadCourseGraph(courseId: string, db: DbClient): Promise<L
       gradeMin: c.gradeMin,
       gradeMax: c.gradeMax,
       topoOrder: c.topoOrder,
+      source: c.source === "generated" ? "generated" : "curated",
       isBridge: false,
       bridgeCourseId: null,
       bridgeCourseTitle: null,

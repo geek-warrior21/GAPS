@@ -43,7 +43,6 @@ describe("welcome onboarding helpers", () => {
       path.resolve(import.meta.dirname, "./welcome-helpers.ts"),
       path.resolve(import.meta.dirname, "../../app/welcome/page.tsx"),
       path.resolve(import.meta.dirname, "../../app/profile/page.tsx"),
-      path.resolve(import.meta.dirname, "../learn/OpenTopicCard.tsx"),
     ];
     for (const filePath of files) {
       const content = fs.readFileSync(filePath, "utf8");

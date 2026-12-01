@@ -15,6 +15,7 @@ import {
   getConceptStudentTitle,
   getFormatHint,
   getHintButtonLabel,
+  getInitialOrderValue,
   getProgressDots,
   isAnswerParseable,
   parseFractionDisplayParts,
@@ -88,6 +89,119 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
     expect(isAnswerParseable({ kind: "comparison" }, "<")).toBe(true);
     expect(isAnswerParseable({ kind: "comparison" }, "1/2")).toBe(false);
     expect(isAnswerParseable({ kind: "order" }, "1/4, 1/2, 3/4")).toBe(true);
+
+    expect(
+      isAnswerParseable(
+        {
+          kind: "multi_select",
+          choices: [
+            { id: "a", label: [{ t: "text", v: "Alpha" }] },
+            { id: "b", label: [{ t: "text", v: "Beta" }] },
+          ],
+        },
+        JSON.stringify(["a", "b"]),
+      ),
+    ).toBe(true);
+    expect(
+      isAnswerParseable(
+        {
+          kind: "multi_select",
+          choices: [{ id: "a", label: [{ t: "text", v: "Alpha" }] }],
+        },
+        "[]",
+      ),
+    ).toBe(false);
+
+    const keyedOrderInput: ItemViewDto["input"] = {
+      kind: "order",
+      choices: [
+        { id: "s1", label: [{ t: "text", v: "First step" }] },
+        { id: "s2", label: [{ t: "text", v: "Second step" }] },
+      ],
+    };
+    const initOrderVal = getInitialOrderValue({ prompt: [], input: keyedOrderInput });
+    expect(initOrderVal).toBe(JSON.stringify(["s1", "s2"]));
+    expect(isAnswerParseable(keyedOrderInput, initOrderVal)).toBe(true);
+    expect(isAnswerParseable(keyedOrderInput, JSON.stringify(["s1"]))).toBe(false);
+
+    const matchInput: ItemViewDto["input"] = {
+      kind: "match",
+      leftItems: [
+        { id: "L1", label: "Battery" },
+        { id: "L2", label: "Bulb" },
+      ],
+      rightOptions: [
+        { id: "R1", label: "Power source" },
+        { id: "R2", label: "Light emitter" },
+      ],
+    };
+    expect(isAnswerParseable(matchInput, JSON.stringify({ L1: "R1" }))).toBe(false);
+    expect(isAnswerParseable(matchInput, JSON.stringify({ L1: "R1", L2: "R2" }))).toBe(true);
+
+    expect(isAnswerParseable({ kind: "cloze", blankCount: 1 }, "circuit")).toBe(true);
+    expect(
+      isAnswerParseable({ kind: "cloze", blankCount: 2 }, JSON.stringify(["series", ""])),
+    ).toBe(false);
+    expect(
+      isAnswerParseable({ kind: "cloze", blankCount: 2 }, JSON.stringify(["series", "parallel"])),
+    ).toBe(true);
+
+    expect(
+      isAnswerParseable(
+        { kind: "quantity", units: ["m", "cm"] },
+        JSON.stringify({ value: "12.5", unit: "cm" }),
+      ),
+    ).toBe(true);
+    expect(
+      isAnswerParseable(
+        { kind: "quantity", units: ["m", "cm"] },
+        JSON.stringify({ value: "abc", unit: "cm" }),
+      ),
+    ).toBe(false);
+    expect(
+      isAnswerParseable(
+        { kind: "quantity", units: ["m", "cm"] },
+        JSON.stringify({ value: "5", unit: "kg" }),
+      ),
+    ).toBe(false);
+  });
+
+  it("renders all Explore AnswerPad kinds and dispute + goal disclosures on screen steps", () => {
+    const clozeHtml = renderToStaticMarkup(
+      React.createElement(AnswerPad, {
+        inputSpec: { kind: "cloze", blankCount: 1, wordBank: ["switch", "wire"] },
+        value: "",
+        onChange: () => {},
+        onSubmit: () => {},
+      }),
+    );
+    expect(clozeHtml).toContain("Fill in the blank");
+    expect(clozeHtml).toContain("switch");
+
+    const quantityHtml = renderToStaticMarkup(
+      React.createElement(AnswerPad, {
+        inputSpec: { kind: "quantity", units: ["V", "mV"] },
+        value: "",
+        onChange: () => {},
+        onSubmit: () => {},
+      }),
+    );
+    expect(quantityHtml).toContain("Quantity value");
+    expect(quantityHtml).toContain("Quantity unit");
+
+    const matchHtml = renderToStaticMarkup(
+      React.createElement(AnswerPad, {
+        inputSpec: {
+          kind: "match",
+          leftItems: [{ id: "L1", label: "Cell" }],
+          rightOptions: [{ id: "R1", label: "Energy" }],
+        },
+        value: "",
+        onChange: () => {},
+        onSubmit: () => {},
+      }),
+    );
+    expect(matchHtml).toContain("Match for Cell");
   });
 
   it("computes progress dots, format hints, sparks breakdown, and belief lit-up gates", () => {
@@ -363,11 +477,28 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
 
   it("renders learn vs boss SessionPlayer cleanly without <header> or tutor chrome", () => {
     const learnStep: StepDto = {
-      kind: "item",
+      kind: "screen",
       stepSeq: 1,
       context: "learn",
-      item: FRACTION_ITEM,
-      help: ["hint", "explain", "worked_example"],
+      source: "rules",
+      awaits: "answer",
+      screen: {
+        mood: "calm",
+        components: [
+          {
+            c: "progress.dots",
+            v: 1,
+            props: { mode: "dots" },
+            content: { current: 1, total: 5 },
+          },
+          {
+            c: "item.card",
+            v: 1,
+            props: {},
+            content: { item: FRACTION_ITEM, context: "learn" },
+          },
+        ],
+      },
     };
 
     const learnHtml = renderToStaticMarkup(
@@ -407,11 +538,28 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
           startedAt: "2026-11-25T10:00:00.000Z",
         },
         initialStep: {
-          kind: "item",
+          kind: "screen",
           stepSeq: 1,
           context: "boss",
-          item: COMPARISON_ITEM,
-          help: [],
+          source: "rules",
+          awaits: "answer",
+          screen: {
+            mood: "playful",
+            components: [
+              {
+                c: "progress.dots",
+                v: 1,
+                props: { mode: "boss_hp" },
+                content: { current: 1, total: 8, bossHp: 8 },
+              },
+              {
+                c: "item.card",
+                v: 1,
+                props: {},
+                content: { item: COMPARISON_ITEM, context: "boss" },
+              },
+            ],
+          },
         },
       }),
     );

@@ -1,10 +1,9 @@
 import { extractItemViewFromStep } from "./intel/runtime-helper";
 
 /**
- * Shape-agnostic readers over a session step, used by tests ported to the screen path
- * (I7 rev 2 Part 0.6). They read a `{ kind: "screen" }` step and the legacy V0.1 step kinds with
- * the same behavioural meaning, so a ported test keeps its assertion before and after the
- * legacy step format is deleted.
+ * Readers over a session step, used by tests ported to the screen path (I7 rev 2 Part 0.6).
+ * The legacy V0.1 step kinds are deleted (Part 1), so every reader accepts only a
+ * `{ kind: "screen" }` step: anything else reads as "not present".
  */
 
 type AnyStep = { readonly kind?: unknown } & Record<string, unknown>;
@@ -35,7 +34,8 @@ function screenContent(step: unknown, componentId: string): Record<string, unkno
 /** The step's context (learn, quest, boss, quick_check, …). */
 export function stepContext(step: unknown): string | undefined {
   const s = asStep(step);
-  return typeof s?.context === "string" ? s.context : undefined;
+  if (s?.kind !== "screen") return undefined;
+  return typeof s.context === "string" ? s.context : undefined;
 }
 
 /** True when the step presents an item to answer. */
@@ -43,10 +43,8 @@ export function stepHasItem(step: unknown): boolean {
   return extractItemViewFromStep(step) !== null;
 }
 
-/** Help components a screen offers, or the legacy `help` list. */
+/** Help components a screen offers. */
 export function offeredHelp(step: unknown): readonly string[] {
-  const s = asStep(step);
-  if (s && Array.isArray(s.help)) return s.help as string[];
   return screenComponents(step)
     .map((c) => c.c)
     .filter((c) => c === "hint.card" || c === "explain.card" || c === "worked_example.stepper");
@@ -54,41 +52,31 @@ export function offeredHelp(step: unknown): readonly string[] {
 
 /** True when the step is an end-of-session summary. */
 export function isSummaryStep(step: unknown): boolean {
-  const s = asStep(step);
-  if (s?.kind === "summary") return true;
   return screenComponents(step).some((c) => c.c === "summary.card");
 }
 
-/** The summary note, from either shape. */
+/** The summary note of a summary.card screen. */
 export function summaryNote(step: unknown): string | undefined {
-  const s = asStep(step);
-  if (s?.kind === "summary") {
-    const summary = s.summary as { note?: unknown } | undefined;
-    return typeof summary?.note === "string" ? summary.note : undefined;
-  }
   const note = screenContent(step, "summary.card")?.note;
   return typeof note === "string" ? note : undefined;
 }
 
-/** True when the step is an explanation (legacy kind or an explain.card screen). */
+/** True when the step is an explain.card screen. */
 export function isExplanationStep(step: unknown): boolean {
-  const s = asStep(step);
-  if (s?.kind === "explanation") return true;
   return screenComponents(step).some((c) => c.c === "explain.card");
 }
 
-/** The explanation's source (authored, ai, …), from either shape. */
+/** The explanation's source (authored, ai, …) on an explain.card screen. */
 export function explanationSource(step: unknown): string | undefined {
-  const s = asStep(step);
-  if (s?.kind === "explanation") return typeof s.source === "string" ? s.source : undefined;
   const source = screenContent(step, "explain.card")?.source;
   return typeof source === "string" ? source : undefined;
 }
 
-/** The step sequence number, from either shape. */
+/** The step sequence number of a screen step. */
 export function stepSeqOf(step: unknown): number | undefined {
   const s = asStep(step);
-  return typeof s?.stepSeq === "number" ? s.stepSeq : undefined;
+  if (s?.kind !== "screen") return undefined;
+  return typeof s.stepSeq === "number" ? s.stepSeq : undefined;
 }
 
 /** The content object of a screen component, if the step is a screen that renders it. */

@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./item-bank": {
+      "types": "./src/item-bank.ts",
+      "default": "./src/item-bank.ts"
     }
   },
   "scripts": {

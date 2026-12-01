@@ -28,8 +28,6 @@ import {
 } from "./session/engine";
 import type { StepDto } from "@gaps/contracts";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
-import { startOrResumeLessonSession, submitLessonActivityResponse } from "./lesson/service";
-import { getBankItem } from "./teaching/item-bank";
 
 function formatCorrectAnswer(answerSpec: AnswerSpec): string {
   switch (answerSpec.kind) {
@@ -128,35 +126,36 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     };
   }
 
-  /** Completes the adaptive fractions lesson with all independent correct answers -> demonstrated. */
-  async function demonstrateViaAdaptiveLesson(studentId: string): Promise<void> {
-    const lessonId = "lesson-maths-frac-part-adaptive";
-    const start = await startOrResumeLessonSession(studentId, lessonId, db);
-    let activity = start.activeActivity;
-    let isCompleted = start.isCompleted;
-    let guard = 0;
-
-    while (!isCompleted && activity && guard < 12) {
-      guard += 1;
-      let payload: unknown = { completed: true };
-
-      if (activity.config.type === "independent_check") {
-        const itemId = activity.config.itemInstanceId;
-        const bankItem = itemId ? getBankItem(itemId) : undefined;
-        payload = { choiceId: bankItem?.correctChoiceId ?? "a" };
-      } else if (activity.config.type === "predict_and_observe") {
-        const firstChoice = activity.config.predictionChoices[0];
-        payload = { choiceId: firstChoice?.id ?? "a" };
-      } else if (activity.config.type === "guided_practice") {
-        payload = { targetReached: true };
-      }
-
-      const res = await submitLessonActivityResponse(studentId, lessonId, activity.id, payload, db);
-      isCompleted = res.isCompleted;
-      activity = res.activeActivity;
+  /**
+   * Reaches verified "demonstrated" on MATH-FRAC-PART through independent correct practice answers
+   * (the adaptive-lesson flow this used before I7 is deleted; the invariants under test only need
+   * a verified demonstrated belief).
+   */
+  async function demonstrateViaPractice(studentId: string): Promise<void> {
+    const { session, initialStep } = await startLearningSession(
+      studentId,
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
+      db,
+    );
+    const repo = createStudentRepo(studentId, db);
+    let step: StepDto = initialStep;
+    for (let i = 0; i < 8; i++) {
+      const { res } = await answerCurrentItemCorrectly(
+        studentId,
+        session.id,
+        step,
+        crypto.randomUUID(),
+      );
+      if ((await repo.getConceptBelief("MATH-FRAC-PART"))?.status === "demonstrated") return;
+      if (!res.nextStep) break;
+      step = res.nextStep;
     }
-
-    expect(isCompleted).toBe(true);
+    expect((await repo.getConceptBelief("MATH-FRAC-PART"))?.status).toBe("demonstrated");
   }
 
   beforeAll(async () => {
@@ -256,7 +255,7 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     expect(replay.ok).toBe(true);
   });
 
-  it("R2: Practice reaches demonstrated across 2 templates, and practice after adaptive-lesson mastery preserves demonstrated without re-awarding Sparks", async () => {
+  it("R2: Practice reaches demonstrated across 2 templates, and practice after mastery preserves demonstrated without re-awarding Sparks", async () => {
     // Part A: Pure practice reaches demonstrated on served items across >= 2 templates
     const studentA = await createFreshStudent("r2_practice");
     const { session: sA, initialStep: sAStep } = await startLearningSession(
@@ -297,9 +296,9 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     expect(masterySparks).toBe(nA * 10 + 30);
     expect((await verifyStudentReplay(studentA, db)).ok).toBe(true);
 
-    // Part B: Demonstrate in adaptive lesson, then answer 1 correct practice item -> stays demonstrated, no demotion, no re-awarded +20 Sparks
+    // Part B: Demonstrate through practice, then answer 1 more correct practice item -> stays demonstrated, no demotion, no re-awarded +20 Sparks
     const studentB = await createFreshStudent("r2_transition");
-    await demonstrateViaAdaptiveLesson(studentB);
+    await demonstrateViaPractice(studentB);
 
     const repoB = createStudentRepo(studentB, db);
     const beliefAfterLesson = await repoB.getConceptBelief("MATH-FRAC-PART");
@@ -334,8 +333,8 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
   it("R3: Diagnostic completion updates recommended start without overwriting verified progress", async () => {
     const studentId = await createFreshStudent("r3_diag");
 
-    // 1. Establish verified demonstrated mastery on MATH-FRAC-PART via adaptive lesson
-    await demonstrateViaAdaptiveLesson(studentId);
+    // 1. Establish verified demonstrated mastery on MATH-FRAC-PART via practice
+    await demonstrateViaPractice(studentId);
 
     // 2. Establish developing progress on MATH-FRAC-EQUIV via practice
     const { session: equivSession, initialStep: equivStep } = await startLearningSession(
@@ -413,7 +412,7 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     expect(replay.mismatches).toEqual([]);
   });
 
-  it("R4: Boss and diagnostic attempts never gain mastery eligibility through later practice or adaptive-lesson replay", async () => {
+  it("R4: Boss and diagnostic attempts never gain mastery eligibility through later practice replay", async () => {
     const studentId = await createFreshStudent("r4_ineligible");
     const repo = createStudentRepo(studentId, db);
 
@@ -511,52 +510,9 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     expect(beliefAfterPractice?.status).toBe("developing");
     expect(beliefAfterPractice?.independentN).toBe(1);
 
-    // Also submit 1 correct independent adaptive-lesson check (now 2 eligible total, 4 raw total) ->
-    // Still developing (NOT demonstrated!), proving recordLessonAssessment replay also excludes boss/diag.
-    const startAdaptive = await startOrResumeLessonSession(
-      studentId,
-      "lesson-maths-frac-part-adaptive",
-      db,
-    );
-    let act = startAdaptive.activeActivity;
-    let assessedCount = 0;
-    let guard = 0;
-    while (act && assessedCount < 1 && guard < 6) {
-      guard += 1;
-      if (act.config.type === "independent_check") {
-        const bankItem = act.config.itemInstanceId
-          ? getBankItem(act.config.itemInstanceId)
-          : undefined;
-        const r = await submitLessonActivityResponse(
-          studentId,
-          "lesson-maths-frac-part-adaptive",
-          act.id,
-          { choiceId: bankItem?.correctChoiceId ?? "a" },
-          db,
-        );
-        expect(r.isCorrect).toBe(true);
-        assessedCount += 1;
-        act = r.activeActivity;
-      } else {
-        const r = await submitLessonActivityResponse(
-          studentId,
-          "lesson-maths-frac-part-adaptive",
-          act.id,
-          { completed: true },
-          db,
-        );
-        act = r.activeActivity;
-      }
-    }
-    expect(assessedCount).toBe(1);
-
-    const beliefAfterLesson1 = await repo.getConceptBelief("MATH-FRAC-PART");
-    expect(beliefAfterLesson1?.status).toBe("developing");
-    expect(beliefAfterLesson1?.independentN).toBe(2);
-
     // Check raw attempts row count vs replay verification
     const rawAttempts = await db.select().from(attempts).where(eq(attempts.studentId, studentId));
-    expect(rawAttempts).toHaveLength(4);
+    expect(rawAttempts).toHaveLength(3); // boss + diagnostic + one practice attempt
 
     // Sanity check itemInstance deserialization for at least one recorded item
     const loadedItem = await getItemInstance(db, learnItemId);

@@ -8,6 +8,7 @@ import { STATUS_CONFIG, STATUS_LABELS, StatusIcon } from "@/components/ui/Status
 import { WorldChip } from "./WorldChip";
 import { computeConceptMapLayout } from "./concept-map-layout";
 import { resolveCategoryTone } from "./world-tokens";
+import messages from "@/messages/en.json";
 
 export interface ConceptMapProps {
   map: WorldMapResponse;
@@ -51,8 +52,50 @@ function toModalNode(node: WorldMapNodeDto): GapMapConceptNode {
   };
 }
 
+const PRACTICE_LABELS = {
+  explored: messages.map.practiceExplored,
+  practising: messages.map.practicePractising,
+  confident: messages.map.practiceConfident,
+} as const;
+
+/**
+ * Practice states (E2, AI-checked) are drawn distinctly from mastery states (§A5, §A20.9): a node
+ * shows its practice state only while it has no mastery evidence of its own.
+ */
+function practiceStateOf(node: WorldMapNodeDto): keyof typeof PRACTICE_LABELS | null {
+  const p = node.practiceStatus;
+  if (!p || p === "unexplored") return null;
+  if (node.status === "demonstrated" || node.status === "retained") return null;
+  if (node.status !== "not_assessed" && node.conceptSource !== "generated") return null;
+  return p;
+}
+
+/** Status line for a node: the mastery label, or the practice label with the "AI-checked" mark. */
+function NodeStatusLine({ node, className }: { node: WorldMapNodeDto; className: string }) {
+  const practice = practiceStateOf(node);
+  if (!practice) return <span className={className}>{STATUS_LABELS[node.status]}</span>;
+  return (
+    <span className={`${className} inline-flex items-center gap-1`} data-testid="practice-state">
+      {PRACTICE_LABELS[practice]} ·
+      <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+        <path
+          d="M2.5 6.5 5 9l4.5-5.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      {messages.map.aiChecked}
+    </span>
+  );
+}
+
 function nodeSurfaceClass(node: WorldMapNodeDto): string {
   const baseBorder = node.isBridge ? "border-dashed border-2" : "border";
+  // Practice states: an outline only, never the filled mastery colours.
+  if (practiceStateOf(node)) return "bg-surface border-2 border-primary";
   switch (node.status) {
     case "retained":
     case "demonstrated":
@@ -78,6 +121,10 @@ export function ConceptMap({ map, onSelectConcept, className = "" }: ConceptMapP
   const layout = useMemo(() => computeConceptMapLayout(map), [map]);
   const tone = resolveCategoryTone(map.colour);
   const hasBridges = useMemo(() => map.nodes.some((n) => n.isBridge), [map.nodes]);
+  const hasPracticeStates = useMemo(
+    () => map.nodes.some((n) => practiceStateOf(n) !== null),
+    [map.nodes],
+  );
 
   const modalNodes = useMemo(() => map.nodes.map(toModalNode), [map.nodes]);
   const selectedRawNode = useMemo(
@@ -142,7 +189,7 @@ export function ConceptMap({ map, onSelectConcept, className = "" }: ConceptMapP
                         {node.studentTitle}
                       </span>
                       <span className="block font-body text-[12px] text-muted">
-                        {STATUS_LABELS[node.status]}
+                        <NodeStatusLine node={node} className="" />
                         {node.prereqIds.length > 0 && !node.isBridge
                           ? ` · Builds on ${node.prereqIds
                               .map((pid) => nodeTitleById.get(pid))
@@ -256,9 +303,10 @@ export function ConceptMap({ map, onSelectConcept, className = "" }: ConceptMapP
                     size="sm"
                   />
                 ) : (
-                  <span className="font-body text-[11px] font-medium text-muted truncate">
-                    {STATUS_LABELS[node.status]}
-                  </span>
+                  <NodeStatusLine
+                    node={node}
+                    className="font-body text-[11px] font-medium text-muted truncate"
+                  />
                 )}
               </button>
             );
@@ -274,6 +322,15 @@ export function ConceptMap({ map, onSelectConcept, className = "" }: ConceptMapP
             <span>{STATUS_CONFIG[status].label}</span>
           </span>
         ))}
+        {hasPracticeStates && (
+          <span className="inline-flex items-center gap-1.5" data-testid="legend-ai-checked">
+            <span
+              className="inline-block h-3 w-4 rounded-[3px] border-2 border-primary bg-surface"
+              aria-hidden="true"
+            />
+            <span>{messages.map.aiChecked}</span>
+          </span>
+        )}
         {hasBridges && (
           <span className="inline-flex items-center gap-1.5">
             <span

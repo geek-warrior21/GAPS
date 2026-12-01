@@ -15,6 +15,7 @@ import { Mascot } from "@/components/ui/Mascot";
 import { SparkIcon } from "@/components/ui/SparksStar";
 import type { ScreenRenderContext } from "../types";
 import { VisualInline } from "./VisualInline";
+import messages from "@/messages/en.json";
 
 export interface FeedbackPanelContent {
   readonly variant:
@@ -415,7 +416,7 @@ export function ButtonDisputeScreen({
         role="status"
         className="font-body text-[13px] font-semibold text-muted"
       >
-        {content?.note ?? "Thanks for letting us know. We've paused this question for review."}
+        {content?.note ?? messages.screen.disputeThanks}
       </p>
     );
   }
@@ -429,12 +430,12 @@ export function ButtonDisputeScreen({
         onClick={() => setPickerOpen((prev) => !prev)}
         className="!text-[14px] !text-muted hover:!text-ink"
       >
-        Tell your teacher if something does not look right
+        {messages.screen.disputeButton}
       </Button>
       {pickerOpen ? (
         <div
           role="group"
-          aria-label="Choose what does not look right"
+          aria-label={messages.screen.disputePickerLabel}
           className="flex flex-wrap gap-2 rounded-[var(--radius-md)] border border-line bg-surface-2 p-3"
         >
           <Button
@@ -442,13 +443,13 @@ export function ButtonDisputeScreen({
             size="md"
             onClick={() => handleChooseReason("answer_looks_wrong")}
           >
-            Answer does not look right
+            {messages.screen.disputeReasonAnswer}
           </Button>
           <Button variant="quiet" size="md" onClick={() => handleChooseReason("question_unclear")}>
-            Question is unclear
+            {messages.screen.disputeReasonQuestion}
           </Button>
           <Button variant="quiet" size="md" onClick={() => handleChooseReason("not_ok_for_me")}>
-            Not okay for me
+            {messages.screen.disputeReasonNotOk}
           </Button>
         </div>
       ) : null}

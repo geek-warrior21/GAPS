@@ -117,6 +117,19 @@ export {
   type TopicMapPromptParams,
 } from "./prompts/topic-map";
 
+export { checkNumericGrounding, extractNumericTokens } from "./guards";
+export {
+  REPHRASE_PROMPT_VERSION,
+  RephraseOutputSchema,
+  RephraseRouteSchema,
+  buildRephrasePrompt,
+  validateRephraseOutput,
+  type RephraseOutput,
+  type RephrasePromptInput,
+  type RephraseRoute,
+  type ValidateRephraseResult,
+} from "./prompts/rephrase";
+
 export type {
   GenerateFailureReason,
   GenerateRequest,

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BeliefStatusSchema, ConceptIdSchema, ReliabilitySchema, WorldIdSchema } from "./domain";
+import { PracticeStatusSchema } from "./intel";
 import { ComebackCardDtoSchema, QuestDtoSchema } from "./session";
 
 export const WorldStatusSchema = z.enum(["active", "paused", "archived"]);
@@ -88,7 +89,6 @@ export type CatalogSuggestionItem = z.infer<typeof CatalogSuggestionItemSchema>;
 export const CatalogSuggestionsResponseSchema = z.object({
   level: z.string(),
   aiAllowed: z.boolean(),
-  openTopicEntryEnabled: z.boolean().optional(),
   suggestions: z.array(CatalogSuggestionItemSchema),
 });
 export type CatalogSuggestionsResponse = z.infer<typeof CatalogSuggestionsResponseSchema>;
@@ -178,6 +178,8 @@ export const WorldConceptItemDtoSchema = z.object({
   topoOrder: z.number(),
   status: BeliefStatusSchema,
   reliability: ReliabilitySchema,
+  practiceStatus: PracticeStatusSchema.optional(),
+  conceptSource: z.enum(["curated", "generated"]).optional(),
   isBridge: z.boolean().optional(),
 });
 export type WorldConceptItemDto = z.infer<typeof WorldConceptItemDtoSchema>;
@@ -232,6 +234,8 @@ export const WorldMapNodeDtoSchema = z.object({
   topoOrder: z.number(),
   status: BeliefStatusSchema,
   reliability: ReliabilitySchema,
+  practiceStatus: PracticeStatusSchema.optional(),
+  conceptSource: z.enum(["curated", "generated"]).optional(),
   independentN: z.number(),
   independentCorrectN: z.number(),
   prereqIds: z.array(ConceptIdSchema),
@@ -273,6 +277,7 @@ export const MyMapWorldDtoSchema = z.object({
   colour: z.string(),
   status: WorldStatusSchema,
   courseStatus: CourseStatusSchema,
+  kind: CourseKindSchema.optional(),
   counts: z.object({
     retained: z.number(),
     demonstrated: z.number(),
@@ -281,6 +286,15 @@ export const MyMapWorldDtoSchema = z.object({
     notAssessed: z.number(),
     total: z.number(),
   }),
+  practiceCounts: z
+    .object({
+      unexplored: z.number(),
+      explored: z.number(),
+      practising: z.number(),
+      confident: z.number(),
+      total: z.number(),
+    })
+    .optional(),
   lastOpenedAt: z.string().nullable(),
 });
 export type MyMapWorldDto = z.infer<typeof MyMapWorldDtoSchema>;
@@ -337,7 +351,6 @@ export const WorldsHomeResponseSchema = z.object({
           id: z.string(),
           mode: z.string(),
           focusConceptId: ConceptIdSchema.nullable().optional(),
-          lessonId: z.string().nullable().optional(),
           stepSeq: z.number(),
         })
         .nullable()

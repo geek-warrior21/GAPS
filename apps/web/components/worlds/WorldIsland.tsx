@@ -4,6 +4,7 @@ import React from "react";
 import type { MyMapWorldDto } from "@gaps/contracts";
 import { WorldIcon } from "./WorldIcon";
 import { resolveCategoryTone } from "./world-tokens";
+import messages from "@/messages/en.json";
 
 export interface WorldIslandProps {
   world: MyMapWorldDto;
@@ -13,6 +14,12 @@ export interface WorldIslandProps {
   index?: number;
   zooming?: boolean;
   onOpen: (world: MyMapWorldDto) => void;
+}
+
+/** Concepts with AI-checked practice (E2), shown apart from mastery counts (§A20.9). */
+function practicedCount(world: MyMapWorldDto): number {
+  const p = world.practiceCounts;
+  return p ? p.explored + p.practising + p.confident : 0;
 }
 
 function summarizeStatusLabel(world: MyMapWorldDto): string {
@@ -108,6 +115,15 @@ export function WorldIsland({
               }`}
             />
           ))}
+        </span>
+      )}
+
+      {practicedCount(world) > 0 && (
+        <span
+          className="rounded-[var(--radius-xs)] border-2 border-primary bg-surface px-1.5 py-0.5 font-body text-[10px] font-bold text-primary-deep leading-none"
+          data-testid="island-ai-checked"
+        >
+          {practicedCount(world)} {messages.map.aiChecked}
         </span>
       )}
 

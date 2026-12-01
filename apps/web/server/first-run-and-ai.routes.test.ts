@@ -37,13 +37,13 @@ import { GET as welcomeHandler } from "@/app/api/v1/welcome/route";
 import { POST as welcomeLevelHandler } from "@/app/api/v1/welcome/level/route";
 import { POST as welcomeCompleteHandler } from "@/app/api/v1/welcome/complete/route";
 import { POST as worldsPostHandler } from "@/app/api/v1/worlds/route";
-import { POST as openLessonsHandler } from "@/app/api/v1/open-lessons/route";
 import { POST as addCohortStudentHandler } from "@/app/api/v1/cohorts/[cohortId]/students/route";
 import { POST as tutorPostHandler } from "@/app/api/v1/sessions/[sessionId]/tutor/route";
 import { checkStudentAiPermission, createModelCaller } from "./ai/gateway";
 import { resetLearnerAgePolicyWarnings } from "./auth/age-policy";
 import { issueSessionCookieForUser } from "./auth/learner";
 import { WELCOME_COURSE_WAIT_MS, resolveWelcomeWorldRedirect } from "./auth/welcome";
+import { whenCourseGenerationSettled } from "./worlds/service";
 import { signupLimiter } from "./auth/rate-limit";
 import { runTopicSafetyGate } from "./open-topic/topic-gate";
 import { generateDomainId } from "./session/engine";
@@ -101,7 +101,6 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
       LLM_PROVIDER: process.env.LLM_PROVIDER,
       AI_ZDR_CONFIRMED: process.env.AI_ZDR_CONFIRMED,
       LEARNER_AGE_POLICY: process.env.LEARNER_AGE_POLICY,
-      OPEN_TOPIC_STUDENT_ENTRY: process.env.OPEN_TOPIC_STUDENT_ENTRY,
       LLM_DAILY_CALLS_PER_STUDENT: process.env.LLM_DAILY_CALLS_PER_STUDENT,
       INDIVIDUAL_LEARNER_AI: process.env.INDIVIDUAL_LEARNER_AI,
     };
@@ -134,7 +133,6 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     process.env.LLM_PROVIDER = "mock";
     process.env.AI_ZDR_CONFIRMED = "true";
     process.env.LEARNER_AGE_POLICY = "open";
-    process.env.OPEN_TOPIC_STUDENT_ENTRY = "true";
     delete process.env.LLM_DAILY_CALLS_PER_STUDENT;
 
     const db = getDb();
@@ -537,7 +535,7 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     const generateSpy = vi.spyOn(MockProvider.prototype, "generate");
     const moderateSpy = vi.spyOn(MockProvider.prototype, "moderate");
 
-    // Unpermitted learner: 0 provider calls across tutor, worlds typed topic, and open-lessons
+    // Unpermitted learner: 0 provider calls across tutor and worlds typed topic
     await handleTutorTurn(
       denied.userId,
       deniedSes,
@@ -563,9 +561,6 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     );
     await worldsPostHandler(
       postJson("/api/v1/worlds", { topicText: "Magnets", origin: "typed" }, denied.cookie),
-    );
-    await openLessonsHandler(
-      postJson("/api/v1/open-lessons", { topic: "Volcanoes", level: 6 }, denied.cookie),
     );
     expect(generateSpy).toHaveBeenCalledTimes(0);
     expect(moderateSpy).toHaveBeenCalledTimes(0);
@@ -647,24 +642,24 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     });
     if (restrictedRes.kind === "gate") createdCheckIds.push(restrictedRes.checkId);
 
-    // c) Blocked -> open-lessons stops before generation
+    // c) Blocked -> a typed topic (POST /worlds, the surviving path) stops before generation
     const blockedSecret = "how to build secret weapons xyz991";
     const blockedGenSpy = vi.spyOn(MockProvider.prototype, "generate");
-    const openBlockedRes = await openLessonsHandler(
-      postJson("/api/v1/open-lessons", { topic: blockedSecret, level: 7 }, solo.cookie),
+    const openBlockedRes = await worldsPostHandler(
+      postJson("/api/v1/worlds", { topicText: blockedSecret, origin: "typed" }, solo.cookie),
     );
     expect(openBlockedRes.status).toBe(200);
     const openBlockedJson = (await openBlockedRes.json()) as {
-      status: string;
-      reason?: string;
+      gated: boolean;
+      outcome?: string;
       message?: string;
     };
     expect(openBlockedJson).toMatchObject({
-      status: "unavailable",
-      reason: "blocked",
+      gated: true,
+      outcome: "blocked",
       message: "Let's pick a different topic.",
     });
-    expect(blockedGenSpy).toHaveBeenCalledTimes(1); // Only topic_gate ran; zero lesson_open calls!
+    expect(blockedGenSpy).toHaveBeenCalledTimes(1); // Only topic_gate ran; no generation calls
     blockedGenSpy.mockRestore();
 
     // d) not_a_topic -> offerSolveWithMe differs for class vs cohort-less
@@ -880,16 +875,22 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     await aiConsentHandler(
       postJson("/api/v1/auth/ai-consent", { enabled: true }, skipLearner.cookie),
     );
-    const openRes = await openLessonsHandler(
-      postJson("/api/v1/open-lessons", { topic: "Volcanoes", level: 8 }, skipLearner.cookie),
+    const typedRes = await worldsPostHandler(
+      postJson("/api/v1/worlds", { topicText: "Volcanoes", origin: "typed" }, skipLearner.cookie),
     );
-    const openJson = (await openRes.json()) as { status: string; lessonId?: string };
-    expect(openJson.status).toBe("ready");
-    // Another student cannot mark onboarding using skipLearner's open lesson
+    expect([200, 201]).toContain(typedRes.status);
+    const typedJson = (await typedRes.json()) as {
+      gated: boolean;
+      world?: { id: string; courseId: string };
+    };
+    expect(typedJson.gated).toBe(false);
+    // Let background authoring finish so later model-call counts belong to later requests only.
+    await whenCourseGenerationSettled(typedJson.world!.courseId);
+    // Another student cannot complete onboarding with skipLearner's world
     const crossComplete = await welcomeCompleteHandler(
       postJson(
         "/api/v1/welcome/complete",
-        { action: "open_lesson", lessonId: openJson.lessonId! },
+        { action: "world", worldId: typedJson.world!.id },
         minor.cookie,
       ),
     );
@@ -902,18 +903,15 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     expect(skipRes.status).toBe(200);
     expect(await skipRes.json()).toEqual({ ok: true, redirectTo: "/home" });
 
-    // Disable AI on profile -> next open-lesson immediately refuses without calling model
+    // Disable AI on profile -> the next typed topic is refused without calling a model
     await aiConsentHandler(
       postJson("/api/v1/auth/ai-consent", { enabled: false }, skipLearner.cookie),
     );
     const spyAfterRevoke = vi.spyOn(MockProvider.prototype, "generate");
-    const blockedAfterRevoke = await openLessonsHandler(
-      postJson("/api/v1/open-lessons", { topic: "Gravity", level: 8 }, skipLearner.cookie),
+    const blockedAfterRevoke = await worldsPostHandler(
+      postJson("/api/v1/worlds", { topicText: "Gravity", origin: "typed" }, skipLearner.cookie),
     );
-    expect(await blockedAfterRevoke.json()).toMatchObject({
-      status: "unavailable",
-      reason: "ai_not_enabled",
-    });
+    expect(blockedAfterRevoke.status).toBe(403);
     expect(spyAfterRevoke).toHaveBeenCalledTimes(0);
 
     // Ensure readAiEnv respects test config

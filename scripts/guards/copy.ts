@@ -69,8 +69,15 @@ export function checkMessages(messages: Record<string, unknown>): CopyViolation[
 export function checkUiSource(relPath: string, source: string): CopyViolation[] {
   const errors: CopyViolation[] = [];
   source.split("\n").forEach((line, idx) => {
-    const literals = line.match(/(["'`])(?:(?=(\\?))\2.)*?\1/g) ?? [];
-    for (const lit of literals) {
+    const literalRe = /(["'`])(?:(?=(\\?))\2.)*?\1/g;
+    for (const match of line.matchAll(literalRe)) {
+      const lit = match[0];
+      const at = match.index ?? 0;
+      // A literal compared with === / !== is a machine value (an API enum such as the
+      // "incorrect" attempt outcome), never text shown to a learner.
+      const before = line.slice(0, at).trimEnd();
+      const after = line.slice(at + lit.length).trimStart();
+      if (/[!=]==$/.test(before) || /^[!=]==/.test(after)) continue;
       if (FORBIDDEN_NEGATIVE_WORDS.test(lit)) {
         errors.push({
           location: `${relPath}:${idx + 1}`,

@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { ReviewPackRequestSchema } from "@gaps/contracts";
 import { getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
-import { requirePrincipal } from "@/server/auth/guard";
+import { requireStaffConsole } from "@/server/auth/guard";
 import { reviewContentPack } from "@/server/intel/promotion";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const principal = await requirePrincipal(req, ["staff_admin"]);
+    const principal = await requireStaffConsole(req);
 
     const body: unknown = await req.json();
     const parsed = ReviewPackRequestSchema.parse(body);

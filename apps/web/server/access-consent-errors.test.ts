@@ -12,11 +12,9 @@ import {
   syncContent,
   users,
 } from "@gaps/db";
-import { SCI_CONDUCTORS_LESSON } from "@gaps/content";
 import { errorResponse, sanitizeErrorForLog } from "./api";
 import { checkPlannerAiPermission } from "./ai/gateway";
 import { createAuthSession } from "./auth/session";
-import { startOrResumeLessonSession } from "./lesson/service";
 import { EngineError, initSolveWithMe } from "./session/engine";
 import { GET as myMapHandler } from "@/app/api/v1/map/route";
 import { GET as evidenceHandler } from "@/app/api/v1/gapmap/[conceptId]/evidence/route";
@@ -28,9 +26,6 @@ import { POST as worldQuickCheckHandler } from "@/app/api/v1/worlds/[id]/quick-c
 import { POST as questStartHandler } from "@/app/api/v1/quests/today/start/route";
 import { POST as bossStartHandler } from "@/app/api/v1/bosses/[unitId]/start/route";
 import { POST as solveHandler } from "@/app/api/v1/solve/route";
-import { GET as lessonGetHandler } from "@/app/api/v1/lessons/[lessonId]/route";
-import { POST as lessonStartHandler } from "@/app/api/v1/lessons/[lessonId]/start/route";
-import { POST as lessonRespondHandler } from "@/app/api/v1/lessons/[lessonId]/respond/route";
 
 describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R17)", () => {
   const db = getDb();
@@ -133,32 +128,7 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
     return `gaps_session=${auth.token}`;
   }
 
-  describe("R12: Fixed-lesson planning never bypasses AI consent or substitutes generated plans", () => {
-    it("serves the exact authored fixed lesson even when LLM_PROVIDER=mock and AI_ZDR_CONFIRMED=true", async () => {
-      const prevProvider = process.env.LLM_PROVIDER;
-      const prevZdr = process.env.AI_ZDR_CONFIRMED;
-
-      try {
-        process.env.LLM_PROVIDER = "mock";
-        process.env.AI_ZDR_CONFIRMED = "true";
-
-        const session = await startOrResumeLessonSession(
-          aaravId,
-          SCI_CONDUCTORS_LESSON.lessonId,
-          db,
-        );
-
-        expect(session.lesson.lessonId).toBe(SCI_CONDUCTORS_LESSON.lessonId);
-        expect(session.lesson.title).toContain("Conductors");
-        expect(session.contentStatus?.generatedPreview).toBe(false);
-      } finally {
-        if (prevProvider === undefined) delete process.env.LLM_PROVIDER;
-        else process.env.LLM_PROVIDER = prevProvider;
-        if (prevZdr === undefined) delete process.env.AI_ZDR_CONFIRMED;
-        else process.env.AI_ZDR_CONFIRMED = prevZdr;
-      }
-    });
-
+  describe("R12: Planning never bypasses AI consent", () => {
     it("planner permission refuses student planning when ai_personalization consent is absent", async () => {
       const perm = await checkPlannerAiPermission(meeraId, db, {
         LLM_PROVIDER: "mock",
@@ -362,7 +332,7 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
   });
 
   describe("R17: Core consent and Solve With Me feature controls", () => {
-    it("blocks a student missing core_learning consent on quick check, quest, boss, solve, and lesson routes", async () => {
+    it("blocks a student missing core_learning consent on quick check, quest, boss and solve routes", async () => {
       const kabirCookie = await cookieFor(kabirId);
       const aaravWorldId = (await listStudentWorlds(db, aaravId))[0]!.world.id;
 
@@ -405,36 +375,6 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
               headers: { Cookie: kabirCookie, "Content-Type": "application/json" },
               body: JSON.stringify({ text: "1/2 + 1/3", problemType: "arithmetic" }),
             }),
-          ),
-        },
-        {
-          name: "lesson-start",
-          res: await lessonStartHandler(
-            new Request("http://localhost/api/v1/lessons/lesson-maths-frac-part-1/start", {
-              method: "POST",
-              headers: { Cookie: kabirCookie },
-            }),
-            { params: Promise.resolve({ lessonId: "lesson-maths-frac-part-1" }) },
-          ),
-        },
-        {
-          name: "lesson-get",
-          res: await lessonGetHandler(
-            new Request("http://localhost/api/v1/lessons/lesson-maths-frac-part-1", {
-              headers: { Cookie: kabirCookie },
-            }),
-            { params: Promise.resolve({ lessonId: "lesson-maths-frac-part-1" }) },
-          ),
-        },
-        {
-          name: "lesson-respond",
-          res: await lessonRespondHandler(
-            new Request("http://localhost/api/v1/lessons/lesson-maths-frac-part-1/respond", {
-              method: "POST",
-              headers: { Cookie: kabirCookie, "Content-Type": "application/json" },
-              body: JSON.stringify({ activityId: "act-1", response: "ok" }),
-            }),
-            { params: Promise.resolve({ lessonId: "lesson-maths-frac-part-1" }) },
           ),
         },
       ];

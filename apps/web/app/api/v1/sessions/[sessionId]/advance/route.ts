@@ -9,8 +9,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ session
     const principal = await requirePrincipal(req, ["student"]);
     requireCoreConsent(principal);
 
-    const url = new URL(req.url);
-    const stepFormat = url.searchParams.get("legacy") === "1" ? "legacy" : "screen";
     const reflectBody: {
       reflectChoice?: "picture" | "everyday" | "steps" | "example" | "hint";
       reflectConfidence?: "lost" | "getting_there" | "got_it";
@@ -37,10 +35,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ session
       // Optional empty JSON body allowed on advance
     }
 
-    const result = await advanceLearningSessionStep(principal.userId, sessionId, undefined, {
-      stepFormat,
-      ...reflectBody,
-    });
+    const result = await advanceLearningSessionStep(
+      principal.userId,
+      sessionId,
+      undefined,
+      reflectBody,
+    );
     return NextResponse.json(result);
   } catch (err) {
     return errorResponse(err);

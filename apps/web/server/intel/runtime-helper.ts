@@ -1,4 +1,11 @@
-import type { ItemViewDto, RichTextDto, StepDto, VisualSpecDto } from "@gaps/contracts";
+import {
+  AttemptModeSchema,
+  ResolvedScreenSchema,
+  type ItemViewDto,
+  type RichTextDto,
+  type StepDto,
+  type VisualSpecDto,
+} from "@gaps/contracts";
 import type {
   AttemptMode,
   LearnerSnapshot,
@@ -18,10 +25,8 @@ import type {
   PackExplanationsMap,
   PackMisconceptionsMap,
   ResolvedItemPayload,
-  ScreenResolutionResult,
 } from "./screen-resolver";
-
-export type StepFormat = "screen" | "legacy";
+import { SCREEN_COPY } from "../copy";
 
 export function isIntelRuntimeMode(mode: string): mode is PlannerMode {
   return mode === "learn" || mode === "review" || mode === "explore";
@@ -30,13 +35,6 @@ export function isIntelRuntimeMode(mode: string): mode is PlannerMode {
 export function extractItemViewFromStep(step: unknown): ItemViewDto | null {
   if (!step || typeof step !== "object") return null;
   const obj = step as Record<string, unknown>;
-  if (
-    (obj.kind === "item" || obj.kind === "feedback_then_retry" || obj.kind === "clarify") &&
-    obj.item &&
-    typeof obj.item === "object"
-  ) {
-    return obj.item as ItemViewDto;
-  }
   if (obj.kind === "screen" && obj.screen && typeof obj.screen === "object") {
     const screenObj = obj.screen as {
       components?: Array<{ c?: string; content?: { item?: ItemViewDto } }>;
@@ -49,9 +47,275 @@ export function extractItemViewFromStep(step: unknown): ItemViewDto | null {
   return null;
 }
 
+export function buildRulesItemScreenStep(params: {
+  readonly stepSeq: number;
+  readonly context: AttemptMode;
+  readonly item: ItemViewDto;
+  readonly isGeneratedContent?: boolean;
+  readonly currentProgress?: number;
+  readonly totalProgress?: number;
+  readonly bossHp?: number;
+  readonly title?: string;
+}): StepDto {
+  const isBoss = params.context === "boss";
+  const total = params.totalProgress ?? (isBoss ? 8 : 5);
+  const current = Math.min(total, Math.max(1, params.currentProgress ?? params.stepSeq));
+  const safeItem = normalizeItemViewForClient(params.item);
+  const components: Array<{
+    c: "progress.dots" | "item.card" | "label.ai_made" | "button.dispute";
+    v: number;
+    props: Record<string, unknown>;
+    content?: unknown;
+  }> = [
+    {
+      c: "progress.dots",
+      v: 1,
+      props: { mode: isBoss ? "boss_hp" : "dots" },
+      content: {
+        current,
+        total,
+        ...(isBoss && params.bossHp !== undefined ? { bossHp: params.bossHp } : {}),
+        ...(params.title ? { title: params.title } : {}),
+      },
+    },
+    ...(params.isGeneratedContent
+      ? [
+          { c: "label.ai_made" as const, v: 1, props: {} },
+          {
+            c: "button.dispute" as const,
+            v: 1,
+            props: {},
+            content: { itemInstanceId: safeItem.id },
+          },
+        ]
+      : []),
+    {
+      c: "item.card",
+      v: 1,
+      props: {},
+      content: { item: safeItem, context: params.context },
+    },
+  ];
+  return {
+    kind: "screen",
+    stepSeq: params.stepSeq,
+    context: params.context,
+    source: "rules",
+    awaits: "answer",
+    screen: ResolvedScreenSchema.parse({
+      mood: isBoss ? "playful" : "calm",
+      components,
+    }),
+  };
+}
+
+export function buildRulesRetryScreenStep(params: {
+  readonly stepSeq: number;
+  readonly context: string;
+  readonly item: ItemViewDto;
+  readonly variant: "not_yet" | "not_simplified" | "clarify";
+  readonly feedbackText: string;
+  readonly previousAnswer?: string;
+  readonly isGeneratedContent?: boolean;
+}): StepDto {
+  const parsedContext = AttemptModeSchema.parse(params.context);
+  const safeItem = normalizeItemViewForClient(params.item);
+  const components: Array<{
+    c: "feedback.panel" | "label.ai_made" | "button.dispute" | "item.card";
+    v: number;
+    props: Record<string, unknown>;
+    content?: unknown;
+  }> = [
+    {
+      c: "feedback.panel",
+      v: 1,
+      props: { voice: "detailed" },
+      content: {
+        variant: params.variant,
+        message: params.feedbackText,
+        ...(params.previousAnswer ? { previousAnswer: params.previousAnswer } : {}),
+      },
+    },
+    ...(params.isGeneratedContent
+      ? [
+          { c: "label.ai_made" as const, v: 1, props: {} },
+          {
+            c: "button.dispute" as const,
+            v: 1,
+            props: {},
+            content: { itemInstanceId: safeItem.id },
+          },
+        ]
+      : []),
+    {
+      c: "item.card",
+      v: 1,
+      props: {},
+      content: { item: safeItem, context: parsedContext },
+    },
+  ];
+  return {
+    kind: "screen",
+    stepSeq: params.stepSeq,
+    context: parsedContext,
+    source: "rules",
+    awaits: "answer",
+    screen: ResolvedScreenSchema.parse({
+      mood: parsedContext === "boss" ? "playful" : "calm",
+      components,
+    }),
+  };
+}
+
+export function buildRulesExplanationScreenStep(params: {
+  readonly stepSeq: number;
+  readonly context: string;
+  readonly route: "picture" | "everyday" | "steps" | "rephrase";
+  readonly body: RichTextDto;
+  readonly visual?: VisualSpecDto;
+  readonly source?: "authored" | "ai";
+}): StepDto {
+  const parsedContext = AttemptModeSchema.parse(params.context);
+  return {
+    kind: "screen",
+    stepSeq: params.stepSeq,
+    context: parsedContext,
+    source: "rules",
+    awaits: "continue",
+    screen: ResolvedScreenSchema.parse({
+      mood: "calm",
+      components: [
+        {
+          c: "explain.card",
+          v: 1,
+          props: { length: "full", withVisual: Boolean(params.visual) },
+          content: {
+            title:
+              params.route === "steps"
+                ? SCREEN_COPY.routeSteps
+                : params.route === "everyday"
+                  ? SCREEN_COPY.routeEveryday
+                  : SCREEN_COPY.routeAnotherWay,
+            route: params.route,
+            body: [...params.body],
+            ...(params.visual ? { visual: params.visual } : {}),
+            source: params.source ?? "authored",
+            ctaLabel: SCREEN_COPY.ctaTryItMyself,
+          },
+        },
+      ],
+    }),
+  };
+}
+
+export function buildRulesWorkedExampleScreenStep(params: {
+  readonly stepSeq: number;
+  readonly context: string;
+  readonly steps: readonly RichTextDto[];
+  readonly result: RichTextDto;
+}): StepDto {
+  const parsedContext = AttemptModeSchema.parse(params.context);
+  return {
+    kind: "screen",
+    stepSeq: params.stepSeq,
+    context: parsedContext,
+    source: "rules",
+    awaits: "continue",
+    screen: ResolvedScreenSchema.parse({
+      mood: "calm",
+      components: [
+        {
+          c: "worked_example.stepper",
+          v: 1,
+          props: { reveal: "all", withVisual: false, selfExplain: false },
+          content: {
+            title: SCREEN_COPY.workedExampleTitle,
+            steps: [...params.steps],
+            result: [...params.result],
+            ctaLabel: SCREEN_COPY.workedExampleCta,
+          },
+        },
+      ],
+    }),
+  };
+}
+
+export function buildRulesSummaryScreenStep(params: {
+  readonly stepSeq: number;
+  readonly context: AttemptMode;
+  readonly line: string;
+  readonly itemsDone: number;
+  readonly sparksEarned: number;
+  readonly changedSkills: ReadonlyArray<{
+    readonly conceptId: string;
+    readonly title: string;
+    readonly status: "not_assessed" | "needs_support" | "developing" | "demonstrated" | "retained";
+  }>;
+  readonly note: string;
+  readonly boss?: {
+    readonly chapterId: string;
+    readonly bossName: string;
+    readonly defeated: boolean;
+    readonly weakConcepts: ReadonlyArray<{
+      readonly conceptId: string;
+      readonly status:
+        "not_assessed" | "needs_support" | "developing" | "demonstrated" | "retained";
+    }>;
+  };
+}): StepDto {
+  const shortLine = params.line.trim().split(/\s+/).slice(0, 18).join(" ") || "Nice work today!";
+  return {
+    kind: "screen",
+    stepSeq: params.stepSeq,
+    context: params.context,
+    source: "rules",
+    awaits: "continue",
+    screen: ResolvedScreenSchema.parse({
+      mood: params.context === "boss" ? "playful" : "calm",
+      components: [
+        {
+          c: "summary.card",
+          v: 1,
+          props: { line: shortLine },
+          content: {
+            itemsDone: params.itemsDone,
+            sparksEarned: params.sparksEarned,
+            changedSkills: [...params.changedSkills],
+            note: params.note,
+            ...(params.boss ? { boss: params.boss } : {}),
+          },
+        },
+      ],
+    }),
+  };
+}
+
 function normalizePromptForClient(raw: unknown): RichTextDto {
   if (Array.isArray(raw)) {
-    return raw as RichTextDto;
+    return raw.map((seg) => {
+      if (!seg || typeof seg !== "object") {
+        return { t: "text" as const, v: String(seg ?? "") };
+      }
+      const s = seg as Record<string, unknown>;
+      if (s.t === "frac") {
+        return { t: "frac" as const, n: Number(s.n ?? 0), d: Number(s.d ?? 1) || 1 };
+      }
+      if (s.t === "mixed") {
+        return {
+          t: "mixed" as const,
+          w: Number(s.w ?? 0),
+          n: Number(s.n ?? 0),
+          d: Number(s.d ?? 1) || 1,
+        };
+      }
+      if (s.t === "math") {
+        return { t: "math" as const, v: String(s.v ?? "") };
+      }
+      if (s.t === "blank") {
+        return { t: "blank" as const };
+      }
+      return { t: "text" as const, v: String(s.v ?? "") };
+    });
   }
   if (raw && typeof raw === "object" && "text" in raw) {
     return [{ t: "text", v: String((raw as { text?: unknown }).text ?? "") }];
@@ -99,7 +363,52 @@ function normalizeVisualForClient(raw: unknown): VisualSpecDto | undefined {
       ...(jumps ? { jumps } : {}),
     };
   }
+  if (obj.type === "fraction_bar" && Array.isArray(obj.bars)) {
+    return {
+      type: "fraction_bar",
+      bars: obj.bars.map((b) => {
+        const rec = b as Record<string, unknown>;
+        return {
+          parts: Number(rec.parts ?? 1),
+          shaded: Number(rec.shaded ?? 0),
+          ...(typeof rec.label === "string" ? { label: rec.label } : {}),
+          ...(typeof rec.highlightUnknown === "boolean"
+            ? { highlightUnknown: rec.highlightUnknown }
+            : {}),
+        };
+      }),
+    };
+  }
+  if (obj.type === "area_model") {
+    return {
+      type: "area_model",
+      rows: Number(obj.rows ?? 1),
+      cols: Number(obj.cols ?? 1),
+      shadedRows: Number(obj.shadedRows ?? 0),
+      shadedCols: Number(obj.shadedCols ?? 0),
+    };
+  }
   return obj as VisualSpecDto;
+}
+
+export function normalizeItemViewForClient(item: ItemViewDto): ItemViewDto {
+  const normalizedVisual = item.visual ? normalizeVisualForClient(item.visual) : undefined;
+  const normalizedChoices = item.input.choices
+    ? item.input.choices.map((c) => ({
+        id: c.id,
+        label: normalizePromptForClient(c.label),
+      }))
+    : undefined;
+  return {
+    id: item.id,
+    conceptId: item.conceptId,
+    prompt: normalizePromptForClient(item.prompt),
+    ...(normalizedVisual ? { visual: normalizedVisual } : {}),
+    input: {
+      ...item.input,
+      ...(normalizedChoices ? { choices: normalizedChoices } : {}),
+    },
+  };
 }
 
 export function buildResolvedItemPayload(
@@ -121,13 +430,13 @@ export function buildResolvedItemPayload(
 ): ResolvedItemPayload {
   const we = (row.workedExample as { steps?: RichTextDto[]; result?: RichTextDto } | null) ?? {};
   return {
-    itemView: {
+    itemView: normalizeItemViewForClient({
       id: row.id,
       conceptId: row.conceptId,
       prompt: normalizePromptForClient(row.prompt),
       visual: normalizeVisualForClient(row.visual),
       input: inputSpec,
-    },
+    }),
     templateId: row.templateId,
     hints: Array.isArray(row.hints) ? (row.hints as RichTextDto[]) : [],
     workedExample: {
@@ -214,77 +523,6 @@ export async function recordIntelDecisionTrace(
     fallbackUsed: params.decision.fallbackUsed,
     latencyMs: params.latencyMs ?? 0,
   });
-}
-
-/** Projects a Screen resolution into a V0.1 StepDto strictly when `?legacy=1` / `stepFormat: "legacy"`. */
-export function projectResolutionToLegacyStep(params: {
-  readonly decision: NextStepOutput;
-  readonly resolved: ScreenResolutionResult;
-  readonly mode: AttemptMode;
-  readonly feedbackText?: string;
-  readonly tryAgain?: boolean;
-  readonly isFormatRetry?: boolean;
-  readonly currentStepSeq: number;
-  readonly fallbackItem?: ItemViewDto | null;
-}): StepDto | null {
-  const { decision, resolved } = params;
-  const itemView = extractItemViewFromStep(resolved.step) ?? params.fallbackItem ?? null;
-
-  if (params.tryAgain && itemView) {
-    return {
-      kind: "feedback_then_retry",
-      stepSeq: params.currentStepSeq,
-      message: [{ t: "text", v: params.feedbackText ?? "Not yet! Give it another try." }],
-      ...(resolved.hintSegmentsUsed ? { hint: resolved.hintSegmentsUsed } : {}),
-      item: itemView,
-    };
-  }
-
-  if (decision.action === "EXPLAIN" || decision.action === "VISUALIZE") {
-    const exp = resolved.explanationUsed ?? {
-      route: "everyday" as const,
-      body: [{ t: "text" as const, v: "Take another look at how the idea works." }],
-    };
-    return {
-      kind: "explanation",
-      stepSeq: resolved.step.stepSeq,
-      route: exp.route,
-      body: [...exp.body],
-      ...(exp.visual ? { visual: exp.visual } : {}),
-      source: "authored",
-      then: "continue",
-    };
-  }
-
-  if (decision.action === "WORKED_EXAMPLE") {
-    const we = resolved.workedExampleUsed ?? {
-      steps: [],
-      result: [{ t: "text" as const, v: "Follow each step carefully." }],
-    };
-    return {
-      kind: "worked_example",
-      stepSeq: resolved.step.stepSeq,
-      steps: [...we.steps],
-      result: [...we.result],
-    };
-  }
-
-  if (decision.action === "ADVANCE") {
-    return null;
-  }
-
-  if (itemView) {
-    return {
-      kind: "item",
-      stepSeq: resolved.step.stepSeq,
-      context: (params.mode === "explore" ? "learn" : params.mode) as
-        "learn" | "review" | "quest" | "boss" | "quick_check" | "diagnostic",
-      item: itemView,
-      help: ["hint", "explain", "worked_example"],
-    };
-  }
-
-  return resolved.step;
 }
 
 export interface PersistedIntelSessionMeta {

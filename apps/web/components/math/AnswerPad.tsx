@@ -4,7 +4,12 @@ import React, { useEffect, useState } from "react";
 import type { ItemViewDto, RichTextDto } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { RichTextViewer } from "./RichTextViewer";
-import { getInitialOrderTokens, isAnswerParseable } from "@/components/session/item-helpers";
+import {
+  isAnswerParseable,
+  resolveOrderEntriesFromValue,
+  serializeOrderEntries,
+  type OrderEntry,
+} from "@/components/session/item-helpers";
 
 export interface AnswerPadProps {
   inputSpec: ItemViewDto["input"];
@@ -242,18 +247,90 @@ export function AnswerPad({
   const [single, setSingle] = useState<string>(initialSlots.single);
   const [activeSlot, setActiveSlot] = useState<ActiveSlot>(initialSlots.activeSlot);
 
-  const initialOrder =
+  const [orderItems, setOrderItems] = useState<OrderEntry[]>(() =>
     inputSpec.kind === "order"
-      ? value.trim()
-        ? value.split(",").map((s) => s.trim())
-        : getInitialOrderTokens({
-            id: "itm_preview",
-            conceptId: "ITEM-PREVIEW",
-            prompt: itemPrompt ?? [],
-            input: inputSpec,
-          })
-      : [];
-  const [orderItems, setOrderItems] = useState<string[]>(initialOrder);
+      ? resolveOrderEntriesFromValue(inputSpec, value, itemPrompt ?? [])
+      : [],
+  );
+
+  const initialSelectedIds = (() => {
+    if (inputSpec.kind !== "multi_select" || !value.trim()) return [] as string[];
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+    } catch {
+      return value
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+    }
+  })();
+  const [selectedIds, setSelectedIds] = useState<string[]>(initialSelectedIds);
+
+  const initialMatchPairs = (() => {
+    if (inputSpec.kind !== "match" || !value.trim()) return {} as Record<string, string>;
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const out: Record<string, string> = {};
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+          if (typeof v === "string") out[k] = v;
+        }
+        return out;
+      }
+    } catch {
+      return {} as Record<string, string>;
+    }
+    return {} as Record<string, string>;
+  })();
+  const [matchPairs, setMatchPairs] = useState<Record<string, string>>(initialMatchPairs);
+
+  const clozeCount = inputSpec.kind === "cloze" ? (inputSpec.blankCount ?? 1) : 1;
+  const initialClozeBlanks = (() => {
+    const empty = Array.from({ length: clozeCount }, () => "");
+    if (inputSpec.kind !== "cloze" || !value.trim()) return empty;
+    if (value.trim().startsWith("[")) {
+      try {
+        const parsed: unknown = JSON.parse(value);
+        if (Array.isArray(parsed)) {
+          return empty.map((_, idx) =>
+            typeof parsed[idx] === "string" ? String(parsed[idx]) : "",
+          );
+        }
+      } catch {
+        return empty;
+      }
+    }
+    if (clozeCount === 1) {
+      return [value];
+    }
+    return empty;
+  })();
+  const [clozeBlanks, setClozeBlanks] = useState<string[]>(initialClozeBlanks);
+  const [activeBlankIdx, setActiveBlankIdx] = useState<number>(0);
+
+  const initialQuantity = (() => {
+    if (inputSpec.kind !== "quantity") return { numVal: "", unitVal: "" };
+    const defaultUnit = inputSpec.units?.length === 1 ? (inputSpec.units[0] ?? "") : "";
+    if (!value.trim()) return { numVal: "", unitVal: defaultUnit };
+    if (value.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(value) as { value?: unknown; unit?: unknown };
+        return {
+          numVal:
+            typeof parsed.value === "string" || typeof parsed.value === "number"
+              ? String(parsed.value)
+              : "",
+          unitVal: typeof parsed.unit === "string" ? parsed.unit : defaultUnit,
+        };
+      } catch {
+        return { numVal: "", unitVal: defaultUnit };
+      }
+    }
+    return { numVal: "", unitVal: defaultUnit };
+  })();
+  const [quantityNum, setQuantityNum] = useState<string>(initialQuantity.numVal);
+  const [quantityUnit, setQuantityUnit] = useState<string>(initialQuantity.unitVal);
 
   const canCheck = isAnswerParseable(inputSpec, value) && !disabled && !isSubmitting;
 
@@ -577,7 +654,324 @@ export function AnswerPad({
     );
   }
 
-  // 3. Order input (reorder list with accessible 44px up/down controls)
+  // 3. Multi-select input (checkbox cards)
+  if (inputSpec.kind === "multi_select" && inputSpec.choices) {
+    const toggleChoice = (choiceId: string) => {
+      const exists = selectedIds.includes(choiceId);
+      const nextIds = exists
+        ? selectedIds.filter((id) => id !== choiceId)
+        : [...selectedIds, choiceId];
+      setSelectedIds(nextIds);
+      onChange(nextIds.length > 0 ? JSON.stringify(nextIds) : "");
+    };
+
+    return (
+      <div
+        data-testid="answer-pad"
+        className="bg-surface md:rounded-[32px] md:border md:border-line rounded-t-[26px] border-t border-line shadow-[0_-8px_24px_var(--sheet-shadow)] md:shadow-none px-4 pt-4 pb-[calc(18px+env(safe-area-inset-bottom))] md:p-6"
+      >
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {selectedIds.length} options selected
+        </div>
+        <div className="flex flex-col gap-3">
+          <div
+            className="flex flex-col gap-2.5"
+            role="group"
+            aria-label="Select all matching options"
+          >
+            {inputSpec.choices.map((choice) => {
+              const checked = selectedIds.includes(choice.id);
+              return (
+                <button
+                  key={choice.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  onClick={() => toggleChoice(choice.id)}
+                  disabled={disabled}
+                  className={`min-h-[56px] w-full rounded-[20px] border-2 px-4 py-3 text-left flex items-center gap-3 transition-colors cursor-pointer ui-focus-ring ${
+                    checked
+                      ? "border-primary bg-primary-soft text-ink"
+                      : "border-line bg-surface text-ink hover:bg-surface-2"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-5 w-5 rounded-[6px] border-2 shrink-0 flex items-center justify-center text-[12px] font-bold ${
+                      checked
+                        ? "border-primary bg-primary text-surface"
+                        : "border-line bg-surface text-transparent"
+                    }`}
+                  >
+                    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                      <path
+                        d="M2.5 6.5 5 9l4.5-5.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                  <div className="font-body text-[16px] md:text-[17px] font-semibold text-ink">
+                    <RichTextViewer segments={choice.label as RichTextDto} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={onSubmit}
+            disabled={!canCheck}
+            className="w-full md:h-[58px] mt-1"
+          >
+            {isSubmitting ? "Checking..." : "Check"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // 4. Match input (pair each left item with a right option)
+  if (inputSpec.kind === "match" && inputSpec.leftItems && inputSpec.rightOptions) {
+    const handleMatchSelect = (leftId: string, rightId: string) => {
+      const next = { ...matchPairs };
+      if (rightId) {
+        next[leftId] = rightId;
+      } else {
+        delete next[leftId];
+      }
+      setMatchPairs(next);
+      onChange(Object.keys(next).length > 0 ? JSON.stringify(next) : "");
+    };
+
+    return (
+      <div
+        data-testid="answer-pad"
+        className="bg-surface md:rounded-[32px] md:border md:border-line rounded-t-[26px] border-t border-line shadow-[0_-8px_24px_var(--sheet-shadow)] md:shadow-none px-4 pt-4 pb-[calc(18px+env(safe-area-inset-bottom))] md:p-6"
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5" role="group" aria-label="Match items">
+            {inputSpec.leftItems.map((left) => (
+              <div
+                key={left.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[var(--radius-md)] border-2 border-line bg-surface px-3 py-2.5"
+              >
+                <span className="font-body text-[15px] font-bold text-ink">{left.label}</span>
+                <select
+                  aria-label={`Match for ${left.label}`}
+                  value={matchPairs[left.id] ?? ""}
+                  onChange={(e) => handleMatchSelect(left.id, e.target.value)}
+                  disabled={disabled}
+                  className="min-h-[44px] sm:min-w-[200px] rounded-[var(--radius-sm)] border border-line bg-surface-2 px-3 py-2 font-body text-[15px] font-semibold text-ink ui-focus-ring"
+                >
+                  <option value="">Choose a match...</option>
+                  {inputSpec.rightOptions?.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={onSubmit}
+            disabled={!canCheck}
+            className="w-full md:h-[58px] mt-1"
+          >
+            {isSubmitting ? "Checking..." : "Check"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // 5. Cloze input (1..6 text blanks + optional word bank chips)
+  if (inputSpec.kind === "cloze") {
+    const commitCloze = (nextBlanks: string[]) => {
+      setClozeBlanks(nextBlanks);
+      const hasAny = nextBlanks.some((b) => b.trim().length > 0);
+      if (!hasAny) {
+        onChange("");
+        return;
+      }
+      onChange(
+        nextBlanks.length === 1
+          ? (nextBlanks[0] ?? "").trim()
+          : JSON.stringify(nextBlanks.map((b) => b.trim())),
+      );
+    };
+
+    const handleWordBankPick = (word: string) => {
+      const next = [...clozeBlanks];
+      const targetIdx = Math.min(Math.max(0, activeBlankIdx), next.length - 1);
+      next[targetIdx] = word;
+      commitCloze(next);
+      if (next.length > 1) {
+        setActiveBlankIdx((targetIdx + 1) % next.length);
+      }
+    };
+
+    return (
+      <div
+        data-testid="answer-pad"
+        className="bg-surface md:rounded-[32px] md:border md:border-line rounded-t-[26px] border-t border-line shadow-[0_-8px_24px_var(--sheet-shadow)] md:shadow-none px-4 pt-4 pb-[calc(18px+env(safe-area-inset-bottom))] md:p-6"
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
+            {clozeBlanks.map((blankVal, idx) => (
+              <label key={idx} className="flex flex-col gap-1">
+                {clozeBlanks.length > 1 ? (
+                  <span className="font-body text-[13px] font-bold text-text">Blank {idx + 1}</span>
+                ) : null}
+                <input
+                  type="text"
+                  aria-label={clozeBlanks.length > 1 ? `Blank ${idx + 1}` : "Fill in the blank"}
+                  value={blankVal}
+                  onFocus={() => setActiveBlankIdx(idx)}
+                  onChange={(e) => {
+                    const next = [...clozeBlanks];
+                    next[idx] = e.target.value;
+                    commitCloze(next);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && canCheck) {
+                      e.preventDefault();
+                      onSubmit();
+                    }
+                  }}
+                  disabled={disabled}
+                  placeholder="Type your answer..."
+                  className="min-h-[48px] w-full rounded-[var(--radius-md)] border-2 border-line bg-surface px-3.5 py-2 font-body text-[16px] font-semibold text-ink focus:border-primary ui-focus-ring"
+                />
+              </label>
+            ))}
+          </div>
+
+          {inputSpec.wordBank && inputSpec.wordBank.length > 0 ? (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Word bank">
+              {inputSpec.wordBank.map((word) => (
+                <button
+                  key={word}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => handleWordBankPick(word)}
+                  className="min-h-[44px] rounded-[var(--radius-sm)] border border-line bg-surface-2 px-3 py-1.5 font-body text-[14px] font-bold text-ink hover:border-primary hover:bg-primary-soft cursor-pointer ui-focus-ring"
+                >
+                  {word}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={onSubmit}
+            disabled={!canCheck}
+            className="w-full md:h-[58px] mt-1"
+          >
+            {isSubmitting ? "Checking..." : "Check"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // 6. Quantity input (exact number + unit)
+  if (inputSpec.kind === "quantity") {
+    const commitQuantity = (nextNum: string, nextUnit: string) => {
+      setQuantityNum(nextNum);
+      setQuantityUnit(nextUnit);
+      if (!nextNum.trim() && !nextUnit.trim()) {
+        onChange("");
+        return;
+      }
+      onChange(JSON.stringify({ value: nextNum.trim(), unit: nextUnit.trim() }));
+    };
+
+    const unitChoices = inputSpec.units ?? [];
+
+    return (
+      <div
+        data-testid="answer-pad"
+        className="bg-surface md:rounded-[32px] md:border md:border-line rounded-t-[26px] border-t border-line shadow-[0_-8px_24px_var(--sheet-shadow)] md:shadow-none px-4 pt-4 pb-[calc(18px+env(safe-area-inset-bottom))] md:p-6"
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <label className="flex-1 flex flex-col gap-1">
+              <span className="font-body text-[13px] font-bold text-text">Number</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label="Quantity value"
+                value={quantityNum}
+                onChange={(e) => commitQuantity(e.target.value, quantityUnit)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && canCheck) {
+                    e.preventDefault();
+                    onSubmit();
+                  }
+                }}
+                disabled={disabled}
+                placeholder="e.g. 12 or 3/4"
+                className="min-h-[48px] w-full rounded-[var(--radius-md)] border-2 border-line bg-surface px-3.5 py-2 font-body text-[18px] font-bold tabular-nums text-ink focus:border-primary ui-focus-ring"
+              />
+            </label>
+            <label className="sm:w-[180px] flex flex-col gap-1">
+              <span className="font-body text-[13px] font-bold text-text">Unit</span>
+              {unitChoices.length > 0 ? (
+                <select
+                  aria-label="Quantity unit"
+                  value={quantityUnit}
+                  onChange={(e) => commitQuantity(quantityNum, e.target.value)}
+                  disabled={disabled}
+                  className="min-h-[48px] w-full rounded-[var(--radius-md)] border-2 border-line bg-surface-2 px-3 py-2 font-body text-[16px] font-bold text-ink focus:border-primary ui-focus-ring"
+                >
+                  <option value="">Unit...</option>
+                  {unitChoices.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  aria-label="Quantity unit"
+                  value={quantityUnit}
+                  onChange={(e) => commitQuantity(quantityNum, e.target.value)}
+                  disabled={disabled}
+                  placeholder="Unit"
+                  className="min-h-[48px] w-full rounded-[var(--radius-md)] border-2 border-line bg-surface px-3 py-2 font-body text-[16px] font-bold text-ink focus:border-primary ui-focus-ring"
+                />
+              )}
+            </label>
+          </div>
+
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={onSubmit}
+            disabled={!canCheck}
+            className="w-full md:h-[58px] mt-1"
+          >
+            {isSubmitting ? "Checking..." : "Check"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // 7. Order input (reorder list with accessible 44px up/down controls)
   if (inputSpec.kind === "order") {
     const moveOrderItem = (fromIdx: number, delta: -1 | 1) => {
       const toIdx = fromIdx + delta;
@@ -587,7 +981,7 @@ export function AnswerPad({
       if (moved !== undefined) {
         next.splice(toIdx, 0, moved);
         setOrderItems(next);
-        onChange(next.join(", "));
+        onChange(serializeOrderEntries(next));
       }
     };
 
@@ -597,7 +991,7 @@ export function AnswerPad({
         className="bg-surface md:rounded-[32px] md:border md:border-line rounded-t-[26px] border-t border-line shadow-[0_-8px_24px_var(--sheet-shadow)] md:shadow-none px-4 pt-4 pb-[calc(18px+env(safe-area-inset-bottom))] md:p-6"
       >
         <div className="sr-only" aria-live="polite" aria-atomic="true">
-          Current order: {orderItems.join(", ")}
+          Current order: {orderItems.map((entry) => entry.label).join(", ")}
         </div>
         <div className="flex flex-col gap-3">
           <div
@@ -605,22 +999,22 @@ export function AnswerPad({
             role="list"
             aria-label="Order items from smallest to largest"
           >
-            {orderItems.map((tok, idx) => (
+            {orderItems.map((entry, idx) => (
               <div
-                key={`${tok}-${idx}`}
+                key={`${entry.id}-${idx}`}
                 role="listitem"
                 className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border-2 border-line bg-surface px-3 py-1.5"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <ReorderGripIcon />
                   <span className="font-body font-bold text-[18px] text-ink tabular-nums">
-                    {tok}
+                    {entry.label}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
-                    aria-label={`Move ${tok} up`}
+                    aria-label={`Move ${entry.label} up`}
                     disabled={disabled || idx === 0}
                     onClick={() => moveOrderItem(idx, -1)}
                     className="h-[44px] w-[44px] inline-flex items-center justify-center rounded-[var(--radius-sm)] border border-line bg-surface-2 text-primary-deep disabled:opacity-40 cursor-pointer ui-focus-ring"
@@ -641,7 +1035,7 @@ export function AnswerPad({
                   </button>
                   <button
                     type="button"
-                    aria-label={`Move ${tok} down`}
+                    aria-label={`Move ${entry.label} down`}
                     disabled={disabled || idx === orderItems.length - 1}
                     onClick={() => moveOrderItem(idx, 1)}
                     className="h-[44px] w-[44px] inline-flex items-center justify-center rounded-[var(--radius-sm)] border border-line bg-surface-2 text-primary-deep disabled:opacity-40 cursor-pointer ui-focus-ring"

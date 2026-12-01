@@ -51,6 +51,14 @@ export async function requirePrincipal(
   return principal;
 }
 
+/**
+ * Pilot Console guard: requires an authenticated `staff_admin` (today's staff authentication).
+ * Staff TOTP is a logged follow-up (I7 rev 2: not built in I7).
+ */
+export async function requireStaffConsole(req: Request): Promise<Principal> {
+  return requirePrincipal(req, ["staff_admin"]);
+}
+
 export function requireCoreConsent(principal: Principal): void {
   if (principal.role === "student" && !principal.consents.includes("core_learning")) {
     throw new AuthError(

@@ -1,10 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { ChapterWithConceptsDto, CurriculumTopic } from "@gaps/contracts";
-import { SANDBOX_ELEMENT_REGISTRY, SandboxElementRenderer } from "../lesson/sandbox-registry";
 import {
   HOW_A_LESSON_WORKS_STEPS,
   LEARN_VISITED_STORAGE_KEY,
@@ -96,87 +93,6 @@ describe("Learn helpers, registered Learn elements, and Sandbox registry", () =>
   it("exports static learn steps and subject helpers", () => {
     expect(HOW_A_LESSON_WORKS_STEPS.length).toBe(4);
     expect(countChapterYouCanDo(SAMPLE_CHAPTER)).toEqual({ ready: 1, total: 3 });
-  });
-
-  it("renders registered sandbox widgets with glossary and circuit labels", () => {
-    expect(Object.keys(SANDBOX_ELEMENT_REGISTRY).sort()).toEqual([
-      "sandbox.circuit_loop",
-      "sandbox.fraction_strip",
-      "sandbox.number_line",
-      "sandbox.sorting",
-    ]);
-
-    const stripHtml = renderToStaticMarkup(
-      React.createElement(SandboxElementRenderer, {
-        block: {
-          id: "strip-1",
-          type: "sandbox.fraction_strip",
-          props: {
-            config: {
-              simulationKind: "fraction_strip",
-              initialParts: 4,
-              initialShaded: 2,
-              minParts: 1,
-              maxParts: 8,
-              allowChangeParts: true,
-              allowChangeShaded: true,
-              targetFraction: { n: 2, d: 4 },
-              instruction: "Shade 2 out of 4 equal parts.",
-            },
-            currentParts: 4,
-            currentShaded: 2,
-          },
-        },
-      }),
-    );
-    expect(stripHtml).toContain("Goal:");
-    expect(stripHtml).toContain("2/4");
-
-    const openCircuitHtml = renderToStaticMarkup(
-      React.createElement(SandboxElementRenderer, {
-        block: {
-          id: "circuit-open",
-          type: "sandbox.circuit_loop",
-          props: {
-            config: {
-              simulationKind: "circuit_loop",
-              initialSwitchState: "open",
-              initialWireConnected: true,
-              hasBattery: true,
-              hasBulb: true,
-              conductiveObject: "none",
-              instruction: "Test opening and closing the switch.",
-            },
-            switchState: "open",
-            wireConnected: true,
-          },
-        },
-      }),
-    );
-    expect(openCircuitHtml).toContain("Circuit open");
-
-    const closedCircuitHtml = renderToStaticMarkup(
-      React.createElement(SandboxElementRenderer, {
-        block: {
-          id: "circuit-closed",
-          type: "sandbox.circuit_loop",
-          props: {
-            config: {
-              simulationKind: "circuit_loop",
-              initialSwitchState: "closed",
-              initialWireConnected: true,
-              hasBattery: true,
-              hasBulb: true,
-              conductiveObject: "none",
-              instruction: "Test opening and closing the switch.",
-            },
-            switchState: "closed",
-            wireConnected: true,
-          },
-        },
-      }),
-    );
-    expect(closedCircuitHtml).toContain("Circuit closed");
   });
 
   it("enforces Part B student copy, token, CSS uppercase, arrow, and emoji invariants", () => {

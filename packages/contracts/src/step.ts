@@ -121,61 +121,14 @@ export const ResolvedScreenSchema = z.object({
   components: z.array(ResolvedScreenComponentSchema),
 });
 
-export const StepSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("screen"),
-    stepSeq: z.number().int().nonnegative(),
-    context: AttemptModeSchema,
-    screen: ResolvedScreenSchema,
-    source: z.enum(["plan", "rules"]),
-    awaits: z.enum(["answer", "continue", "choice"]),
-  }),
-  z.object({
-    kind: z.literal("item"),
-    stepSeq: z.number().int().nonnegative(),
-    context: z.enum(["learn", "review", "quest", "boss", "quick_check", "diagnostic"]),
-    item: ItemViewSchema,
-    help: z.array(z.enum(["hint", "explain", "worked_example"])),
-    preShownHint: RichTextSchema.optional(),
-  }),
-  z.object({
-    kind: z.literal("feedback_then_retry"),
-    stepSeq: z.number().int().nonnegative(),
-    message: RichTextSchema,
-    hint: RichTextSchema.optional(),
-    item: ItemViewSchema,
-  }),
-  z.object({
-    kind: z.literal("explanation"),
-    stepSeq: z.number().int().nonnegative(),
-    route: z.enum(["picture", "everyday", "steps", "rephrase"]),
-    body: RichTextSchema,
-    visual: VisualSpecSchema.optional(),
-    source: z.enum(["authored", "ai"]),
-    then: z.enum(["retry", "continue"]),
-  }),
-  z.object({
-    kind: z.literal("worked_example"),
-    stepSeq: z.number().int().nonnegative(),
-    steps: z.array(RichTextSchema),
-    result: RichTextSchema,
-  }),
-  z.object({
-    kind: z.literal("clarify"),
-    stepSeq: z.number().int().nonnegative(),
-    message: RichTextSchema,
-    item: ItemViewSchema,
-  }),
-  z.object({
-    kind: z.literal("summary"),
-    stepSeq: z.number().int().nonnegative(),
-    summary: SessionSummarySchema,
-  }),
-  z.object({
-    kind: z.literal("blocked"),
-    reason: z.enum(["consent_pending", "locked", "boss_locked"]),
-  }),
-]);
+export const StepSchema = z.object({
+  kind: z.literal("screen"),
+  stepSeq: z.number().int().nonnegative(),
+  context: AttemptModeSchema,
+  screen: ResolvedScreenSchema,
+  source: z.enum(["plan", "rules"]),
+  awaits: z.enum(["answer", "continue", "choice"]),
+});
 
 export type RichTextDto = z.infer<typeof RichTextSchema>;
 export type VisualSpecDto = z.infer<typeof VisualSpecSchema>;

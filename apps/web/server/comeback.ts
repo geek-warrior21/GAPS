@@ -1,4 +1,4 @@
-import messages from "../messages/en.json";
+import messages from "../messages/en.json" with { type: "json" };
 import type { ComebackCardData } from "@gaps/domain";
 
 /**

@@ -73,4 +73,13 @@ describe("copy:check guard (I7 rev 2 Part 0.7, D-I4)", () => {
     expect(variant).toHaveLength(1);
     expect(checkUiSource("apps/web/app/home/page.tsx", 'const label = "Not yet";')).toEqual([]);
   });
+
+  it("ignores a forbidden word only when the literal is an === / !== operand (an API enum)", () => {
+    const file = "apps/web/components/session/SessionPlayer.tsx";
+    expect(checkUiSource(file, 'if (data.outcome === "incorrect") {')).toEqual([]);
+    expect(checkUiSource(file, 'if ("incorrect" !== outcome) {')).toEqual([]);
+    expect(checkUiSource(file, 'const note = "That is incorrect";')).toHaveLength(1);
+    expect(checkUiSource(file, 'return <p>{ok ? "Nice" : "incorrect"}</p>;')).toHaveLength(1);
+    expect(checkUiSource(file, 'x === y && setNote("You failed");')).toHaveLength(1);
+  });
 });

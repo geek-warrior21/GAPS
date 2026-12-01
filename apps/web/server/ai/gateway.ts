@@ -220,6 +220,24 @@ export type ExploreBudgetCheck =
     };
 
 /**
+ * Whether to show "Ask about a topic" (the typed topic box) to this learner (§A13, I7 rev 2):
+ * the same Explore permission as POST /worlds, except that a learner who has only reached today's
+ * generation budget still sees the box and gets the friendly budget message on submit.
+ */
+export async function isTopicRequestEntryAllowed(
+  studentId: string,
+  db: DbClient,
+  env: Record<string, string | undefined> = process.env,
+): Promise<boolean> {
+  const check = await checkExploreRequestPermissionAndBudget(studentId, db, env);
+  return (
+    check.allowed ||
+    check.reason === "student_explore_budget" ||
+    check.reason === "global_explore_budget"
+  );
+}
+
+/**
  * Checks per-student Explore generation eligibility and daily limits (§A13):
  * - Class learners require cohort `explore_requests_enabled = true`.
  * - Student & global daily generation caps (`EXPLORE_TOPICS_PER_STUDENT_PER_DAY` / `EXPLORE_GENERATIONS_PER_DAY`).

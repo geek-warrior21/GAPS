@@ -12,12 +12,20 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-01, Asia/Kolkata.
-- **Status: ACTIVE (Clau).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Gem
-  stopped partway through I7 (usage limit) and will not return; its unreviewed work is preserved on
-  `wip/gem-paused-2026-12-01` (`315d99d`).
+- **Status: IDLE (Clau stopped after I7; I8 not started).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on
+  branch `feat/intel`. I7 taken over from Gem on 2026-12-01 at Part 0; reviewed and kept/reverted as
+  listed in docs/BUILD_LOG.md. Gem's paused work stays on `wip/gem-paused-2026-12-01` (`315d99d`) until
+  the founder deletes it.
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## Intelligence layer Phase I7 rev 2 (2026-12-01)
+
+- **Takeover:** I7 taken over from Gem on 2026-12-01 at Part 0; reviewed and kept/reverted as listed in [BUILD_LOG](BUILD_LOG.md) (test-edit review table, product review: TOTP reverted, fabricated quest summary statuses and server-side copy reworked, weakened `GIVE_HINT` matcher and a vacuous JSON assertion replaced).
+- **What:** Parts 0A–0C (D-I1 explicit-E1 evidence + audit, per-learner lock, S1–S16 acceptance suite in both modes, guard tests, Sparks per SPEC §19.7, 404 out-of-scope access, D-I3 under-13 planning rule) and Part 1 (Explore, practice states, Profile "How I like to learn", teacher timeline + dispute queue, `/console/{plans,packs,intel}`, deletion of the legacy `Step` path, `server/{teaching,lesson}`, the open-topic loop and old routes after porting their tests). ★ journeys 1–5 on Desktop + Mobile.
+- **Open:** `/session` and `/home` first-load JS over the 200 KB target; `item-`/`feedback-`/`play-registry` still beside `Screen` (§A20.5 by build end); staff TOTP; staff/teacher sign-in UI; session start outside the learner lock.
+- **Next phase:** Phase **I8** (simulator and evaluation), when the founder starts it.
 
 ## Intelligence layer Phase I6 + follow-ups (2026-12-01)
 

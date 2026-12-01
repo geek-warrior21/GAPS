@@ -63,6 +63,7 @@ export function RichTextViewer({ segments, className = "", size = "md" }: RichTe
             <span
               key={idx}
               className="inline-block w-12 h-6 border-b-2 border-primary border-dashed bg-surface/50 rounded-[var(--radius-xs)] mx-1"
+              role="img"
               aria-label="blank space"
             />
           );

@@ -10,6 +10,7 @@ import {
   EXPLORE_BLOCKED_TOPICS,
   EXPLORE_CATEGORIES,
   EXPLORE_RESTRICTED_TOPICS,
+  TOPIC_GATE_MESSAGES,
   TOPIC_GATE_REASON_CODES,
 } from "@gaps/content";
 import type { TopicGateOutcome } from "@gaps/contracts";
@@ -23,15 +24,11 @@ import {
 } from "../ai/gateway";
 import { cryptoRng } from "../auth/learner";
 import { log } from "../log";
-import { sanitizeTopic } from "./topics";
 
-export const TOPIC_GATE_MESSAGES: Readonly<Record<Exclude<TopicGateOutcome, "allowed">, string>> = {
-  restricted: "That's a great topic to explore with your teacher.",
-  blocked: "Let's pick a different topic.",
-  not_a_topic: "Try a topic, like volcanoes or how magnets work.",
-  safety_concern:
-    "It sounds like you might be going through a difficult time. Please talk to a teacher or a trusted adult about this.",
-};
+/** Scrubs personal data from typed topic text and bounds its length before gating (§A13, I5). */
+function sanitizeTopic(raw: string): string {
+  return scrubPii(raw).replace(/\s+/g, " ").trim().slice(0, 120);
+}
 
 export type TopicSafetyGateResult =
   | {

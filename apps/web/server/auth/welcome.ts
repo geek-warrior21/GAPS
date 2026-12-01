@@ -20,7 +20,6 @@ import {
   getStudentWorld,
   inArray,
   isNull,
-  learningSessions,
   users,
   type DbClient,
 } from "@gaps/db";
@@ -31,8 +30,6 @@ import {
   isKillSwitchEnabled,
   type AiDenialReason,
 } from "../ai/gateway";
-import { isLessonAvailable } from "../lesson/service";
-import { areDraftsServable, isOpenTopicStudentEntryEnabled } from "../runtime-policy";
 import { getLearnerAgePolicy } from "./age-policy";
 import { cryptoRng } from "./learner";
 import { AuthError } from "./service";
@@ -49,8 +46,6 @@ export interface StudentAiAndOnboardingStatus {
     readonly consentMethod: "school_paper" | "school_digital" | "self_online" | null;
     readonly dailyCallsLimit: number;
     readonly agePolicy: SignupAgePolicy;
-    readonly openTopicAvailable: boolean;
-    readonly openTopicEntryEnabled: boolean;
     readonly solveEnabled: boolean;
     readonly personalizationAllowed: boolean;
     /** D-I3: false for learners who are, or may be, under AI_PERSONALIZATION_MIN_AGE. */
@@ -154,7 +149,6 @@ export async function getStudentOnboardingAndAiStatus(
       );
 
   const permission = await checkStudentAiPermission(studentId, db, env);
-  const openTopicEntry = isOpenTopicStudentEntryEnabled(env) && areDraftsServable(env);
   const canOptIn =
     !user?.cohortId &&
     runtimeEnabled &&
@@ -204,8 +198,6 @@ export async function getStudentOnboardingAndAiStatus(
         null,
       dailyCallsLimit: readAiEnv(env).dailyCallsPerStudent,
       agePolicy,
-      openTopicAvailable: openTopicEntry && permission.allowed,
-      openTopicEntryEnabled: openTopicEntry,
       solveEnabled: Boolean(user?.cohortId && cohort?.solveEnabled && solveGlobalOn),
       personalizationAllowed:
         personalizationEligible && permission.allowed && Boolean(aiPersonalizationConsent),
@@ -435,28 +427,4 @@ export async function resolveWelcomeWorldRedirect(
     worldId: latestWorld.world.id,
     redirectTo,
   };
-}
-
-export async function markStudentOnboardedForLesson(
-  studentId: string,
-  lessonId: string,
-  db: DbClient = getDb(),
-  now: Date = new Date(),
-): Promise<boolean> {
-  if (lessonId.startsWith("open-")) {
-    const sessionId = lessonId.slice("open-".length);
-    const [session] = await db
-      .select({ id: learningSessions.id })
-      .from(learningSessions)
-      .where(and(eq(learningSessions.id, sessionId), eq(learningSessions.studentId, studentId)))
-      .limit(1);
-    if (!session) return false;
-  } else if (!isLessonAvailable(lessonId)) {
-    return false;
-  }
-
-  const repo = createStudentRepo(studentId, db);
-  await repo.ensureStudentState();
-  await repo.updateStudentState({ onboardedAt: now });
-  return true;
 }

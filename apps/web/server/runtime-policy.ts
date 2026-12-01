@@ -92,16 +92,6 @@ export function isPackItemServable(
   return item.tier === "T1";
 }
 
-/**
- * Open-topic lessons are first released in the protected developer preview with
- * synthetic learners. The student-facing entry stays off unless explicitly
- * enabled, never in production, and then still requires every per-student
- * consent control.
- */
-export function isOpenTopicStudentEntryEnabled(env: RuntimeEnv = runtimeEnv()): boolean {
-  return !isProductionRuntime(env) && env.OPEN_TOPIC_STUDENT_ENTRY === "true";
-}
-
 export function areDevToolsEnabled(env: RuntimeEnv = runtimeEnv()): boolean {
   return !isProductionRuntime(env) && env.DEV_TOOLS_ENABLED === "true";
 }

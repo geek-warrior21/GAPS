@@ -68,7 +68,7 @@ This plan executes Phases `I1–I9` of [docs/INTELLIGENCE.md](INTELLIGENCE.md) (
 - Open `/console/plans` and read ten real plans end to end.
 - Generate three catalog topics in `/console/packs` and read every item, solver report and critic report.
 - Fix what you find with the tune-a-runtime-prompt prompt (`docs/INTELLIGENCE.md §B16`), one prompt version at a time.
-- Move one test cohort (or `individual_intel_mode` for test accounts) from `shadow` to `on` only after `pnpm intel:gate` passes.
+- Move one test cohort (or `individual_intel_mode` for test accounts) from `shadow` to `on` only after `pnpm intel:gate` passes. Both switches are in `/console/intel` (I7). Learners under 13 without a class stay on rules plans whatever the mode (D-I3).
 - Replace the bounded `/api/v1/welcome/complete` wait (currently `10_000` ms) with an async preparing screen redirect once real model latency is measured.
 
 ---

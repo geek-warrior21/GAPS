@@ -1,3 +1,4 @@
+import enMessages from "@/messages/en.json" with { type: "json" };
 import type { LLMProvider } from "@gaps/ai";
 import { CATEGORIES, CATEGORIES_BY_ID, resolveCategorySlugFromGate } from "@gaps/content";
 import {
@@ -9,6 +10,7 @@ import {
   type MyMapResponse,
   type MyMapWorldDto,
   type PatchWorldRequest,
+  type PracticeStatus,
   type WorldDetailResponse,
   type WorldMapResponse,
   type WorldsResponse,
@@ -213,8 +215,9 @@ export async function getWorldDetail(
   };
 
   const studentRepo = createStudentRepo(studentId, db);
-  const [beliefRows, dueReviews, studentLevel, battles] = await Promise.all([
+  const [beliefRows, practiceRows, dueReviews, studentLevel, battles] = await Promise.all([
     studentRepo.getConceptBeliefs(),
+    studentRepo.getPracticeStatuses(),
     studentRepo.getDueReviews(),
     deriveStudentLevel(db, studentId),
     studentRepo.listBossBattles(worldId),
@@ -246,6 +249,9 @@ export async function getWorldDetail(
   );
 
   const beliefByConcept = new Map(beliefRows.map((b) => [b.conceptId, b]));
+  const practiceByConcept = new Map(
+    practiceRows.map((p) => [p.conceptId, p.status as PracticeStatus]),
+  );
   const units = graph.units.map((u) => {
     const unitConcepts = graph.ownConcepts
       .filter((c) => c.unitId === u.id)
@@ -263,6 +269,8 @@ export async function getWorldDetail(
             : "not_assessed" | "needs_support" | "developing" | "demonstrated" | "retained",
           reliability: (b?.reliability ?? "missing") as
             "missing" | "stale" | "conflicting" | "supported",
+          practiceStatus: (practiceByConcept.get(c.id) ?? "unexplored") as PracticeStatus,
+          conceptSource: c.source,
         };
       });
     return {
@@ -335,13 +343,17 @@ export async function getWorldMap(
   }
 
   const studentRepo = createStudentRepo(studentId, db);
-  const [graph, beliefRows, studentWorlds] = await Promise.all([
+  const [graph, beliefRows, practiceRows, studentWorlds] = await Promise.all([
     loadCourseGraph(row.course.id, db),
     studentRepo.getConceptBeliefs(),
+    studentRepo.getPracticeStatuses(),
     listStudentWorlds(db, studentId),
   ]);
 
   const beliefByConcept = new Map(beliefRows.map((b) => [b.conceptId, b]));
+  const practiceByConcept = new Map(
+    practiceRows.map((p) => [p.conceptId, p.status as PracticeStatus]),
+  );
   const worldByCourse = new Map(studentWorlds.map((w) => [w.course.id, w]));
 
   const nodes = graph.allConcepts.map((c) => {
@@ -357,6 +369,8 @@ export async function getWorldMap(
       status: (b?.status ?? "not_assessed") as WorldMapResponse["nodes"][number]["status"],
       reliability: (b?.reliability ??
         "missing") as WorldMapResponse["nodes"][number]["reliability"],
+      practiceStatus: (practiceByConcept.get(c.id) ?? "unexplored") as PracticeStatus,
+      conceptSource: c.source,
       independentN: b?.independentN ?? 0,
       independentCorrectN: b?.independentCorrectN ?? 0,
       prereqIds: [...c.prereqIds],
@@ -386,12 +400,16 @@ export async function getWorldMap(
 /** Returns My Map: per-world state counts and cross-world bridge links between the student's worlds. */
 export async function getMyMap(studentId: string, db: DbClient = getDb()): Promise<MyMapResponse> {
   const studentRepo = createStudentRepo(studentId, db);
-  const [worldRows, beliefRows] = await Promise.all([
+  const [worldRows, beliefRows, practiceRows] = await Promise.all([
     listStudentWorlds(db, studentId),
     studentRepo.getConceptBeliefs(),
+    studentRepo.getPracticeStatuses(),
   ]);
 
   const beliefByConcept = new Map(beliefRows.map((b) => [b.conceptId, b]));
+  const practiceByConcept = new Map(
+    practiceRows.map((p) => [p.conceptId, p.status as PracticeStatus]),
+  );
   const worldByCourse = new Map(worldRows.map((w) => [w.course.id, w]));
   const graphs = await Promise.all(
     worldRows.map(async (w) => [w.world.id, await loadCourseGraph(w.course.id, db)] as const),
@@ -405,6 +423,10 @@ export async function getMyMap(studentId: string, db: DbClient = getDb()): Promi
     let developing = 0;
     let needsSupport = 0;
     let notAssessed = 0;
+    let pUnexplored = 0;
+    let pExplored = 0;
+    let pPractising = 0;
+    let pConfident = 0;
 
     for (const c of graph.ownConcepts) {
       const s = beliefByConcept.get(c.id)?.status ?? "not_assessed";
@@ -413,6 +435,12 @@ export async function getMyMap(studentId: string, db: DbClient = getDb()): Promi
       else if (s === "developing") developing++;
       else if (s === "needs_support") needsSupport++;
       else notAssessed++;
+
+      const ps = practiceByConcept.get(c.id) ?? "unexplored";
+      if (ps === "confident") pConfident++;
+      else if (ps === "practising") pPractising++;
+      else if (ps === "explored") pExplored++;
+      else pUnexplored++;
     }
 
     return {
@@ -423,12 +451,20 @@ export async function getMyMap(studentId: string, db: DbClient = getDb()): Promi
       colour: row.category.colour,
       status: row.world.status as "active" | "paused" | "archived",
       courseStatus: row.course.status as "ready" | "preparing" | "unavailable",
+      kind: (row.course.kind === "generated" ? "generated" : "curated") as "curated" | "generated",
       counts: {
         retained,
         demonstrated,
         developing,
         needsSupport,
         notAssessed,
+        total: graph.ownConcepts.length,
+      },
+      practiceCounts: {
+        unexplored: pUnexplored,
+        explored: pExplored,
+        practising: pPractising,
+        confident: pConfident,
         total: graph.ownConcepts.length,
       },
       lastOpenedAt: row.world.lastOpenedAt ? row.world.lastOpenedAt.toISOString() : null,
@@ -627,11 +663,7 @@ export async function createWorldForStudent(
       budgetCheck.reason === "student_explore_budget" ||
       budgetCheck.reason === "global_explore_budget"
     ) {
-      throw new WorldServiceError(
-        "You've reached today's topic creation limit. Try exploring an existing world or check back tomorrow.",
-        429,
-        "EXPLORE_BUDGET_EXCEEDED",
-      );
+      throw new WorldServiceError(enMessages.worlds.budgetExceeded, 429, "EXPLORE_BUDGET_EXCEEDED");
     }
     if (budgetCheck.reason === "explore_requests_disabled") {
       throw new WorldServiceError(

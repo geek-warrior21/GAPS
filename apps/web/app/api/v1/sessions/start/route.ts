@@ -17,9 +17,7 @@ export async function POST(req: Request) {
     }
 
     const parsed = StartSessionRequestSchema.parse(body);
-    const url = new URL(req.url);
-    const stepFormat = url.searchParams.get("legacy") === "1" ? "legacy" : "screen";
-    const result = await startLearningSession(principal.userId, { ...parsed, stepFormat });
+    const result = await startLearningSession(principal.userId, parsed);
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
     return errorResponse(err);

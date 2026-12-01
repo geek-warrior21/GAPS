@@ -21,6 +21,60 @@ export interface ParsedFractionDisplay {
   readonly d: string;
 }
 
+function parseJsonStringArray(raw: string): string[] | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    if (!parsed.every((item) => typeof item === "string")) return null;
+    return parsed.map((item) => item.trim());
+  } catch {
+    return null;
+  }
+}
+
+function parseStringRecord(raw: string): Record<string, string> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v !== "string") return null;
+      const tk = k.trim();
+      const tv = v.trim();
+      if (!tk || !tv) return null;
+      out[tk] = tv;
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function extractQuantityParts(raw: string): { value: string; unit: string } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("{")) {
+    try {
+      const obj = JSON.parse(trimmed) as { value?: unknown; unit?: unknown };
+      if (
+        (typeof obj.value === "string" || typeof obj.value === "number") &&
+        typeof obj.unit === "string"
+      ) {
+        return { value: String(obj.value).trim(), unit: obj.unit.trim() };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  const match =
+    /^([+-]?\s*(?:\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+\.\d+|\.\d+|\d+))\s+(.+)$/.exec(trimmed);
+  if (match && match[1] && match[2]) {
+    return { value: match[1].trim(), unit: match[2].trim() };
+  }
+  return null;
+}
+
 /**
  * Checks whether the current raw answer parses validly according to the item's
  * AnswerSpec grammar so the Check button stays disabled until input parses cleanly.
@@ -35,6 +89,90 @@ export function isAnswerParseable(input: ItemViewDto["input"], rawValue: string)
 
   if (input.kind === "comparison") {
     return trimmed === "<" || trimmed === "=" || trimmed === ">";
+  }
+
+  if (input.kind === "multi_select") {
+    const selected = trimmed.startsWith("[")
+      ? parseJsonStringArray(trimmed)
+      : trimmed
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0);
+    if (!selected || selected.length === 0) return false;
+    if (selected.some((id) => !id)) return false;
+    if (input.choices && input.choices.length > 0) {
+      const validIds = new Set(input.choices.map((opt) => opt.id));
+      return selected.every((id) => validIds.has(id));
+    }
+    return true;
+  }
+
+  if (input.kind === "match") {
+    const pairs = parseStringRecord(trimmed);
+    if (!pairs) return false;
+    const keys = Object.keys(pairs);
+    if (keys.length === 0) return false;
+    if (input.leftItems && input.leftItems.length > 0) {
+      const validRight =
+        input.rightOptions && input.rightOptions.length > 0
+          ? new Set(input.rightOptions.map((r) => r.id))
+          : null;
+      return input.leftItems.every((left) => {
+        const chosen = pairs[left.id];
+        if (!chosen) return false;
+        return validRight ? validRight.has(chosen) : true;
+      });
+    }
+    return true;
+  }
+
+  if (input.kind === "cloze") {
+    const expectedCount = input.blankCount ?? 1;
+    if (trimmed.startsWith("[")) {
+      const blanks = parseJsonStringArray(trimmed);
+      if (!blanks || blanks.length !== expectedCount) return false;
+      return blanks.every((b) => b.length > 0);
+    }
+    return expectedCount === 1 && trimmed.length > 0;
+  }
+
+  if (input.kind === "quantity") {
+    const parts = extractQuantityParts(trimmed);
+    if (!parts || !parts.value || !parts.unit) return false;
+    const parsedNum = parseAnswer(parts.value);
+    if (
+      !parsedNum ||
+      (parsedNum.kind !== "integer" &&
+        parsedNum.kind !== "fraction" &&
+        parsedNum.kind !== "mixed" &&
+        parsedNum.kind !== "decimal")
+    ) {
+      return false;
+    }
+    if (input.units && input.units.length > 0) {
+      return input.units.some((u) => u.trim() === parts.unit);
+    }
+    return true;
+  }
+
+  if (input.kind === "order") {
+    if (trimmed.startsWith("[")) {
+      const ordered = parseJsonStringArray(trimmed);
+      if (!ordered || ordered.length === 0 || ordered.some((id) => !id)) return false;
+      if (input.choices && input.choices.length > 0) {
+        const validIds = new Set(input.choices.map((c) => c.id));
+        return ordered.length === input.choices.length && ordered.every((id) => validIds.has(id));
+      }
+      return true;
+    }
+    if (input.choices && input.choices.some((c) => parseAnswer(c.id) === null)) {
+      const ordered = trimmed
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+      const validIds = new Set(input.choices.map((c) => c.id));
+      return ordered.length === input.choices.length && ordered.every((id) => validIds.has(id));
+    }
   }
 
   const parsed = parseAnswer(
@@ -210,42 +348,107 @@ export function getAnotherWayOptions(opts?: { allowAiRephrase?: boolean }): Anot
   return base;
 }
 
+/** One orderable entry for `order` inputs: a stable id and its display label. */
+export interface OrderEntry {
+  readonly id: string;
+  readonly label: string;
+}
+
 /**
- * Extracts initial orderable string tokens for `order` inputs if absent from `choices`.
+ * Extracts initial orderable entries (`id` + display `label`) for `order` inputs.
  */
-export function getInitialOrderTokens(item: ItemViewDto): string[] {
+export function getInitialOrderEntries(item: Pick<ItemViewDto, "input" | "prompt">): OrderEntry[] {
   if (item.input.choices && item.input.choices.length > 0) {
-    return item.input.choices.map((c) => flattenRichText(c.label) || c.id);
+    return item.input.choices.map((c) => ({
+      id: c.id,
+      label: flattenRichText(c.label) || c.id,
+    }));
   }
-  const fromPrompt = item.prompt
+  return item.prompt
     .filter((seg): seg is Extract<RichTextDto[number], { t: "frac" }> => seg.t === "frac")
-    .map((seg) => `${seg.n}/${seg.d}`);
-  return fromPrompt;
+    .map((seg) => {
+      const tok = `${seg.n}/${seg.d}`;
+      return { id: tok, label: tok };
+    });
+}
+
+export function isNumericOrderEntries(entries: readonly OrderEntry[]): boolean {
+  return (
+    entries.length > 0 &&
+    entries.every((entry) => entry.id === entry.label && parseAnswer(entry.id) !== null)
+  );
+}
+
+/**
+ * Extracts initial orderable display tokens for `order` inputs.
+ */
+export function getInitialOrderTokens(item: Pick<ItemViewDto, "input" | "prompt">): string[] {
+  return getInitialOrderEntries(item).map((entry) => entry.label);
+}
+
+/**
+ * Serializes an ordered list of entries: numeric tokens stay comma-separated for
+ * domain rational order checks; keyed choice entries serialize as a JSON ID array.
+ */
+export function serializeOrderEntries(entries: readonly OrderEntry[]): string {
+  if (entries.length === 0) return "";
+  if (isNumericOrderEntries(entries)) {
+    return entries.map((entry) => entry.id).join(", ");
+  }
+  return JSON.stringify(entries.map((entry) => entry.id));
+}
+
+export function getInitialOrderValue(item: Pick<ItemViewDto, "input" | "prompt">): string {
+  return serializeOrderEntries(getInitialOrderEntries(item));
+}
+
+export function resolveOrderEntriesFromValue(
+  input: ItemViewDto["input"],
+  rawValue: string,
+  prompt: RichTextDto = [],
+): OrderEntry[] {
+  const defaults = getInitialOrderEntries({ input, prompt });
+  const trimmed = rawValue.trim();
+  if (!trimmed) return defaults;
+
+  const byId = new Map(defaults.map((entry) => [entry.id, entry]));
+  const ids = trimmed.startsWith("[")
+    ? parseJsonStringArray(trimmed)
+    : trimmed
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+  if (!ids || ids.length === 0) return defaults;
+
+  return ids.map((id) => byId.get(id) ?? { id, label: id });
 }
 
 export function extractItemFromStep(step: StepDto | null | undefined): ItemViewDto | null {
-  if (!step) return null;
-  if (step.kind === "item" || step.kind === "feedback_then_retry" || step.kind === "clarify") {
-    return step.item;
-  }
-  if (step.kind === "screen") {
-    const itemComp = step.screen.components.find((comp) => comp.c === "item.card");
-    const content = itemComp?.content as { item?: ItemViewDto } | undefined;
-    if (content?.item) {
-      return content.item;
-    }
-  }
-  return null;
+  if (!step || step.kind !== "screen") return null;
+  const itemComp = step.screen.components.find((comp) => comp.c === "item.card");
+  const content = itemComp?.content as { item?: ItemViewDto } | undefined;
+  return content?.item ?? null;
 }
 
 export function extractScreenComponents(step: StepDto | null | undefined) {
   return step?.kind === "screen" ? step.screen.components : [];
 }
 
+export function extractPreShownHintFromStep(
+  step: StepDto | null | undefined,
+): RichTextDto | undefined {
+  if (!step || step.kind !== "screen") return undefined;
+  const hintComp = step.screen.components.find((comp) => comp.c === "hint.card");
+  const content = hintComp?.content as { segments?: RichTextDto } | undefined;
+  return content?.segments;
+}
+
 export function isSummaryStep(step: StepDto | null | undefined): boolean {
-  if (!step) return false;
-  if (step.kind === "summary") return true;
-  return step.kind === "screen" && step.screen.components.some((comp) => comp.c === "summary.card");
+  return Boolean(
+    step &&
+    step.kind === "screen" &&
+    step.screen.components.some((comp) => comp.c === "summary.card"),
+  );
 }
 
 export function isItemStep(step: StepDto): boolean {

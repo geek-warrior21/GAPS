@@ -87,3 +87,32 @@ export function checkAnswerLeak(text: string, forbiddenAnswers: readonly string[
 
   return false;
 }
+
+/**
+ * Extracts normalized numeric, fraction, decimal, and mixed-number tokens from text.
+ */
+export function extractNumericTokens(text: string): string[] {
+  const normalized = normalizeAnswerToken(text);
+  return normalized.match(/\b\d+(?:\s+\d+\/\d+|\/\d+|\.\d+)?\b/g) ?? [];
+}
+
+/**
+ * C8 numeric-grounding guard: every number or fraction in `outputText` must
+ * appear verbatim in `sourceText`.
+ */
+export function checkNumericGrounding(
+  outputText: string,
+  sourceText: string,
+): { readonly ok: boolean; readonly ungrounded: readonly string[] } {
+  const sourceTokens = new Set(extractNumericTokens(sourceText));
+  const outTokens = extractNumericTokens(outputText);
+  const ungrounded: string[] = [];
+
+  for (const token of outTokens) {
+    if (!sourceTokens.has(token) && !ungrounded.includes(token)) {
+      ungrounded.push(token);
+    }
+  }
+
+  return { ok: ungrounded.length === 0, ungrounded };
+}

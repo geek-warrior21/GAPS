@@ -6,6 +6,13 @@ import { Mascot } from "@/components/ui/Mascot";
 import { Sheet } from "@/components/ui/Sheet";
 import { STATUS_LABELS, StatusIcon } from "@/components/ui/StatusIcon";
 import { type ConceptEvidencePayload } from "./gapmap-helpers";
+import messages from "@/messages/en.json";
+
+const PRACTICE_LABEL = {
+  explored: messages.map.practiceExplored,
+  practising: messages.map.practicePractising,
+  confident: messages.map.practiceConfident,
+} as const;
 import {
   ConceptGraphElement,
   GapMapLegendRow,
@@ -233,6 +240,25 @@ export function ConceptEvidenceModal({
       {activeConcept ? (
         <div className="space-y-4">
           {topSlot}
+          {evidence?.practiceStatus &&
+          evidence.practiceStatus !== "unexplored" &&
+          evidence.status !== "demonstrated" &&
+          evidence.status !== "retained" ? (
+            <section
+              className="rounded-[var(--radius-md)] border-2 border-primary bg-surface p-3 space-y-1"
+              data-testid="practice-why-status"
+            >
+              <h3 className="font-body text-[14px] font-bold text-ink">
+                {messages.map.whyThisStatus}
+              </h3>
+              <p className="font-body text-[13px] font-semibold text-ink">
+                {PRACTICE_LABEL[evidence.practiceStatus]} · {messages.map.aiChecked}
+              </p>
+              {evidence.practiceNotice ? (
+                <p className="font-body text-[13px] text-muted">{evidence.practiceNotice}</p>
+              ) : null}
+            </section>
+          ) : null}
           <WhyStatusElement
             concept={activeConcept}
             allConcepts={concepts}

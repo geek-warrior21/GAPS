@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { ExploreCatalogGenerateRequestSchema } from "@gaps/contracts";
 import { getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
-import { requirePrincipal } from "@/server/auth/guard";
+import { requireStaffConsole } from "@/server/auth/guard";
 import { createStaffCatalogCourses } from "@/server/intel/author";
 
 export async function POST(req: Request) {
   try {
-    await requirePrincipal(req, ["staff_admin"]);
+    await requireStaffConsole(req);
 
     const body: unknown = await req.json();
     const parsed = ExploreCatalogGenerateRequestSchema.parse(body);

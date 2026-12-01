@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { assertCanAccessStudent, requirePrincipal } from "@/server/auth/guard";
-import { createStudentRepo, getDb } from "@gaps/db";
+import { createStudentRepo, eq, getDb, users } from "@gaps/db";
+import messages from "@/messages/en.json" with { type: "json" };
 
 export async function GET(req: Request, { params }: { params: Promise<{ conceptId: string }> }) {
   try {
@@ -34,11 +35,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ conceptI
     }
 
     const repo = createStudentRepo(targetStudentId, db);
-    const belief = await repo.getConceptBelief(conceptId);
-    const allAttempts = await repo.getAllAttempts();
+    const [belief, practiceRow, allAttempts, targetRows] = await Promise.all([
+      repo.getConceptBelief(conceptId),
+      repo.getPracticeStatus(conceptId),
+      repo.getAllAttempts(),
+      db.select({ cohortId: users.cohortId }).from(users).where(eq(users.id, targetStudentId)),
+    ]);
+    // D-I4: the "Why this status?" line differs for class learners and learners without a class.
+    const targetHasClass = Boolean(targetRows[0]?.cohortId);
 
     const conceptAttempts = allAttempts
-      .filter((a) => a.conceptId === conceptId)
+      .filter((a) => a.conceptId === conceptId && a.evidenceGrade === "E1")
       .map((a) => ({
         id: a.id,
         at: a.createdAt.toISOString(),
@@ -47,6 +54,19 @@ export async function GET(req: Request, { params }: { params: Promise<{ conceptI
         tryNo: a.tryNo,
         rawAnswer: a.rawAnswer,
         misconceptionId: a.misconceptionId,
+      }));
+
+    const practiceAttempts = allAttempts
+      .filter((a) => a.conceptId === conceptId && a.evidenceGrade === "E2")
+      .map((a) => ({
+        id: a.id,
+        at: a.createdAt.toISOString(),
+        outcome: a.outcome,
+        assistanceLevel: a.assistanceLevel,
+        tryNo: a.tryNo,
+        evidenceGrade: a.evidenceGrade,
+        contentTier: a.contentTier,
+        mode: a.mode,
       }));
 
     return NextResponse.json({
@@ -59,6 +79,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ conceptI
       independentN: belief?.independentN ?? 0,
       independentCorrectN: belief?.independentCorrectN ?? 0,
       attempts: conceptAttempts,
+      practiceStatus: practiceRow?.status ?? "unexplored",
+      practiceNotice: targetHasClass
+        ? messages.map.whyPracticeClass
+        : messages.map.whyPracticeNoClass,
+      practiceAttempts,
     });
   } catch (err) {
     return errorResponse(err);

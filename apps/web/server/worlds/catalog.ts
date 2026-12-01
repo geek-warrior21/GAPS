@@ -24,7 +24,7 @@ import {
   sql,
   type DbClient,
 } from "@gaps/db";
-import { checkStudentAiPermission } from "../ai/gateway";
+import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gateway";
 import { deriveStudentLevel } from "./course-graph";
 
 export function slugifyTopicRef(title: string): string {
@@ -286,7 +286,7 @@ export async function getCatalogSuggestions(
 
   return {
     level: levelKey,
-    aiAllowed: aiPermission.allowed,
+    aiAllowed: aiPermission.allowed && (await isTopicRequestEntryAllowed(studentId, db, env)),
     suggestions,
   };
 }

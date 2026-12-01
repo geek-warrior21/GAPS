@@ -15,6 +15,13 @@ const STUDENT_PAGE_PATHS = [
   "apps/web/app/play/page.tsx",
   "apps/web/app/solve/page.tsx",
   "apps/web/components/worlds",
+  // I7 student surfaces: the single Screen renderer, the session player, Profile and GapMap.
+  "apps/web/app/profile/page.tsx",
+  "apps/web/app/session/page.tsx",
+  "apps/web/components/screen",
+  "apps/web/components/session",
+  "apps/web/components/profile",
+  "apps/web/components/gapmap",
 ];
 
 function collectTsx(absPath: string, out: string[]): void {

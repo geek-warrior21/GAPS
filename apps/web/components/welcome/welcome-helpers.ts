@@ -7,10 +7,8 @@ export interface WelcomeAiStatus {
   readonly consentMethod?: "school_paper" | "school_digital" | "self_online" | null;
   readonly dailyCallsLimit: number;
   readonly agePolicy: SignupAgePolicy;
-  readonly openTopicAvailable: boolean;
   /** D-I3: true only when this learner may be offered AI lesson planning (ai-notice-v2). */
   readonly personalizationEligible?: boolean;
-  readonly openTopicEntryEnabled?: boolean;
   readonly solveEnabled: boolean;
 }
 

@@ -1,0 +1,220 @@
+"use client";
+
+import React, { useState } from "react";
+import type {
+  AdminIntelGateResponse,
+  AdminIntelMetricsResponse,
+  CohortIntelSettingsDto,
+} from "@gaps/contracts";
+import { ConsoleFrame, DataTable, JsonBlock, useApi } from "@/components/console/ConsoleUi";
+import { Button } from "@/components/ui/Button";
+import messages from "@/messages/en.json";
+
+const C = messages.console;
+const MODES = ["off", "shadow", "on"] as const;
+type Mode = (typeof MODES)[number];
+
+const controlClass =
+  "min-h-[44px] rounded-[var(--radius-md)] border border-line bg-surface px-2 font-body text-[14px] text-ink ui-focus-ring";
+
+async function sendJson(path: string, method: "PUT" | "POST", body: unknown): Promise<boolean> {
+  try {
+    const res = await fetch(path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+function CohortRow({ cohort, onSaved }: { cohort: CohortIntelSettingsDto; onSaved: () => void }) {
+  const [draft, setDraft] = useState(cohort);
+  const [gate, setGate] = useState<AdminIntelGateResponse | null>(null);
+  const [saved, setSaved] = useState<boolean | null>(null);
+  const save = async () => {
+    const ok = await sendJson(
+      `/api/v1/admin/cohorts/${encodeURIComponent(cohort.id)}/intel`,
+      "PUT",
+      {
+        intelMode: draft.intelMode,
+        exploreEnabled: draft.exploreEnabled,
+        exploreRequestsEnabled: draft.exploreRequestsEnabled,
+        allowBetaComponents: draft.allowBetaComponents,
+      },
+    );
+    setSaved(ok);
+    if (ok) onSaved();
+  };
+  const checkGate = async () => {
+    const res = await fetch(`/api/v1/admin/intel/gate?cohortId=${encodeURIComponent(cohort.id)}`);
+    if (res.ok) setGate((await res.json()) as AdminIntelGateResponse);
+  };
+  return (
+    <tr className="border-t border-line align-top" data-testid={`cohort-intel-${cohort.id}`}>
+      <td className="px-3 py-2 font-semibold">{cohort.name}</td>
+      <td className="px-3 py-2">
+        <select
+          aria-label={`${C.colIntelMode} ${cohort.name}`}
+          className={controlClass}
+          value={draft.intelMode}
+          onChange={(e) => setDraft({ ...draft, intelMode: e.target.value as Mode })}
+        >
+          {MODES.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+      </td>
+      {(["exploreEnabled", "exploreRequestsEnabled", "allowBetaComponents"] as const).map((key) => (
+        <td key={key} className="px-3 py-2">
+          <input
+            type="checkbox"
+            className="h-6 w-6"
+            aria-label={`${key} ${cohort.name}`}
+            checked={draft[key]}
+            onChange={(e) => setDraft({ ...draft, [key]: e.target.checked })}
+          />
+        </td>
+      ))}
+      <td className="px-3 py-2 space-y-2">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" size="md" onClick={() => void save()}>
+            {C.save}
+          </Button>
+          <Button variant="secondary" size="md" onClick={() => void checkGate()}>
+            {C.gateCheck}
+          </Button>
+        </div>
+        {saved === true ? <span role="status">{C.actionDone}</span> : null}
+        {saved === false ? <span role="alert">{C.actionError}</span> : null}
+        {gate ? (
+          <ul className="space-y-1 font-body text-[12px]">
+            {gate.checks.map((c) => (
+              <li key={c.id}>
+                {c.pass ? C.gatePass : C.gateFail}: {c.label} ({c.actual} / {c.target})
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </td>
+    </tr>
+  );
+}
+
+export function IntelConsoleClient() {
+  const { data, error, reload } = useApi<AdminIntelMetricsResponse>("/api/v1/admin/intel/metrics");
+  const [individual, setIndividual] = useState<Mode | null>(null);
+  const [titles, setTitles] = useState("");
+  const [grade, setGrade] = useState("7");
+  const [catalogState, setCatalogState] = useState<boolean | null>(null);
+
+  const saveIndividual = async (mode: Mode) => {
+    setIndividual(mode);
+    await sendJson("/api/v1/admin/intel/individual", "PUT", { mode });
+    reload();
+  };
+  const generate = async () => {
+    const list = titles
+      .split("\n")
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 2);
+    if (list.length === 0) return;
+    const gradeBand = grade === "college" || grade === "other" ? grade : Number(grade);
+    setCatalogState(
+      await sendJson("/api/v1/admin/catalog/courses", "POST", { titles: list, gradeBand }),
+    );
+  };
+
+  return (
+    <ConsoleFrame heading={C.intelHeading}>
+      {error ? <p role="alert">{C.loadError}</p> : null}
+      {!data && !error ? <p role="status">{C.loading}</p> : null}
+      {data ? (
+        <div className="space-y-6">
+          <JsonBlock
+            label={C.metricsHeading}
+            value={{
+              plans: data.plans,
+              explore: data.explore,
+              byMode: data.vcgAndFrustrationByMode,
+            }}
+          />
+
+          <section className="space-y-2">
+            <h2 className="font-body text-[15px] font-bold text-ink">{C.cohortsHeading}</h2>
+            <DataTable
+              caption={C.cohortsHeading}
+              headers={[
+                C.colClass,
+                C.colIntelMode,
+                C.colExplore,
+                C.colExploreRequests,
+                C.colBeta,
+                "",
+              ]}
+            >
+              {data.cohorts.map((c) => (
+                <CohortRow key={c.id} cohort={c} onSaved={reload} />
+              ))}
+            </DataTable>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="font-body text-[15px] font-bold text-ink">{C.individualHeading}</h2>
+            <label className="flex flex-col gap-1 font-body text-[13px] font-semibold text-ink">
+              {C.individualMode}
+              <select
+                className={controlClass}
+                value={individual ?? data.individualIntelMode}
+                onChange={(e) => void saveIndividual(e.target.value as Mode)}
+                data-testid="individual-intel-mode"
+              >
+                {MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="font-body text-[15px] font-bold text-ink">{C.catalogHeading}</h2>
+            <label className="flex flex-col gap-1 font-body text-[13px] font-semibold text-ink">
+              {C.catalogTitles}
+              <textarea
+                value={titles}
+                onChange={(e) => setTitles(e.target.value)}
+                rows={4}
+                className="rounded-[var(--radius-md)] border border-line bg-surface p-3 text-[14px] ui-focus-ring"
+              />
+            </label>
+            <label className="flex flex-col gap-1 font-body text-[13px] font-semibold text-ink">
+              {C.catalogGrade}
+              <select
+                className={controlClass}
+                value={grade}
+                onChange={(e) => setGrade(e.target.value)}
+              >
+                {["6", "7", "8", "9", "10", "11", "12", "college", "other"].map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button variant="primary" size="md" onClick={() => void generate()}>
+              {C.catalogGenerate}
+            </Button>
+            {catalogState === true ? <p role="status">{C.catalogQueued}</p> : null}
+            {catalogState === false ? <p role="alert">{C.actionError}</p> : null}
+          </section>
+        </div>
+      ) : null}
+    </ConsoleFrame>
+  );
+}

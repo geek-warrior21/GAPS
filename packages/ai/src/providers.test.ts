@@ -165,7 +165,7 @@ describe("OpenAiProvider error classification and model defaults (R10, R11)", ()
       expect(provider.baseUrl).toBe("https://api.openai.com/v1");
 
       const res = await provider.generate({
-        purpose: "lesson_open",
+        purpose: "tutor",
         system: "sys",
         input: "in",
         schema: TestSchema,
@@ -200,7 +200,7 @@ describe("OpenAiProvider error classification and model defaults (R10, R11)", ()
     try {
       const provider = new OpenAiProvider({ apiKey: "sk-super-secret-value", model: "o3-mini" });
       const res = await provider.generate({
-        purpose: "lesson_open",
+        purpose: "tutor",
         system: "secret-system-prompt",
         input: "secret-user-input",
         schema: TestSchema,
@@ -260,7 +260,7 @@ describe("OpenAiProvider error classification and model defaults (R10, R11)", ()
     try {
       const provider = new OpenAiProvider({ apiKey: "sk-test", model: "gpt-4o-mini" });
       const res1 = await provider.generate({
-        purpose: "lesson_open",
+        purpose: "tutor",
         system: "sys",
         input: "in",
         schema: TestSchema,
@@ -274,7 +274,7 @@ describe("OpenAiProvider error classification and model defaults (R10, R11)", ()
       }
 
       const res2 = await provider.generate({
-        purpose: "lesson_open",
+        purpose: "tutor",
         system: "sys",
         input: "in",
         schema: TestSchema,
@@ -339,7 +339,7 @@ describe("GroqProvider", () => {
       });
 
       const res = await provider.generate({
-        purpose: "lesson_open",
+        purpose: "tutor",
         system: "confidential system prompt",
         input: "confidential user input",
         schema: TestSchema,

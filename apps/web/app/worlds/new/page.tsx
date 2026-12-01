@@ -15,7 +15,6 @@ import type {
   WorldsResponse,
 } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
-import { OpenTopicCard } from "@/components/learn/OpenTopicCard";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CategoryTile, CourseRow, SuggestionRow } from "@/components/worlds";
@@ -43,7 +42,6 @@ export default function NewWorldPage() {
   const [suggestions, setSuggestions] = useState<CatalogSuggestionItem[]>([]);
   const [level, setLevel] = useState<string>("class_6");
   const [aiAllowed, setAiAllowed] = useState<boolean>(false);
-  const [openTopicEntryEnabled, setOpenTopicEntryEnabled] = useState<boolean>(false);
   const [existingCourseIds, setExistingCourseIds] = useState<Set<string>>(new Set());
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -101,7 +99,6 @@ export default function NewWorldPage() {
           setSuggestions(sugJson.suggestions);
           setLevel(sugJson.level);
           setAiAllowed(sugJson.aiAllowed);
-          setOpenTopicEntryEnabled(Boolean(sugJson.openTopicEntryEnabled));
         }
         if (worldsRes.ok) {
           const wJson = (await worldsRes.json()) as WorldsResponse;
@@ -287,9 +284,6 @@ export default function NewWorldPage() {
             </Card>
           </section>
         )}
-
-        {/* Optional non-production open-topic preview card when OPEN_TOPIC_STUDENT_ENTRY=true */}
-        {openTopicEntryEnabled && <OpenTopicCard />}
 
         {/* 2. Suggested for level */}
         {suggestions.length > 0 && (

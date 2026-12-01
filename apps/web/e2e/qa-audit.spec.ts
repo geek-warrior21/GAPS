@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { extractItemViewFromStep } from "../server/intel/runtime-helper";
 import { TEMPLATES, generateItem } from "@gaps/content";
 import type { ItemViewDto, RichTextDto, StepDto, VisualSpecDto } from "@gaps/contracts";
 import {
@@ -216,17 +217,6 @@ async function readPartAnswer(page: Page): Promise<{ num: string; den: string }>
   throw new Error(`Could not extract part fraction answer from prompt: ${promptText}`);
 }
 
-async function openInteractiveLesson(page: Page, lessonId: string, widgetTestId: string) {
-  await page.goto(`/lesson/${lessonId}`);
-  const exploreBtn = page.getByRole("button", { name: "Explore", exact: true }).first();
-  const widget = page.getByTestId(widgetTestId);
-  await exploreBtn.or(widget).first().waitFor({ state: "visible", timeout: 15000 });
-  if (await exploreBtn.isVisible().catch(() => false)) {
-    await exploreBtn.click();
-  }
-  await widget.waitFor({ state: "visible", timeout: 15000 });
-}
-
 async function enterAndCheckFraction(page: Page, num: string, den: string) {
   for (const ch of num) {
     await page.getByRole("button", { name: ch, exact: true }).click();
@@ -267,18 +257,37 @@ async function createDeterministicTemplateSession(
     visual: serializePlain(gen.visual) ?? null,
   });
 
+  const itemView: ItemViewDto = {
+    id: createdItem.id,
+    conceptId: template.conceptId as ConceptId,
+    prompt: createdItem.prompt as RichTextDto,
+    input: serializePlain(gen.input) as ItemViewDto["input"],
+    visual: (createdItem.visual as VisualSpecDto) ?? undefined,
+  };
+
   const step: StepDto = {
-    kind: "item",
+    kind: "screen",
     stepSeq: 1,
     context: "learn",
-    item: {
-      id: createdItem.id,
-      conceptId: template.conceptId as ConceptId,
-      prompt: createdItem.prompt as RichTextDto,
-      input: serializePlain(gen.input) as ItemViewDto["input"],
-      visual: (createdItem.visual as VisualSpecDto) ?? undefined,
+    source: "rules",
+    awaits: "answer",
+    screen: {
+      mood: "calm",
+      components: [
+        {
+          c: "progress.dots",
+          v: 1,
+          props: { mode: "dots" },
+          content: { current: 1, total: 5 },
+        },
+        {
+          c: "item.card",
+          v: 1,
+          props: {},
+          content: { item: itemView, context: "learn" },
+        },
+      ],
     },
-    help: ["hint", "explain", "worked_example"],
   };
 
   const repo = createStudentRepo(studentId, db);
@@ -310,7 +319,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     await closeSqlClients();
   });
 
-  test("QA1a: Axe serious/critical = 0 across login, consent pending, Home x3, Learn, Widgets, GapMap+Sheet, Play, and Solve", async ({
+  test("QA1a: Axe serious/critical = 0 across login, consent pending, Home x3, Learn, GapMap+Sheet, Play, and Solve", async ({
     page,
   }, testInfo) => {
     test.setTimeout(120000);
@@ -409,12 +418,6 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     await page.goto("/map");
     await page.getByTestId("my-map-canvas").waitFor({ state: "visible" });
     await assertNoSeriousOrCriticalAxe(page, "My Map");
-
-    await openInteractiveLesson(page, "lesson-maths-frac-part-1", "fraction-slicer-widget");
-    await assertNoSeriousOrCriticalAxe(page, "Interactive Lesson Fraction Slicer");
-
-    await openInteractiveLesson(page, "lesson-sci-circuits-1", "circuit-workbench-widget");
-    await assertNoSeriousOrCriticalAxe(page, "Interactive Lesson Circuit Workbench");
 
     await page.goto("/play");
     await page.getByTestId("play-quest-card").waitFor({ state: "visible" });
@@ -675,15 +678,15 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
         .select({ currentStep: learningSessions.currentStep })
         .from(learningSessions)
         .where(eq(learningSessions.id, sessionId));
-      const step = sess?.currentStep as { item?: { id: string; input?: { kind?: string } } } | null;
-      const itemId = step?.item?.id;
+      const view = extractItemViewFromStep(sess?.currentStep);
+      const itemId = view?.id;
       if (!itemId) throw new Error("Missing boss item id");
       const [inst] = await db
         .select({ answer: itemInstances.answer })
         .from(itemInstances)
         .where(eq(itemInstances.id, itemId));
       const ans = (inst?.answer ?? {}) as { kind?: string; form?: string; value?: unknown };
-      const inputKind = String(step?.item?.input?.kind ?? ans.kind ?? "");
+      const inputKind = String(view?.input?.kind ?? ans.kind ?? "");
 
       const clickDigits = async (digits: string) => {
         for (const ch of digits) {
@@ -822,12 +825,6 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     const meeraWorldUrl = new URL(page.url()).pathname;
     await assertInteractiveTargetsMin44(page, "/worlds/[worldId]");
 
-    await openInteractiveLesson(page, "lesson-maths-frac-part-1", "fraction-slicer-widget");
-    await assertInteractiveTargetsMin44(page, "Fraction Slicer lesson");
-
-    await openInteractiveLesson(page, "lesson-sci-circuits-1", "circuit-workbench-widget");
-    await assertInteractiveTargetsMin44(page, "Circuit Workbench lesson");
-
     await resetAarav();
     await signIn(page, "aarav", "121212");
     await page.goto("/session?conceptId=MATH-FRAC-PART&mode=learn");
@@ -874,7 +871,6 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
       "/play",
       "/solve",
       "/profile",
-      "/lesson/lesson-maths-frac-part-1",
     ]) {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
@@ -1109,10 +1105,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     await resetAarav();
   });
 
-  test("QA4: Mobile 4x CPU throttling keypad response < 100ms and Fraction Slicer controls >= 44px", async ({
-    page,
-    context,
-  }) => {
+  test("QA4: Mobile 4x CPU throttling keypad response < 100ms", async ({ page, context }) => {
     test.setTimeout(120000);
     await page.setViewportSize({ width: 390, height: 844 });
     await resetAarav();
@@ -1137,11 +1130,6 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
         latencyMs,
         `Keypad response under 4x CPU throttling took ${latencyMs.toFixed(1)}ms`,
       ).toBeLessThan(100);
-
-      // Verify Fraction Slicer controls stay >= 44px under 4x CPU throttling
-      await signIn(page, "meera", "333333");
-      await openInteractiveLesson(page, "lesson-maths-frac-part-1", "fraction-slicer-widget");
-      await assertInteractiveTargetsMin44(page, "Fraction Slicer under 4x CPU throttling");
     } finally {
       await client.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       await resetAarav();
@@ -1207,10 +1195,6 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     await page.locator("#solve-input").waitFor({ state: "visible" });
     await snap("solve");
 
-    await page.goto("/lesson/lesson-maths-frac-part-1");
-    await page.getByRole("heading").first().waitFor({ state: "visible" });
-    await snap("lesson-frac", 0.01);
-
     // Deterministic seeded item for session screen visual regression
     await resetAarav();
     await signIn(page, "aarav", "121212");
@@ -1221,7 +1205,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     );
     await page.goto(`/session?sessionId=${sessionId}`);
     await page.getByTestId("answer-pad").waitFor({ state: "visible" });
-    await snap("session-frac");
+    await snap("session-frac", 0.01); // the lesson page: <= 1% visual diff (I7 rev 2 Part 0.11)
     await resetAarav();
     expect(externalFontRequests).toEqual([]);
   });

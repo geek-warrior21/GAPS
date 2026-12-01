@@ -70,12 +70,34 @@ describe("contracts: domain & step schemas", () => {
     expect(ItemViewSchema.safeParse({ ...safeItem, misconceptions: {} }).success).toBe(false);
 
     const step = StepSchema.parse({
-      kind: "item",
+      kind: "screen",
       stepSeq: 1,
       context: "learn",
-      item: safeItem,
-      help: ["hint", "explain"],
+      source: "rules",
+      awaits: "answer",
+      screen: {
+        mood: "calm",
+        components: [
+          {
+            c: "item.card",
+            v: 1,
+            props: {},
+            content: { item: safeItem },
+          },
+        ],
+      },
     });
-    expect(step.kind).toBe("item");
+    expect(step.kind).toBe("screen");
+
+    // Legacy non-screen Step variants are removed
+    expect(
+      StepSchema.safeParse({
+        kind: "item",
+        stepSeq: 1,
+        context: "learn",
+        item: safeItem,
+        help: ["hint", "explain"],
+      }).success,
+    ).toBe(false);
   });
 });

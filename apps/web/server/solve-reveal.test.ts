@@ -16,6 +16,7 @@ import {
 } from "@gaps/db";
 import { POST as solveHandler } from "@/app/api/v1/solve/route";
 import { createAuthSession } from "./auth/session";
+import { explanationSource, isExplanationStep } from "./step-shape";
 
 /**
  * I7 rev 2 Part 0.4 — Solve With Me and the V0.1 reveal policy (SPEC §21, invariant I6).
@@ -146,7 +147,7 @@ describe("Solve With Me reveal policy reachability (SPEC §21, I6, I7 Part 0.4)"
             if (role === "classStudent" && allOn) {
               expect(res.status, label).toBe(201);
               const body = SolveInitResponseSchema.parse(await res.json());
-              expect(body.initialStep.kind, label).toBe("explanation");
+              expect(isExplanationStep(body.initialStep), label).toBe(true);
               guidedCount += 1;
             } else {
               expect(res.status, label).toBe(403);
@@ -184,8 +185,8 @@ describe("Solve With Me reveal policy reachability (SPEC §21, I6, I7 Part 0.4)"
       expect(res.status).toBe(201);
       const body = SolveInitResponseSchema.parse(await res.json());
       const step = body.initialStep;
-      expect(step.kind).toBe("explanation");
-      if (step.kind === "explanation") expect(step.source).toBe("authored");
+      expect(isExplanationStep(step)).toBe(true);
+      expect(explanationSource(step)).toBe("authored");
       // The served content is the concept's authored explanation; nothing outside the echoed
       // question contains the solution to the learner's own problem.
       const served = JSON.stringify({ ...body, restated: "" });

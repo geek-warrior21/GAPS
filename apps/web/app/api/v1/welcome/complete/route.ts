@@ -4,7 +4,7 @@ import { createStudentRepo, getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { assertSameOrigin } from "@/server/auth/origin";
-import { markStudentOnboardedForLesson, resolveWelcomeWorldRedirect } from "@/server/auth/welcome";
+import { resolveWelcomeWorldRedirect } from "@/server/auth/welcome";
 import { whenCourseGenerationSettled } from "@/server/worlds/service";
 
 export async function POST(req: Request) {
@@ -40,21 +40,6 @@ export async function POST(req: Request) {
         ok: true,
         worldId: outcome.worldId,
         redirectTo: outcome.redirectTo,
-      });
-    }
-
-    if (parsed.action === "open_lesson") {
-      const marked = await markStudentOnboardedForLesson(principal.userId, parsed.lessonId, db);
-      if (!marked) {
-        return NextResponse.json(
-          { error: { code: "NOT_FOUND", message: "Lesson not found." } },
-          { status: 404 },
-        );
-      }
-      return NextResponse.json({
-        ok: true,
-        lessonId: parsed.lessonId,
-        redirectTo: `/lesson/${parsed.lessonId}`,
       });
     }
 

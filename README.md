@@ -79,7 +79,6 @@ DATABASE_URL=postgres://gaps:gaps@localhost:5432/gaps
 APP_BASE_URL=http://localhost:3000
 LLM_PROVIDER=disabled
 AI_ZDR_CONFIRMED=false
-OPEN_TOPIC_STUDENT_ENTRY=false
 INDIVIDUAL_LEARNER_AI=false
 LEARNER_AGE_POLICY=open
 # GOOGLE_CLIENT_ID=
@@ -100,13 +99,12 @@ pnpm db:seed
 pnpm dev
 ```
 
-To exercise first-run open-topic lessons and individual AI consent locally (with
+To exercise Explore (typed topics), AI lesson planning and individual AI consent locally (with
 `mock` or a configured key such as `GROQ_API_KEY` / `OPENAI_API_KEY`), run with:
 
 ```dotenv
 LLM_PROVIDER=mock            # or groq / openai with matching *_API_KEY
 AI_ZDR_CONFIRMED=true
-OPEN_TOPIC_STUDENT_ENTRY=true
 INDIVIDUAL_LEARNER_AI=true   # seeded into feature_flags on pnpm db:seed
 LEARNER_AGE_POLICY=open      # or adult_only (18+)
 ```
@@ -135,16 +133,19 @@ whenever `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` is empty. To enable it loc
 6. Copy the generated Client ID and Client Secret into your ignored `.env` file as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 7. Make sure `SESSION_SECRET` in `.env` is at least 32 random bytes (for example `openssl rand -hex 32`); Gaps uses it to seal the short-lived `gaps_oauth` state cookie and treats Google sign-in as disabled if `SESSION_SECRET` is missing or shorter than 32 bytes.
 
-### Try the interactive preview without an API key
+### Try Explore and the Pilot Console without an API key
 
 Start the development server with the mock provider:
 
 ```bash
-DEV_TOOLS_ENABLED=true LLM_PROVIDER=mock pnpm dev
+LLM_PROVIDER=mock AI_ZDR_CONFIRMED=true pnpm dev
 ```
 
 Stop an existing server for this checkout before restarting with these settings.
-Open `http://localhost:3000` and sign in as the seeded staff admin. Until a staff
+As a learner, type a topic on `/worlds/new`: the mock provider builds a generated
+world whose items carry the AI label and the dispute button.
+
+To review plans and packs, sign in as the seeded staff admin. Until a staff
 sign-in screen is available, run this in the browser's developer console:
 
 ```javascript
@@ -158,19 +159,8 @@ await fetch("/api/v1/auth/staff-login", {
 });
 ```
 
-Open [the developer preview](http://localhost:3000/dev/open-topic). Confirm that
-the provider is labelled **mock**, choose a school level, and try one of these:
-
-| Topic | Experience |
-| --- | --- |
-| Water droplets on a cold glass | Predict, observe and follow a comparison or a new application |
-| Moving right from -3 | Move along a number line and explore crossing zero |
-| States of matter | Sort items into solid, liquid and gas |
-| Subtracting integers on a number line | Explore a second configuration of the number-line component |
-
-Mock responses are scripted demonstrations. They exercise the shared engine and
-player without external model calls. Developer routes require a staff-admin
-session and `DEV_TOOLS_ENABLED=true`, and are unavailable in production.
+Then open `/console/plans`, `/console/packs` and `/console/intel`. Mock responses
+are tagged `[mock]`; they prove the wiring, not that a real model can teach.
 
 ## AI providers and small checks
 
@@ -184,32 +174,11 @@ The provider layer supports `disabled`, `mock`, `openai` and `groq`.
 | `LLM_MODEL_TUTOR` | Overrides the model used for teaching |
 | `OPENAI_BASE_URL` / `GROQ_BASE_URL` | Optional provider-specific endpoint overrides |
 | `DEV_TOOLS_ENABLED` | Enables protected developer tools outside production |
-| `OPEN_TOPIC_STUDENT_ENTRY` | Controls the development-only student topic entry |
 | `AI_ZDR_CONFIRMED` | Part of the student AI readiness gate; defaults to `false` |
 
 Student model calls also require the applicable consent, class setting, budget
-and kill-switch checks. The command-line demo uses synthetic learners.
-
-Run a mock check:
-
-```bash
-pnpm demo:open-topic --dry-run-mock
-```
-
-For an explicitly requested live check, save the matching provider key in `.env`
-and set `LLM_MODEL_TUTOR` to a model available to that account. For example, use
-the Groq provider for a bounded synthetic run:
-
-```bash
-LLM_PROVIDER=groq pnpm demo:open-topic --topic="photosynthesis" --level=7 --profile=struggling --max-calls=2
-```
-
-The default one-topic mode caps external calls at two, including correction
-retries. Defaults also bound each response to 2,200 output tokens and execution
-to 60 seconds. Results include accepted activities, call counts and token usage.
-A rejected response may consume the remaining budget before a follow-up is
-generated. Rate limits or validation failures are reported rather than treated
-as a completed lesson. Keep routine checks to this bounded mode.
+and kill-switch checks. Models are called only by background jobs (planning and
+authoring) through the AI gateway, never while handling an answer or a help request.
 
 ## Development commands
 

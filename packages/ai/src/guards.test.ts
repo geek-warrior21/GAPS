@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { checkAnswerLeak, countWords, isWithinWordLimit, scrubPii } from "./guards";
+import {
+  checkAnswerLeak,
+  checkNumericGrounding,
+  countWords,
+  extractNumericTokens,
+  isWithinWordLimit,
+  scrubPii,
+} from "./guards";
+import {
+  REPHRASE_PROMPT_VERSION,
+  RephraseOutputSchema,
+  buildRephrasePrompt,
+  validateRephraseOutput,
+} from "./prompts/rephrase";
+import { MockProvider } from "./providers/mock";
 
 describe("PII Scrubber", () => {
   it("removes email addresses", () => {
@@ -60,5 +74,69 @@ describe("Answer Leak Detector", () => {
 
   it("handles empty forbidden set gracefully", () => {
     expect(checkAnswerLeak("The answer is 3/4.", [])).toBe(false);
+  });
+});
+
+describe("C8 rephrase-1.1 and numeric grounding", () => {
+  it("extracts numeric tokens and checks grounding against source explanation", () => {
+    const source = "Divide the shape into 4 equal pieces and take 3 pieces to make 3/4.";
+    expect(extractNumericTokens(source)).toEqual(["4", "3", "3/4"]);
+    expect(checkNumericGrounding("Keep 3 of the 4 parts to get 3/4.", source)).toEqual({
+      ok: true,
+      ungrounded: [],
+    });
+    expect(checkNumericGrounding("Split into 5 parts and take 2/5.", source)).toEqual({
+      ok: false,
+      ungrounded: ["5", "2/5"],
+    });
+  });
+
+  it("builds rephrase-1.1 prompt, generates valid mock output, and rejects ungrounded numbers", async () => {
+    const source = "Count 4 equal strips cleanly.";
+    const prompt = buildRephrasePrompt({
+      studentTitle: "Equal Shares",
+      objective: "Understand equal parts of a whole",
+      route: "everyday",
+      theme: "cricket",
+      sourceExplanation: source,
+      currentQuestion: "How many strips are shaded?",
+      gradeBand: 7,
+    });
+    expect(prompt.promptVersion).toBe(REPHRASE_PROMPT_VERSION);
+    expect(prompt.system).toContain("Class 7");
+    expect(prompt.input).toContain("THEME: cricket");
+
+    const okProvider = new MockProvider({ tagMock: false });
+    const okRes = await okProvider.generate({
+      purpose: "rephrase",
+      system: prompt.system,
+      input: prompt.input,
+      schema: RephraseOutputSchema,
+      maxOutputTokens: 200,
+      timeoutMs: 5000,
+    });
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(validateRephraseOutput({ output: okRes.value, sourceExplanation: source })).toEqual({
+        ok: true,
+        reasons: [],
+      });
+    }
+
+    const badProvider = new MockProvider({ fault: "ungrounded_numbers" });
+    const badRes = await badProvider.generate({
+      purpose: "rephrase",
+      system: prompt.system,
+      input: prompt.input,
+      schema: RephraseOutputSchema,
+      maxOutputTokens: 200,
+      timeoutMs: 5000,
+    });
+    expect(badRes.ok).toBe(true);
+    if (badRes.ok) {
+      const check = validateRephraseOutput({ output: badRes.value, sourceExplanation: source });
+      expect(check.ok).toBe(false);
+      expect(check.reasons[0]).toContain("ungrounded_numbers");
+    }
   });
 });

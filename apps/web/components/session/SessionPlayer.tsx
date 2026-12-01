@@ -13,7 +13,6 @@ import type {
 } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Mascot } from "@/components/ui/Mascot";
 import type { StatusType } from "@/components/ui/StatusIcon";
 import { RichTextViewer } from "@/components/math/RichTextViewer";
 import { Screen } from "../screen/Screen";
@@ -22,8 +21,7 @@ import {
   extractItemFromStep,
   extractScreenComponents,
   getBossMetaForConcept,
-  getInitialOrderTokens,
-  isItemStep,
+  getInitialOrderValue,
   isSummaryStep,
   type HelpRouteKey,
 } from "./item-helpers";
@@ -115,10 +113,9 @@ export function SessionPlayer({
   });
   const [rawAnswer, setRawAnswer] = useState<string>(() => {
     const initItem = extractItemFromStep(initialStep);
-    return initItem && initItem.input.kind === "order"
-      ? getInitialOrderTokens(initItem).join(", ")
-      : "";
+    return initItem && initItem.input.kind === "order" ? getInitialOrderValue(initItem) : "";
   });
+  const [disputedItemIds, setDisputedItemIds] = useState<Set<string>>(() => new Set());
   const [reflectChoice, setReflectChoice] = useState<
     "picture" | "everyday" | "steps" | "example" | "hint" | undefined
   >(undefined);
@@ -219,19 +216,14 @@ export function SessionPlayer({
         setSeenItemIds((prev) => (prev.includes(nextItemId) ? prev : [...prev, nextItemId]));
 
         if (!options?.keepRawAnswer) {
-          setRawAnswer(
-            nextItem.input.kind === "order" ? getInitialOrderTokens(nextItem).join(", ") : "",
-          );
+          setRawAnswer(nextItem.input.kind === "order" ? getInitialOrderValue(nextItem) : "");
           setPadResetNonce((n) => n + 1);
         }
 
-        const isRetryScreen =
-          next.kind === "feedback_then_retry" || next.kind === "clarify" || isScreenRetryStep(next);
+        const isRetryScreen = isScreenRetryStep(next);
 
         if (sameItem && isRetryScreen) {
-          if (next.kind === "feedback_then_retry" || next.kind === "screen") {
-            setRetryCount(2);
-          }
+          setRetryCount(2);
         } else {
           setNotYetState(null);
           setRetryCount(1);
@@ -282,7 +274,7 @@ export function SessionPlayer({
   }, [clearCorrectTimer, onExit, onSessionComplete]);
 
   const handleExitClick = () => {
-    if (isBossMode && currentStep.kind !== "summary" && !bossAskedLeaveOnce) {
+    if (isBossMode && !isSummaryStep(currentStep) && !bossAskedLeaveOnce) {
       setBossAskedLeaveOnce(true);
       setBossExitPromptOpen(true);
       return;
@@ -358,6 +350,40 @@ export function SessionPlayer({
     void requestHelp({ kind: "explanation", route }, ROUTE_TITLES[route]);
   };
 
+  const handleDisputeItem = useCallback(async (itemInstanceId: string, reason: string) => {
+    setDisputedItemIds((prev) => {
+      const next = new Set(prev);
+      next.add(itemInstanceId);
+      return next;
+    });
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/v1/items/${encodeURIComponent(itemInstanceId)}/dispute`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        setDisputedItemIds((prev) => {
+          const next = new Set(prev);
+          next.delete(itemInstanceId);
+          return next;
+        });
+        setErrorMsg(err.error?.message || "Could not send feedback right now.");
+      }
+    } catch {
+      setDisputedItemIds((prev) => {
+        const next = new Set(prev);
+        next.delete(itemInstanceId);
+        return next;
+      });
+      setErrorMsg("Could not send feedback right now.");
+    }
+  }, []);
+
   const handleRequestExample = () => {
     setAnotherWayOpen(false);
     void requestHelp({ kind: "worked_example" }, "Here's one worked out");
@@ -422,10 +448,7 @@ export function SessionPlayer({
     }
 
     const isScreenRetry = isScreenRetryStep(currentStep);
-    const effectiveTry: 1 | 2 =
-      (currentStep.kind === "feedback_then_retry" || isScreenRetry) && lastAttemptItemId === item.id
-        ? 2
-        : retryCount;
+    const effectiveTry: 1 | 2 = isScreenRetry && lastAttemptItemId === item.id ? 2 : retryCount;
     const signature = `${item.id}:${effectiveTry}:${rawAnswer.trim()}:${assistanceUsed}`;
 
     const reusedPending = pendingAttempt && pendingAttempt.signature === signature;
@@ -520,30 +543,24 @@ export function SessionPlayer({
         data.outcome === "incorrect" &&
         data.tryAgain &&
         data.nextStep &&
-        (data.nextStep.kind === "feedback_then_retry" || data.nextStep.kind === "screen")
+        data.nextStep.kind === "screen"
       ) {
         setCurrentStep(data.nextStep);
         setRetryCount(2);
         setActiveHelp(null);
         let nextHintSegments: RichTextDto | undefined;
-        let nextFallbackMessage: RichTextDto | undefined;
-        if (data.nextStep.kind === "feedback_then_retry") {
-          nextHintSegments = data.nextStep.hint;
-          nextFallbackMessage = data.nextStep.message;
-        } else {
-          const hintComp = data.nextStep.screen.components.find((comp) => comp.c === "hint.card");
-          const refComp = data.nextStep.screen.components.find(
-            (comp) => comp.c === "explain.refutation",
-          );
-          const hintContent = hintComp?.content as { segments?: RichTextDto } | undefined;
-          const refContent = refComp?.content as { whyItSlips?: string } | undefined;
-          if (hintContent?.segments) {
-            nextHintSegments = hintContent.segments;
-          } else if (refContent?.whyItSlips) {
-            nextHintSegments = [{ t: "text", v: refContent.whyItSlips }];
-          }
-          nextFallbackMessage = [{ t: "text", v: data.feedback }];
+        const hintComp = data.nextStep.screen.components.find((comp) => comp.c === "hint.card");
+        const refComp = data.nextStep.screen.components.find(
+          (comp) => comp.c === "explain.refutation",
+        );
+        const hintContent = hintComp?.content as { segments?: RichTextDto } | undefined;
+        const refContent = refComp?.content as { whyItSlips?: string } | undefined;
+        if (hintContent?.segments) {
+          nextHintSegments = hintContent.segments;
+        } else if (refContent?.whyItSlips) {
+          nextHintSegments = [{ t: "text", v: refContent.whyItSlips }];
         }
+        const nextFallbackMessage: RichTextDto = [{ t: "text", v: data.feedback }];
         setNotYetState({
           misconceptionId: data.misconceptionId ?? null,
           hintSegments: nextHintSegments,
@@ -641,7 +658,7 @@ export function SessionPlayer({
         (data.teachingAction === "REQUEST_REVIEW" ||
           data.teachingAction === "REVIEW_PREREQUISITE") &&
         data.nextStep &&
-        isItemStep(data.nextStep)
+        extractItemFromStep(data.nextStep) !== null
       ) {
         setEscalateState({ queuedNextStep: data.nextStep });
         return;
@@ -701,45 +718,32 @@ export function SessionPlayer({
 
   // Synthesized or explicit session summary
   if (localSummaryState || isSummaryStep(currentStep)) {
-    const summaryScreenComp =
-      currentStep.kind === "screen"
-        ? currentStep.screen.components.find((comp) => comp.c === "summary.card")
-        : undefined;
+    const summaryScreenComp = currentStep.screen.components.find(
+      (comp) => comp.c === "summary.card",
+    );
     const summaryScreenContent = summaryScreenComp?.content as
       | {
           itemsDone?: number;
           sparksEarned?: number;
           changedSkills?: Array<{ conceptId: string; status: StatusType }>;
+          note?: string | null;
+          boss?: {
+            chapterId: string;
+            bossName: string;
+            defeated: boolean;
+            weakConcepts: Array<{ conceptId: string; status: StatusType }>;
+          };
         }
       | undefined;
 
-    const itemsDone =
-      currentStep.kind === "summary"
-        ? Math.max(currentStep.summary.itemsAttempted, resolvedCount)
-        : currentStep.kind === "screen"
-          ? Math.max(summaryScreenContent?.itemsDone ?? 0, resolvedCount)
-          : (localSummaryState?.itemsDone ?? Math.max(1, resolvedCount));
-    const sparksEarned =
-      currentStep.kind === "summary"
-        ? Math.max(currentStep.summary.sparksEarned, sessionSparksEarned)
-        : currentStep.kind === "screen"
-          ? Math.max(summaryScreenContent?.sparksEarned ?? 0, sessionSparksEarned)
-          : (localSummaryState?.sparksEarned ?? sessionSparksEarned);
+    const itemsDone = Math.max(summaryScreenContent?.itemsDone ?? 0, resolvedCount);
+    const sparksEarned = Math.max(summaryScreenContent?.sparksEarned ?? 0, sessionSparksEarned);
     const summaryChanged =
-      changedSkills.length > 0
-        ? changedSkills
-        : currentStep.kind === "summary"
-          ? currentStep.summary.conceptsUpdated.map((cid) => ({
-              conceptId: cid,
-              status: conceptStatuses[cid] ?? ("developing" as StatusType),
-            }))
-          : (summaryScreenContent?.changedSkills ?? []);
+      changedSkills.length > 0 ? changedSkills : (summaryScreenContent?.changedSkills ?? []);
     const summaryNote =
-      currentStep.kind === "summary"
-        ? currentStep.summary.note
-        : currentStep.kind === "screen"
-          ? ((summaryScreenComp?.props as { line?: string } | undefined)?.line ?? null)
-          : localSummaryState?.note;
+      summaryScreenContent?.note ??
+      (summaryScreenComp?.props as { line?: string } | undefined)?.line ??
+      localSummaryState?.note;
 
     const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
       id: "summary-top-bar",
@@ -748,22 +752,22 @@ export function SessionPlayer({
         conceptId: session.focusConceptId ?? "",
         mode: session.mode,
         seenItemCount: Math.max(1, seenItemIds.length),
-        stepSeq:
-          currentStep.kind === "summary" || currentStep.kind === "screen"
-            ? currentStep.stepSeq
-            : session.stepSeq,
+        stepSeq: currentStep.stepSeq,
         bossHits,
         onExit: handleExit,
       },
     };
 
-    if (isBossMode && currentStep.kind === "summary") {
-      const bossMeta = getBossMetaForConcept(session.focusConceptId);
-      const defeated = currentStep.summary.note.startsWith("Victory!") || bossHits >= 6;
-      const weakConcepts = currentStep.summary.conceptsUpdated.slice(0, 2).map((cid) => ({
-        conceptId: cid,
-        status: conceptStatuses[cid] ?? ("developing" as StatusType),
-      }));
+    if (isBossMode && isSummaryStep(currentStep)) {
+      const bossMeta = summaryScreenContent?.boss ?? {
+        ...getBossMetaForConcept(session.focusConceptId),
+        bossName: getBossMetaForConcept(session.focusConceptId).name,
+        defeated: (summaryNote ?? "").startsWith("Victory!") || bossHits >= 6,
+        weakConcepts: summaryChanged.slice(0, 2).map((s) => ({
+          conceptId: s.conceptId,
+          status: conceptStatuses[s.conceptId] ?? s.status ?? ("developing" as StatusType),
+        })),
+      };
 
       return (
         <div className="min-h-screen bg-ground paper flex flex-col">
@@ -774,10 +778,10 @@ export function SessionPlayer({
                 type: "summary.boss",
                 props: {
                   chapterId: bossMeta.chapterId,
-                  bossName: bossMeta.name,
-                  defeated,
-                  sparksEarned: Math.max(currentStep.summary.sparksEarned, sessionSparksEarned),
-                  weakConcepts,
+                  bossName: bossMeta.bossName,
+                  defeated: bossMeta.defeated,
+                  sparksEarned,
+                  weakConcepts: bossMeta.weakConcepts,
                   onBackToPlay: handleExit,
                   onPractiseConcept: (cid) => {
                     if (onPracticeConcept) {
@@ -832,7 +836,7 @@ export function SessionPlayer({
         conceptId: activeConceptId ?? "",
         mode: session.mode,
         seenItemCount: Math.max(1, seenItemIds.length),
-        stepSeq: currentStep.kind === "blocked" ? session.stepSeq : currentStep.stepSeq,
+        stepSeq: currentStep.stepSeq,
         onExit: handleExit,
       },
     };
@@ -856,107 +860,8 @@ export function SessionPlayer({
     );
   }
 
-  // Non-item steps: explanation, worked_example, blocked
-  if (!isItemStep(currentStep)) {
-    const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
-      id: "top-bar",
-      type: "item.top_bar",
-      props: {
-        conceptId: activeConceptId ?? "",
-        mode: session.mode,
-        seenItemCount: Math.max(1, seenItemIds.length),
-        stepSeq: currentStep.kind === "blocked" ? session.stepSeq : currentStep.stepSeq,
-        onExit: handleExit,
-      },
-    };
-
-    if (currentStep.kind === "blocked") {
-      return (
-        <div className="min-h-screen bg-ground paper flex flex-col">
-          <ItemElementRenderer block={topBarBlock} />
-          <main className="flex-1 flex items-center justify-center px-4 py-8">
-            <Card
-              tone="surface"
-              padding="lg"
-              className="w-full max-w-[460px] text-center space-y-4"
-            >
-              <div className="mx-auto w-20 h-20 rounded-full bg-tangerine-soft flex items-center justify-center">
-                <Mascot mood="thinking" size={64} />
-              </div>
-              <h1 className="font-display font-bold text-[24px] text-ink">
-                Let us try another step first
-              </h1>
-              <p className="font-body text-[16px] text-muted">{currentStep.reason}</p>
-              <Button variant="primary" size="md" onClick={handleExit} className="w-full">
-                Back to Home
-              </Button>
-            </Card>
-          </main>
-        </div>
-      );
-    }
-
-    if (currentStep.kind === "explanation") {
-      return (
-        <div className="min-h-screen bg-ground paper flex flex-col">
-          <ItemElementRenderer block={topBarBlock} />
-          <main className="flex-1 max-w-[720px] w-full mx-auto px-4 py-6 flex flex-col gap-4">
-            <SessionElementRenderer
-              block={{
-                id: `step-exp-${currentStep.stepSeq}`,
-                type: "help.explanation",
-                props: {
-                  title: "Another way to see it",
-                  body: currentStep.body,
-                  visual: currentStep.visual,
-                  ctaLabel: "Try it myself",
-                  loading: isSubmitting,
-                  onAction: () => void handleContinueAfterSupport(),
-                },
-              }}
-            />
-            {errorMsg ? (
-              <Card tone="feedback" padding="md" className="!p-3">
-                <p className="font-body text-[14px] font-semibold text-ink">{errorMsg}</p>
-              </Card>
-            ) : null}
-          </main>
-        </div>
-      );
-    }
-
-    if (currentStep.kind === "worked_example") {
-      return (
-        <div className="min-h-screen bg-ground paper flex flex-col">
-          <ItemElementRenderer block={topBarBlock} />
-          <main className="flex-1 max-w-[720px] w-full mx-auto px-4 py-6 flex flex-col gap-4">
-            <SessionElementRenderer
-              block={{
-                id: `step-we-${currentStep.stepSeq}`,
-                type: "help.worked_example",
-                props: {
-                  title: "Here's one worked out",
-                  steps: currentStep.steps,
-                  result: currentStep.result,
-                  ctaLabel: "Got it",
-                  loading: isSubmitting,
-                  onAction: () => void handleContinueAfterSupport(),
-                },
-              }}
-            />
-            {errorMsg ? (
-              <Card tone="feedback" padding="md" className="!p-3">
-                <p className="font-body text-[14px] font-semibold text-ink">{errorMsg}</p>
-              </Card>
-            ) : null}
-          </main>
-        </div>
-      );
-    }
-  }
-
   // Non-item Screen steps (PREVIEW, EXPLAIN, WORKED_EXAMPLE, REFLECT, BREAK, CELEBRATE)
-  if (currentStep.kind === "screen" && !activeItemFromStep) {
+  if (!activeItemFromStep) {
     const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
       id: "screen-top-bar",
       type: "item.top_bar",
@@ -971,7 +876,21 @@ export function SessionPlayer({
 
     const componentsWithoutDots = {
       ...currentStep.screen,
-      components: currentStep.screen.components.filter((c) => c.c !== "progress.dots"),
+      components: currentStep.screen.components
+        .filter((c) => c.c !== "progress.dots")
+        .map((c) => {
+          if (c.c !== "button.dispute") return c;
+          const itemInstanceId =
+            (c.content as { itemInstanceId?: string } | undefined)?.itemInstanceId ?? "";
+          if (!itemInstanceId || !disputedItemIds.has(itemInstanceId)) return c;
+          return {
+            ...c,
+            props: {
+              ...(typeof c.props === "object" && c.props ? c.props : {}),
+              submitted: true,
+            },
+          };
+        }),
     };
     const hasEmbeddedCta = currentStep.screen.components.some(
       (c) =>
@@ -996,6 +915,8 @@ export function SessionPlayer({
               onTakeBreak: handleExit,
               onBackHome: onSessionComplete ?? handleExit,
               onSwitchTopic: handleExit,
+              onDisputeItem: (itemInstanceId, reason) =>
+                void handleDisputeItem(itemInstanceId, reason),
               onReflectConfidence: (val) => setReflectConfidence(val),
               onReflectHelpedMost: (opt) => {
                 if (
@@ -1034,16 +955,40 @@ export function SessionPlayer({
     );
   }
 
-  // Active item step ("item", "feedback_then_retry", "clarify", or Screen with "item.card")
+  // Active item step (Screen containing "item.card")
   const item = activeItemFromStep;
-  if (!item || currentStep.kind === "blocked") return null;
+  if (!item) return null;
 
   const isNotYetCollapsed = Boolean(notYetState);
-  const showClarifyBanner = inlineFormatBanner === "clarify" || currentStep.kind === "clarify";
+  const itemScreenComponents = extractScreenComponents(currentStep);
+  const showClarifyBanner =
+    inlineFormatBanner === "clarify" ||
+    itemScreenComponents.some(
+      (c) =>
+        c.c === "feedback.panel" &&
+        (c.content as { variant?: string } | undefined)?.variant === "clarify",
+    );
   const showNotSimplifiedBanner = inlineFormatBanner === "not_simplified";
-  const itemScreenDisclosures = extractScreenComponents(currentStep).filter(
-    (c) => c.c === "label.ai_made" || c.c === "button.dispute",
-  );
+  const topGoalBanners = itemScreenComponents.filter((c) => c.c === "goal.banner");
+  const itemScreenDisclosures = itemScreenComponents
+    .filter((c) => c.c === "label.ai_made" || c.c === "button.dispute")
+    .map((c) => {
+      if (c.c !== "button.dispute") return c;
+      const itemInstanceId =
+        (c.content as { itemInstanceId?: string } | undefined)?.itemInstanceId ?? "";
+      if (!itemInstanceId || !disputedItemIds.has(itemInstanceId)) return c;
+      return {
+        ...c,
+        props: {
+          ...(typeof c.props === "object" && c.props ? c.props : {}),
+          submitted: true,
+        },
+      };
+    });
+  const preShownHint = (
+    itemScreenComponents.find((c) => c.c === "hint.card")?.content as
+      { segments?: RichTextDto } | undefined
+  )?.segments;
 
   const topBarBlock: ItemSlotBlock<"item.top_bar"> = {
     id: `top-${currentStep.stepSeq}`,
@@ -1063,7 +1008,7 @@ export function SessionPlayer({
     type: "item.question_card",
     props: {
       item,
-      preShownHint: currentStep.kind === "item" ? currentStep.preShownHint : undefined,
+      preShownHint,
       compactPromptOnly: isNotYetCollapsed,
     },
   };
@@ -1149,15 +1094,27 @@ export function SessionPlayer({
         <div className="flex-1 min-h-0 flex flex-col md:flex-row md:items-start gap-3 md:gap-6">
           {/* Left column (mobile scrollable question/feedback region; desktop flex-[999_1_560px]) */}
           <div className="flex-1 min-h-0 overflow-y-auto md:overflow-visible px-4 md:px-0 pb-3 md:pb-0 md:flex-[999_1_560px] space-y-3 md:space-y-4">
+            {topGoalBanners.length > 0 && currentStep.kind === "screen" ? (
+              <Screen
+                screen={{
+                  mood: currentStep.screen.mood,
+                  components: topGoalBanners,
+                }}
+              />
+            ) : null}
+            <ItemElementRenderer block={questionCardBlock} />
             {itemScreenDisclosures.length > 0 && currentStep.kind === "screen" ? (
               <Screen
                 screen={{
                   mood: currentStep.screen.mood,
                   components: itemScreenDisclosures,
                 }}
+                callbacks={{
+                  onDisputeItem: (itemInstanceId, reason) =>
+                    void handleDisputeItem(itemInstanceId, reason),
+                }}
               />
             ) : null}
-            <ItemElementRenderer block={questionCardBlock} />
             <ItemElementRenderer block={helpRowBlock} />
 
             {/* Network or transport error banner */}

@@ -131,14 +131,9 @@ function SessionContent() {
           }
 
           const data = (await res.json()) as {
-            session: LearningSessionDto & { lessonId?: string | null };
+            session: LearningSessionDto;
             step: StepDto | null;
           };
-
-          if (data.session.mode === "lesson" && data.session.lessonId) {
-            router.replace(`/lesson/${data.session.lessonId}`);
-            return;
-          }
 
           if (data.session.status !== "active" || !data.step) {
             throw new Error("This session has already ended. Return Home to start a new one.");

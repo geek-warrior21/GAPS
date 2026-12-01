@@ -1,0 +1,262 @@
+import { z } from "zod";
+import { IntelModeSchema } from "./intel";
+
+export const AdminPlanSummaryDtoSchema = z.object({
+  id: z.string(),
+  studentId: z.string(),
+  worldId: z.string().nullable(),
+  cohortId: z.string().nullable(),
+  cohortName: z.string().nullable(),
+  conceptId: z.string(),
+  conceptTitle: z.string().nullable(),
+  mode: z.string(),
+  status: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  promptVersion: z.string(),
+  fallbackUsed: z.boolean(),
+  repairCount: z.number().int(),
+  latencyMs: z.number().int(),
+  costMicroInr: z.number(),
+  intent: z.string().nullable(),
+  validationOk: z.boolean(),
+  validationErrorsCount: z.number().int(),
+  createdAt: z.string(),
+  activatedAt: z.string().nullable(),
+});
+export type AdminPlanSummaryDto = z.infer<typeof AdminPlanSummaryDtoSchema>;
+
+export const AdminPlansListResponseSchema = z.object({
+  plans: z.array(AdminPlanSummaryDtoSchema),
+  cohorts: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      grade: z.number().int(),
+      intelMode: IntelModeSchema,
+    }),
+  ),
+});
+export type AdminPlansListResponse = z.infer<typeof AdminPlansListResponseSchema>;
+
+export const AdminRenderedBeatPreviewSchema = z.object({
+  beatId: z.string(),
+  purpose: z.string(),
+  action: z.string(),
+  conceptId: z.string(),
+  screen: z.unknown(),
+});
+
+export const AdminPlanDetailResponseSchema = z.object({
+  planRow: AdminPlanSummaryDtoSchema,
+  basis: z.unknown(),
+  snapshot: z.unknown(),
+  plan: z.unknown(),
+  validation: z.unknown(),
+  renderedScreens: z.array(AdminRenderedBeatPreviewSchema),
+  sessions: z.array(
+    z.object({
+      id: z.string(),
+      status: z.string(),
+      stepSeq: z.number().int(),
+      startedAt: z.string(),
+      endedAt: z.string().nullable(),
+    }),
+  ),
+  traces: z.array(
+    z.object({
+      id: z.string(),
+      sessionId: z.string(),
+      situation: z.string().nullable(),
+      source: z.string(),
+      beatId: z.string().nullable(),
+      moveId: z.string().nullable(),
+      fallbackUsed: z.boolean(),
+      latencyMs: z.number().int(),
+      result: z.unknown(),
+      createdAt: z.string(),
+    }),
+  ),
+});
+export type AdminPlanDetailResponse = z.infer<typeof AdminPlanDetailResponseSchema>;
+
+export const AdminPackSummaryDtoSchema = z.object({
+  id: z.string(),
+  courseId: z.string().nullable(),
+  courseTitle: z.string().nullable(),
+  conceptId: z.string(),
+  conceptTitle: z.string().nullable(),
+  version: z.number().int(),
+  gradeBand: z.string(),
+  locale: z.string(),
+  tier: z.string(),
+  reviewStatus: z.string(),
+  reviewedBy: z.string().nullable(),
+  reviewedAt: z.string().nullable(),
+  reviewNote: z.string().nullable(),
+  criticPass: z.boolean(),
+  itemsCount: z.number().int(),
+  activeCount: z.number().int(),
+  quarantinedCount: z.number().int(),
+  retiredCount: z.number().int(),
+  disputesCount: z.number().int(),
+  createdAt: z.string(),
+});
+export type AdminPackSummaryDto = z.infer<typeof AdminPackSummaryDtoSchema>;
+
+export const AdminPacksListResponseSchema = z.object({
+  packs: z.array(AdminPackSummaryDtoSchema),
+  regradeSummary: z.object({
+    pending: z.number().int(),
+    running: z.number().int(),
+    done: z.number().int(),
+    failed: z.number().int(),
+  }),
+});
+export type AdminPacksListResponse = z.infer<typeof AdminPacksListResponseSchema>;
+
+export const AdminPackDetailResponseSchema = z.object({
+  pack: AdminPackSummaryDtoSchema,
+  critic: z.unknown(),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      itemRefId: z.string(),
+      kind: z.string(),
+      difficulty: z.number().int(),
+      prompt: z.unknown(),
+      hints: z.unknown(),
+      workedExample: z.unknown(),
+      visual: z.unknown(),
+      visualRole: z.string(),
+      solver: z.unknown(),
+      critic: z.unknown(),
+      tier: z.string(),
+      status: z.string(),
+      disputesN: z.number().int(),
+      reviewedAt: z.string().nullable(),
+    }),
+  ),
+  explanations: z.array(
+    z.object({
+      id: z.string(),
+      route: z.string(),
+      body: z.unknown(),
+      visual: z.unknown(),
+    }),
+  ),
+  misconceptions: z.array(
+    z.object({
+      id: z.string(),
+      code: z.string(),
+      title: z.string(),
+      studentFeedback: z.string(),
+      teacherNote: z.string(),
+    }),
+  ),
+  disputeBreakdown: z.array(
+    z.object({
+      reason: z.string(),
+      count: z.number().int(),
+    }),
+  ),
+  regradeJobs: z.array(
+    z.object({
+      id: z.string(),
+      status: z.string(),
+      attempts: z.number().int(),
+      lastError: z.string().nullable(),
+      createdAt: z.string(),
+      completedAt: z.string().nullable(),
+    }),
+  ),
+});
+export type AdminPackDetailResponse = z.infer<typeof AdminPackDetailResponseSchema>;
+
+export const UpdateCohortIntelSettingsRequestSchema = z
+  .object({
+    intelMode: IntelModeSchema,
+    exploreEnabled: z.boolean(),
+    exploreRequestsEnabled: z.boolean(),
+    allowBetaComponents: z.boolean(),
+    aiEnabled: z.boolean().optional(),
+  })
+  .strict();
+export type UpdateCohortIntelSettingsRequest = z.infer<
+  typeof UpdateCohortIntelSettingsRequestSchema
+>;
+
+export const CohortIntelSettingsDtoSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  grade: z.number().int(),
+  aiEnabled: z.boolean(),
+  intelMode: IntelModeSchema,
+  exploreEnabled: z.boolean(),
+  exploreRequestsEnabled: z.boolean(),
+  allowBetaComponents: z.boolean(),
+});
+export type CohortIntelSettingsDto = z.infer<typeof CohortIntelSettingsDtoSchema>;
+
+export const AdminIntelMetricsResponseSchema = z.object({
+  plans: z.object({
+    total: z.number().int(),
+    firstPassValidCount: z.number().int(),
+    afterRepairValidCount: z.number().int(),
+    firstPassValidityRate: z.number().nullable(),
+    afterRepairValidityRate: z.number().nullable(),
+    fallbackCount: z.number().int(),
+    fallbackRate: z.number().nullable(),
+    latencyP50Ms: z.number().nullable(),
+    latencyP95Ms: z.number().nullable(),
+    replansPerSession: z.number().nullable(),
+    stepsBySource: z.record(z.string(), z.number().int()),
+    moveUsage: z.array(z.object({ moveId: z.string(), count: z.number().int() })),
+    explorationRate: z.number().nullable(),
+    costPerVerifiedSessionInr: z.number().nullable(),
+    costByPurposeInr: z.record(z.string(), z.number()),
+  }),
+  explore: z.object({
+    topicChecksByOutcome: z.record(z.string(), z.number().int()),
+    generationAcceptanceRate: z.number().nullable(),
+    solverDisagreementRate: z.number().nullable(),
+    criticFailureCodes: z.record(z.string(), z.number().int()),
+    disputesPer100Served: z.number().nullable(),
+    promotedPacksCount: z.number().int(),
+    promotedItemsCount: z.number().int(),
+    regradePendingCount: z.number().int(),
+  }),
+  vcgAndFrustrationByMode: z.array(
+    z.object({
+      intelMode: z.string(),
+      sessionsCount: z.number().int(),
+      verifiedCorrectGain: z.number().int(),
+      frustrationExits: z.number().int(),
+    }),
+  ),
+  cohorts: z.array(CohortIntelSettingsDtoSchema),
+  individualIntelMode: IntelModeSchema,
+});
+export type AdminIntelMetricsResponse = z.infer<typeof AdminIntelMetricsResponseSchema>;
+
+export const AdminIntelGateCheckSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  pass: z.boolean(),
+  actual: z.string(),
+  target: z.string(),
+});
+
+export const AdminIntelGateResponseSchema = z.object({
+  cohortId: z.string(),
+  cohortName: z.string(),
+  overallPass: z.boolean(),
+  checks: z.array(AdminIntelGateCheckSchema),
+});
+export type AdminIntelGateResponse = z.infer<typeof AdminIntelGateResponseSchema>;
+
+/** Staff setting for learners without a class (INTELLIGENCE §A20.4): `individual_intel_mode`. */
+export const UpdateIndividualIntelModeRequestSchema = z.object({ mode: IntelModeSchema }).strict();
+export type UpdateIndividualIntelModeRequest = z.infer<
+  typeof UpdateIndividualIntelModeRequestSchema
+>;

@@ -357,8 +357,6 @@ export const UserProfileDtoSchema = z.object({
       consentMethod: ConsentRecordMethodSchema.nullable().optional(),
       dailyCallsLimit: z.number().int().nonnegative(),
       agePolicy: SignupAgePolicySchema,
-      openTopicAvailable: z.boolean(),
-      openTopicEntryEnabled: z.boolean().optional(),
       solveEnabled: z.boolean(),
       personalizationAllowed: z.boolean().optional(),
       /** D-I3: false for learners who are, or may be, under AI_PERSONALIZATION_MIN_AGE. */

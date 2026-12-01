@@ -161,9 +161,6 @@ function resolveContinueSubtitle(home: HomeDashboardResponse): string {
 
 function buildContinueHref(home: HomeDashboardResponse): string {
   if (home.activeSession) {
-    if (home.activeSession.mode === "lesson" && home.activeSession.lessonId) {
-      return `/lesson/${home.activeSession.lessonId}`;
-    }
     return `/session?sessionId=${encodeURIComponent(home.activeSession.id)}&mode=${encodeURIComponent(home.activeSession.mode)}`;
   }
   const dueReview = home.dueReviews[0];

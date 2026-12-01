@@ -1,4 +1,5 @@
 import {
+  CONCEPTS_BY_ID,
   CURRICULUM_TOPICS,
   EXPLANATIONS,
   LESSON_REGISTRY,
@@ -8,6 +9,7 @@ import {
   matchCuratedConceptByProblemText,
   type Template,
 } from "@gaps/content";
+import { getBankItems } from "@gaps/content/item-bank";
 import {
   type AnswerSpec,
   type Belief,
@@ -55,6 +57,7 @@ import {
   attempts,
   chapters,
   cohorts,
+  conceptBeliefs,
   conceptEdges,
   concepts as conceptsTable,
   contentPacks,
@@ -62,6 +65,7 @@ import {
   createStudentRepo,
   desc,
   eq,
+  inArray,
   featureFlags,
   findOrCreateItemInstance,
   getDb,
@@ -110,11 +114,13 @@ import type {
   UnitBossInfoDto,
   VisualSpecDto,
   WorldsHomeResponse,
+  BeliefStatus,
 } from "@gaps/contracts";
-import { checkStudentAiPermission } from "../ai/gateway";
+import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gateway";
 import { getStudentOnboardingAndAiStatus } from "../auth/welcome";
 import { bumpLearnerStateVersion, lockLearner } from "./learner-lock";
 import { awardSpecSparks } from "./sparks";
+import { SCREEN_COPY } from "../copy";
 import { renderComebackMessage } from "../comeback";
 import { log } from "../log";
 import {
@@ -123,7 +129,7 @@ import {
   isPackItemServable,
   isPackServable,
 } from "../runtime-policy";
-import { getBankItems } from "../teaching/item-bank";
+
 import { getCatalogSuggestions } from "../worlds/catalog";
 import {
   computeWorldBossInfos,
@@ -152,12 +158,15 @@ import {
 } from "../intel/plan-store";
 import {
   buildResolvedItemPayload,
+  buildRulesExplanationScreenStep,
+  buildRulesItemScreenStep,
+  buildRulesRetryScreenStep,
+  buildRulesSummaryScreenStep,
+  buildRulesWorkedExampleScreenStep,
   extractItemViewFromStep,
   isIntelRuntimeMode,
   mergeShownComponentsForItem,
-  projectResolutionToLegacyStep,
   recordIntelDecisionTrace,
-  type StepFormat,
 } from "../intel/runtime-helper";
 import { ensureGeneratedCourseAuthoredOnOpen } from "../intel/author";
 import {
@@ -782,6 +791,12 @@ export async function createStepFromItem(
   targetDiff?: 1 | 2 | 3,
   studentId?: string,
   avoidTemplateIds?: readonly string[],
+  progressMeta?: {
+    readonly bossHp?: number;
+    readonly currentProgress?: number;
+    readonly totalProgress?: number;
+    readonly title?: string;
+  },
 ): Promise<{ itemInstanceId: string; step: StepDto }> {
   const staticTemplates = findStaticTemplatesForConcept(conceptId);
   const avoidSet = new Set(avoidTemplateIds ?? []);
@@ -821,21 +836,21 @@ export async function createStepFromItem(
       visual: serializeForDb(gen.visual) ?? null,
     });
 
-    const step: StepDto = {
-      kind: "item",
-      stepSeq,
-      context,
-      item: {
-        id: createdItem.id,
-        conceptId,
-        prompt: createdItem.prompt as RichTextDto,
-        input: serializeForDb(gen.input) as ItemViewDto["input"],
-        visual: (createdItem.visual as VisualSpecDto) ?? undefined,
-      },
-      help: context === "boss" ? [] : ["hint", "explain", "worked_example"],
+    return {
+      itemInstanceId: createdItem.id,
+      step: buildRulesItemScreenStep({
+        stepSeq,
+        context,
+        item: {
+          id: createdItem.id,
+          conceptId,
+          prompt: createdItem.prompt as RichTextDto,
+          input: serializeForDb(gen.input) as ItemViewDto["input"],
+          ...(createdItem.visual ? { visual: createdItem.visual as VisualSpecDto } : {}),
+        },
+        ...progressMeta,
+      }),
     };
-
-    return { itemInstanceId: createdItem.id, step };
   }
 
   // Never serve non-T1 items in boss battles
@@ -892,19 +907,20 @@ export async function createStepFromItem(
       });
     }
 
-    const step: StepDto = {
-      kind: "item",
-      stepSeq,
-      context,
-      item: {
-        id: createdItem.id,
-        conceptId,
-        prompt: createdItem.prompt as RichTextDto,
-        input: { kind: "choice", choices },
-      },
-      help: ["hint", "explain", "worked_example"],
+    return {
+      itemInstanceId: createdItem.id,
+      step: buildRulesItemScreenStep({
+        stepSeq,
+        context,
+        item: {
+          id: createdItem.id,
+          conceptId,
+          prompt: createdItem.prompt as RichTextDto,
+          input: { kind: "choice", choices },
+        },
+        ...progressMeta,
+      }),
     };
-    return { itemInstanceId: createdItem.id, step };
   }
 
   // Fallback 2: authored lesson check activities mapped to this conceptId
@@ -947,8 +963,7 @@ export async function createStepFromItem(
       });
       return {
         itemInstanceId: createdItem.id,
-        step: {
-          kind: "item",
+        step: buildRulesItemScreenStep({
           stepSeq,
           context,
           item: {
@@ -957,8 +972,8 @@ export async function createStepFromItem(
             prompt: createdItem.prompt as RichTextDto,
             input: { kind: "choice", choices },
           },
-          help: ["hint", "explain", "worked_example"],
-        },
+          ...progressMeta,
+        }),
       };
     }
     if (predictAct && predictAct.config.type === "predict_and_observe") {
@@ -993,8 +1008,7 @@ export async function createStepFromItem(
       });
       return {
         itemInstanceId: createdItem.id,
-        step: {
-          kind: "item",
+        step: buildRulesItemScreenStep({
           stepSeq,
           context,
           item: {
@@ -1003,8 +1017,8 @@ export async function createStepFromItem(
             prompt: createdItem.prompt as RichTextDto,
             input: { kind: "choice", choices },
           },
-          help: ["hint", "explain", "worked_example"],
-        },
+          ...progressMeta,
+        }),
       };
     }
   }
@@ -1068,10 +1082,11 @@ export async function createStepFromItem(
     visual: serializeForDb(picked.visual) ?? null,
   });
 
+  const tierInfo = await resolveItemTierInfo(db, createdItem, conceptDb.courseKind);
+
   return {
     itemInstanceId: createdItem.id,
-    step: {
-      kind: "item",
+    step: buildRulesItemScreenStep({
       stepSeq,
       context,
       item: {
@@ -1081,8 +1096,9 @@ export async function createStepFromItem(
         input: clientInput,
         ...(createdItem.visual ? { visual: createdItem.visual as VisualSpecDto } : {}),
       },
-      help: ["hint", "explain", "worked_example"],
-    },
+      isGeneratedContent: tierInfo.isT3,
+      ...progressMeta,
+    }),
   };
 }
 
@@ -1168,6 +1184,13 @@ export async function startUnitBossBattle(
     "boss",
     2,
     studentId,
+    undefined,
+    {
+      bossHp: 8,
+      currentProgress: 1,
+      totalProgress: 8,
+      title: persona.name,
+    },
   );
 
   const sessionId = generateDomainId("session");
@@ -1402,19 +1425,21 @@ export async function startDailyQuestSession(
         stepSeq: quest.slots.length,
         startedAt: new Date().toISOString(),
       },
-      initialStep: {
-        kind: "summary",
+      initialStep: buildRulesSummaryScreenStep({
         stepSeq: quest.slots.length,
-        summary: {
-          itemsAttempted: quest.slots.length,
-          sparksEarned: 0,
-          conceptsUpdated: quest.slots
-            .map((s) => s.conceptId)
-            .filter((c): c is ConceptId => Boolean(c)),
-          comebackUnlocked: false,
-          note: "You already completed today's Daily Quest!",
-        },
-      },
+        context: "quest",
+        line: SCREEN_COPY.questDoneLine,
+        itemsDone: quest.slots.length,
+        sparksEarned: 0,
+        changedSkills: await summarySkillRows(
+          db,
+          studentId,
+          Array.from(
+            new Set(quest.slots.map((s) => s.conceptId).filter((c): c is ConceptId => Boolean(c))),
+          ),
+        ),
+        note: SCREEN_COPY.questDoneLine,
+      }),
     };
   }
 
@@ -1649,15 +1674,13 @@ export async function initSolveWithMe(
   const expObj = EXPLANATIONS[chosenConcept.id] ?? buildGenericExplanation(chosenConcept);
 
   const threadId = `slv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const initialStep: StepDto = {
-    kind: "explanation",
+  const initialStep = buildRulesExplanationScreenStep({
     stepSeq: 1,
+    context: "solve_followup",
     route: "picture",
     body: [...expObj.picture] as RichTextDto,
-    visual: undefined,
     source: "authored",
-    then: "continue",
-  };
+  });
 
   return {
     threadId,
@@ -1731,16 +1754,13 @@ async function materializeItemPayloadForIntel(
   return buildResolvedItemPayload(itemRow, rawView.input, tierInfo.isT3, packContent);
 }
 
-export type StartLearningSessionOptions = StartSessionRequest & {
-  readonly stepFormat?: StepFormat;
-};
+export type StartLearningSessionOptions = StartSessionRequest;
 
 export async function startLearningSession(
   studentId: string,
   options: StartLearningSessionOptions,
   db: DbClient = getDb(),
 ): Promise<StartSessionResponse> {
-  const stepFormat: StepFormat = options.stepFormat ?? "screen";
   if (options.mode === "quest") {
     return startDailyQuestSession(studentId, db);
   }
@@ -2007,6 +2027,7 @@ export async function startLearningSession(
     );
 
     const resolved = resolveScreenStep({
+      learnerHasClass: await studentHasClass(db, studentId),
       decision,
       abstractScreen: decision.screen,
       snapshot,
@@ -2023,29 +2044,7 @@ export async function startLearningSession(
       conceptTitleById: titleById,
     });
 
-    let returnedStep: StepDto = resolved.step;
-    if (stepFormat === "legacy") {
-      if (itemPayload) {
-        returnedStep =
-          projectResolutionToLegacyStep({
-            decision,
-            resolved,
-            mode: options.mode,
-            currentStepSeq: 1,
-          }) ?? resolved.step;
-      } else {
-        const legacyFallback = await createStepFromItem(
-          db,
-          focusConceptId,
-          1,
-          undefined,
-          options.mode === "review" ? "review" : "learn",
-          undefined,
-          studentId,
-        );
-        returnedStep = legacyFallback.step;
-      }
-    }
+    const returnedStep: StepDto = resolved.step;
 
     const itemAssistanceComponents: Record<string, ShownComponentRecord[]> = {};
     if (resolved.activeItemId) {
@@ -2198,18 +2197,56 @@ export async function startLearningSession(
   };
 }
 
-export type ProcessAttemptOptions = {
-  readonly stepFormat?: StepFormat;
-};
+/**
+ * Summary "changed skills" rows from the learner's stored beliefs (every status a learner sees
+ * traces back to evidence); a concept with no evidence yet is `not_assessed`.
+ */
+async function summarySkillRows(
+  db: DbClient,
+  studentId: string,
+  conceptIds: readonly string[],
+): Promise<Array<{ conceptId: ConceptId; title: string; status: BeliefStatus }>> {
+  if (conceptIds.length === 0) return [];
+  const [beliefRows, conceptRows] = await Promise.all([
+    db
+      .select({ conceptId: conceptBeliefs.conceptId, status: conceptBeliefs.status })
+      .from(conceptBeliefs)
+      .where(
+        and(
+          eq(conceptBeliefs.studentId, studentId),
+          inArray(conceptBeliefs.conceptId, [...conceptIds]),
+        ),
+      ),
+    db
+      .select({ id: conceptsTable.id, studentTitle: conceptsTable.studentTitle })
+      .from(conceptsTable)
+      .where(inArray(conceptsTable.id, [...conceptIds])),
+  ]);
+  const statusById = new Map(beliefRows.map((r) => [r.conceptId, r.status as BeliefStatus]));
+  const titleById = new Map(conceptRows.map((r) => [r.id, r.studentTitle]));
+  return conceptIds.map((cid) => ({
+    conceptId: cid as ConceptId,
+    title: titleById.get(cid) ?? CONCEPTS_BY_ID[cid as ConceptId]?.studentTitle ?? cid,
+    status: statusById.get(cid) ?? "not_assessed",
+  }));
+}
+
+/** D-I4: class learners and learners without a class see different AI-made label wording. */
+async function studentHasClass(db: DbClient, studentId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ cohortId: users.cohortId })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .limit(1);
+  return Boolean(row?.cohortId);
+}
 
 export async function processSessionAttempt(
   studentId: string,
   sessionId: string,
   payload: SubmitAttemptRequest,
   rootDb: DbClient = getDb(),
-  options: ProcessAttemptOptions = {},
 ): Promise<SubmitAttemptResponse> {
-  const stepFormat: StepFormat = options.stepFormat ?? "screen";
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
     // Per-learner lock first, then the per-session lock (SPEC §19.8; lock order never inverts).
@@ -2868,16 +2905,11 @@ export async function processSessionAttempt(
       if (tryAgain) {
         nextItemPayload = currentItemPayload;
       } else if (!isDone) {
-        const legacySkipWorkedExample =
-          stepFormat === "legacy" && decision.action === "WORKED_EXAMPLE";
-        const effectiveMaterializeDecision: NextStepOutput = legacySkipWorkedExample
-          ? { ...decision, action: "INDEPENDENT_PRACTICE" }
-          : decision;
         nextItemPayload = await materializeItemPayloadForIntel(db, {
           studentId,
           fallbackConceptId: (session.focusConceptId as ConceptId) ?? conceptId,
           stepSeq: targetSeq,
-          decision: effectiveMaterializeDecision,
+          decision,
           mode: session.mode,
           courseKind,
           plan: activeIntelPlan,
@@ -2924,6 +2956,7 @@ export async function processSessionAttempt(
       );
 
       const resolved = resolveScreenStep({
+        learnerHasClass: await studentHasClass(db, studentId),
         decision,
         abstractScreen: decision.screen,
         snapshot: intelSnapshot,
@@ -2970,71 +3003,11 @@ export async function processSessionAttempt(
       const nextItemStartSeq =
         nextActiveItemId && nextActiveItemId !== item.id ? targetSeq : activeItemStartStepSeq;
 
-      const updatedStoredStep = resolved.step;
-      let persistedLegacyOrScreenNextStep: StepDto | null =
-        stepFormat === "legacy"
-          ? projectResolutionToLegacyStep({
-              decision,
-              resolved,
-              mode: session.mode,
-              feedbackText: feedback,
-              tryAgain,
-              isFormatRetry,
-              currentStepSeq: session.stepSeq,
-              fallbackItem: tryAgain ? currentStepItem : null,
-            })
-          : updatedStoredStep;
+      nextStep = resolved.step;
 
-      let legacyServedNewItem = false;
-      let legacyExplainTriggered = false;
-      if (stepFormat === "legacy") {
-        if (tryAgain && !isFormatRetry) {
-          teachingAction = "GIVE_HINT";
-        } else if (outcome === "incorrect" && !tryAgain) {
-          if (!currentCounters.legacyExplainTriggered && decision.state.incorrectOnConcept >= 4) {
-            legacyExplainTriggered = true;
-            remediationCount += 1;
-            teachingAction = "EXPLAIN";
-            const expObj =
-              EXPLANATIONS[conceptId] ??
-              buildGenericExplanation({
-                studentTitle: conceptMeta?.studentTitle ?? conceptId,
-                description: conceptMeta?.description ?? conceptId,
-              });
-            const expVisual =
-              findStaticTemplatesForConcept(conceptId)[0]?.visual?.(
-                findStaticTemplatesForConcept(conceptId)[0]!.generate(createRng(1))!,
-              ) ?? undefined;
-            persistedLegacyOrScreenNextStep = {
-              kind: "explanation",
-              stepSeq: targetSeq,
-              route: "picture",
-              body: [...expObj.picture] as RichTextDto,
-              ...(expVisual ? { visual: serializeForDb(expVisual) as VisualSpecDto } : {}),
-              source: "authored",
-              then: "continue",
-            };
-          } else if (decision.action === "WORKED_EXAMPLE" && nextItemPayload) {
-            teachingAction = "INDEPENDENT_PRACTICE";
-            legacyServedNewItem = true;
-            persistedLegacyOrScreenNextStep = {
-              kind: "item",
-              stepSeq: targetSeq,
-              context: session.mode === "review" ? "review" : "learn",
-              item: nextItemPayload.itemView,
-              help: ["hint", "explain", "worked_example"],
-            };
-          }
-        }
-      }
+      const effectivePersistedSeq = targetSeq;
 
-      nextStep = persistedLegacyOrScreenNextStep;
-
-      const effectivePersistedSeq =
-        stepFormat === "legacy" && tryAgain ? session.stepSeq : targetSeq;
-
-      const keepPendingRetry =
-        !legacyServedNewItem && !isResolved && decision.then === "RETRY_OR_CONTINUE";
+      const keepPendingRetry = !isResolved && decision.then === "RETRY_OR_CONTINUE";
 
       const resolvedUnitId =
         graph?.allConcepts.find((c) => c.id === (decision.params.conceptId ?? conceptId))?.unitId ??
@@ -3105,12 +3078,11 @@ export async function processSessionAttempt(
         consecutiveIndependentCorrect,
         consecutiveIncorrect,
         remediationCount,
-        ...(legacyExplainTriggered ? { legacyExplainTriggered: true } : {}),
         recentTemplateIds,
         prereqRouteTaken: decision.state.prereqRouteTaken,
         sessionSparksEarned: sessionSparksNext,
         changedSkills: nextChangedSkills,
-        activeItemStartStepSeq: legacyServedNewItem ? targetSeq : nextItemStartSeq,
+        activeItemStartStepSeq: nextItemStartSeq,
         itemAssistanceComponents: updatedShownMap,
         ...(keepPendingRetry
           ? {
@@ -3128,11 +3100,7 @@ export async function processSessionAttempt(
         ...(isDone ? { endedAt: new Date() } : {}),
         planId: activeIntelPlanId,
         stepSeq: effectivePersistedSeq,
-        currentStep: serializeForDb(
-          ((stepFormat === "legacy" && tryAgain) || legacyServedNewItem) && nextStep
-            ? nextStep
-            : updatedStoredStep,
-        ) as Record<string, unknown>,
+        currentStep: serializeForDb(resolved.step) as Record<string, unknown>,
         beatCursor: serializeForDb(decision.state) as Record<string, unknown>,
         moveUses: serializeForDb(decision.state.moveUses) as Record<string, unknown>,
         counters: serializeForDb(updatedCounters) as Record<string, unknown>,
@@ -3170,12 +3138,19 @@ export async function processSessionAttempt(
       }
     } else if (tryAgain) {
       teachingAction = isFormatRetry ? "ASK_CLARIFICATION" : "GIVE_HINT";
-      nextStep = {
-        kind: "feedback_then_retry",
+      nextStep = buildRulesRetryScreenStep({
         stepSeq: session.stepSeq,
-        message: [{ t: "text", v: feedback }],
+        context: session.mode,
         item: currentStepItem,
-      };
+        variant: isFormatRetry
+          ? outcome === "not_simplified"
+            ? "not_simplified"
+            : "clarify"
+          : "not_yet",
+        feedbackText: feedback,
+        previousAnswer: payload.rawAnswer,
+        isGeneratedContent,
+      });
       await studentRepo.updateSession(sessionId, {
         currentStep: serializeForDb(nextStep) as Record<string, unknown>,
       });
@@ -3284,18 +3259,29 @@ export async function processSessionAttempt(
         const note = isDefeated
           ? `Victory! You defeated ${bossName} with ${correctCount}/8 correct!`
           : `Good effort! You answered ${correctCount}/8 correctly. Practise ${dbConceptNames.join(", ")} before challenging again.`;
+        const shortBossLine = isDefeated
+          ? `Victory! You defeated ${bossName} with ${correctCount}/8 correct!`
+          : `Good try! Practise the skills below and challenge ${bossName} again.`;
+        const summaryConcepts = uniqueMissed.length > 0 ? uniqueMissed : [conceptId];
 
-        nextStep = {
-          kind: "summary",
+        nextStep = buildRulesSummaryScreenStep({
           stepSeq: session.stepSeq + 1,
-          summary: {
-            itemsAttempted: 8,
-            sparksEarned: sparksAwarded,
-            conceptsUpdated: uniqueMissed.length > 0 ? uniqueMissed : [conceptId],
-            comebackUnlocked: false,
-            note,
+          context: "boss",
+          line: shortBossLine,
+          itemsDone: 8,
+          sparksEarned: sparksAwarded,
+          changedSkills: await summarySkillRows(db, studentId, summaryConcepts),
+          note,
+          boss: {
+            chapterId: unitId,
+            bossName,
+            defeated: isDefeated,
+            weakConcepts: summaryConcepts.slice(0, 2).map((cid) => ({
+              conceptId: cid,
+              status: "developing" as const,
+            })),
           },
-        };
+        });
 
         await studentRepo.updateSession(sessionId, {
           status: "completed",
@@ -3318,6 +3304,13 @@ export async function processSessionAttempt(
           "boss",
           2,
           studentId,
+          undefined,
+          {
+            bossHp: Math.max(0, 8 - totalCount),
+            currentProgress: totalCount + 1,
+            totalProgress: 8,
+            title: bossName,
+          },
         );
         nextStep = step;
 
@@ -3362,19 +3355,18 @@ export async function processSessionAttempt(
 
         sparksAwarded += await awardSpecSparks(db, studentId, "quest", questId, new Date());
 
-        nextStep = {
-          kind: "summary",
+        const questConcepts = Array.from(
+          new Set(questSlots.map((s) => s.conceptId).filter((c): c is ConceptId => Boolean(c))),
+        );
+        nextStep = buildRulesSummaryScreenStep({
           stepSeq: session.stepSeq + 1,
-          summary: {
-            itemsAttempted: questSlots.length,
-            sparksEarned: sparksAwarded,
-            conceptsUpdated: Array.from(
-              new Set(questSlots.map((s) => s.conceptId).filter((c): c is ConceptId => Boolean(c))),
-            ),
-            comebackUnlocked: false,
-            note: "Brilliant! You completed today's Daily Quest and earned +20 Sparks!",
-          },
-        };
+          context: "quest",
+          line: SCREEN_COPY.questCompleteLine,
+          itemsDone: questSlots.length,
+          sparksEarned: sparksAwarded,
+          changedSkills: await summarySkillRows(db, studentId, questConcepts),
+          note: SCREEN_COPY.questCompleteLine,
+        });
 
         await studentRepo.updateSession(sessionId, {
           status: "completed",
@@ -3470,17 +3462,21 @@ export async function processSessionAttempt(
         }
 
         const recMeta = await getConceptDbRecord(db, recStart);
-        nextStep = {
-          kind: "summary",
+        nextStep = buildRulesSummaryScreenStep({
           stepSeq: session.stepSeq + 1,
-          summary: {
-            itemsAttempted: nextQc.tested.length,
-            sparksEarned: sparksAwarded,
-            conceptsUpdated: [recStart],
-            comebackUnlocked: false,
-            note: `Quick Check complete! We found your starting point: ${recMeta?.studentTitle ?? recStart}.`,
-          },
-        };
+          context: "quick_check",
+          line: "Quick Check complete! We found your starting point.",
+          itemsDone: nextQc.tested.length,
+          sparksEarned: sparksAwarded,
+          changedSkills: [
+            {
+              conceptId: recStart,
+              title: recMeta?.studentTitle ?? recStart,
+              status: "developing" as const,
+            },
+          ],
+          note: `Quick Check complete! We found your starting point: ${recMeta?.studentTitle ?? recStart}.`,
+        });
 
         await studentRepo.updateSession(sessionId, {
           status: "completed",
@@ -3621,15 +3617,14 @@ export async function processSessionAttempt(
             conceptDb ?? { studentTitle: conceptId, description: "Review the key concept." },
           );
         const nextSeq = session.stepSeq + 1;
-        nextStep = {
-          kind: "explanation",
+        nextStep = buildRulesExplanationScreenStep({
           stepSeq: nextSeq,
+          context: session.mode,
           route,
           body: [...exp[route]] as RichTextDto,
           visual: (item.visual as VisualSpecDto) ?? undefined,
           source: "authored",
-          then: "continue",
-        };
+        });
 
         await studentRepo.updateSession(sessionId, {
           stepSeq: nextSeq,
@@ -3650,12 +3645,12 @@ export async function processSessionAttempt(
         remediationCount += 1;
         const nextSeq = session.stepSeq + 1;
         const we = item.workedExample as { steps?: RichTextDto[]; result?: RichTextDto } | null;
-        nextStep = {
-          kind: "worked_example",
+        nextStep = buildRulesWorkedExampleScreenStep({
           stepSeq: nextSeq,
+          context: session.mode,
           steps: we?.steps ?? [],
           result: we?.result ?? [{ t: "text", v: "Complete the steps." }],
-        };
+        });
 
         await studentRepo.updateSession(sessionId, {
           stepSeq: nextSeq,
@@ -3764,18 +3759,12 @@ export async function processSessionAttempt(
   });
 }
 
-export type RequestHelpOptions = {
-  readonly stepFormat?: StepFormat;
-};
-
 export async function requestSessionHelp(
   studentId: string,
   sessionId: string,
   req: RequestHelpRequest,
   rootDb: DbClient = getDb(),
-  options: RequestHelpOptions = {},
 ): Promise<RequestHelpResponse> {
-  const stepFormat: StepFormat = options.stepFormat ?? "screen";
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
     // Per-learner lock first, then the per-session lock (SPEC §19.8; lock order never inverts).
@@ -3948,6 +3937,7 @@ export async function requestSessionHelp(
       const completedSteps =
         typeof counters.completedSteps === "number" ? counters.completedSteps : 0;
       const resolved = resolveScreenStep({
+        learnerHasClass: await studentHasClass(db, studentId),
         decision,
         abstractScreen:
           req.kind === "hint"
@@ -3981,9 +3971,7 @@ export async function requestSessionHelp(
       screenStep = resolved.step;
       nextBeatCursor = serializeForDb(decision.state);
       nextMoveUses = serializeForDb(decision.state.moveUses);
-      if (stepFormat === "screen") {
-        nextCurrentStep = serializeForDb(resolved.step);
-      }
+      nextCurrentStep = serializeForDb(resolved.step);
       if (!resolved.activeItemId) {
         extraCounters.pendingRetryItemId = item.id;
         extraCounters.pendingRetryItemView = currentStepItem;
@@ -4040,7 +4028,7 @@ export async function requestSessionHelp(
 
     return {
       ...responsePayload,
-      ...(stepFormat === "screen" && screenStep ? { step: screenStep } : {}),
+      ...(screenStep ? { step: screenStep } : {}),
     };
   });
 }
@@ -4132,19 +4120,11 @@ export async function getWorldsHome(
   const continueWorld =
     activeWorlds.find((w) => w.courseStatus === "ready") ?? activeWorlds[0] ?? null;
 
-  const activeSessionCounters =
-    (activeSessionRow?.counters as Record<string, unknown> | null) ?? {};
-  const activeSessionLessonId =
-    activeSessionRow?.mode === "lesson" && typeof activeSessionCounters.lessonId === "string"
-      ? activeSessionCounters.lessonId
-      : null;
-
   const activeSession = activeSessionRow
     ? {
         id: activeSessionRow.id,
         mode: activeSessionRow.mode,
         focusConceptId: activeSessionRow.focusConceptId ?? null,
-        lessonId: activeSessionLessonId,
         stepSeq: activeSessionRow.stepSeq,
       }
     : null;
@@ -4181,7 +4161,7 @@ export async function getWorldsHome(
     quest: dailyQuest,
     worlds: worldSummaries,
     ...(suggestions !== undefined ? { suggestions } : {}),
-    aiAllowed: aiPermission.allowed,
+    aiAllowed: aiPermission.allowed && (await isTopicRequestEntryAllowed(studentId, db, env)),
     aiNoticeUpgradePending: onboardingStatus.ai.aiNoticeUpgradePending,
     comebackCards: cards.slice(0, 3).map((c) => ({
       id: c.id,
@@ -4201,7 +4181,6 @@ export async function getWorldsHome(
 }
 
 export type AdvanceSessionOptions = {
-  readonly stepFormat?: StepFormat;
   readonly reflectChoice?: "picture" | "everyday" | "steps" | "example" | "hint";
   readonly reflectConfidence?: "lost" | "getting_there" | "got_it";
 };
@@ -4212,7 +4191,6 @@ export async function advanceLearningSessionStep(
   rootDb: DbClient = getDb(),
   options: AdvanceSessionOptions = {},
 ): Promise<{ step: StepDto; sessionCompleted?: boolean }> {
-  const stepFormat: StepFormat = options.stepFormat ?? "screen";
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
     // Per-learner lock first, then the per-session lock (SPEC §19.8; lock order never inverts).
@@ -4289,7 +4267,7 @@ export async function advanceLearningSessionStep(
       const courseKind = typeof counters.courseKind === "string" ? counters.courseKind : "curated";
 
       const pendingRetryItemView = counters.pendingRetryItemView as ItemViewDto | undefined;
-      if (pendingRetryItemView && stepFormat === "screen") {
+      if (pendingRetryItemView) {
         const storedItem = await getItemInstance(db, pendingRetryItemView.id);
         if (storedItem) {
           const [retryTierInfo, retryPackContent] = await Promise.all([
@@ -4319,6 +4297,7 @@ export async function advanceLearningSessionStep(
             },
           };
           const resolved = resolveScreenStep({
+            learnerHasClass: await studentHasClass(db, studentId),
             decision: retryDecision,
             abstractScreen: retryDecision.screen,
             snapshot: intelSnapshot,
@@ -4424,6 +4403,7 @@ export async function advanceLearningSessionStep(
           | undefined) ?? [];
 
       const resolved = resolveScreenStep({
+        learnerHasClass: await studentHasClass(db, studentId),
         decision,
         abstractScreen: decision.screen,
         snapshot: intelSnapshot,
@@ -4453,15 +4433,7 @@ export async function advanceLearningSessionStep(
         nextShownMap[resolved.activeItemId] = [...resolved.itemShownComponents];
       }
 
-      const returnedStep: StepDto =
-        stepFormat === "legacy" && !isDone
-          ? (projectResolutionToLegacyStep({
-              decision,
-              resolved,
-              mode: session.mode,
-              currentStepSeq: session.stepSeq,
-            }) ?? resolved.step)
-          : resolved.step;
+      const returnedStep: StepDto = resolved.step;
 
       const resolvedUnitId = conceptMeta?.chapterId ?? (counters.courseId as string) ?? conceptId;
 

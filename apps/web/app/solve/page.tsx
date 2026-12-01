@@ -194,9 +194,13 @@ export default function SolvePage() {
                 Visual Explanation
               </span>
               <div className="font-body text-[15px] text-ink leading-[1.45] font-medium">
-                {solveResult.initialStep.kind === "explanation" && (
-                  <RichTextViewer segments={solveResult.initialStep.body} />
-                )}
+                {(() => {
+                  const expComp = solveResult.initialStep.screen.components.find(
+                    (c) => c.c === "explain.card",
+                  );
+                  const body = (expComp?.content as { body?: unknown } | undefined)?.body;
+                  return Array.isArray(body) ? <RichTextViewer segments={body} /> : null;
+                })()}
               </div>
             </div>
 
