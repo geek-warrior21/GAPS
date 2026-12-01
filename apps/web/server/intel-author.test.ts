@@ -4,6 +4,7 @@ import { AUTHOR_FAULT_FIXTURE_NAMES, MockProvider, runPackAuthorPipeline } from 
 import { AUTHOR_PROMPT_VERSION } from "@gaps/contracts";
 import {
   and,
+  asc,
   attempts,
   auditLog,
   backfillGeneratedEvidenceAndReplay,
@@ -53,7 +54,10 @@ import {
   beliefReducer,
   createInitialBeliefState,
   DAILY_SPARKS_CAP,
+  parseEvidenceGrade,
+  replayBeliefs,
   replayTransitions,
+  toPublicBelief,
   type CheckedAttempt,
   type ConceptId,
 } from "@gaps/domain";
@@ -1969,10 +1973,66 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
       );
     expect(bRegrade?.status).toBe("demonstrated");
     expect(bRegrade?.status).toBe(bFresh?.status);
-    expect(bRegrade?.estimate).toBe(bFresh?.estimate);
-    expect(bRegrade?.reliability).toBe(bFresh?.reliability);
-    expect(bRegrade?.independentN).toBe(bFresh?.independentN);
-    expect(bRegrade?.independentCorrectN).toBe(bFresh?.independentCorrectN);
+
+    // I7 rev 2 Part 0.2c: promote -> regrade equals a fresh replay of the SAME evidence. The two
+    // learners above take different flows (explore vs learn), so a second-try miss can be
+    // assisted (I18) for one and independent for the other; their numeric projections are not
+    // comparable. Compare each learner's stored belief with a fresh reducer replay of its own
+    // stored evidence instead (status and independentN are also checked by verifyStudentReplay).
+    for (const [studentId, stored] of [
+      [stuRegrade.studentId, bRegrade],
+      [stuFresh.studentId, bFresh],
+    ] as const) {
+      const rows = await db
+        .select({
+          attemptId: attempts.id,
+          sessionId: attempts.sessionId,
+          clientAttemptId: attempts.clientAttemptId,
+          itemInstanceId: attempts.itemInstanceId,
+          templateId: itemInstances.templateId,
+          mode: attempts.mode,
+          outcome: attempts.outcome,
+          misconceptionId: attempts.misconceptionId,
+          assistance: attempts.assistanceLevel,
+          tryNo: attempts.tryNo,
+          isReview: attempts.isReview,
+          evidenceGrade: attempts.evidenceGrade,
+          at: attempts.createdAt,
+        })
+        .from(attempts)
+        .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
+        .where(and(eq(attempts.studentId, studentId), eq(attempts.conceptId, conceptId)))
+        .orderBy(asc(attempts.createdAt), asc(attempts.id));
+      const replayed = toPublicBelief(
+        replayBeliefs(
+          conceptId as ConceptId,
+          rows.map((r) => ({
+            attemptId: r.attemptId,
+            studentId,
+            sessionId: r.sessionId,
+            clientAttemptId: r.clientAttemptId,
+            itemInstanceId: r.itemInstanceId,
+            templateId: r.templateId,
+            conceptId: conceptId as ConceptId,
+            mode: r.mode as CheckedAttempt["mode"],
+            outcome: r.outcome as CheckedAttempt["outcome"],
+            misconceptionId: (r.misconceptionId as CheckedAttempt["misconceptionId"]) ?? undefined,
+            assistance: Math.min(3, Math.max(0, r.assistance)) as 0 | 1 | 2 | 3,
+            tryNo: (r.tryNo === 2 ? 2 : 1) as 1 | 2,
+            isReview: r.isReview,
+            evidenceGrade: parseEvidenceGrade(r.evidenceGrade),
+            verifierVersion: "verify-1.0",
+            at: r.at.toISOString(),
+          })),
+          { templatesForConcept: 3 },
+        ),
+      );
+      expect(stored?.status).toBe(replayed.status);
+      expect(stored?.estimate).toBe(
+        replayed.estimate === null ? null : replayed.estimate.toFixed(4),
+      );
+      expect(stored?.reliability).toBe(replayed.reliability);
+    }
 
     const [pRegrade] = await db
       .select()

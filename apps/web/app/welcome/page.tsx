@@ -619,6 +619,14 @@ export default function WelcomePage() {
               <p className="font-body text-sm text-ink leading-relaxed">
                 {WELCOME_COPY.aiStepWhatSent}
               </p>
+              {student.ai.personalizationEligible ? (
+                <p
+                  className="font-body text-sm text-ink leading-relaxed"
+                  data-testid="welcome-ai-planning-sentence"
+                >
+                  {WELCOME_COPY.aiStepPlanning}
+                </p>
+              ) : null}
               <p className="font-body text-sm font-semibold text-text leading-relaxed">
                 {WELCOME_COPY.aiStepControlHeading}{" "}
                 {formatAiDailyLimitLine(student.ai.dailyCallsLimit)}

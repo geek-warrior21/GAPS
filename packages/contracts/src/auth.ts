@@ -117,6 +117,14 @@ export function formatAiNoticeV2ConsentRef(policy: SignupAgePolicy): string {
   return `${AI_NOTICE_V2_VERSION}+policy:${policy}`;
 }
 
+/**
+ * D-I3: the ai-notice-v2 variant shown to learners who are, or may be, under
+ * AI_PERSONALIZATION_MIN_AGE omits the planning sentence; "Yes" records only `ai_free_text`.
+ */
+export function formatAiNoticeV2NoPlanningConsentRef(policy: unknown): string {
+  return `ai-notice-v2-no-planning+policy:${policy === "adult_only" ? "adult_only" : "open"}`;
+}
+
 export interface CalendarDate {
   readonly year: number;
   readonly month: number;
@@ -210,6 +218,41 @@ export function isMinorFromBirthMonthYear(
   monthEnd.setUTCFullYear(birth.birthYear, birth.birthMonth, 0);
   const lastDay = monthEnd.getUTCDate();
   return !isAdultOn({ year: birth.birthYear, month: birth.birthMonth, day: lastDay }, today);
+}
+
+/**
+ * Founder decision D-I3 (docs/INTEL_PLAN.md §5, INTELLIGENCE §A20.12): learners without a class
+ * younger than this never get `ai_personalization` (AI lesson planning). Configurable here.
+ */
+export const AI_PERSONALIZATION_MIN_AGE = 13;
+
+/**
+ * True when the learner's derived age is under `minAge`, or may be because the birth date is
+ * missing or the birth month is ambiguous. Only year and month are stored, so the youngest
+ * possible age (born on the last day of the stored month) is used, as for minors.
+ */
+export function mayBeUnderAge(
+  birth: { birthYear: number | null; birthMonth: number | null },
+  minAge: number,
+  today: CalendarDate = todayInKolkata(),
+): boolean {
+  if (
+    birth.birthYear === null ||
+    birth.birthMonth === null ||
+    !Number.isInteger(birth.birthYear) ||
+    !Number.isInteger(birth.birthMonth) ||
+    birth.birthMonth < 1 ||
+    birth.birthMonth > 12
+  ) {
+    return true;
+  }
+  const monthEnd = new Date(0);
+  monthEnd.setUTCFullYear(birth.birthYear, birth.birthMonth, 0);
+  const lastDay = monthEnd.getUTCDate();
+  return (
+    fullYearsBetween({ year: birth.birthYear, month: birth.birthMonth, day: lastDay }, today) <
+    minAge
+  );
 }
 
 const emailSchema = z.string().trim().toLowerCase().max(254).email("Enter a valid email address");
@@ -317,6 +360,11 @@ export const UserProfileDtoSchema = z.object({
       openTopicAvailable: z.boolean(),
       openTopicEntryEnabled: z.boolean().optional(),
       solveEnabled: z.boolean(),
+      personalizationAllowed: z.boolean().optional(),
+      /** D-I3: false for learners who are, or may be, under AI_PERSONALIZATION_MIN_AGE. */
+      personalizationEligible: z.boolean().optional(),
+      noticeVersionAccepted: z.enum(["v1", "v2"]).nullable().optional(),
+      aiNoticeUpgradePending: z.boolean().optional(),
     })
     .optional(),
 });
@@ -324,6 +372,7 @@ export type UserProfileDto = z.infer<typeof UserProfileDtoSchema>;
 
 export const AiConsentToggleRequestSchema = z.object({
   enabled: z.boolean(),
+  dismissUpgrade: z.boolean().optional(),
 });
 export type AiConsentToggleRequest = z.infer<typeof AiConsentToggleRequestSchema>;
 

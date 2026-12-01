@@ -12,6 +12,7 @@ import { ConsentPendingScreen } from "@/components/common/ConsentPendingScreen";
 import { StudentShell } from "@/components/common/StudentShell";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import messages from "@/messages/en.json";
 import { Mascot } from "@/components/ui/Mascot";
 import { Sprinkles } from "@/components/ui/Sprinkles";
 import { StatusChip } from "@/components/ui/StatusIcon";
@@ -109,6 +110,24 @@ export default function HomePage() {
     }, 2500);
     return () => window.clearInterval(timer);
   }, [hasPreparingWorld, refreshHome]);
+
+  // ai-notice-v2 one-time upgrade (INTELLIGENCE §A20.4). The server never marks it pending for
+  // learners who are, or may be, under 13 (D-I3).
+  const [updatingNotice, setUpdatingNotice] = useState(false);
+  const handleAiNoticeV2 = async (accept: boolean) => {
+    if (updatingNotice) return;
+    setUpdatingNotice(true);
+    try {
+      await fetch("/api/v1/auth/ai-consent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(accept ? { enabled: true } : { enabled: false, dismissUpgrade: true }),
+      });
+      await refreshHome();
+    } finally {
+      setUpdatingNotice(false);
+    }
+  };
 
   const handleDismissComebackCard = async (cardId: string) => {
     try {
@@ -486,6 +505,41 @@ export default function HomePage() {
             )}
           </section>
         </div>
+
+        {homeData.aiNoticeUpgradePending ? (
+          <Card
+            tone="surface"
+            className="w-full p-4 md:p-5 space-y-3"
+            data-testid="home-ai-notice-v2"
+          >
+            <h2 className="font-display font-bold text-[18px] leading-tight text-ink">
+              {messages.home.aiNoticeV2Heading}
+            </h2>
+            <p className="font-body text-sm text-text leading-relaxed">
+              {messages.home.aiNoticeV2Body}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                variant="primary"
+                size="md"
+                disabled={updatingNotice}
+                onClick={() => void handleAiNoticeV2(true)}
+                data-testid="home-ai-notice-v2-yes"
+              >
+                {messages.home.aiNoticeV2Yes}
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
+                disabled={updatingNotice}
+                onClick={() => void handleAiNoticeV2(false)}
+                data-testid="home-ai-notice-v2-later"
+              >
+                {messages.home.aiNoticeV2Later}
+              </Button>
+            </div>
+          </Card>
+        ) : null}
 
         {/* Unseen Comeback Cards */}
         {homeData.comebackCards.map((card) => (

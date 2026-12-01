@@ -21,7 +21,11 @@
     "myWorldsHeading": "My worlds",
     "allWorldsLink": "All worlds",
     "suggestedHeading": "Suggested for you",
-    "questHeading": "Today's quest"
+    "questHeading": "Today's quest",
+    "aiNoticeV2Heading": "Let Gaps plan your lessons too?",
+    "aiNoticeV2Body": "Gaps also uses how you answer, never your name, to plan your next lesson.",
+    "aiNoticeV2Yes": "Yes, plan my lessons",
+    "aiNoticeV2Later": "Not now"
   },
   "worlds": {
     "title": "Worlds",

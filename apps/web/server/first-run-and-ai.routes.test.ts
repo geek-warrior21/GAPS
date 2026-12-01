@@ -812,7 +812,20 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
       );
     expect(consentRow).toMatchObject({
       method: "self_online",
-      evidenceRef: "ai-notice-v1+policy:open",
+      evidenceRef: "ai-notice-v2+policy:open",
+    });
+    const [personalizationRow] = await db
+      .select()
+      .from(consentRecords)
+      .where(
+        and(
+          eq(consentRecords.studentId, minor.userId),
+          eq(consentRecords.scope, "ai_personalization"),
+        ),
+      );
+    expect(personalizationRow).toMatchObject({
+      method: "self_online",
+      evidenceRef: "ai-notice-v2+policy:open",
     });
 
     // Save level & complete via suggested world creation -> marks onboarded and opens session
@@ -956,6 +969,16 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
         redirectTo: `/worlds/${tempWorldId}`,
       });
       expect(elapsedMs).toBeLessThan(1_000);
+
+      // A failed generation is never an error: the learner still lands on the world page.
+      const failed = await resolveWelcomeWorldRedirect(
+        learner.userId,
+        tempWorldId,
+        () => Promise.reject(new Error("generation failed")),
+        db,
+        5,
+      );
+      expect(failed).toEqual({ worldId: tempWorldId, redirectTo: `/worlds/${tempWorldId}` });
 
       // Verify student was still marked onboarded on timeout
       const [state] = await db

@@ -348,6 +348,7 @@ export const WorldsHomeResponseSchema = z.object({
   worlds: z.array(WorldSummaryDtoSchema),
   suggestions: z.array(CatalogSuggestionItemSchema).optional(),
   aiAllowed: z.boolean(),
+  aiNoticeUpgradePending: z.boolean().optional(),
   comebackCards: z.array(ComebackCardDtoSchema),
   sparks: z.object({
     total: z.number(),

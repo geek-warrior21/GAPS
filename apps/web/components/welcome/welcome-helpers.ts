@@ -8,6 +8,8 @@ export interface WelcomeAiStatus {
   readonly dailyCallsLimit: number;
   readonly agePolicy: SignupAgePolicy;
   readonly openTopicAvailable: boolean;
+  /** D-I3: true only when this learner may be offered AI lesson planning (ai-notice-v2). */
+  readonly personalizationEligible?: boolean;
   readonly openTopicEntryEnabled?: boolean;
   readonly solveEnabled: boolean;
 }
@@ -67,6 +69,8 @@ export const WELCOME_COPY = {
     "With AI help turned on, you can type any topic you want to learn and get extra hints when you get stuck.",
   aiStepWhatSent:
     "Only your topic and practice answers go to the AI service so it can make your lesson and hints. Your name, email, and birth date are never sent.",
+  // ai-notice-v2 (INTELLIGENCE §A20.4); omitted for learners under 13 (D-I3).
+  aiStepPlanning: "Gaps also uses how you answer, never your name, to plan your next lesson.",
   aiStepControlHeading: "You stay in control:",
   aiStepYes: "Yes, use AI help",
   aiStepNo: "No thanks",

@@ -225,6 +225,14 @@ export default function ProfilePage() {
                           {formatAiDailyLimitLine(user.ai.dailyCallsLimit)}
                         </p>
                       )}
+                      {user.ai.personalizationEligible && (
+                        <p
+                          className="text-sm text-muted leading-relaxed"
+                          data-testid="profile-ai-planning-sentence"
+                        >
+                          {WELCOME_COPY.aiStepPlanning}
+                        </p>
+                      )}
                       {!user.ai.canOptIn && user.ai.consentMethod !== "self_online" && (
                         <p className="text-sm text-muted leading-relaxed">
                           {describeProfileAiUnavailable(user.ai.denialReason)}

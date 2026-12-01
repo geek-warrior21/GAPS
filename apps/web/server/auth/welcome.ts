@@ -1,5 +1,8 @@
 import {
-  formatAiConsentRef,
+  AI_PERSONALIZATION_MIN_AGE,
+  formatAiNoticeV2ConsentRef,
+  formatAiNoticeV2NoPlanningConsentRef,
+  mayBeUnderAge,
   isMinorFromBirthMonthYear,
   todayInKolkata,
   type LearnerLevel,
@@ -15,6 +18,7 @@ import {
   featureFlags,
   getDb,
   getStudentWorld,
+  inArray,
   isNull,
   learningSessions,
   users,
@@ -48,6 +52,11 @@ export interface StudentAiAndOnboardingStatus {
     readonly openTopicAvailable: boolean;
     readonly openTopicEntryEnabled: boolean;
     readonly solveEnabled: boolean;
+    readonly personalizationAllowed: boolean;
+    /** D-I3: false for learners who are, or may be, under AI_PERSONALIZATION_MIN_AGE. */
+    readonly personalizationEligible: boolean;
+    readonly noticeVersionAccepted: "v1" | "v2" | null;
+    readonly aiNoticeUpgradePending: boolean;
   };
 }
 
@@ -63,6 +72,19 @@ function isSolveFlagEnabled(value: unknown): boolean {
   return true;
 }
 
+/**
+ * D-I3: may this learner (without a class) be offered ai_personalization? Under `open`, not when
+ * they are, or may be, under AI_PERSONALIZATION_MIN_AGE; under any other policy, adults only.
+ */
+export function isPersonalizationEligibleAge(
+  birth: { birthYear: number | null; birthMonth: number | null },
+  policy: "open" | "adult_only",
+  today = todayInKolkata(),
+): boolean {
+  if (policy === "open") return !mayBeUnderAge(birth, AI_PERSONALIZATION_MIN_AGE, today);
+  return !isMinorFromBirthMonthYear(birth, today);
+}
+
 export async function getStudentOnboardingAndAiStatus(
   studentId: string,
   db: DbClient = getDb(),
@@ -75,6 +97,7 @@ export async function getStudentOnboardingAndAiStatus(
       cohortId: users.cohortId,
       birthYear: users.birthYear,
       birthMonth: users.birthMonth,
+      settings: users.settings,
     })
     .from(users)
     .where(eq(users.id, studentId))
@@ -90,17 +113,22 @@ export async function getStudentOnboardingAndAiStatus(
       )[0]
     : undefined;
 
-  const [aiConsent] = await db
-    .select({ method: consentRecords.method })
+  const activeAiRows = await db
+    .select({
+      scope: consentRecords.scope,
+      method: consentRecords.method,
+      evidenceRef: consentRecords.evidenceRef,
+    })
     .from(consentRecords)
     .where(
       and(
         eq(consentRecords.studentId, studentId),
-        eq(consentRecords.scope, "ai_free_text"),
+        inArray(consentRecords.scope, ["ai_free_text", "ai_personalization"]),
         isNull(consentRecords.revokedAt),
       ),
-    )
-    .limit(1);
+    );
+  const aiConsent = activeAiRows.find((r) => r.scope === "ai_free_text");
+  const aiPersonalizationConsent = activeAiRows.find((r) => r.scope === "ai_personalization");
 
   const [solveGlobal] = await db
     .select({ value: featureFlags.value })
@@ -134,6 +162,34 @@ export async function getStudentOnboardingAndAiStatus(
     individualEnabled &&
     (!isMinor || agePolicy === "open");
 
+  // D-I3: learners who are, or may be, under AI_PERSONALIZATION_MIN_AGE never get
+  // ai_personalization; under any other policy the existing minor rule applies.
+  const personalizationEligible =
+    !user?.cohortId &&
+    canOptIn &&
+    isPersonalizationEligibleAge(
+      { birthYear: user?.birthYear ?? null, birthMonth: user?.birthMonth ?? null },
+      agePolicy,
+    );
+
+  const noticeVersionAccepted: "v1" | "v2" | null = aiConsent
+    ? aiConsent.evidenceRef.startsWith("ai-notice-v2") && Boolean(aiPersonalizationConsent)
+      ? "v2"
+      : "v1"
+    : null;
+  const userSettings =
+    user?.settings && typeof user.settings === "object" && !Array.isArray(user.settings)
+      ? (user.settings as Record<string, unknown>)
+      : {};
+  const dismissedV2 = userSettings.aiNoticeV2Dismissed === true;
+  const aiNoticeUpgradePending =
+    !user?.cohortId &&
+    canOptIn &&
+    personalizationEligible &&
+    aiConsent?.method === "self_online" &&
+    noticeVersionAccepted === "v1" &&
+    !dismissedV2;
+
   return {
     learnerLevel: (state?.learnerLevel as LearnerLevel | null) ?? null,
     onboardedAt: state?.onboardedAt ? state.onboardedAt.toISOString() : null,
@@ -151,6 +207,11 @@ export async function getStudentOnboardingAndAiStatus(
       openTopicAvailable: openTopicEntry && permission.allowed,
       openTopicEntryEnabled: openTopicEntry,
       solveEnabled: Boolean(user?.cohortId && cohort?.solveEnabled && solveGlobalOn),
+      personalizationAllowed:
+        personalizationEligible && permission.allowed && Boolean(aiPersonalizationConsent),
+      personalizationEligible,
+      noticeVersionAccepted,
+      aiNoticeUpgradePending,
     },
   };
 }
@@ -205,42 +266,92 @@ export async function setSelfLearnerAiConsent(
       throw new AuthError("AI help isn't available right now.", 403, "AI_NOT_AVAILABLE");
     }
 
+    const [existingUser] = await db
+      .select({ settings: users.settings })
+      .from(users)
+      .where(eq(users.id, studentId))
+      .limit(1);
+    const prevSettings =
+      existingUser?.settings &&
+      typeof existingUser.settings === "object" &&
+      !Array.isArray(existingUser.settings)
+        ? (existingUser.settings as Record<string, unknown>)
+        : {};
+    // D-I3: an under-13 (or possibly under-13) learner's "Yes" records only ai_free_text.
+    const eligible = isPersonalizationEligibleAge(
+      { birthYear: student.birthYear, birthMonth: student.birthMonth },
+      policy,
+      todayInKolkata(now),
+    );
+    const v2EvidenceRef = eligible
+      ? formatAiNoticeV2ConsentRef(policy)
+      : formatAiNoticeV2NoPlanningConsentRef(policy);
+    const scopes = eligible
+      ? (["ai_free_text", "ai_personalization"] as const)
+      : (["ai_free_text"] as const);
+
     await db.transaction(async (tx) => {
-      const [existing] = await tx
-        .select({ id: consentRecords.id })
-        .from(consentRecords)
-        .where(
-          and(
-            eq(consentRecords.studentId, studentId),
-            eq(consentRecords.scope, "ai_free_text"),
-            eq(consentRecords.method, "self_online"),
-            isNull(consentRecords.revokedAt),
-          ),
-        )
-        .limit(1);
-      if (existing) return;
+      if (!eligible) {
+        // The Profile toggle never grants planning to them; drop any stale grant.
+        await tx
+          .update(consentRecords)
+          .set({ revokedAt: now, revokedBy: studentId })
+          .where(
+            and(
+              eq(consentRecords.studentId, studentId),
+              eq(consentRecords.scope, "ai_personalization"),
+              isNull(consentRecords.revokedAt),
+            ),
+          );
+      }
+      for (const scope of scopes) {
+        const [existing] = await tx
+          .select({
+            id: consentRecords.id,
+            method: consentRecords.method,
+            evidenceRef: consentRecords.evidenceRef,
+          })
+          .from(consentRecords)
+          .where(
+            and(
+              eq(consentRecords.studentId, studentId),
+              eq(consentRecords.scope, scope),
+              isNull(consentRecords.revokedAt),
+            ),
+          )
+          .limit(1);
 
-      // Supersede any stale non-self_online active row so the unique active-scope index holds.
-      await tx
-        .update(consentRecords)
-        .set({ revokedAt: now, revokedBy: studentId })
-        .where(
-          and(
-            eq(consentRecords.studentId, studentId),
-            eq(consentRecords.scope, "ai_free_text"),
-            isNull(consentRecords.revokedAt),
-          ),
-        );
+        if (
+          existing &&
+          existing.method === "self_online" &&
+          existing.evidenceRef === v2EvidenceRef
+        ) {
+          continue;
+        }
 
-      await tx.insert(consentRecords).values({
-        id: `con_${makeUlid(now.getTime(), cryptoRng)}`,
-        studentId,
-        scope: "ai_free_text",
-        method: "self_online",
-        evidenceRef: formatAiConsentRef(policy),
-        recordedBy: studentId,
-        grantedAt: now,
-      });
+        if (existing) {
+          await tx
+            .update(consentRecords)
+            .set({ revokedAt: now, revokedBy: studentId })
+            .where(eq(consentRecords.id, existing.id));
+        }
+
+        await tx.insert(consentRecords).values({
+          id: `con_${makeUlid(now.getTime(), cryptoRng)}`,
+          studentId,
+          scope,
+          method: "self_online",
+          evidenceRef: v2EvidenceRef,
+          recordedBy: studentId,
+          grantedAt: now,
+        });
+      }
+
+      if (prevSettings.aiNoticeV2Dismissed) {
+        const nextSettings = { ...prevSettings };
+        delete nextSettings.aiNoticeV2Dismissed;
+        await tx.update(users).set({ settings: nextSettings }).where(eq(users.id, studentId));
+      }
     });
   } else {
     await db
@@ -249,10 +360,42 @@ export async function setSelfLearnerAiConsent(
       .where(
         and(
           eq(consentRecords.studentId, studentId),
-          eq(consentRecords.scope, "ai_free_text"),
+          inArray(consentRecords.scope, ["ai_free_text", "ai_personalization"]),
           isNull(consentRecords.revokedAt),
         ),
       );
+  }
+
+  return getStudentOnboardingAndAiStatus(studentId, db, env);
+}
+
+/**
+ * Dismisses the one-time ai-notice-v2 upgrade banner on Home for a learner who accepted v1
+ * without granting `ai_personalization`.
+ */
+export async function dismissSelfLearnerAiNoticeV2(
+  studentId: string,
+  db: DbClient = getDb(),
+  env: Record<string, string | undefined> = process.env,
+): Promise<StudentAiAndOnboardingStatus> {
+  const [student] = await db
+    .select({ role: users.role, cohortId: users.cohortId, settings: users.settings })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .limit(1);
+
+  if (!student || student.role !== "student") {
+    throw new AuthError("Student account not found.", 404, "NOT_FOUND");
+  }
+  if (student.cohortId === null) {
+    const prevSettings =
+      student.settings && typeof student.settings === "object" && !Array.isArray(student.settings)
+        ? (student.settings as Record<string, unknown>)
+        : {};
+    await db
+      .update(users)
+      .set({ settings: { ...prevSettings, aiNoticeV2Dismissed: true } })
+      .where(eq(users.id, studentId));
   }
 
   return getStudentOnboardingAndAiStatus(studentId, db, env);
@@ -276,8 +419,10 @@ export async function resolveWelcomeWorldRedirect(
   await repo.updateStudentState({ onboardedAt: new Date() });
   let latestWorld = world;
   if (latestWorld.course.status === "preparing" && waitMs > 0) {
+    // Bounded wait (I7 rev 2 Part 0.10): never an error and never a hang. A failed or slow
+    // generation falls through to the world page, which shows the "preparing" state.
     await Promise.race([
-      waitForCourse(latestWorld.course.id),
+      waitForCourse(latestWorld.course.id).catch(() => undefined),
       new Promise<void>((resolve) => setTimeout(resolve, waitMs)),
     ]);
     latestWorld = (await getStudentWorld(db, studentId, worldId)) ?? world;

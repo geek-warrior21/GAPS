@@ -28,7 +28,12 @@ import {
   resolveOpenAiModel,
   resolveOpenAiModelForPurpose,
 } from "@gaps/ai";
-import { isMinorFromBirthMonthYear, todayInKolkata } from "@gaps/contracts";
+import {
+  AI_PERSONALIZATION_MIN_AGE,
+  isMinorFromBirthMonthYear,
+  mayBeUnderAge,
+  todayInKolkata,
+} from "@gaps/contracts";
 import { getLearnerAgePolicy } from "../auth/age-policy";
 import { generateDomainId } from "../session/engine";
 import { log } from "../log";
@@ -63,6 +68,7 @@ export type PlannerAiDenialReason =
   | "kill_switch"
   | "intel_mode_off"
   | "minor_policy"
+  | "under_13"
   | "no_consent"
   | "daily_limit";
 
@@ -439,6 +445,18 @@ export async function checkPlannerAiPermission(
     const policy = getLearnerAgePolicy(env.LEARNER_AGE_POLICY);
     if (isMinor && policy !== "open") {
       return { allowed: false, reason: "minor_policy", intelMode: rawMode };
+    }
+    // D-I3: under `open`, a learner without a class who is, or may be, under
+    // AI_PERSONALIZATION_MIN_AGE never gets AI lesson planning; lessons run on rules plans.
+    if (
+      policy === "open" &&
+      mayBeUnderAge(
+        { birthYear: student.birthYear, birthMonth: student.birthMonth },
+        AI_PERSONALIZATION_MIN_AGE,
+        todayInKolkata(),
+      )
+    ) {
+      return { allowed: false, reason: "under_13", intelMode: rawMode };
     }
   }
 

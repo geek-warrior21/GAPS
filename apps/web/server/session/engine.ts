@@ -112,6 +112,7 @@ import type {
   WorldsHomeResponse,
 } from "@gaps/contracts";
 import { checkStudentAiPermission } from "../ai/gateway";
+import { getStudentOnboardingAndAiStatus } from "../auth/welcome";
 import { bumpLearnerStateVersion, lockLearner } from "./learner-lock";
 import { awardSpecSparks } from "./sparks";
 import { renderComebackMessage } from "../comeback";
@@ -4086,6 +4087,7 @@ export async function getWorldsHome(
     recentSparksRows,
     studentLevel,
     aiPermission,
+    onboardingStatus,
     cohortRow,
   ] = await Promise.all([
     listStudentWorlds(db, studentId),
@@ -4098,6 +4100,7 @@ export async function getWorldsHome(
     db.select().from(sparksLedger).where(eq(sparksLedger.studentId, studentId)),
     deriveStudentLevel(db, studentId),
     checkStudentAiPermission(studentId, db, env),
+    getStudentOnboardingAndAiStatus(studentId, db, env),
     profile.cohortId
       ? db
           .select({ name: cohorts.name })
@@ -4179,6 +4182,7 @@ export async function getWorldsHome(
     worlds: worldSummaries,
     ...(suggestions !== undefined ? { suggestions } : {}),
     aiAllowed: aiPermission.allowed,
+    aiNoticeUpgradePending: onboardingStatus.ai.aiNoticeUpgradePending,
     comebackCards: cards.slice(0, 3).map((c) => ({
       id: c.id,
       conceptId: c.conceptId,
