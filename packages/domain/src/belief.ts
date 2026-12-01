@@ -3,6 +3,7 @@ import {
   type Belief,
   type CheckedAttempt,
   type ConceptId,
+  type EvidenceGrade,
   type MisconceptionId,
   POLICY_VERSION,
   type Reliability,
@@ -25,6 +26,15 @@ export const ELIGIBLE_BELIEF_MODES: ReadonlySet<AttemptMode> = new Set<AttemptMo
 
 export function isBeliefEligibleAttemptMode(mode: string): boolean {
   return ELIGIBLE_BELIEF_MODES.has(mode as AttemptMode);
+}
+
+/**
+ * Reads a stored evidence grade (founder decision D-I1). Anything other than an explicit
+ * "E1", "E2" or "E3" becomes `null`, which the belief reducer and every other reader treat as
+ * "not counted". Never default a missing grade to E1.
+ */
+export function parseEvidenceGrade(raw: unknown): EvidenceGrade | null {
+  return raw === "E1" || raw === "E2" || raw === "E3" ? raw : null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -156,11 +166,9 @@ export function beliefReducer(
       `Attempt conceptId ${a.conceptId} does not match belief conceptId ${b.conceptId}`,
     );
   }
-  if (a.evidenceGrade === undefined) {
-    if (a.mode === "explore") {
-      return b;
-    }
-  } else if (a.evidenceGrade !== "E1") {
+  // D-I1 / I13: only an explicit E1 grade reaches the reducer. E2, E3 and a missing grade
+  // (null) are ignored in every mode.
+  if (a.evidenceGrade !== "E1") {
     return b;
   }
   if (a.outcome !== "correct" && a.outcome !== "incorrect") {

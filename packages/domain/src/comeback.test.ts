@@ -23,6 +23,7 @@ function attempt(
     tryNo: 1,
     isReview,
     verifierVersion: "verify-1.0",
+    evidenceGrade: "E1",
     at,
   };
 }

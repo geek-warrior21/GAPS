@@ -170,7 +170,11 @@ export interface CheckedAttempt {
   readonly assistance: AssistanceLevel;
   readonly tryNo: 1 | 2;
   readonly isReview: boolean;
-  readonly evidenceGrade?: EvidenceGrade;
+  /**
+   * Explicit evidence grade (founder decision D-I1). `null` means the grade is unknown or
+   * missing; such an attempt never counts toward beliefs, in any mode.
+   */
+  readonly evidenceGrade: EvidenceGrade | null;
   readonly contentTier?: ContentTier;
   readonly verifierVersion: typeof VERIFIER_VERSION;
   readonly at: string;

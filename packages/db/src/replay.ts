@@ -1,12 +1,13 @@
 import { pathToFileURL } from "node:url";
 import { CONCEPTS, SCIENCE_CONCEPTS } from "@gaps/content";
-import type { AttemptMode, EvidenceGrade, MoveFamily } from "@gaps/contracts/intel";
+import type { AttemptMode, MoveFamily } from "@gaps/contracts/intel";
 import {
   type AssistanceLevel,
   type CheckedAttempt,
   type ConceptId,
   replayBeliefs,
   toPublicBelief,
+  parseEvidenceGrade,
 } from "@gaps/domain";
 import {
   type PedagogyTraceItem,
@@ -15,7 +16,7 @@ import {
   projectPedagogyStats,
   replayPracticeStatus,
 } from "@gaps/intelligence";
-import { and, asc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, eq, gte } from "drizzle-orm";
 import { closeSqlClients, getDb, type DbClient } from "./client";
 import { loadRootEnv } from "./env";
 import {
@@ -316,7 +317,7 @@ export async function loadStudentPedagogyTraceItems(
         mode: normalizeMode(row.mode),
         outcome: row.outcome as PedagogyTraceItem["outcome"],
         assistance: normalizeAssistance(row.assistance),
-        evidenceGrade: row.evidenceGrade as EvidenceGrade,
+        evidenceGrade: parseEvidenceGrade(row.evidenceGrade),
       },
     });
   }
@@ -333,84 +334,38 @@ export async function loadStudentPedagogyTraceItems(
   return tagged.map((t, index) => ({ ...t.item, seq: index }));
 }
 
-async function hasIntelRuntimeSchema(db: DbClient): Promise<boolean> {
-  const res = await db.execute(sql`
-    SELECT EXISTS (
-      SELECT 1
-      FROM information_schema.columns
-      WHERE table_schema = 'public'
-        AND table_name = 'attempts'
-        AND column_name = 'evidence_grade'
-    ) AS has_col
-  `);
-  const row = (
-    Array.isArray(res) ? res[0] : (res as { rows?: Array<{ has_col?: boolean }> }).rows?.[0]
-  ) as { has_col?: boolean } | undefined;
-  return Boolean(row?.has_col);
-}
-
 export async function verifyStudentReplay(
   studentId: string,
   db: DbClient = getDb(),
   now: Date = new Date(),
 ): Promise<ReplayVerificationResult> {
   const mismatches: string[] = [];
-  const intelSchemaPresent = await hasIntelRuntimeSchema(db);
 
   // 1. Fetch all stored attempts for this student with their templateIds & evidence grades
-  const storedAttempts = intelSchemaPresent
-    ? await db
-        .select({
-          attemptId: attempts.id,
-          studentId: attempts.studentId,
-          sessionId: attempts.sessionId,
-          clientAttemptId: attempts.clientAttemptId,
-          itemInstanceId: attempts.itemInstanceId,
-          templateId: itemInstances.templateId,
-          conceptId: attempts.conceptId,
-          mode: attempts.mode,
-          outcome: attempts.outcome,
-          misconceptionId: attempts.misconceptionId,
-          assistance: attempts.assistanceLevel,
-          evidenceGrade: attempts.evidenceGrade,
-          contentTier: attempts.contentTier,
-          tryNo: attempts.tryNo,
-          isReview: attempts.isReview,
-          verifierVersion: attempts.verifierVersion,
-          at: attempts.createdAt,
-        })
-        .from(attempts)
-        .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
-        .where(eq(attempts.studentId, studentId))
-        .orderBy(asc(attempts.createdAt), asc(attempts.id))
-    : (
-        await db
-          .select({
-            attemptId: attempts.id,
-            studentId: attempts.studentId,
-            sessionId: attempts.sessionId,
-            clientAttemptId: attempts.clientAttemptId,
-            itemInstanceId: attempts.itemInstanceId,
-            templateId: itemInstances.templateId,
-            conceptId: attempts.conceptId,
-            mode: attempts.mode,
-            outcome: attempts.outcome,
-            misconceptionId: attempts.misconceptionId,
-            assistance: attempts.assistanceLevel,
-            tryNo: attempts.tryNo,
-            isReview: attempts.isReview,
-            verifierVersion: attempts.verifierVersion,
-            at: attempts.createdAt,
-          })
-          .from(attempts)
-          .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
-          .where(eq(attempts.studentId, studentId))
-          .orderBy(asc(attempts.createdAt), asc(attempts.id))
-      ).map((row) => ({
-        ...row,
-        evidenceGrade: "E1",
-        contentTier: "T1",
-      }));
+  const storedAttempts = await db
+    .select({
+      attemptId: attempts.id,
+      studentId: attempts.studentId,
+      sessionId: attempts.sessionId,
+      clientAttemptId: attempts.clientAttemptId,
+      itemInstanceId: attempts.itemInstanceId,
+      templateId: itemInstances.templateId,
+      conceptId: attempts.conceptId,
+      mode: attempts.mode,
+      outcome: attempts.outcome,
+      misconceptionId: attempts.misconceptionId,
+      assistance: attempts.assistanceLevel,
+      evidenceGrade: attempts.evidenceGrade,
+      contentTier: attempts.contentTier,
+      tryNo: attempts.tryNo,
+      isReview: attempts.isReview,
+      verifierVersion: attempts.verifierVersion,
+      at: attempts.createdAt,
+    })
+    .from(attempts)
+    .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
+    .where(eq(attempts.studentId, studentId))
+    .orderBy(asc(attempts.createdAt), asc(attempts.id));
 
   const checkedAttempts: CheckedAttempt[] = storedAttempts.map((row) => ({
     attemptId: row.attemptId,
@@ -426,7 +381,7 @@ export async function verifyStudentReplay(
     assistance: normalizeAssistance(row.assistance),
     tryNo: (row.tryNo === 2 ? 2 : 1) as 1 | 2,
     isReview: row.isReview,
-    evidenceGrade: (row.evidenceGrade as EvidenceGrade) ?? "E1",
+    evidenceGrade: parseEvidenceGrade(row.evidenceGrade),
     contentTier: (row.contentTier as CheckedAttempt["contentTier"]) ?? "T1",
     verifierVersion: "verify-1.0",
     at: row.at.toISOString(),
@@ -484,17 +439,6 @@ export async function verifyStudentReplay(
         `Concept ${conceptId} independentN mismatch: stored=${stored.independentN}, replayed=${replayedIndCount}`,
       );
     }
-  }
-
-  if (!intelSchemaPresent) {
-    return {
-      studentId,
-      ok: mismatches.length === 0,
-      conceptsChecked: conceptIds.length,
-      practiceChecked: 0,
-      pedagogyChecked: 0,
-      mismatches,
-    };
   }
 
   // 4. Verify E2 practice_status projection

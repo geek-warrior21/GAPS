@@ -1,13 +1,13 @@
-import type { EvidenceGrade } from "@gaps/contracts/intel";
 import {
   type AssistanceLevel,
   type CheckedAttempt,
   type ConceptId,
   replayBeliefs,
   toPublicBelief,
+  parseEvidenceGrade,
 } from "@gaps/domain";
 import { type PracticeAttempt, replayPracticeStatus } from "@gaps/intelligence";
-import { and, asc, eq, inArray, like, ne, or } from "drizzle-orm";
+import { asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { DbClient } from "./client";
 import {
   attempts,
@@ -32,10 +32,11 @@ function normalizeAssistance(raw: number): AssistanceLevel {
 }
 
 /**
- * Marks any pre-build attempts on generated content (`concepts.source='generated'` or
- * `dyn_%` item templates) as `evidence_grade='E2'`, `content_tier='T3'`, replays `concept_beliefs`
- * over `E1` attempts only (invariant I13 / §A20.6), rebuilds `practice_status` over `E2` attempts,
- * and logs `{ beliefsChanged, learnersAffected }`.
+ * Re-grades unverified E1 attempts on generated or pack content (generated concepts, `dyn_%`
+ * templates, or pack items not promoted to T1) to `evidence_grade='E2'`, `content_tier='T3'`,
+ * replays `concept_beliefs` over explicit `E1` attempts only (invariant I13 / §A20.6 / D-I1),
+ * rebuilds `practice_status` over `E2` attempts, and logs
+ * `{ attemptsMarkedE2, beliefsChanged, learnersAffected }`. Idempotent: a second run changes nothing.
  */
 export async function backfillGeneratedEvidenceAndReplay(
   db: DbClient,
@@ -49,35 +50,28 @@ export async function backfillGeneratedEvidenceAndReplay(
     .where(eq(conceptsTable.source, "generated"));
   const generatedConceptIds = new Set(generatedConcepts.map((c) => c.id));
 
-  const dynInstances = await db
-    .select({ id: itemInstances.id })
-    .from(itemInstances)
-    .where(like(itemInstances.templateId, "dyn_%"));
-  const dynInstanceIds = dynInstances.map((i) => i.id);
-
-  let attemptsMarkedE2 = 0;
-  if (generatedConceptIds.size > 0 || dynInstanceIds.length > 0) {
-    const condition =
-      generatedConceptIds.size > 0 && dynInstanceIds.length > 0
-        ? or(
-            inArray(attempts.conceptId, [...generatedConceptIds]),
-            inArray(attempts.itemInstanceId, dynInstanceIds),
-          )
-        : generatedConceptIds.size > 0
-          ? inArray(attempts.conceptId, [...generatedConceptIds])
-          : inArray(attempts.itemInstanceId, dynInstanceIds);
-
-    const updated = await db
-      .update(attempts)
-      .set({
-        evidenceGrade: "E2",
-        contentTier: "T3",
-      })
-      .where(and(condition, or(ne(attempts.evidenceGrade, "E2"), ne(attempts.contentTier, "T3"))))
-      .returning({ id: attempts.id, studentId: attempts.studentId });
-
-    attemptsMarkedE2 = updated.length;
-  }
+  // D-I1 audit: an attempt graded E1 on generated or pack content that an educator has not
+  // promoted (pack_items.tier <> 'T1') is unverified evidence. Re-grade exactly those rows to
+  // E2/T3; promoted pack items keep their E1 grade, and E3 rows are never touched.
+  const regraded = (await db.execute(sql`
+    UPDATE attempts AS a
+    SET evidence_grade = 'E2', content_tier = 'T3'
+    FROM item_instances AS ii
+    LEFT JOIN pack_items AS pi ON pi.id = ii.pack_item_id
+    WHERE ii.id = a.item_instance_id
+      AND a.evidence_grade = 'E1'
+      AND COALESCE(pi.tier, '') <> 'T1'
+      AND (
+        ii.source = 'pack'
+        OR ii.pack_item_id IS NOT NULL
+        OR ii.template_id LIKE 'dyn_%'
+        OR EXISTS (
+          SELECT 1 FROM concepts AS c WHERE c.id = a.concept_id AND c.source = 'generated'
+        )
+      )
+    RETURNING a.id, a.student_id
+  `)) as unknown as Array<{ id: string; student_id: string }>;
+  const attemptsMarkedE2 = regraded.length;
 
   // Reconcile concept_beliefs and practice_status for any student who has E2/E3 attempts
   // (plus any stored beliefs pointing to generated concepts from before migration).
@@ -159,7 +153,7 @@ export async function backfillGeneratedEvidenceAndReplay(
       assistance: normalizeAssistance(row.assistance),
       tryNo: (row.tryNo === 2 ? 2 : 1) as 1 | 2,
       isReview: row.isReview,
-      evidenceGrade: (row.evidenceGrade as EvidenceGrade) ?? "E1",
+      evidenceGrade: parseEvidenceGrade(row.evidenceGrade),
       contentTier: (row.contentTier as CheckedAttempt["contentTier"]) ?? "T1",
       verifierVersion: "verify-1.0",
       at: row.at.toISOString(),

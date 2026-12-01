@@ -80,6 +80,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-01T10:00:00.000Z",
       },
       {
@@ -96,6 +97,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-01T10:05:00.000Z",
       },
       // Day 2: C
@@ -113,6 +115,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-02T10:00:00.000Z",
       },
       // Day 3: I, C, C -> qualifying L4 is [C, I, C, C], okL4 has 3 correct attempts
@@ -130,6 +133,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-03T10:00:00.000Z",
       },
       {
@@ -146,6 +150,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-03T10:05:00.000Z",
       },
       {
@@ -162,6 +167,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-03T10:10:00.000Z",
       },
     ];
@@ -267,6 +273,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-01T10:00:00.000Z",
       },
       // Day 2-3: C, I, C, C on T1/T2 -> qualifying demonstration citations
@@ -284,6 +291,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-02T10:00:00.000Z",
       },
       {
@@ -300,6 +308,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-03T10:00:00.000Z",
       },
       {
@@ -316,6 +325,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-03T10:05:00.000Z",
       },
       {
@@ -332,6 +342,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-03T10:10:00.000Z",
       },
       // Day 4: Intervening independent practice attempts
@@ -349,6 +360,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-04T10:00:00.000Z",
       },
       {
@@ -365,6 +377,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-04T10:05:00.000Z",
       },
       // Day 5: Warm-up review attempt
@@ -382,6 +395,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: true,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-05T10:00:00.000Z",
       },
       // Day 10: Retention review attempt (7+ days after demonstration)
@@ -399,6 +413,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: true,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-10T10:00:00.000Z",
       },
     ];
@@ -438,6 +453,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-01T10:00:00.000Z",
       },
       {
@@ -454,6 +470,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-03T10:00:00.000Z",
       },
       {
@@ -470,6 +487,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-03T10:05:00.000Z",
       },
       {
@@ -486,6 +504,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-03T10:10:00.000Z",
       },
       {
@@ -502,6 +521,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
         tryNo: 1,
         isReview: false,
         verifierVersion: "verify-1.0",
+        evidenceGrade: "E1",
         at: "2026-11-03T10:15:00.000Z",
       },
     ];
@@ -642,6 +662,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:00:00.000Z",
         },
         // 2: I (T1) -> triggers needs_support at 2026-11-01T10:05:00.000Z
@@ -659,6 +680,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:05:00.000Z",
         },
         // 3: C (T1)
@@ -676,6 +698,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:10:00.000Z",
         },
         // 4: C (T1)
@@ -693,6 +716,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:12:00.000Z",
         },
         // 5: C (T1) -> 3 correct, but only 1 template (needs 2) -> remains developing
@@ -710,6 +734,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:14:00.000Z",
         },
         // 6: I (T1) -> l2 becomes [C, I]
@@ -727,6 +752,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:16:00.000Z",
         },
         // 7: C (T2) -> l2 becomes [I, C] (not every correct) -> remains developing
@@ -744,6 +770,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:18:00.000Z",
         },
         // 8: C (T2) -> demonstration achieved! l4 is [att5, att6, att7, att8], okL4 is [att5, att7, att8]
@@ -761,6 +788,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:20:00.000Z",
         },
       ];
@@ -801,6 +829,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:00:00.000Z",
         },
         {
@@ -817,6 +846,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:05:00.000Z",
         },
         // 3-5: Demonstrated on Nov 2 (T1, T2, T2)
@@ -834,6 +864,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:10:00.000Z",
         },
         {
@@ -850,6 +881,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:12:00.000Z",
         },
         {
@@ -866,6 +898,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:14:00.000Z",
         },
         // 6-7: Intervening practice on Nov 5
@@ -883,6 +916,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-05T10:10:00.000Z",
         },
         {
@@ -899,6 +933,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-05T10:15:00.000Z",
         },
         // 8: Retention review on Nov 10 (8 days after demonstration)
@@ -916,6 +951,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: true,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-10T10:00:00.000Z",
         },
       ];
@@ -957,6 +993,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:00:00.000Z",
         },
         {
@@ -973,6 +1010,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:05:00.000Z",
         },
         // 3-5: First demonstration on Nov 2 (T1, T2, T2)
@@ -990,6 +1028,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:10:00.000Z",
         },
         {
@@ -1006,6 +1045,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:12:00.000Z",
         },
         {
@@ -1022,6 +1062,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:14:00.000Z",
         },
         // 6-7: Consecutive misses on Nov 4 -> demoted to needs_support!
@@ -1039,6 +1080,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-04T10:00:00.000Z",
         },
         {
@@ -1055,6 +1097,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-04T10:05:00.000Z",
         },
         // 8-10: Fresh practice and re-demonstration on Nov 5 (T1, T2, T2)
@@ -1072,6 +1115,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-05T10:10:00.000Z",
         },
         {
@@ -1088,6 +1132,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-05T10:12:00.000Z",
         },
         {
@@ -1104,6 +1149,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-05T10:14:00.000Z",
         },
       ];
@@ -1241,6 +1287,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:00:00.000Z",
         },
         // 2: I (T1) -> triggers needs_support at 2026-11-01T10:05:00.000Z
@@ -1258,6 +1305,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:05:00.000Z",
         },
         // 3: C (T1)
@@ -1275,6 +1323,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:10:00.000Z",
         },
         // 4: C (T1)
@@ -1292,6 +1341,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:12:00.000Z",
         },
         // 5: C (T1) -> 3 correct, but only 1 template (needs 2) -> remains developing
@@ -1309,6 +1359,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:14:00.000Z",
         },
         // 6: I (T1) -> l2 becomes [C, I]
@@ -1326,6 +1377,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:16:00.000Z",
         },
         // 7: C (T2) -> l2 becomes [I, C] (not every correct) -> remains developing
@@ -1343,6 +1395,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:18:00.000Z",
         },
         // 8: C (T2) -> demonstration achieved! l4 is [att5, att6, att7, att8], okL4 is [att5, att7, att8]
@@ -1360,6 +1413,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:20:00.000Z",
         },
       ];
@@ -1400,6 +1454,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:00:00.000Z",
         },
         {
@@ -1416,6 +1471,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:05:00.000Z",
         },
         // 3-5: Demonstrated on Nov 2 (T1, T2, T2)
@@ -1433,6 +1489,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:10:00.000Z",
         },
         {
@@ -1449,6 +1506,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:12:00.000Z",
         },
         {
@@ -1465,6 +1523,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:14:00.000Z",
         },
         // 6-7: Intervening practice on Nov 5
@@ -1482,6 +1541,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-05T10:10:00.000Z",
         },
         {
@@ -1498,6 +1558,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-05T10:15:00.000Z",
         },
         // 8: Retention review on Nov 10 (8 days after demonstration)
@@ -1515,6 +1576,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: true,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-10T10:00:00.000Z",
         },
       ];
@@ -1556,6 +1618,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:00:00.000Z",
         },
         {
@@ -1572,6 +1635,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-01T10:05:00.000Z",
         },
         // 3-5: First demonstration on Nov 2 (T1, T2, T2)
@@ -1589,6 +1653,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:10:00.000Z",
         },
         {
@@ -1605,6 +1670,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:12:00.000Z",
         },
         {
@@ -1621,6 +1687,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-02T10:14:00.000Z",
         },
         // 6-7: Consecutive misses on Nov 4 -> demoted to needs_support!
@@ -1638,6 +1705,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-04T10:00:00.000Z",
         },
         {
@@ -1654,6 +1722,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-04T10:05:00.000Z",
         },
         // 8-10: Fresh practice and re-demonstration on Nov 5 (T1, T2, T2)
@@ -1671,6 +1740,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-05T10:10:00.000Z",
         },
         {
@@ -1687,6 +1757,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-05T10:12:00.000Z",
         },
         {
@@ -1703,6 +1774,7 @@ describe("Phase 1 review regressions (findings 1-4)", () => {
           tryNo: 1,
           isReview: false,
           verifierVersion: "verify-1.0",
+          evidenceGrade: "E1",
           at: "2026-11-05T10:14:00.000Z",
         },
       ];

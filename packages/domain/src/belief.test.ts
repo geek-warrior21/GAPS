@@ -4,10 +4,30 @@ import {
   beliefReducer,
   computeEffectiveReliability,
   createInitialBeliefState,
+  parseEvidenceGrade,
   replayBeliefs,
   toPublicBelief,
 } from "./belief";
-import type { AttemptOutcome, CheckedAttempt, ConceptId, MisconceptionId } from "./types";
+import type {
+  AttemptMode,
+  AttemptOutcome,
+  CheckedAttempt,
+  ConceptId,
+  EvidenceGrade,
+  MisconceptionId,
+} from "./types";
+
+const ALL_ATTEMPT_MODES: readonly AttemptMode[] = [
+  "learn",
+  "review",
+  "explore",
+  "quest",
+  "boss",
+  "quick_check",
+  "solve_followup",
+  "diagnostic",
+  "lesson",
+];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BASE_MS = Date.UTC(2026, 10, 1, 10, 0, 0);
@@ -28,6 +48,7 @@ function makeAttempt(seq: number, overrides: Partial<CheckedAttempt> = {}): Chec
     tryNo: 1,
     isReview: false,
     verifierVersion: "verify-1.0",
+    evidenceGrade: "E1",
     at: new Date(BASE_MS + hourOffset).toISOString(),
     ...overrides,
   };
@@ -326,24 +347,37 @@ describe("beliefReducer", () => {
       toPublicBelief(replayBeliefs(concept, e1Only, ctx)),
     );
 
-    // Mode "explore" counts only once promoted to E1 (regrade); E2 or undefined explore stays ignored.
+    // Mode "explore" counts only once promoted to E1 (regrade); E2 or ungraded explore stays ignored.
     const exploreE2 = makeAttempt(1, { mode: "explore", outcome: "correct", evidenceGrade: "E2" });
     expect(replayBeliefs(concept, [exploreE2], ctx).status).toBe("not_assessed");
-    const exploreUndefined = makeAttempt(1, {
-      mode: "explore",
-      outcome: "correct",
-      evidenceGrade: undefined,
-    });
-    expect(replayBeliefs(concept, [exploreUndefined], ctx).status).toBe("not_assessed");
-    expect(replayBeliefs(concept, [exploreUndefined], ctx).history).toHaveLength(0);
     const exploreE1 = makeAttempt(1, { mode: "explore", outcome: "correct", evidenceGrade: "E1" });
     expect(replayBeliefs(concept, [exploreE1], ctx).status).toBe("developing");
   });
 
-  it("property (I13): random explore/learn histories with E1/E2/E3/undefined grades equal reducer over E1-only attempts", () => {
+  it("parseEvidenceGrade keeps only explicit E1/E2/E3 and maps everything else to null (D-I1)", () => {
+    expect(parseEvidenceGrade("E1")).toBe("E1");
+    expect(parseEvidenceGrade("E2")).toBe("E2");
+    expect(parseEvidenceGrade("E3")).toBe("E3");
+    for (const raw of [null, undefined, "", "e1", "E4", 1, {}]) {
+      expect(parseEvidenceGrade(raw)).toBeNull();
+    }
+  });
+
+  it("never counts an ungraded attempt, in any mode (D-I1)", () => {
+    for (const mode of ALL_ATTEMPT_MODES) {
+      const ungraded = [1, 2, 3, 4].map((seq) =>
+        makeAttempt(seq, { mode, outcome: "correct", evidenceGrade: null }),
+      );
+      const replayed = replayBeliefs(concept, ungraded, ctx);
+      expect(replayed.status).toBe("not_assessed");
+      expect(replayed.history).toHaveLength(0);
+    }
+  });
+
+  it("property (D-I1, I13): random histories over every mode and grade E1/E2/E3/missing equal the reducer over explicit-E1 attempts only", () => {
     const attemptArb = fc.record({
-      mode: fc.constantFrom<"learn" | "explore">("learn", "explore"),
-      evidenceGrade: fc.constantFrom<"E1" | "E2" | "E3" | undefined>("E1", "E2", "E3", undefined),
+      mode: fc.constantFrom<AttemptMode>(...ALL_ATTEMPT_MODES),
+      evidenceGrade: fc.constantFrom<EvidenceGrade | null>("E1", "E2", "E3", null),
       outcome: fc.constantFrom<"correct" | "incorrect" | "unparseable" | "not_simplified">(
         "correct",
         "incorrect",
@@ -369,29 +403,12 @@ describe("beliefReducer", () => {
           }),
         );
 
-        // Whenever evidenceGrade is omitted in learn mode, legacy curated attempts are E1;
-        // explore attempts without E1 (E2, E3, or undefined) are always ignored.
-        const e1Equivalent = seq.filter(
-          (a) =>
-            a.evidenceGrade === "E1" || (a.evidenceGrade === undefined && a.mode !== "explore"),
-        );
-
+        const explicitE1 = seq.filter((a) => a.evidenceGrade === "E1");
         const actual = toPublicBelief(replayBeliefs(concept, seq, ctx));
-        const expected = toPublicBelief(replayBeliefs(concept, e1Equivalent, ctx));
+        const expected = toPublicBelief(replayBeliefs(concept, explicitE1, ctx));
         expect(actual).toEqual(expected);
-
-        // When non-explore attempts carry explicit grades, E1-only filter strictly matches.
-        const explicitOnly = seq.map((a) =>
-          a.mode !== "explore" && a.evidenceGrade === undefined
-            ? { ...a, evidenceGrade: "E1" as const }
-            : a,
-        );
-        const strictlyE1 = explicitOnly.filter((a) => a.evidenceGrade === "E1");
-        expect(toPublicBelief(replayBeliefs(concept, explicitOnly, ctx))).toEqual(
-          toPublicBelief(replayBeliefs(concept, strictlyE1, ctx)),
-        );
       }),
-      { numRuns: 200 },
+      { numRuns: 300 },
     );
   });
 });

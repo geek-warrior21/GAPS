@@ -6,6 +6,7 @@ import {
   and,
   attempts,
   auditLog,
+  backfillGeneratedEvidenceAndReplay,
   categories,
   chapters,
   closeSqlClients,
@@ -1843,6 +1844,25 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
     });
     expect(regradeDay3.evidenceGrades.every((g) => g === "E2")).toBe(true);
 
+    // D-I1 audit: an unpromoted pack attempt wrongly stored as E1 (pre-D-I1 pollution) is
+    // re-graded to E2 and beliefs are replayed without it; a second audit run changes nothing.
+    const pollutedId = regradeDay3.attemptIds[0]!;
+    await db
+      .update(attempts)
+      .set({ evidenceGrade: "E1", contentTier: "T1" })
+      .where(eq(attempts.id, pollutedId));
+    const auditBeforePromotion = await backfillGeneratedEvidenceAndReplay(db, () => undefined);
+    expect(auditBeforePromotion.attemptsMarkedE2).toBe(1);
+    const [pollutedAfter] = await db
+      .select({ grade: attempts.evidenceGrade, tier: attempts.contentTier })
+      .from(attempts)
+      .where(eq(attempts.id, pollutedId));
+    expect(pollutedAfter).toEqual({ grade: "E2", tier: "T3" });
+    expect((await backfillGeneratedEvidenceAndReplay(db, () => undefined)).attemptsMarkedE2).toBe(
+      0,
+    );
+    expect((await verifyStudentReplay(stuRegrade.studentId, db)).ok).toBe(true);
+
     const regradePreSparks = await db
       .select()
       .from(sparksLedger)
@@ -1907,6 +1927,16 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
       prefix: "fr_d3",
     });
     expect(freshDay3.evidenceGrades.every((g) => g === "E1")).toBe(true);
+
+    // D-I1 audit after promotion: promoted (T1) pack evidence keeps its explicit E1 grade.
+    expect((await backfillGeneratedEvidenceAndReplay(db, () => undefined)).attemptsMarkedE2).toBe(
+      0,
+    );
+    const promotedGrades = await db
+      .select({ grade: attempts.evidenceGrade })
+      .from(attempts)
+      .where(inArray(attempts.id, [...regradeDay1.attemptIds, ...regradeDay3.attemptIds]));
+    expect(promotedGrades.every((r) => r.grade === "E1")).toBe(true);
 
     // Verify stored beliefs, replay integrity, practice_status, mastery Sparks, and Comeback Cards match cleanly
     expect((await verifyStudentReplay(stuRegrade.studentId, db)).ok).toBe(true);

@@ -26,6 +26,7 @@ function makeAttempt(overrides: Partial<CheckedAttempt> = {}): CheckedAttempt {
     tryNo: 1,
     isReview: false,
     verifierVersion: "verify-1.0",
+    evidenceGrade: "E1",
     at: "2026-11-18T00:00:00.000Z",
     ...overrides,
   };

@@ -24,11 +24,13 @@ import {
   replayTransitions,
   SPARK_AMOUNTS,
   toPublicBelief,
+  parseEvidenceGrade,
 } from "@gaps/domain";
 import { renderComebackMessage } from "../comeback";
 import { makeIntelId } from "./ids";
 import { enqueueJob, type JobRow } from "./jobs";
 import { syncPracticeStatusOnAttemptTx } from "./pedagogy-sync";
+import { bumpLearnerStateVersion } from "../session/learner-lock";
 
 export class PackReviewError extends Error {
   readonly statusCode: number;
@@ -273,6 +275,18 @@ export async function runRegradeForPack(
     }
 
     const instanceIds = instances.map((i) => i.id);
+
+    // Per-learner serialisation (SPEC §19.8): lock every affected learner, in a stable order,
+    // before re-grading, so a live attempt in another session never replays stale grades.
+    const affectedStudentRows = await tx
+      .selectDistinct({ studentId: attempts.studentId })
+      .from(attempts)
+      .where(and(inArray(attempts.itemInstanceId, instanceIds), eq(attempts.evidenceGrade, "E2")));
+    const affectedStudentIds = affectedStudentRows.map((r) => r.studentId).sort();
+    for (const sid of affectedStudentIds) {
+      await bumpLearnerStateVersion(tx, sid);
+    }
+
     const promotedAttempts = await tx
       .update(attempts)
       .set({
@@ -357,7 +371,7 @@ export async function runRegradeForPack(
           0 | 1 | 2 | 3,
         tryNo: (row.tryNo === 2 ? 2 : 1) as 1 | 2,
         isReview: row.isReview,
-        evidenceGrade: (row.evidenceGrade as "E1" | "E2" | "E3") ?? "E1",
+        evidenceGrade: parseEvidenceGrade(row.evidenceGrade),
         contentTier: (row.contentTier as "T1" | "T2" | "T3") ?? "T1",
         verifierVersion: "verify-1.0",
         at: row.at.toISOString(),

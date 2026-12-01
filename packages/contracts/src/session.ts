@@ -91,6 +91,8 @@ export const SubmitAttemptResponseSchema = z.object({
   totalSparks: z.number(),
   comebackCard: ComebackCardDtoSchema.nullable().optional(),
   sessionCompleted: z.boolean(),
+  /** The learner's student_state.state_version after this attempt (SPEC §19.8). */
+  stateVersion: z.number().int().min(0).optional(),
 });
 export type SubmitAttemptResponse = z.infer<typeof SubmitAttemptResponseSchema>;
 

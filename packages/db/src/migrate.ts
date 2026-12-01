@@ -4,13 +4,32 @@ import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { closeSqlClients, getDb } from "./client";
 import { loadRootEnv } from "./env";
+import { backfillGeneratedEvidenceAndReplay } from "./replay-e2";
 
 export interface EvidenceGradeAuditCounts {
+  /** Attempts whose grade was NULL before migrations ran (0 on a fresh database). */
+  readonly nullsBeforeMigration: number;
   readonly total: number;
   readonly nulls: number;
   readonly e1: number;
   readonly e2: number;
   readonly e3: number;
+  /** Unverified E1 attempts on generated/pack content re-graded to E2 (D-I1 audit). */
+  readonly e1OnGeneratedRegraded: number;
+  readonly beliefsChanged: number;
+  readonly learnersAffected: number;
+}
+
+async function countNullGradesBeforeMigration(db: ReturnType<typeof getDb>): Promise<number> {
+  try {
+    const [row] = (await db.execute(
+      sql`SELECT count(*)::int AS n FROM attempts WHERE evidence_grade IS NULL`,
+    )) as unknown as Array<{ n: number }>;
+    return Number(row?.n ?? 0);
+  } catch {
+    // Fresh database: the attempts table or evidence_grade column does not exist yet.
+    return 0;
+  }
 }
 
 export async function runMigrations(databaseUrl?: string): Promise<EvidenceGradeAuditCounts> {
@@ -19,6 +38,7 @@ export async function runMigrations(databaseUrl?: string): Promise<EvidenceGrade
   const currentDir = dirname(fileURLToPath(import.meta.url));
   const migrationsFolder = resolve(currentDir, "../migrations");
 
+  const nullsBeforeMigration = await countNullGradesBeforeMigration(db);
   await migrate(db, { migrationsFolder });
 
   const [counts] = (await db.execute(sql`
@@ -31,19 +51,37 @@ export async function runMigrations(databaseUrl?: string): Promise<EvidenceGrade
     FROM attempts
   `)) as unknown as Array<EvidenceGradeAuditCounts>;
 
-  const result: EvidenceGradeAuditCounts = {
-    total: Number(counts?.total ?? 0),
-    nulls: Number(counts?.nulls ?? 0),
-    e1: Number(counts?.e1 ?? 0),
-    e2: Number(counts?.e2 ?? 0),
-    e3: Number(counts?.e3 ?? 0),
-  };
-  if (result.nulls > 0) {
+  const nulls = Number(counts?.nulls ?? 0);
+  if (nulls > 0) {
     throw new Error(
-      `Migration check failed: ${result.nulls} NULL row(s) remain in attempts.evidence_grade`,
+      `Migration check failed: ${nulls} NULL row(s) remain in attempts.evidence_grade`,
     );
   }
-  return result;
+
+  // D-I1 audit: re-grade unverified E1 attempts on generated/pack content to E2 and replay
+  // beliefs for the affected learners. Idempotent, so it is safe on every migrate run.
+  const regrade = await backfillGeneratedEvidenceAndReplay(db, () => undefined);
+
+  const [after] = (await db.execute(sql`
+    SELECT
+      count(*)::int AS total,
+      count(*) FILTER (WHERE evidence_grade = 'E1')::int AS e1,
+      count(*) FILTER (WHERE evidence_grade = 'E2')::int AS e2,
+      count(*) FILTER (WHERE evidence_grade = 'E3')::int AS e3
+    FROM attempts
+  `)) as unknown as Array<{ total: number; e1: number; e2: number; e3: number }>;
+
+  return {
+    nullsBeforeMigration,
+    total: Number(after?.total ?? 0),
+    nulls,
+    e1: Number(after?.e1 ?? 0),
+    e2: Number(after?.e2 ?? 0),
+    e3: Number(after?.e3 ?? 0),
+    e1OnGeneratedRegraded: regrade.attemptsMarkedE2,
+    beliefsChanged: regrade.beliefsChanged,
+    learnersAffected: regrade.learnersAffected,
+  };
 }
 
 const isEntrypoint =
@@ -55,7 +93,7 @@ if (isEntrypoint) {
   runMigrations()
     .then(async (counts) => {
       process.stdout.write(
-        `✓ Drizzle migrations applied successfully (attempts evidence_grade: total=${counts.total}, nulls=${counts.nulls}, E1=${counts.e1}, E2=${counts.e2}, E3=${counts.e3}).\n`,
+        `✓ Drizzle migrations applied successfully (attempts evidence_grade audit: nullsBeforeMigration=${counts.nullsBeforeMigration}, total=${counts.total}, nulls=${counts.nulls}, E1=${counts.e1}, E2=${counts.e2}, E3=${counts.e3}, e1OnGeneratedRegraded=${counts.e1OnGeneratedRegraded}, beliefsChanged=${counts.beliefsChanged}, learnersAffected=${counts.learnersAffected}).\n`,
       );
       await closeSqlClients();
       process.exitCode = 0;

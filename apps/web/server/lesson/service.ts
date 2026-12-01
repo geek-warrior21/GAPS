@@ -36,6 +36,7 @@ import {
   type BeliefState,
   type MisconceptionId,
   replayTransitions,
+  parseEvidenceGrade,
 } from "@gaps/domain";
 import { redactActivityForStudent } from "./redact";
 import { getAdaptiveLesson, getAdaptiveLessonForTopic } from "../teaching/adaptive-lessons";
@@ -259,6 +260,7 @@ export async function recordLessonAssessment(params: RecordLessonAssessmentParam
       assistance: attempts.assistanceLevel,
       tryNo: attempts.tryNo,
       isReview: attempts.isReview,
+      evidenceGrade: attempts.evidenceGrade,
       verifierVersion: attempts.verifierVersion,
       at: attempts.createdAt,
     })
@@ -281,6 +283,7 @@ export async function recordLessonAssessment(params: RecordLessonAssessmentParam
     assistance: (row.assistance >= 0 && row.assistance <= 3 ? row.assistance : 0) as 0 | 1 | 2 | 3,
     tryNo: (row.tryNo === 1 || row.tryNo === 2 ? row.tryNo : 1) as 1 | 2,
     isReview: row.isReview,
+    evidenceGrade: parseEvidenceGrade(row.evidenceGrade),
     verifierVersion: "verify-1.0",
     at: row.at.toISOString(),
   }));

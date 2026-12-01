@@ -18,6 +18,7 @@ import { backfillWorlds } from "./backfill";
 import { loadRootEnv } from "./env";
 import { runMigrations } from "./migrate";
 import { verifyStudentReplay } from "./replay";
+import { backfillGeneratedEvidenceAndReplay } from "./replay-e2";
 import * as schema from "./schema";
 import { seedDatabase } from "./seed";
 
@@ -336,6 +337,16 @@ describe("Part A Worlds migrations, seed, and idempotent backfill", () => {
         ORDER BY student_id, concept_id
       `;
       expect(beliefsAfter).toEqual(beliefsBefore);
+      // Replay needs explicit evidence grades (founder decision D-I1), which arrive with 0005.
+      // Apply the later migrations and the same D-I1 audit `pnpm db:migrate` runs, then replay.
+      for (const file of [
+        "0005_intel_runtime.sql",
+        "0006_author_packs.sql",
+        "0007_evidence_grade_not_null.sql",
+      ]) {
+        await executeSqlStatements(client, file);
+      }
+      await backfillGeneratedEvidenceAndReplay(db, () => undefined);
       expect(await verifyStudentReplay(meeraId, db)).toMatchObject({ ok: true, mismatches: [] });
       expect(await verifyStudentReplay(raviId, db)).toMatchObject({ ok: true, mismatches: [] });
 

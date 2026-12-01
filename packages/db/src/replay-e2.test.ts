@@ -155,8 +155,12 @@ describe("Phase I4 E2 backfill and E1-only belief replay (§A20.6)", () => {
           (${learnerId}, 'MATH-FRAC-PART', 'developing', NULL, 'supported', 1, 1, 'rules-1.0', 1)
       `;
 
-      // Apply 0005 migration, sync catalog content, and run backfill + E1 replay
+      // Apply 0005 (whose own backfill marks the generated-concept attempts E2), then the later
+      // migrations so the D-I1 audit runs on the current schema, sync catalog content, and run
+      // backfill + E1 replay.
       await runMigrationSql(client, "0005_intel_runtime.sql");
+      await runMigrationSql(client, "0006_author_packs.sql");
+      await runMigrationSql(client, "0007_evidence_grade_not_null.sql");
       await syncContent(db);
       await backfillWorlds(db);
 

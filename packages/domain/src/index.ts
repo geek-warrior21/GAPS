@@ -87,6 +87,7 @@ export {
   computeEffectiveReliability,
   createInitialBeliefState,
   isBeliefEligibleAttemptMode,
+  parseEvidenceGrade,
   replayBeliefs,
   replayTransitions,
   toPublicBelief,

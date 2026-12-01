@@ -125,6 +125,8 @@ async function runSyntheticLearner(
         assistance: step.assistanceLevel,
         tryNo: 1,
         isReview: false,
+        // Mirrors recordLessonAssessment, which writes lesson attempts with an explicit E1 grade.
+        evidenceGrade: "E1",
         verifierVersion: "verify-1.0",
         at: new Date(clock + attempts.length * 60_000).toISOString(),
       });

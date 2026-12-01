@@ -11,7 +11,8 @@ export interface PedagogyTraceItem {
   readonly moveFamily?: MoveFamily;
   readonly outcome?: AttemptOutcome;
   readonly assistance?: 0 | 1 | 2 | 3;
-  readonly evidenceGrade?: EvidenceGrade;
+  /** Explicit grade (D-I1); `null` or absent means unknown and is never counted. */
+  readonly evidenceGrade?: EvidenceGrade | null;
   readonly helpedMostChoice?: "picture" | "everyday" | "steps" | "example" | "hint";
 }
 
@@ -104,7 +105,7 @@ export function projectPedagogyStats(
       if (next.outcome !== "correct" && next.outcome !== "incorrect") continue;
       checkedSeen += 1;
       if (checkedSeen > 5) break;
-      if (next.assistance === 0 && next.evidenceGrade !== "E3") {
+      if (next.assistance === 0 && (next.evidenceGrade === "E1" || next.evidenceGrade === "E2")) {
         outcome = next.outcome;
         break;
       }

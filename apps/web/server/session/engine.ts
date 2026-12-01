@@ -47,6 +47,7 @@ import {
   verifyKeyed,
   verifyQuantity,
   type IdEntity,
+  parseEvidenceGrade,
 } from "@gaps/domain";
 import {
   and,
@@ -111,6 +112,7 @@ import type {
   WorldsHomeResponse,
 } from "@gaps/contracts";
 import { checkStudentAiPermission } from "../ai/gateway";
+import { bumpLearnerStateVersion, lockLearner } from "./learner-lock";
 import { renderComebackMessage } from "../comeback";
 import { log } from "../log";
 import {
@@ -2208,6 +2210,8 @@ export async function processSessionAttempt(
   const stepFormat: StepFormat = options.stepFormat ?? "screen";
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
+    // Per-learner lock first, then the per-session lock (SPEC §19.8; lock order never inverts).
+    await lockLearner(tx, studentId);
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext('session'), hashtext(${sessionId}))`,
     );
@@ -2497,7 +2501,7 @@ export async function processSessionAttempt(
             0 | 1 | 2 | 3,
           tryNo: (row.tryNo === 1 || row.tryNo === 2 ? row.tryNo : 1) as 1 | 2,
           isReview: row.isReview,
-          evidenceGrade: (row.evidenceGrade as "E1" | "E2" | "E3") ?? "E1",
+          evidenceGrade: parseEvidenceGrade(row.evidenceGrade),
           contentTier: (row.contentTier as "T1" | "T2" | "T3") ?? "T1",
           verifierVersion: (row.verifierVersion as "verify-1.0") || "verify-1.0",
           at: row.at.toISOString(),
@@ -3698,6 +3702,7 @@ export async function processSessionAttempt(
     }
 
     const sparksTotal = await studentRepo.getSparksTotal();
+    const stateVersion = await bumpLearnerStateVersion(tx, studentId);
 
     const response: SubmitAttemptResponse = {
       attemptId,
@@ -3717,6 +3722,7 @@ export async function processSessionAttempt(
       totalSparks: sparksTotal,
       comebackCard: comebackCardDto,
       sessionCompleted,
+      stateVersion,
     };
 
     await db
@@ -3742,6 +3748,8 @@ export async function requestSessionHelp(
   const stepFormat: StepFormat = options.stepFormat ?? "screen";
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
+    // Per-learner lock first, then the per-session lock (SPEC §19.8; lock order never inverts).
+    await lockLearner(tx, studentId);
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext('session'), hashtext(${sessionId}))`,
     );
@@ -4170,6 +4178,8 @@ export async function advanceLearningSessionStep(
   const stepFormat: StepFormat = options.stepFormat ?? "screen";
   return rootDb.transaction(async (tx) => {
     const db = tx as unknown as DbClient;
+    // Per-learner lock first, then the per-session lock (SPEC §19.8; lock order never inverts).
+    await lockLearner(tx, studentId);
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext('session'), hashtext(${sessionId}))`,
     );
