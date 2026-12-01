@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ComebackCardDto, ItemViewDto, StepDto } from "@gaps/contracts";
 import { AnswerPad } from "@/components/math/AnswerPad";
 import { VisualViewer } from "@/components/visuals/VisualViewer";
@@ -60,16 +60,6 @@ const COMPARISON_ITEM: ItemViewDto = {
   },
   input: { kind: "comparison" },
 };
-
-// VisualInline only code-splits VisualViewer (next/dynamic), which Next resolves at request time
-// but a bare server render shows as its loading placeholder. Tests draw the viewer itself.
-vi.mock("../screen/components/VisualInline", async () => {
-  const { VisualViewer: Viewer } = await import("@/components/visuals/VisualViewer");
-  return {
-    VisualInline: (props: React.ComponentProps<typeof Viewer>) =>
-      React.createElement(Viewer, props),
-  };
-});
 
 /** Draws one registry component through the single Screen renderer. */
 function screenHtml(

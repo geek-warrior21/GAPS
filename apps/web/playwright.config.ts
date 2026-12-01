@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_DEV_DIST_DIR, E2E_DIST_DIR } from "./e2e/build-dirs";
 
 const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai)\.spec\.ts/;
 // Next allows dev-server assets only from its own origin, which is localhost.
@@ -6,6 +7,8 @@ const DEV_SERVER_URL = "http://localhost:3101";
 
 export default defineConfig({
   testDir: "./e2e",
+  // Fails the run at once if the E2E build is missing, deleted or replaced mid-run.
+  globalSetup: "./e2e/global-build-guard.ts",
   timeout: 30000,
   expect: {
     timeout: 5000,
@@ -44,9 +47,14 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "PORT=3100 node .next/standalone/apps/web/server.js",
+      // Servers start before global setup, so the missing-build message is given here too.
+      command:
+        `test -f ${E2E_DIST_DIR}/standalone/apps/web/server.js || ` +
+        `{ echo "E2E build guard: apps/web/${E2E_DIST_DIR} is missing. Run pnpm build:e2e first." >&2; exit 1; }; ` +
+        `PORT=3100 node ${E2E_DIST_DIR}/standalone/apps/web/server.js`,
       url: "http://127.0.0.1:3100/api/v1/health",
-      reuseExistingServer: !process.env.CI,
+      // Never reuse whatever already listens on the port: it may serve an older build.
+      reuseExistingServer: false,
       timeout: 30000,
       env: {
         PLAYWRIGHT_TEST: "1",
@@ -61,12 +69,13 @@ export default defineConfig({
     {
       command: "pnpm exec next dev --port 3101",
       url: `${DEV_SERVER_URL}/api/v1/health`,
-      reuseExistingServer: !process.env.CI,
+      // Never reuse whatever already listens on the port: it may serve an older build.
+      reuseExistingServer: false,
       timeout: 120000,
       env: {
-        // Isolated dev output directory so Playwright's dev server never collides
-        // with a developer's local `pnpm dev` (.next/dev/lock) on port 3000.
-        NEXT_DIST_DIR: ".next/playwright-dev",
+        // Its own output folder, outside .next and the E2E production build, so it never
+        // collides with a developer's `pnpm dev` (.next/dev/lock) or the build under test.
+        NEXT_DIST_DIR: E2E_DEV_DIST_DIR,
         DEV_TOOLS_ENABLED: "true",
         // Open-topic journeys use the mock provider here. It proves the wiring
         // and the player, not that a real model can teach.

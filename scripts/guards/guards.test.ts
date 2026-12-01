@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { checkMessages, checkUiSource, D_I4_ALLOWED_STRINGS } from "./copy";
+import {
+  checkBundleBudget,
+  firstLoadFiles,
+  parseClientReferenceManifest,
+  STUDENT_ROUTE_BUDGET_BYTES,
+  STUDENT_ROUTES,
+} from "./bundle";
 import { checkSourceForHardcodedContent } from "./no-hardcoded-content";
 
 const VALID_NAMESPACES = {
@@ -81,5 +88,50 @@ describe("copy:check guard (I7 rev 2 Part 0.7, D-I4)", () => {
     expect(checkUiSource(file, 'const note = "That is incorrect";')).toHaveLength(1);
     expect(checkUiSource(file, 'return <p>{ok ? "Nice" : "incorrect"}</p>;')).toHaveLength(1);
     expect(checkUiSource(file, 'x === y && setNote("You failed");')).toHaveLength(1);
+  });
+});
+
+describe("check:bundle guard (I7 follow-up A3: student routes ≤ 200 KB gzipped first-load JS)", () => {
+  const build = {
+    rootMainFiles: ["static/chunks/react.js", "static/chunks/router.js"],
+    polyfillFiles: ["static/chunks/polyfills.js"],
+  };
+  const routeManifest = parseClientReferenceManifest(
+    "globalThis.__RSC_MANIFEST = globalThis.__RSC_MANIFEST || {};\n" +
+      'globalThis.__RSC_MANIFEST["/session/page"] = {"entryJSFiles":{' +
+      '"[project]/apps/web/app/layout":["static/chunks/layout.js"],' +
+      '"[project]/apps/web/app/session/page":["static/chunks/layout.js","static/chunks/page.js","static/css/page.css"]}};',
+  );
+
+  it("counts root main files and the route's entry chunks once each, without polyfills or CSS", () => {
+    expect(
+      firstLoadFiles(
+        { ...build, rootMainFiles: [...build.rootMainFiles, "static/chunks/polyfills.js"] },
+        routeManifest,
+      ),
+    ).toEqual([
+      "static/chunks/layout.js",
+      "static/chunks/page.js",
+      "static/chunks/react.js",
+      "static/chunks/router.js",
+    ]);
+  });
+
+  it("fails a route over 200 KB and passes routes within it", () => {
+    const failing = checkBundleBudget([
+      { route: "/home", gzipBytes: 150 * 1024 },
+      { route: "/session", gzipBytes: 200 * 1024 + 1 },
+    ]);
+    expect(failing).toEqual([
+      { route: "/session", gzipBytes: 200 * 1024 + 1, limitBytes: STUDENT_ROUTE_BUDGET_BYTES },
+    ]);
+    expect(
+      checkBundleBudget([
+        { route: "/home", gzipBytes: 150 * 1024 },
+        { route: "/session", gzipBytes: 200 * 1024 },
+      ]),
+    ).toEqual([]);
+    expect(STUDENT_ROUTES).toContain("/login");
+    expect(STUDENT_ROUTES).toContain("/session");
   });
 });

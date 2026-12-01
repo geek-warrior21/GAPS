@@ -1,5 +1,5 @@
 import type { GapMapConceptNode, GapMapResponse } from "@gaps/contracts";
-import { MISCONCEPTIONS_BY_ID } from "@gaps/content";
+import { MISCONCEPTIONS_BY_ID } from "@gaps/content/catalog";
 import { STATUS_LABELS, type StatusType } from "@/components/ui/StatusIcon";
 
 export interface GapMapAttemptSummary {

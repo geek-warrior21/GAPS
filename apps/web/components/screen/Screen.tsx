@@ -3,7 +3,6 @@
 import React from "react";
 import type { ResolvedScreenDto } from "@gaps/contracts";
 import type { ComponentId } from "@gaps/contracts/intel";
-import { getComponentEntry } from "@gaps/registry";
 import { TextFrameScreen } from "./components/FrameScreens";
 import { useScreenAccessibility, type AccessibilityPrefs } from "./accessibility";
 import { ScreenErrorBoundary, logScreenFallback } from "./error-boundary";
@@ -17,41 +16,23 @@ export interface ScreenProps {
   readonly className?: string;
 }
 
-function renderFallbackNode(
-  originalId: string,
-  fallbackId: ComponentId | undefined,
-  content: unknown,
-  callbacks: ScreenActionCallbacks | undefined,
-  a11y: AccessibilityPrefs,
-): React.ReactNode {
-  if (fallbackId && fallbackId !== originalId && fallbackId in SCREEN_REGISTRY_MAP) {
-    const fallbackEntry = getComponentEntry(fallbackId);
-    const defaultFixture = fallbackEntry?.fixtures[0];
-    if (fallbackEntry && defaultFixture) {
-      const parsedFallback = fallbackEntry.spec.props.safeParse(defaultFixture.props);
-      if (parsedFallback.success) {
-        const FallbackComponent = SCREEN_REGISTRY_MAP[fallbackId];
-        return (
-          <div data-testid="screen-fallback" data-fallback-from={originalId}>
-            <FallbackComponent
-              props={parsedFallback.data as never}
-              content={(content ?? defaultFixture.content) as never}
-              callbacks={callbacks}
-              a11y={a11y}
-            />
-          </div>
-        );
-      }
-    }
-  }
+function isRegistered(id: string): id is ComponentId {
+  return Object.prototype.hasOwnProperty.call(SCREEN_REGISTRY_MAP, id);
+}
 
+function TextFrameFallback({
+  originalId,
+  callbacks,
+  a11y,
+}: {
+  readonly originalId: string;
+  readonly callbacks: ScreenActionCallbacks | undefined;
+  readonly a11y: AccessibilityPrefs;
+}) {
   return (
     <div data-testid="screen-fallback" data-fallback-from={originalId}>
       <TextFrameScreen
-        props={{
-          kind: "encouragement",
-          text: "Let us keep going with the next step.",
-        }}
+        props={{ kind: "encouragement", text: "Let us keep going with the next step." }}
         content={undefined as never}
         callbacks={callbacks}
         a11y={a11y}
@@ -60,10 +41,37 @@ function renderFallbackNode(
   );
 }
 
+/** The spec's fallback component with its default fixture, or a plain text frame. */
+function renderFallbackNode(
+  originalId: string,
+  fallbackId: ComponentId | undefined,
+  content: unknown,
+  callbacks: ScreenActionCallbacks | undefined,
+  a11y: AccessibilityPrefs,
+): React.ReactNode {
+  if (fallbackId && fallbackId !== originalId && isRegistered(fallbackId)) {
+    const Fallback = SCREEN_REGISTRY_MAP[fallbackId];
+    return (
+      <div data-testid="screen-fallback" data-fallback-from={originalId}>
+        <Fallback
+          useDefaultFixture
+          content={content}
+          callbacks={callbacks}
+          a11y={a11y}
+          renderFallback={() => (
+            <TextFrameFallback originalId={originalId} callbacks={callbacks} a11y={a11y} />
+          )}
+        />
+      </div>
+    );
+  }
+  return <TextFrameFallback originalId={originalId} callbacks={callbacks} a11y={a11y} />;
+}
+
 /**
  * Unified single Screen renderer for ResolvedScreen payloads (§A6 / §B5).
- * Validates component IDs and props against @gaps/registry; falls back cleanly
- * with structured client error logs rather than ever crashing a lesson.
+ * Each component is code-split with its props schema and validates its own props; unknown ids
+ * and invalid props fall back cleanly with structured client error logs, never a crash.
  */
 export function Screen({ screen, callbacks, accessibility, className = "" }: ScreenProps) {
   const a11y = useScreenAccessibility(accessibility);
@@ -78,57 +86,30 @@ export function Screen({ screen, callbacks, accessibility, className = "" }: Scr
     >
       {screen.components.map((item, idx) => {
         const rawId = item.c as string;
-        const registryEntry = getComponentEntry(rawId);
-        const Component =
-          rawId in SCREEN_REGISTRY_MAP ? SCREEN_REGISTRY_MAP[rawId as ComponentId] : undefined;
-
-        if (!registryEntry || !Component) {
+        if (!isRegistered(rawId)) {
           logScreenFallback(rawId, "unknown_component_id");
           return (
             <React.Fragment key={`${rawId}-${idx}`}>
-              {renderFallbackNode(
-                rawId,
-                registryEntry?.spec.fallbackId,
-                item.content,
-                callbacks,
-                a11y,
-              )}
+              {renderFallbackNode(rawId, undefined, item.content, callbacks, a11y)}
             </React.Fragment>
           );
         }
-
-        const parsedProps = registryEntry.spec.props.safeParse(item.props ?? {});
-        if (!parsedProps.success) {
-          logScreenFallback(rawId, "invalid_component_props");
-          return (
-            <React.Fragment key={`${rawId}-${idx}`}>
-              {renderFallbackNode(
-                rawId,
-                registryEntry.spec.fallbackId,
-                item.content,
-                callbacks,
-                a11y,
-              )}
-            </React.Fragment>
-          );
-        }
-
-        const fallback = renderFallbackNode(
-          rawId,
-          registryEntry.spec.fallbackId,
-          item.content,
-          callbacks,
-          a11y,
-        );
-
+        const Component = SCREEN_REGISTRY_MAP[rawId];
         return (
-          <ScreenErrorBoundary key={`${rawId}-${idx}`} componentId={rawId} fallback={fallback}>
+          <ScreenErrorBoundary
+            key={`${rawId}-${idx}`}
+            componentId={rawId}
+            fallback={<TextFrameFallback originalId={rawId} callbacks={callbacks} a11y={a11y} />}
+          >
             <div data-testid={`screen-component-${rawId}`}>
               <Component
-                props={parsedProps.data as never}
-                content={item.content as never}
+                rawProps={item.props}
+                content={item.content}
                 callbacks={callbacks}
                 a11y={a11y}
+                renderFallback={(fallbackId, content) =>
+                  renderFallbackNode(rawId, fallbackId, content, callbacks, a11y)
+                }
               />
             </div>
           </ScreenErrorBoundary>

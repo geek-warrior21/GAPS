@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GOOGLE_AUTH_RESULTS } from "./auth-codes";
 
 export const UserRoleSchema = z.enum(["student", "teacher", "staff_admin"]);
 export type UserRole = z.infer<typeof UserRoleSchema>;
@@ -324,13 +325,7 @@ export const GoogleStatusResponseSchema = z.object({
 });
 export type GoogleStatusResponse = z.infer<typeof GoogleStatusResponseSchema>;
 
-export const GoogleAuthResultSchema = z.enum([
-  "cancelled",
-  "expired",
-  "failed",
-  "no_account",
-  "staff_account",
-]);
+export const GoogleAuthResultSchema = z.enum(GOOGLE_AUTH_RESULTS);
 export type GoogleAuthResult = z.infer<typeof GoogleAuthResultSchema>;
 
 export const UserProfileDtoSchema = z.object({

@@ -16,6 +16,7 @@ import {
   wasBossPlayedTodayIst,
 } from "@/components/play/play-helpers";
 import { Screen } from "@/components/screen/Screen";
+import { preloadScreenComponents } from "@/components/screen/registry-map";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { STATUS_LABELS, StatusIcon } from "@/components/ui/StatusIcon";
@@ -48,6 +49,11 @@ export default function WorldDetailPage({ params }: { params: Promise<{ worldId:
       // Non-blocking background poll
     }
   }, [worldId]);
+
+  useEffect(() => {
+    // Warm the card chunks while the page's data loads (not first-load JS).
+    void preloadScreenComponents(["game.boss"]);
+  }, []);
 
   useEffect(() => {
     let active = true;

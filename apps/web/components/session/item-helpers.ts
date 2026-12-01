@@ -1,5 +1,5 @@
 import type { ItemViewDto, RichTextDto, SessionMode, StepDto } from "@gaps/contracts";
-import { CONCEPTS_BY_ID, MISCONCEPTIONS, shouldRequireSimplestForm } from "@gaps/content";
+import { CONCEPTS_BY_ID, MISCONCEPTIONS, shouldRequireSimplestForm } from "@gaps/content/catalog";
 import { type Belief, type ConceptId, parseAnswer } from "@gaps/domain";
 import type { StatusType } from "@/components/ui/StatusIcon";
 

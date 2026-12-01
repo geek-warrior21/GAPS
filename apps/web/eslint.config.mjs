@@ -4,7 +4,14 @@ import eslintConfigPrettier from "eslint-config-prettier";
 
 const eslintConfig = [
   {
-    ignores: [".next/**", "out/**", "node_modules/**", "next-env.d.ts"],
+    ignores: [
+      ".next/**",
+      ".next-e2e/**",
+      ".next-e2e-dev/**",
+      "out/**",
+      "node_modules/**",
+      "next-env.d.ts",
+    ],
   },
   ...nextCoreWebVitals,
   ...nextTypescript,

@@ -13,4 +13,5 @@ test-results/
 playwright-report/
 .DS_Store
 AAAI syllabus.pdf
-
+.next-e2e/
+.next-e2e-dev/

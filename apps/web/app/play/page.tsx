@@ -14,6 +14,7 @@ import {
 } from "@/components/play/play-helpers";
 import { SparksMilestoneCard } from "@/components/play/SparksMilestoneCard";
 import { Screen } from "@/components/screen/Screen";
+import { preloadScreenComponents } from "@/components/screen/registry-map";
 
 export default function PlayPage() {
   const router = useRouter();
@@ -22,6 +23,11 @@ export default function PlayPage() {
   const [bosses, setBosses] = useState<UnitBossInfoDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Warm the card chunks while the page's data loads (not first-load JS).
+    void preloadScreenComponents(["game.quest_slot", "game.boss"]);
+  }, []);
 
   useEffect(() => {
     let active = true;

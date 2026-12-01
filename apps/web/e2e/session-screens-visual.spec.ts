@@ -125,12 +125,15 @@ test.describe("Session screens visual regression (≤ 1%)", () => {
 
   const snap = async (page: Page, name: string) => {
     await page.waitForLoadState("networkidle");
-    // Visuals are code-split (VisualInline); on the paused clock their loader settles only when
-    // time moves. Step the clock until no visual is loading (well below the 1 s feedback timers).
-    for (let i = 0; i < 8 && (await page.getByTestId("screen-visual-loading").count()) > 0; i++) {
+    // Components and visuals are code-split; on the paused clock their loaders settle only when
+    // time moves. Step the clock until nothing is loading (well below the 1 s feedback timers).
+    const loading = page.locator(
+      "[data-testid='screen-visual-loading'], [data-testid='screen-component-loading']",
+    );
+    for (let i = 0; i < 8 && (await loading.count()) > 0; i++) {
       await page.clock.runFor(100);
     }
-    await expect(page.getByTestId("screen-visual-loading")).toHaveCount(0);
+    await expect(loading).toHaveCount(0);
     await expect(page).toHaveScreenshot(`${name}-${suffix}.png`, {
       maxDiffPixelRatio: MAX_DIFF,
       animations: "disabled",

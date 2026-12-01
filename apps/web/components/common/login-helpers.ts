@@ -1,4 +1,4 @@
-import { GoogleAuthResultSchema } from "@gaps/contracts";
+import { parseGoogleAuthResult } from "@gaps/contracts/auth-codes";
 
 export const LOGIN_COPY = {
   wordmark: "gaps",
@@ -99,9 +99,9 @@ export function loginModeFromSearch(search: string): LoginMode {
 /** Maps a `?google=` redirect parameter on `/login` to its feedback banner copy. */
 export function resolveGoogleLoginFeedback(search: string): LoginFeedback | null {
   const raw = new URLSearchParams(search).get("google");
-  const parsed = GoogleAuthResultSchema.safeParse(raw);
-  if (!parsed.success) return null;
-  switch (parsed.data) {
+  const parsed = parseGoogleAuthResult(raw);
+  if (!parsed) return null;
+  switch (parsed) {
     case "cancelled":
       return { kind: "google_notice", message: LOGIN_COPY.googleCancelledMessage };
     case "expired":

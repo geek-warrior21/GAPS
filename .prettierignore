@@ -11,4 +11,5 @@ docs/drafts/GAPS_INTELLIGENCE_LAYER.md
 AGENTS.md
 CLAUDE.md
 *.docx
-
+.next-e2e
+.next-e2e-dev

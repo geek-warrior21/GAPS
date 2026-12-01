@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/Card";
 import type { StatusType } from "@/components/ui/StatusIcon";
 import { Screen } from "../screen/Screen";
 import { inputComponentIdFor } from "../screen/components/InputScreens";
+import { preloadScreenComponents } from "../screen/registry-map";
 import {
   didBeliefLightUp,
   extractItemFromStep,
@@ -239,6 +240,12 @@ export function SessionPlayer({
       feedbackScrollRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   }, [correctBanner, activeHelp, notYetState, bossResultState, fallbackFeedback]);
+
+  useEffect(() => {
+    // A session can show any registered component (plan-driven screens); warm every chunk after
+    // first paint so feedback, help, celebration and summary appear without a loading gap.
+    void preloadScreenComponents();
+  }, []);
 
   useEffect(() => {
     if (itemStartTimeRef.current === null) {

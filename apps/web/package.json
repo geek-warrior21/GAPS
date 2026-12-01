@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && cp -r .next/static .next/standalone/apps/web/.next/static",
+    "build:e2e": "NEXT_DIST_DIR=.next-e2e next build && cp -r .next-e2e/static .next-e2e/standalone/apps/web/.next-e2e/static",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",

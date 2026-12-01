@@ -8,6 +8,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./catalog": {
+      "types": "./src/catalog.ts",
+      "default": "./src/catalog.ts"
+    },
     "./item-bank": {
       "types": "./src/item-bank.ts",
       "default": "./src/item-bank.ts"
