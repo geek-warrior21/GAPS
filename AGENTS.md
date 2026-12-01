@@ -30,12 +30,6 @@ Every commit requires `pnpm verify` and all checks applicable to implemented fun
 - Phase 6 onward: `pnpm test:e2e` (mobile and desktop Playwright) checks become mandatory.
 - Add meaningful tests alongside earlier functionality when applicable. Unimplemented checks must remain explicitly unavailable (exit non-zero), never return a fake pass. No safety invariant or final release requirement is waived.
 
-pnpm install
-pnpm db:up # Postgres 16 via docker compose
-pnpm db:migrate && pnpm db:seed # Phase 3 onward
-pnpm verify # typecheck + lint + format:check + tests + build (+ content:check from Phase 2)
-pnpm test:e2e # Phase 6 onward: Playwright, mobile + desktop projects
-
 ## Repository map
 
 apps/web Next.js app: UI (app/), API route handlers (app/api/v1/), server modules (server/)
