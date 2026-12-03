@@ -1,5 +1,9 @@
 import { loadRootEnv } from "@gaps/db";
 import type { ContentReview } from "@gaps/contracts";
+import {
+  areTestSwitchesAllowed,
+  isLocalBrowserTestHarness as isHarness,
+} from "@gaps/contracts/runtime-switches";
 
 /**
  * Environment rules for what this server may serve.
@@ -30,19 +34,9 @@ export function isProductionRuntime(env: RuntimeEnv = runtimeEnv()): boolean {
   return env.NODE_ENV === "production";
 }
 
-function isLoopbackUrl(value: string | undefined): boolean {
-  if (!value) return false;
-  try {
-    const host = new URL(value).hostname;
-    return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-  } catch {
-    return false;
-  }
-}
-
 /** The Playwright harness: production build, test flag set, served on loopback only. */
 export function isLocalBrowserTestHarness(env: RuntimeEnv = runtimeEnv()): boolean {
-  return isProductionRuntime(env) && env.PLAYWRIGHT_TEST === "1" && isLoopbackUrl(env.APP_BASE_URL);
+  return isHarness(env);
 }
 
 export function areDraftsServable(env: RuntimeEnv = runtimeEnv()): boolean {
@@ -103,6 +97,5 @@ export function areDevToolsEnabled(env: RuntimeEnv = runtimeEnv()): boolean {
  * (The local Playwright test harness is permitted to exercise role gates on loopback).
  */
 export function isDemoAdminAuthAllowed(env: RuntimeEnv = runtimeEnv()): boolean {
-  if (!isProductionRuntime(env)) return true;
-  return env.PLAYWRIGHT_TEST === "1";
+  return areTestSwitchesAllowed(env);
 }

@@ -25,7 +25,12 @@ import type {
   UserStatus,
 } from "@gaps/contracts";
 import { createAuthSession, revokeSessionToken } from "./session";
-import { isDemoAdminAuthAllowed, type RuntimeEnv, runtimeEnv } from "../runtime-policy";
+import {
+  isDemoAdminAuthAllowed,
+  isLocalBrowserTestHarness,
+  type RuntimeEnv,
+  runtimeEnv,
+} from "../runtime-policy";
 import { staffTotpKey } from "./totp-key";
 
 export interface AuthResult {
@@ -49,7 +54,7 @@ export function isSecureCookieEnv(): boolean {
   return (
     process.env.NODE_ENV === "production" &&
     process.env.COOKIE_INSECURE !== "true" &&
-    process.env.PLAYWRIGHT_TEST !== "1"
+    !isLocalBrowserTestHarness(process.env)
   );
 }
 

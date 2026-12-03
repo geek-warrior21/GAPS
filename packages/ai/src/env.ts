@@ -1,3 +1,4 @@
+import { areTestSwitchesAllowed } from "@gaps/contracts/runtime-switches";
 import { z } from "zod";
 
 import type { LlmPurpose } from "./types";
@@ -136,7 +137,9 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
  */
 export function readAiEnv(env: Record<string, string | undefined> = process.env): AiEnvConfig {
   const providerParsed = LlmProviderSchema.safeParse(env.LLM_PROVIDER ?? "disabled");
-  const provider: LlmProviderKind = providerParsed.success ? providerParsed.data : "disabled";
+  let provider: LlmProviderKind = providerParsed.success ? providerParsed.data : "disabled";
+  // The mock provider is a test switch: in production it acts only on the browser-test harness.
+  if (provider === "mock" && !areTestSwitchesAllowed(env)) provider = "disabled";
 
   let apiKeyConfigured = false;
   if (provider === "openai") {

@@ -1,0 +1,8 @@
+import { MockProvider } from "@gaps/ai";
+import { staffLoginLimiter } from "@/server/auth/rate-limit";
+
+export async function POST(req: Request): Promise<Response> {
+  if (process.env.GOOGLE_OIDC_MOCK === "1") staffLoginLimiter.reset();
+  const provider = new MockProvider();
+  return Response.json({ ok: Boolean(provider) });
+}

@@ -1,0 +1,8 @@
+import { getLlmProvider } from "@gaps/ai";
+import { isMockGoogleOidcAllowed } from "@/server/auth/google/mock-oidc";
+
+// GOOGLE_OIDC_MOCK and LLM_PROVIDER=mock are read only by the policy files.
+export async function POST(): Promise<Response> {
+  const provider = getLlmProvider();
+  return Response.json({ mock: isMockGoogleOidcAllowed(), ok: Boolean(provider) });
+}

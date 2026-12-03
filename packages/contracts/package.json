@@ -19,6 +19,10 @@
     "./plan-schema-exporter": {
       "types": "./src/plan-schema-exporter.ts",
       "default": "./src/plan-schema-exporter.ts"
+    },
+    "./runtime-switches": {
+      "types": "./src/runtime-switches.ts",
+      "default": "./src/runtime-switches.ts"
     }
   },
   "scripts": {

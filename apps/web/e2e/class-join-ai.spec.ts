@@ -5,18 +5,23 @@ import {
   attempts,
   classMemberships,
   cohorts,
+  consentRecords,
   eq,
   featureFlags,
   getDb,
+  hashPin,
   inArray,
   isNull,
   itemInstances,
   learningSessions,
   sparksLedger,
+  studentState,
+  teacherCohorts,
   users,
   worlds,
 } from "@gaps/db";
 import { createAuthSession } from "../server/auth/session";
+import { provisionMembership } from "../server/classes/membership";
 
 // Staff sign-in itself is covered by staff-signin.spec.ts; the teacher here gets a session
 // cookie so the journey does not spend the shared server's staff-login allowance.
@@ -30,6 +35,23 @@ const DEMO_TEACHER_ID = "usr_01J00000000000000000000001";
 
 const STAFF_ID = "usr_01J00000000000000000000002";
 const DEMO_COHORT = "coh_01J00000000000000000000001";
+// The journey runs in its own class (in the demo school), so it never depends on how many
+// learners other tests have left in the seeded class (classes hold at most CLASS_MAX_LEARNERS).
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const randomCode = (n: number) =>
+  Array.from(
+    { length: n },
+    () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)],
+  ).join("");
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const ulidTail = () =>
+  Array.from({ length: 23 }, () => CROCKFORD[Math.floor(Math.random() * 32)]).join("");
+const RUN = randomCode(8).toLowerCase();
+const CLASS_ID = `coh_01K${ulidTail()}`;
+const CLASS_JOIN_CODE = randomCode(6);
+const PIN_STUDENT_ID = `usr_01K${ulidTail()}`;
+const PIN_USERNAME = `pin_${RUN}`;
+const PIN = "135791";
 const NOT_FOUND = "We couldn't find a class with that code. Check it with your teacher.";
 const EXPLORE_TOPIC = "volcanoes";
 // Teacher and PIN-card pages run on the production build (same database): compiling the staff
@@ -181,7 +203,7 @@ async function teacherPage(browser: Browser, vp: (typeof VIEWPORTS)[number]) {
   const { token } = await createAuthSession(DEMO_TEACHER_ID, "personal", getDb());
   await ctx.addCookies([{ name: "gaps_session", value: token, url: PROD_URL }]);
   const page = await ctx.newPage();
-  await page.goto(`/teacher/cohorts/${DEMO_COHORT}`);
+  await page.goto(`/teacher/cohorts/${CLASS_ID}`);
   await expect(page.getByTestId("invite-panel")).toBeVisible();
   return { ctx, page };
 }
@@ -203,7 +225,6 @@ async function learnerSnapshot(studentId: string) {
 
 test.describe("Class join with a class code (mock Google, mock model)", () => {
   const savedFlags = new Map<string, unknown>();
-  let savedCohort: typeof cohorts.$inferSelect | undefined;
 
   test.beforeAll(async () => {
     const db = getDb();
@@ -220,36 +241,59 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
         target: featureFlags.key,
         set: { value: { enabled: true }, updatedBy: STAFF_ID },
       });
-    [savedCohort] = await db.select().from(cohorts).where(eq(cohorts.id, DEMO_COHORT));
-    // The demo class allows AI and typed topics for this journey; joining starts off.
+    const [demo] = await db.select().from(cohorts).where(eq(cohorts.id, DEMO_COHORT));
+    // A grade 7 class that allows AI and typed topics for this journey; joining starts off.
+    await db.insert(cohorts).values({
+      id: CLASS_ID,
+      orgId: demo!.orgId,
+      name: `7J ${RUN}`,
+      grade: 7,
+      joinCode: CLASS_JOIN_CODE,
+      aiEnabled: true,
+      exploreEnabled: true,
+      exploreRequestsEnabled: true,
+      selfJoinEnabled: false,
+    });
+    await db.insert(teacherCohorts).values({ teacherId: DEMO_TEACHER_ID, cohortId: CLASS_ID });
+    await db.transaction(async (tx) => {
+      await tx.insert(users).values({
+        id: PIN_STUDENT_ID,
+        role: "student",
+        orgId: demo!.orgId,
+        displayName: `PIN ${RUN}`,
+        username: PIN_USERNAME,
+        pinHash: hashPin(PIN),
+        status: "active",
+      });
+      await provisionMembership(tx, {
+        studentId: PIN_STUDENT_ID,
+        cohortId: CLASS_ID,
+        actorId: STAFF_ID,
+      });
+    });
     await db
-      .update(cohorts)
-      .set({
-        aiEnabled: true,
-        exploreEnabled: true,
-        exploreRequestsEnabled: true,
-        selfJoinEnabled: false,
-        inviteCode: null,
-        inviteCodeRotatedAt: null,
-      })
-      .where(eq(cohorts.id, DEMO_COHORT));
+      .insert(studentState)
+      // A PIN-card student who already finished first run, like the seeded class students.
+      .values({
+        studentId: PIN_STUDENT_ID,
+        stateVersion: 0,
+        sparksTotal: 0,
+        learnerLevel: "7",
+        onboardedAt: new Date(),
+      });
+    await db.insert(consentRecords).values({
+      id: `con_01K${ulidTail()}`,
+      studentId: PIN_STUDENT_ID,
+      scope: "core_learning",
+      method: "school_paper",
+      evidenceRef: "E2E",
+      recordedBy: STAFF_ID,
+      grantedAt: new Date(),
+    });
   });
 
   test.afterAll(async () => {
     const db = getDb();
-    if (savedCohort) {
-      await db
-        .update(cohorts)
-        .set({
-          aiEnabled: savedCohort.aiEnabled,
-          exploreEnabled: savedCohort.exploreEnabled,
-          exploreRequestsEnabled: savedCohort.exploreRequestsEnabled,
-          selfJoinEnabled: savedCohort.selfJoinEnabled,
-          inviteCode: savedCohort.inviteCode,
-          inviteCodeRotatedAt: savedCohort.inviteCodeRotatedAt,
-        })
-        .where(eq(cohorts.id, DEMO_COHORT));
-    }
     for (const key of ["individual_ai_enabled", "individual_intel_mode"]) {
       if (savedFlags.has(key)) {
         await db
@@ -263,6 +307,10 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
     if (createdEmails.length > 0) {
       await db.delete(users).where(inArray(users.email, createdEmails));
     }
+    await db.delete(consentRecords).where(eq(consentRecords.studentId, PIN_STUDENT_ID));
+    await db.delete(users).where(eq(users.id, PIN_STUDENT_ID));
+    await db.delete(teacherCohorts).where(eq(teacherCohorts.cohortId, CLASS_ID));
+    await db.delete(cohorts).where(eq(cohorts.id, CLASS_ID));
   });
 
   for (const vp of VIEWPORTS) {
@@ -359,7 +407,7 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
       expect(detailText).not.toContain(exploreWorldId.toLowerCase());
       expect(detailText).not.toContain(exploreWorld!.courseId.toLowerCase());
       await axe(teacher.page, "teacher student detail");
-      await teacher.page.goto(`/teacher/cohorts/${DEMO_COHORT}`);
+      await teacher.page.goto(`/teacher/cohorts/${CLASS_ID}`);
       expect((await teacher.page.locator("main").innerText()).toLowerCase()).not.toContain(
         "volcan",
       );
@@ -398,9 +446,9 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
       });
       const pinPage = await pinCtx.newPage();
       await pinPage.goto("/login?tab=class");
-      await pinPage.fill("#joinCode", "DEMO7A");
-      await pinPage.fill("#username", "aarav");
-      await pinPage.fill("#pin", "121212");
+      await pinPage.fill("#joinCode", CLASS_JOIN_CODE);
+      await pinPage.fill("#username", PIN_USERNAME);
+      await pinPage.fill("#pin", PIN);
       await pinPage.click("button[type='submit']");
       await expect(pinPage).toHaveURL(/\/home/, { timeout: 60_000 });
       await pinCtx.close();

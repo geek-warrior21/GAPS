@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  asc,
   attempts,
   auditLog,
   categories,
@@ -593,7 +594,14 @@ describe("Intelligence Phase I7 APIs, E2 separation, v2 consent & RBAC", () => {
       },
     ]);
 
-    const [seedCategory] = await db.select({ id: categories.id }).from(categories).limit(1);
+    // A school-subject category: the dispute below must sit in the teacher's school-only scope
+    // (class join amendment). An unordered pick made this depend on row order.
+    const [seedCategory] = await db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(eq(categories.group, "school"))
+      .orderBy(asc(categories.ord))
+      .limit(1);
     await db.insert(courses).values({
       id: courseId,
       kind: "generated",

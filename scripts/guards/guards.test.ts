@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { checkSourceForTestSwitches, isShippedSource } from "./no-mock-in-prod";
 import { checkMessages, checkUiSource, D_I4_ALLOWED_STRINGS } from "./copy";
 import {
   checkBundleBudget,
@@ -133,5 +135,36 @@ describe("check:bundle guard (I7 follow-up A3: student routes ≤ 200 KB gzipped
     ).toEqual([]);
     expect(STUDENT_ROUTES).toContain("/login");
     expect(STUDENT_ROUTES).toContain("/session");
+  });
+});
+
+describe("check:no-mock-in-prod guard (class-join follow-up F1)", () => {
+  const fixture = (name: string) =>
+    readFileSync(`scripts/guards/fixtures/no-mock-in-prod/${name}.txt`, "utf8");
+  const route = "apps/web/app/api/v1/example/route.ts";
+
+  it("fails the fixture that reads a switch, builds a mock and resets a limiter", () => {
+    expect(
+      checkSourceForTestSwitches(route, fixture("failing")).map((f) => [f.line, f.rule]),
+    ).toEqual([
+      [5, "reads a test switch"],
+      [5, "resets a rate limiter"],
+      [6, "builds a mock provider"],
+    ]);
+  });
+
+  it("passes the fixture that uses the guarded helpers", () => {
+    expect(checkSourceForTestSwitches(route, fixture("passing"))).toEqual([]);
+  });
+
+  it("scans shipped source only, and lets the policy files read switches", () => {
+    expect(isShippedSource(route)).toBe(true);
+    expect(isShippedSource("packages/ai/src/factory.ts")).toBe(true);
+    expect(isShippedSource("apps/web/server/x.test.ts")).toBe(false);
+    expect(isShippedSource("apps/web/e2e/x.spec.ts")).toBe(false);
+    expect(isShippedSource("apps/web/playwright.config.ts")).toBe(false);
+    expect(
+      checkSourceForTestSwitches("packages/ai/src/factory.ts", "new MockProvider();\n"),
+    ).toEqual([]);
   });
 });
