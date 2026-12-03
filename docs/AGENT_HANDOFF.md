@@ -16,8 +16,8 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-12-01, Asia/Kolkata.
-- **Status: IDLE (Clau stopped after the I7 follow-ups A1–A6; I8 not started).** Workspace
+- Updated: 2026-12-04, Asia/Kolkata.
+- **Status: ACTIVE: Clau, class join (audit in `docs/CLASS_JOIN_AUDIT.md`; Parts 1–3 in progress).** Workspace
   `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Gem's paused work stays on
   `wip/gem-paused-2026-12-01` (`315d99d`) until the founder deletes it.
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
