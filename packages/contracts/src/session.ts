@@ -93,6 +93,11 @@ export const SubmitAttemptResponseSchema = z.object({
   sessionCompleted: z.boolean(),
   /** The learner's student_state.state_version after this attempt (SPEC §19.8). */
   stateVersion: z.number().int().min(0).optional(),
+  /**
+   * Copy for the escalation screen (R8 / R7), chosen by context: it mentions the teacher only
+   * when a needs_teacher flag was raised for the learner's class (class join follow-up F3).
+   */
+  escalationMessage: z.string().optional(),
 });
 export type SubmitAttemptResponse = z.infer<typeof SubmitAttemptResponseSchema>;
 

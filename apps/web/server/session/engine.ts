@@ -121,6 +121,7 @@ import { getStudentOnboardingAndAiStatus } from "../auth/welcome";
 import { bumpLearnerStateVersion, lockLearner, withLearnerLock } from "./learner-lock";
 import { getLearnerClassContext } from "../classes/context";
 import { resolveLearnerSchool } from "../classes/school";
+import { ESCALATE_WITHOUT_TEACHER, escalateLearner } from "./escalation";
 import { awardSpecSparks } from "./sparks";
 import { SCREEN_COPY } from "../copy";
 import { renderComebackMessage } from "../comeback";
@@ -2749,6 +2750,7 @@ export async function processSessionAttempt(
     let teachingAction: TeachingAction = "INDEPENDENT_PRACTICE";
     let nextStep: StepDto | null = null;
     let sessionCompleted = false;
+    let escalationMessage: string | undefined;
 
     const completedSteps = isResolved
       ? ((currentCounters.completedSteps as number) ?? 0) + 1
@@ -2945,6 +2947,17 @@ export async function processSessionAttempt(
         : rawDecision;
 
       teachingAction = decision.action as TeachingAction;
+      if (decision.action === "REQUEST_REVIEW") {
+        escalationMessage = (
+          await escalateLearner(db, {
+            studentId,
+            sessionId,
+            worldId: attemptWorldId,
+            conceptId: session.focusConceptId ?? conceptId,
+            now: new Date(),
+          })
+        ).message;
+      }
       if (
         decision.action === "EXPLAIN" ||
         decision.action === "WORKED_EXAMPLE" ||
@@ -3007,7 +3020,7 @@ export async function processSessionAttempt(
       } else if (decision.action === "REQUEST_REVIEW") {
         feedbackBanner = {
           variant: "escalate",
-          message: feedback,
+          message: escalationMessage ?? ESCALATE_WITHOUT_TEACHER,
         };
       }
 
@@ -3811,6 +3824,9 @@ export async function processSessionAttempt(
       comebackCard: comebackCardDto,
       sessionCompleted,
       stateVersion,
+      ...(teachingAction === "REQUEST_REVIEW" || teachingAction === "REVIEW_PREREQUISITE"
+        ? { escalationMessage: escalationMessage ?? ESCALATE_WITHOUT_TEACHER }
+        : {}),
     };
 
     await db

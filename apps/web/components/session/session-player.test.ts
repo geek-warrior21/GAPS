@@ -25,6 +25,7 @@ import { getComponentEntry } from "@gaps/registry";
 import { Screen } from "../screen/Screen";
 import type { ScreenActionCallbacks } from "../screen/types";
 import { SCREEN_REGISTRY_MAP } from "../screen/registry-map";
+import messages from "@/messages/en.json";
 
 const FRACTION_ITEM: ItemViewDto = {
   id: "itm_01TEST00000000000000000001",
@@ -388,12 +389,24 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
     const escalateHtml = screenHtml(
       "feedback.panel",
       { voice: "detailed" },
-      { variant: "escalate" },
+      // The server picks the copy by context (F3); this is a class learner on a school subject.
+      { variant: "escalate", message: messages.screen.escalateWithTeacher },
       { onTryEasier: noop, onTakeBreak: noop },
     );
     expect(escalateHtml).toContain("let your teacher know you might like some help");
     expect(escalateHtml).toContain(">Try an easier one<");
     expect(escalateHtml).toContain(">Take a break<");
+    // With no server copy the screen never promises a teacher.
+    const escalateNoCopyHtml = screenHtml(
+      "feedback.panel",
+      { voice: "detailed" },
+      { variant: "escalate" },
+      { onTryEasier: noop, onTakeBreak: noop },
+    );
+    expect(escalateNoCopyHtml).toContain(
+      messages.screen.escalateNoTeacher.replaceAll("'", "&#x27;"),
+    );
+    expect(escalateNoCopyHtml.toLowerCase()).not.toContain("teacher");
 
     const expHtml = screenHtml(
       "explain.card",

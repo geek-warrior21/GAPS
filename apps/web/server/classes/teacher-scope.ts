@@ -141,6 +141,8 @@ export async function filterTeacherVisibleFlags<
   for (const s of sessionRows)
     if (scope.isVisibleSession(s)) visible.add(`learning_session:${s.id}`);
   for (const a of attemptRows) if (scope.isVisibleAttempt(a)) visible.add(`attempt:${a.id}`);
+  // Escalation flags (F3) name the concept; they are raised only on school subjects.
+  for (const id of ids("concept")) if (scope.isSchoolConcept(id)) visible.add(`concept:${id}`);
 
   return rows.filter(
     (r) =>

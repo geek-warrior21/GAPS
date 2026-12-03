@@ -682,21 +682,30 @@ export const solveMessages = pgTable("solve_messages", {
 });
 
 // Flags
-export const flags = pgTable("flags", {
-  id: text("id").primaryKey(),
-  // Nullable for self-signed-up learners without a class; null-cohort flags go to staff queue only.
-  cohortId: text("cohort_id").references(() => cohorts.id, { onDelete: "cascade" }),
-  studentId: text("student_id").references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind").notNull(), // needs_teacher | safety | content_error
-  sourceType: text("source_type").notNull(),
-  sourceId: text("source_id").notNull(),
-  summary: text("summary").notNull(),
-  status: text("status").default("open").notNull(), // open | resolved
-  resolvedBy: text("resolved_by").references(() => users.id),
-  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
-  resolutionNote: text("resolution_note"),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export const flags = pgTable(
+  "flags",
+  {
+    id: text("id").primaryKey(),
+    // Nullable for self-signed-up learners without a class; null-cohort flags go to staff queue only.
+    cohortId: text("cohort_id").references(() => cohorts.id, { onDelete: "cascade" }),
+    studentId: text("student_id").references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // needs_teacher | safety | content_error
+    sourceType: text("source_type").notNull(),
+    sourceId: text("source_id").notNull(),
+    summary: text("summary").notNull(),
+    status: text("status").default("open").notNull(), // open | resolved
+    resolvedBy: text("resolved_by").references(() => users.id),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolutionNote: text("resolution_note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // Escalation (R8) asks a teacher at most once at a time per learner and concept.
+    uniqueIndex("flags_open_needs_teacher_idx")
+      .on(t.studentId, t.sourceType, t.sourceId)
+      .where(sql`kind = 'needs_teacher' AND status = 'open'`),
+  ],
+);
 
 // Topic Safety Checks (aggregate outcome log; never stores studentId or raw typed text)
 export const topicChecks = pgTable("topic_checks", {

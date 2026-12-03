@@ -99,6 +99,8 @@ interface LitUpCelebrationState {
 
 interface EscalateState {
   readonly queuedNextStep: StepDto;
+  /** Escalation copy from the server, chosen by context (mentions a teacher only with a class). */
+  readonly message: string | null;
 }
 
 interface BossResultState {
@@ -732,7 +734,10 @@ export function SessionPlayer({
         data.nextStep &&
         extractItemFromStep(data.nextStep) !== null
       ) {
-        setEscalateState({ queuedNextStep: data.nextStep });
+        setEscalateState({
+          queuedNextStep: data.nextStep,
+          message: data.escalationMessage ?? null,
+        });
         return;
       }
 
@@ -955,7 +960,10 @@ export function SessionPlayer({
                   c: "feedback.panel",
                   v: 1,
                   props: { voice: "detailed" },
-                  content: { variant: "escalate" },
+                  content: {
+                    variant: "escalate",
+                    ...(escalateState.message ? { message: escalateState.message } : {}),
+                  },
                 },
               ],
             }}

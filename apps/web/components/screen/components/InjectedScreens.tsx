@@ -346,8 +346,8 @@ export function FeedbackPanelScreen({
           <Mascot mood="happy" size={64} />
         </div>
         <p className="font-body text-[18px] leading-[1.45] text-ink">
-          {data.message ??
-            "This one's tricky. Let's try an easier one, and I'll let your teacher know you might like some help."}
+          {/* The server picks the copy by context; with none, never promise a teacher. */}
+          {data.message ?? messages.screen.escalateNoTeacher}
         </p>
         <div className="flex flex-col items-center gap-2">
           <Button

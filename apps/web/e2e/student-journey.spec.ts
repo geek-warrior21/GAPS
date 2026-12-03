@@ -17,12 +17,19 @@ import {
   studentState,
   events,
   users,
+  flags,
   worlds,
   and,
   eq,
   inArray,
   not,
 } from "@gaps/db";
+import AxeBuilder from "@axe-core/playwright";
+import { createAuthSession } from "../server/auth/session";
+
+// Staff sign-in itself is covered by staff-signin.spec.ts; the teacher here gets a session cookie.
+const DEMO_TEACHER_ID = "usr_01J00000000000000000000001";
+const DEMO_COHORT_ID = "coh_01J00000000000000000000001";
 
 async function resetStudentEvidence(studentIds: string[]) {
   try {
@@ -964,6 +971,8 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     );
 
     // 2. Escalation (R8): 2 consecutive resolved misses on MATH-FRAC-COMPARE (prereq MATH-FRAC-EQUIV already demonstrated)
+    const aaravNeedsTeacher = and(eq(flags.studentId, aaravId), eq(flags.kind, "needs_teacher"));
+    await getDb().delete(flags).where(aaravNeedsTeacher);
     await getDb()
       .insert(conceptBeliefs)
       .values({
@@ -1025,6 +1034,36 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await expect(escalateCard).toContainText("let your teacher know you might like some help");
     await escalateCard.getByRole("button", { name: "Try an easier one" }).click();
     await expect(page.getByTestId("feedback-escalate")).toHaveCount(0);
+
+    // The promise is kept (F3): the class teacher sees one needs_teacher flag in the review queue.
+    const [aaravRow] = await getDb()
+      .select({ displayName: users.displayName })
+      .from(users)
+      .where(eq(users.id, aaravId));
+    const teacherCtx = await page
+      .context()
+      .browser()!
+      .newContext({
+        baseURL: test.info().project.use.baseURL,
+        viewport: page.viewportSize() ?? undefined,
+      });
+    const { token: teacherToken } = await createAuthSession(DEMO_TEACHER_ID, "personal", getDb());
+    await teacherCtx.addCookies([
+      { name: "gaps_session", value: teacherToken, url: test.info().project.use.baseURL! },
+    ]);
+    const teacherPage = await teacherCtx.newPage();
+    await teacherPage.goto(`/teacher/cohorts/${DEMO_COHORT_ID}`);
+    const queuedFlag = teacherPage
+      .getByTestId("teacher-flag-needs_teacher")
+      .filter({ hasText: aaravRow!.displayName });
+    await expect(queuedFlag).toHaveCount(1);
+    const queueAxe = await new AxeBuilder({ page: teacherPage }).analyze();
+    expect(
+      queueAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical"),
+      "axe on the teacher review queue with an escalation flag",
+    ).toEqual([]);
+    await teacherCtx.close();
+    await getDb().delete(flags).where(aaravNeedsTeacher);
 
     // 3. Three independent correct answers from cold-start promote mastery, show independent banner, lit-up celebration, and summary
     await resetStudentEvidence([aaravId]);

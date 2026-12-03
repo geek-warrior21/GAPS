@@ -91,6 +91,8 @@ import { resolveStudentIntelContext } from "./intel/plan-store";
 import { planForStudentWorld } from "./intel/planner";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
 import { log } from "./log";
+import { escalateLearner } from "./session/escalation";
+import messages from "@/messages/en.json" with { type: "json" };
 import { deserializeAnswerSpec } from "./session/engine";
 import { getItemInstance } from "@gaps/db";
 
@@ -1856,5 +1858,238 @@ describe("F2: scrub and scope self-joined learners by their class (I5)", () => {
     await expect(assertCanAccessStudent(staff, selfJoined, db)).rejects.toMatchObject({
       statusCode: 404,
     });
+  });
+});
+
+describe("F3: escalation raises a teacher flag only where a teacher exists", () => {
+  /** A valid-format answer that is not the right one. */
+  function wrongAnswer(spec: AnswerSpec): string {
+    switch (spec.kind) {
+      case "rational":
+      case "decimal":
+        return `${spec.value.n + spec.value.d}/${spec.value.d}`;
+      case "integer":
+        return (spec.value + 1n).toString();
+      case "comparison":
+        return spec.value === "<" ? ">" : "<";
+      case "choice":
+        return spec.options.find((o) => o.id !== spec.value)?.id ?? spec.value;
+      case "order":
+        return [...spec.value]
+          .reverse()
+          .map((r) => format(r, "improper"))
+          .join(", ");
+    }
+  }
+
+  type AttemptJson = {
+    tryAgain: boolean;
+    teachingAction: string;
+    nextStep?: StepDto | null;
+    escalationMessage?: string;
+    sessionCompleted?: boolean;
+  };
+
+  /**
+   * Starts a lesson in the learner's school world and answers "not yet" through the real engine
+   * until it escalates (R8). Returns every escalation response seen.
+   */
+  async function notYetUntilEscalation(cookie: string, worldId: string): Promise<AttemptJson[]> {
+    const start = await startSessionHandler(
+      req("/api/v1/sessions/start", {
+        cookie,
+        body: { mode: "learn", worldId, focusConceptId: SCHOOL_CONCEPT, budgetS: 900 },
+      }),
+    );
+    expect(start.status).toBe(201);
+    const body = (await start.json()) as { session: { id: string }; initialStep: StepDto };
+    const sessionId = body.session.id;
+    let step: StepDto | null = body.initialStep;
+    let tryNo = 1;
+    const escalations: AttemptJson[] = [];
+    for (let n = 0; n < 40 && step && escalations.length === 0; n++) {
+      const item = extractItemViewFromStep(step);
+      if (!item) {
+        const adv = await advanceHandler(
+          req(`/api/v1/sessions/${sessionId}/advance`, { cookie, body: {} }),
+          { params: Promise.resolve({ sessionId }) },
+        );
+        step = ((await adv.json()) as { step: StepDto | null }).step;
+        tryNo = 1;
+        continue;
+      }
+      const stored = await getItemInstance(db, item.id);
+      const res = await attemptHandler(
+        req(`/api/v1/sessions/${sessionId}/attempt`, {
+          cookie,
+          body: {
+            clientAttemptId: crypto.randomUUID(),
+            itemInstanceId: item.id,
+            rawAnswer: wrongAnswer(deserializeAnswerSpec(stored!.answer)),
+            assistanceLevel: 0,
+            tryNo,
+            latencyMs: 4000,
+          },
+        }),
+        { params: Promise.resolve({ sessionId }) },
+      );
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as AttemptJson;
+      if (json.teachingAction === "REQUEST_REVIEW") escalations.push(json);
+      if (json.tryAgain) {
+        tryNo += 1;
+      } else {
+        step = json.nextStep ?? null;
+        tryNo = 1;
+      }
+    }
+    expect(escalations.length, "the lesson escalated (R8)").toBeGreaterThan(0);
+    return escalations;
+  }
+
+  async function schoolWorldFor(learner: string): Promise<string> {
+    const worldId = id("wld");
+    await createOrUnarchiveWorld(db, {
+      id: worldId,
+      studentId: learner,
+      courseId: SCHOOL_COURSE,
+      origin: "suggested",
+      lastOpenedAt: new Date(),
+    });
+    return worldId;
+  }
+
+  const openNeedsTeacher = (studentId: string) =>
+    db
+      .select({ cohortId: flags.cohortId, sourceType: flags.sourceType, sourceId: flags.sourceId })
+      .from(flags)
+      .where(
+        and(
+          eq(flags.studentId, studentId),
+          eq(flags.kind, "needs_teacher"),
+          eq(flags.status, "open"),
+        ),
+      );
+
+  const WITH_TEACHER = messages.screen.escalateWithTeacher;
+  const WITHOUT_TEACHER = messages.screen.escalateNoTeacher;
+
+  it("class + school world: one open flag for the class, even after repeated escalations, and the teacher copy", async () => {
+    const code = await enableJoining(COHORT_A);
+    const learner = await selfLearner();
+    await joinClass(learner, code, db);
+    const cookie = await cookieFor(learner);
+    const worldId = await schoolWorldFor(learner);
+
+    const first = await notYetUntilEscalation(cookie, worldId);
+    const second = await notYetUntilEscalation(cookie, worldId);
+    for (const r of [...first, ...second]) expect(r.escalationMessage).toBe(WITH_TEACHER);
+    expect(await openNeedsTeacher(learner)).toEqual([
+      { cohortId: COHORT_A, sourceType: "concept", sourceId: SCHOOL_CONCEPT },
+    ]);
+
+    // The teacher sees it in the review queue (school-only scope).
+    const queue = (await (
+      await teacherFlagsHandler(
+        req("/api/v1/teacher/flags?status=open&kind=needs_teacher", {
+          cookie: await cookieFor(TEACHER_A),
+        }),
+      )
+    ).json()) as { flags: Array<{ studentId: string | null; kind: string }> };
+    expect(queue.flags.filter((f) => f.studentId === learner)).toHaveLength(1);
+
+    // Leaving the class closes it with the note.
+    await leaveClass(learner, db);
+    expect(await openNeedsTeacher(learner)).toEqual([]);
+    const [closed] = await db
+      .select({ note: flags.resolutionNote })
+      .from(flags)
+      .where(and(eq(flags.studentId, learner), eq(flags.kind, "needs_teacher")));
+    expect(closed?.note).toBe("learner left the class");
+  });
+
+  it("no class: no flag, and no teacher wording in the step", async () => {
+    const learner = await selfLearner();
+    const cookie = await cookieFor(learner);
+    const escalations = await notYetUntilEscalation(cookie, await schoolWorldFor(learner));
+    for (const r of escalations) {
+      expect(r.escalationMessage).toBe(WITHOUT_TEACHER);
+      expect(JSON.stringify(r.nextStep ?? {}).toLowerCase()).not.toContain("teacher");
+      expect(r.escalationMessage!.toLowerCase()).not.toContain("teacher");
+    }
+    expect(await openNeedsTeacher(learner)).toEqual([]);
+  });
+
+  it("class + explore (typed-topic) world: no flag and no teacher wording; class + school concept with no world: flag", async () => {
+    const code = await enableJoining(COHORT_A);
+    const learner = await selfLearner();
+    await joinClass(learner, code, db);
+    const [exploreCategory] = await db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(eq(categories.group, "explore"))
+      .limit(1);
+    const exploreCourse = `GEN-F3-${tag.toUpperCase()}`;
+    const exploreChapter = `${exploreCourse}-U1`;
+    const exploreConcept = `${exploreCourse}-C1`;
+    created.courses.push(exploreCourse);
+    created.chapters.push(exploreChapter);
+    created.concepts.push(exploreConcept);
+    await db.insert(courses).values({
+      id: exploreCourse,
+      kind: "generated",
+      categoryId: exploreCategory!.id,
+      title: `Volcano F3 ${tag}`,
+      studentTitle: `Volcano F3 ${tag}`,
+      description: "Typed topic",
+      icon: "compass",
+      status: "ready",
+    });
+    await db.insert(chapters).values({
+      id: exploreChapter,
+      courseId: exploreCourse,
+      strand: "explore",
+      title: "U",
+      ord: 1,
+    });
+    await db.insert(concepts).values({
+      id: exploreConcept,
+      chapterId: exploreChapter,
+      source: "generated",
+      title: "Magma",
+      studentTitle: "Magma",
+      description: "Generated concept",
+      gradeMin: 6,
+      gradeMax: 12,
+      topoOrder: 1,
+    });
+    const exploreWorld = id("wld");
+    await createOrUnarchiveWorld(db, {
+      id: exploreWorld,
+      studentId: learner,
+      courseId: exploreCourse,
+      origin: "typed",
+      lastOpenedAt: new Date(),
+    });
+
+    const sessionId = id("ses");
+    const escalate = (worldId: string | null, conceptId: string) =>
+      escalateLearner(db, { studentId: learner, sessionId, worldId, conceptId, now: new Date() });
+
+    for (let i = 0; i < 2; i++) {
+      expect(await escalate(exploreWorld, exploreConcept)).toEqual({
+        message: WITHOUT_TEACHER,
+        cohortId: null,
+      });
+    }
+    expect(await openNeedsTeacher(learner)).toEqual([]);
+
+    // Daily Quest (no world) on a school concept: the teacher is there.
+    expect(await escalate(null, SCHOOL_CONCEPT)).toEqual({
+      message: WITH_TEACHER,
+      cohortId: COHORT_A,
+    });
+    expect(await escalate(null, SCHOOL_CONCEPT)).toMatchObject({ cohortId: COHORT_A });
+    expect(await openNeedsTeacher(learner)).toHaveLength(1);
   });
 });
