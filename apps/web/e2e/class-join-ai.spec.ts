@@ -106,30 +106,23 @@ function labelText(label: unknown): string {
 }
 
 /**
- * One answer in a generated (explore) lesson. Choice items go through the real answer pad;
- * other mock item kinds (order, match, cloze, quantity) are answered through the same attempt
- * endpoint the pad calls, with the learner's own session cookie.
+ * One answer in a generated (explore) lesson, through the same attempt endpoint the answer pad
+ * calls, with the learner's own session cookie. Mock items come in several kinds (choice, order,
+ * match, cloze, quantity) in no fixed order; the school lesson above goes through the real pad.
  */
 async function answerGeneratedItem(page: Page, sessionId: string) {
   const item = await currentItem(sessionId);
-  if (item.choices.length > 0) {
-    await page
-      .getByRole("button", { name: labelText(item.choices[0]!.label), exact: true })
-      .click();
-    await page.getByRole("button", { name: "Check", exact: true }).click();
-  } else {
-    const res = await page.request.post(`/api/v1/sessions/${sessionId}/attempt`, {
-      data: {
-        clientAttemptId: crypto.randomUUID(),
-        itemInstanceId: item.itemId,
-        rawAnswer: "1",
-        assistanceLevel: 0,
-        tryNo: 1,
-        latencyMs: 4000,
-      },
-    });
-    expect(res.status(), await res.text()).toBe(200);
-  }
+  const res = await page.request.post(`/api/v1/sessions/${sessionId}/attempt`, {
+    data: {
+      clientAttemptId: crypto.randomUUID(),
+      itemInstanceId: item.itemId,
+      rawAnswer: item.choices[0]?.id ?? "1",
+      assistanceLevel: 0,
+      tryNo: 1,
+      latencyMs: 4000,
+    },
+  });
+  expect(res.status(), await res.text()).toBe(200);
   await expect
     .poll(
       async () =>
