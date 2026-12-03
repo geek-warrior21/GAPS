@@ -34,6 +34,7 @@ import {
   sql,
   studentState,
   teacherCohorts,
+  topicChecks,
   userIdentities,
   users,
   verifyStudentReplay,
@@ -65,7 +66,14 @@ import { POST as createWorldHandler } from "@/app/api/v1/worlds/route";
 import { POST as startSessionHandler } from "@/app/api/v1/sessions/start/route";
 import { POST as attemptHandler } from "@/app/api/v1/sessions/[sessionId]/attempt/route";
 import { POST as advanceHandler } from "@/app/api/v1/sessions/[sessionId]/advance/route";
-import { checkPlannerAiPermission, checkStudentAiPermission } from "./ai/gateway";
+import {
+  checkPlannerAiPermission,
+  checkStudentAiPermission,
+  createModelCaller,
+} from "./ai/gateway";
+import { assertCanAccessStudent } from "./auth/guard";
+import { resolveLearnerSchool } from "./classes/school";
+import { runTopicSafetyGate } from "./open-topic/topic-gate";
 import { classCodeAddressLimiter, classCodeLearnerLimiter } from "./auth/rate-limit";
 import { loginStudent } from "./auth/service";
 import { createAuthSession } from "./auth/session";
@@ -1738,5 +1746,115 @@ describe("Part 3: console class list and overview membership fields", () => {
     const asStaff = await rows(STAFF);
     expect(asStaff.find((s) => s.id === prov)?.canRemove).toBe(true);
     await leaveClass(joiner, db);
+  });
+});
+
+describe("F2: scrub and scope self-joined learners by their class (I5)", () => {
+  /** A classmate in COHORT_A with a distinctive display name and username. */
+  async function classmate() {
+    const username = `f2zquill${tag}`;
+    const studentId = await provisionedStudent(COHORT_A, username);
+    const displayName = `Zarina Quillon${tag}`;
+    await db.update(users).set({ displayName }).where(eq(users.id, studentId));
+    return { studentId, username, displayName };
+  }
+
+  /** What the topic gate sends the model when this learner types a topic. */
+  async function capturedGateInput(studentId: string, typed: string): Promise<string> {
+    const mock = new MockProvider();
+    const generate = vi.spyOn(mock, "generate");
+    const moderate = vi.spyOn(mock, "moderate");
+    const caller = createModelCaller({ db, studentId, provider: mock });
+    const result = await runTopicSafetyGate(studentId, typed, "7", db, { caller });
+    if (result.kind === "gate") {
+      await db.delete(topicChecks).where(eq(topicChecks.id, result.checkId));
+    }
+    const gateInput = generate.mock.calls
+      .map(([request]) => request)
+      .find((request) => request.purpose === "topic_gate")?.input;
+    expect(gateInput, "the gate called the model").toBeTruthy();
+    // Moderation sees the same scrubbed text.
+    for (const [text] of moderate.mock.calls) expect(String(gateInput)).toContain(text);
+    return String(gateInput);
+  }
+
+  it("a classmate's display name and username typed in a topic box reach the model as [removed], for self-joined and provisioned learners", async () => {
+    const mate = await classmate();
+    const code = await enableJoining(COHORT_A);
+    const selfJoined = await selfLearner();
+    await joinClass(selfJoined, code, db);
+    const provisioned = await provisionedStudent(COHORT_A, `f2prov_${tag}`);
+    const typed = `${mate.displayName} and ${mate.username} explain volcanoes`;
+
+    for (const learner of [selfJoined, provisioned]) {
+      const input = await capturedGateInput(learner, typed);
+      expect(input, learner).toContain("[removed]");
+      expect(input, learner).not.toContain(mate.displayName);
+      expect(input, learner).not.toContain(mate.username);
+      expect(input, learner).toContain("volcanoes");
+    }
+
+    // Scoped by school: a learner with no class is not given other schools' names.
+    const outsider = await selfLearner();
+    expect(await capturedGateInput(outsider, typed)).toContain(mate.username);
+    // ...and after leaving, the former classmates are no longer in the learner's school.
+    await leaveClass(selfJoined, db);
+    expect(await capturedGateInput(selfJoined, typed)).toContain(mate.username);
+  });
+
+  it("the learner's class and school come from the active membership: school staff reach a self-joined learner, other schools do not", async () => {
+    const code = await enableJoining(COHORT_A);
+    const selfJoined = await selfLearner();
+    await joinClass(selfJoined, code, db);
+    const provisioned = await provisionedStudent(COHORT_A, `f2scope_${tag}`);
+    const [row] = await db
+      .select({ orgId: users.orgId })
+      .from(users)
+      .where(eq(users.id, selfJoined));
+    expect(row?.orgId, "joining does not set the learner's own organisation").toBeNull();
+
+    expect(await resolveLearnerSchool(selfJoined, db)).toEqual({ cohortId: COHORT_A, orgId: ORG });
+    expect(await resolveLearnerSchool(provisioned, db)).toEqual({ cohortId: COHORT_A, orgId: ORG });
+
+    const staff = await staffPrincipal();
+    await expect(assertCanAccessStudent(staff, selfJoined, db)).resolves.toMatchObject({
+      id: selfJoined,
+    });
+    await expect(
+      assertCanAccessStudent(
+        { ...staff, userId: STAFF_OTHER_ORG, orgId: OTHER_ORG },
+        selfJoined,
+        db,
+      ),
+    ).rejects.toMatchObject({ statusCode: 404 });
+
+    const roster = (await (
+      await rosterHandler(
+        req(`/api/v1/cohorts/${COHORT_A}/roster`, { cookie: await cookieFor(TEACHER_A) }),
+        { params: Promise.resolve({ cohortId: COHORT_A }) },
+      )
+    ).json()) as { roster: Array<{ id: string }> };
+    expect(roster.roster.map((r) => r.id)).toEqual(
+      expect.arrayContaining([selfJoined, provisioned]),
+    );
+
+    // Moderation and safety-flag routing: a safety concern lands in the learner's class queue.
+    const flagged = new MockProvider({ fault: "moderation_flagged" });
+    const gate = await runTopicSafetyGate(selfJoined, "a worrying topic", "7", db, {
+      caller: createModelCaller({ db, studentId: selfJoined, provider: flagged }),
+    });
+    expect(gate).toMatchObject({ kind: "gate", outcome: "safety_concern" });
+    const safety = await db
+      .select({ cohortId: flags.cohortId })
+      .from(flags)
+      .where(and(eq(flags.studentId, selfJoined), eq(flags.kind, "safety")));
+    expect(safety).toEqual([{ cohortId: COHORT_A }]);
+    if (gate.kind === "gate") await db.delete(topicChecks).where(eq(topicChecks.id, gate.checkId));
+
+    await leaveClass(selfJoined, db);
+    expect(await resolveLearnerSchool(selfJoined, db)).toEqual({ cohortId: null, orgId: null });
+    await expect(assertCanAccessStudent(staff, selfJoined, db)).rejects.toMatchObject({
+      statusCode: 404,
+    });
   });
 });

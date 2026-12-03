@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { assertCanAccessCohort, requirePrincipal } from "@/server/auth/guard";
 import { loadTeacherScope } from "@/server/classes/teacher-scope";
+import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
 import {
+  classMemberships,
   and,
   conceptBeliefs,
   consentRecords,
@@ -34,7 +36,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ cohortId
       })
       .from(users)
       .leftJoin(studentState, eq(users.id, studentState.studentId))
-      .where(and(eq(users.cohortId, cohortId), eq(users.role, "student"), isNull(users.deletedAt)));
+      .leftJoin(classMemberships, activeMembershipOf(users.id))
+      .where(
+        and(
+          eq(learnerCohortIdColumn, cohortId),
+          eq(users.role, "student"),
+          isNull(users.deletedAt),
+        ),
+      );
 
     if (students.length === 0) {
       return NextResponse.json({ roster: [] });

@@ -2,6 +2,7 @@ import type { UserRole } from "@gaps/contracts";
 import { and, cohorts, createTeacherRepo, eq, getDb, isNull, users, type DbClient } from "@gaps/db";
 import { AuthError } from "./service";
 import { verifySessionToken, type Principal } from "./session";
+import { resolveLearnerSchool } from "../classes/school";
 
 export function extractTokenFromRequest(req: Request): string | null {
   // 1. Try Cookie header
@@ -141,7 +142,9 @@ export async function assertCanAccessStudent(
   }
 
   if (principal.role === "staff_admin") {
-    if (!principal.orgId || student.orgId !== principal.orgId) {
+    // The learner's school comes through their class (self-joined learners have no org of their own).
+    const school = await resolveLearnerSchool(student.id, db);
+    if (!principal.orgId || school.orgId !== principal.orgId) {
       throw new AuthError("Student not found", 404, "NOT_FOUND");
     }
   }

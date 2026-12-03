@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { assertCanAccessStudent, requirePrincipal } from "@/server/auth/guard";
 import { loadTeacherScope } from "@/server/classes/teacher-scope";
-import { createStudentRepo, eq, getDb, users } from "@gaps/db";
+import { resolveLearnerSchool } from "@/server/classes/school";
+import { createStudentRepo, getDb } from "@gaps/db";
 import messages from "@/messages/en.json" with { type: "json" };
 
 export async function GET(req: Request, { params }: { params: Promise<{ conceptId: string }> }) {
@@ -51,10 +52,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ conceptI
       repo.getConceptBelief(conceptId),
       repo.getPracticeStatus(conceptId),
       repo.getAllAttempts(),
-      db.select({ cohortId: users.cohortId }).from(users).where(eq(users.id, targetStudentId)),
+      resolveLearnerSchool(targetStudentId, db),
     ]);
     // D-I4: the "Why this status?" line differs for class learners and learners without a class.
-    const targetHasClass = Boolean(targetRows[0]?.cohortId);
+    const targetHasClass = Boolean(targetRows.cohortId);
 
     const conceptAttempts = allAttempts
       .filter((a) => a.conceptId === conceptId && a.evidenceGrade === "E1")

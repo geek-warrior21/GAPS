@@ -38,6 +38,7 @@ import { getLearnerAgePolicy } from "../auth/age-policy";
 import { getLearnerClassContext, stricterIntelMode } from "../classes/context";
 import { generateDomainId } from "../session/engine";
 import { log } from "../log";
+import { resolveLearnerSchool } from "../classes/school";
 
 /**
  * Permission and accounting for model calls made on behalf of a student
@@ -268,13 +269,9 @@ export async function checkExploreRequestPermissionAndBudget(
     return { allowed: false, reason: aiPerm.reason };
   }
 
-  const [studentRow] = await db
-    .select({ cohortId: users.cohortId })
-    .from(users)
-    .where(eq(users.id, studentId))
-    .limit(1);
+  const studentRow = await resolveLearnerSchool(studentId, db);
 
-  if (studentRow?.cohortId) {
+  if (studentRow.cohortId) {
     const [coh] = await db
       .select({
         exploreEnabled: cohorts.exploreEnabled,

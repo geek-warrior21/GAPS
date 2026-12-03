@@ -14,7 +14,7 @@ import {
   TOPIC_GATE_REASON_CODES,
 } from "@gaps/content";
 import type { TopicGateOutcome } from "@gaps/contracts";
-import { cohorts, eq, featureFlags, flags, topicChecks, users, type DbClient } from "@gaps/db";
+import { cohorts, eq, featureFlags, flags, topicChecks, type DbClient } from "@gaps/db";
 import { makeId, makeUlid } from "@gaps/domain";
 import {
   checkStudentAiPermission,
@@ -25,6 +25,7 @@ import {
 import { cryptoRng } from "../auth/learner";
 import { log } from "../log";
 import { getLearnerClassContext } from "../classes/context";
+import { namesToScrubFor, resolveLearnerSchool } from "../classes/school";
 
 /** Scrubs personal data from typed topic text and bounds its length before gating (§A13, I5). */
 function sanitizeTopic(raw: string): string {
@@ -147,19 +148,10 @@ export async function runTopicSafetyGate(
   const now = (deps.now ?? (() => new Date()))();
   const env = deps.env ?? process.env;
 
-  const [student] = await db
-    .select({
-      displayName: users.displayName,
-      username: users.username,
-      cohortId: users.cohortId,
-    })
-    .from(users)
-    .where(eq(users.id, studentId))
-    .limit(1);
-
-  const knownNames = [student?.displayName, student?.username].filter(
-    (v): v is string => typeof v === "string" && v.trim().length > 0,
-  );
+  // Class and school through the active class membership (self-joined learners have no org of
+  // their own); the scrubber removes every display name and username in that school.
+  const school = await resolveLearnerSchool(studentId, db);
+  const knownNames = await namesToScrubFor(studentId, db);
   const scrubbedTopic = scrubPii(sanitizeTopic(rawTopic), knownNames)
     .replace(/\s+/g, " ")
     .trim()
@@ -185,7 +177,7 @@ export async function runTopicSafetyGate(
       : "blocked";
     await recordTopicCheckRow(db, checkId, outcome, null, now);
     if (outcome === "safety_concern") {
-      await raiseTopicSafetyFlag(db, studentId, student?.cohortId ?? null, checkId, now);
+      await raiseTopicSafetyFlag(db, studentId, school.cohortId, checkId, now);
     }
     log.info("open_topic.gate_moderation_blocked", { checkId, outcome });
     return {
@@ -260,12 +252,12 @@ export async function runTopicSafetyGate(
   }
 
   if (outcome === "safety_concern") {
-    await raiseTopicSafetyFlag(db, studentId, student?.cohortId ?? null, checkId, now);
+    await raiseTopicSafetyFlag(db, studentId, school.cohortId, checkId, now);
   }
 
   const offerSolveWithMe =
     outcome === "not_a_topic"
-      ? await canLearnerUseSolveWithMe(studentId, student?.cohortId ?? null, db, env)
+      ? await canLearnerUseSolveWithMe(studentId, school.cohortId, db, env)
       : false;
 
   return {

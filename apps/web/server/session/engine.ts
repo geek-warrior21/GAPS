@@ -120,6 +120,7 @@ import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gate
 import { getStudentOnboardingAndAiStatus } from "../auth/welcome";
 import { bumpLearnerStateVersion, lockLearner, withLearnerLock } from "./learner-lock";
 import { getLearnerClassContext } from "../classes/context";
+import { resolveLearnerSchool } from "../classes/school";
 import { awardSpecSparks } from "./sparks";
 import { SCREEN_COPY } from "../copy";
 import { renderComebackMessage } from "../comeback";
@@ -1648,15 +1649,16 @@ export async function initSolveWithMe(
   // 3. Class-level flag. Solve With Me is a class feature with no rule for learners' own accounts,
   // so a self-joined learner (both rule sets must allow) does not get it (class join amendment).
   const [studentRow] = await db
-    .select({ role: users.role, cohortId: users.cohortId })
+    .select({ role: users.role })
     .from(users)
     .where(eq(users.id, studentId))
     .limit(1);
   const solveClassCtx = await getLearnerClassContext(studentId, db);
+  const solveCohortId = solveClassCtx.cohort?.id ?? null;
   if (
     !studentRow ||
     studentRow.role !== "student" ||
-    !studentRow.cohortId ||
+    !solveCohortId ||
     solveClassCtx.kind !== "provisioned"
   ) {
     throw new EngineError(
@@ -1668,7 +1670,7 @@ export async function initSolveWithMe(
   const [cohortRow] = await db
     .select({ solveEnabled: cohorts.solveEnabled })
     .from(cohorts)
-    .where(eq(cohorts.id, studentRow.cohortId))
+    .where(eq(cohorts.id, solveCohortId))
     .limit(1);
   if (!cohortRow || !cohortRow.solveEnabled) {
     throw new EngineError(
@@ -2299,12 +2301,7 @@ async function summarySkillRows(
 
 /** D-I4: class learners and learners without a class see different AI-made label wording. */
 async function studentHasClass(db: DbClient, studentId: string): Promise<boolean> {
-  const [row] = await db
-    .select({ cohortId: users.cohortId })
-    .from(users)
-    .where(eq(users.id, studentId))
-    .limit(1);
-  return Boolean(row?.cohortId);
+  return Boolean((await resolveLearnerSchool(studentId, db)).cohortId);
 }
 
 export async function processSessionAttempt(

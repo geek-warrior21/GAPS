@@ -13,6 +13,7 @@ import type {
 } from "@gaps/contracts";
 import type { LearnerSnapshot, LessonPlan } from "@gaps/contracts/intel";
 import {
+  classMemberships,
   and,
   asc,
   attempts,
@@ -45,6 +46,7 @@ import {
 import { createInitialRuntimeState, type NextStepOutput } from "@gaps/intelligence";
 import type { z } from "zod";
 import { assertCanAccessCohort } from "@/server/auth/guard";
+import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
 import type { Principal } from "@/server/auth/session";
 import { makeIntelId } from "@/server/intel/ids";
 import { buildResolvedItemPayload } from "@/server/intel/runtime-helper";
@@ -139,14 +141,15 @@ export async function listAdminPlans(
   const rows = await db
     .select({
       plan: lessonPlans,
-      studentCohortId: users.cohortId,
+      studentCohortId: learnerCohortIdColumn,
       cohortName: cohorts.name,
       cohortOrgId: cohorts.orgId,
       conceptTitle: concepts.title,
     })
     .from(lessonPlans)
     .innerJoin(users, eq(lessonPlans.studentId, users.id))
-    .leftJoin(cohorts, eq(users.cohortId, cohorts.id))
+    .leftJoin(classMemberships, activeMembershipOf(users.id))
+    .leftJoin(cohorts, eq(learnerCohortIdColumn, cohorts.id))
     .leftJoin(concepts, eq(lessonPlans.conceptId, concepts.id))
     .orderBy(desc(lessonPlans.createdAt))
     .limit(250);
@@ -218,7 +221,7 @@ export async function getAdminPlanDetail(
   const [row] = await db
     .select({
       plan: lessonPlans,
-      studentCohortId: users.cohortId,
+      studentCohortId: learnerCohortIdColumn,
       cohortName: cohorts.name,
       cohortOrgId: cohorts.orgId,
       conceptTitle: concepts.title,
@@ -227,7 +230,8 @@ export async function getAdminPlanDetail(
     })
     .from(lessonPlans)
     .innerJoin(users, eq(lessonPlans.studentId, users.id))
-    .leftJoin(cohorts, eq(users.cohortId, cohorts.id))
+    .leftJoin(classMemberships, activeMembershipOf(users.id))
+    .leftJoin(cohorts, eq(learnerCohortIdColumn, cohorts.id))
     .leftJoin(concepts, eq(lessonPlans.conceptId, concepts.id))
     .where(eq(lessonPlans.id, planId))
     .limit(1);
@@ -831,7 +835,8 @@ export async function getAdminIntelMetrics(
       })
       .from(learningSessions)
       .innerJoin(users, eq(learningSessions.studentId, users.id))
-      .leftJoin(cohorts, eq(users.cohortId, cohorts.id)),
+      .leftJoin(classMemberships, activeMembershipOf(users.id))
+      .leftJoin(cohorts, eq(learnerCohortIdColumn, cohorts.id)),
     db
       .select({
         sessionId: attempts.sessionId,
@@ -1119,7 +1124,8 @@ export async function getAdminIntelGate(
     })
     .from(lessonPlans)
     .innerJoin(users, eq(lessonPlans.studentId, users.id))
-    .where(eq(users.cohortId, targetCohort.id));
+    .leftJoin(classMemberships, activeMembershipOf(users.id))
+    .where(eq(learnerCohortIdColumn, targetCohort.id));
 
   const shadowPlans = cohortPlans.filter((r) => r.plan.status === "shadow");
   const shadowStudents = new Set(shadowPlans.map((r) => r.plan.studentId));
@@ -1165,7 +1171,8 @@ export async function getAdminIntelGate(
     .select({ n: sql<number>`count(distinct ${attempts.sessionId})::int` })
     .from(attempts)
     .innerJoin(users, eq(attempts.studentId, users.id))
-    .where(and(eq(users.cohortId, targetCohort.id), eq(attempts.evidenceGrade, "E1")));
+    .leftJoin(classMemberships, activeMembershipOf(users.id))
+    .where(and(eq(learnerCohortIdColumn, targetCohort.id), eq(attempts.evidenceGrade, "E1")));
   const verifiedSessionsN = verifiedCohortSessions[0]?.n ?? 0;
   const plannerCostInr =
     verifiedSessionsN > 0 ? totalCostMicroInr / 1_000_000 / verifiedSessionsN : 0;

@@ -13,6 +13,7 @@ import {
   concepts,
   type DbClient,
 } from "@gaps/db";
+import { resolveLearnerSchool } from "../classes/school";
 import { makeIntelId } from "./ids";
 
 export class DisputeError extends Error {
@@ -54,7 +55,7 @@ export async function submitItemDispute(
 }> {
   return db.transaction(async (tx) => {
     const [student] = await tx
-      .select({ id: users.id, cohortId: users.cohortId })
+      .select({ id: users.id })
       .from(users)
       .where(and(eq(users.id, params.studentId), eq(users.role, "student")))
       .limit(1);
@@ -135,7 +136,7 @@ export async function submitItemDispute(
     if (inserted[0]) {
       await tx.insert(flags).values({
         id: makeIntelId("flg"),
-        cohortId: student.cohortId ?? null,
+        cohortId: (await resolveLearnerSchool(params.studentId, tx)).cohortId,
         studentId: params.studentId,
         kind: "content_dispute",
         sourceType: "pack_item",

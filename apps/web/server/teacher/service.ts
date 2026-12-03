@@ -35,6 +35,7 @@ import {
   type DbClient,
 } from "@gaps/db";
 import { assertCanAccessCohort } from "@/server/auth/guard";
+import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
 import { filterTeacherVisibleFlags, loadTeacherScope } from "@/server/classes/teacher-scope";
 import type { Principal } from "@/server/auth/session";
 
@@ -93,10 +94,15 @@ export async function listTeacherCohorts(
   const cohortIds = cohortRows.map((c) => c.id);
   const [studentRows, allOpenFlagRows] = await Promise.all([
     db
-      .select({ id: users.id, cohortId: users.cohortId })
+      .select({ id: users.id, cohortId: learnerCohortIdColumn })
       .from(users)
+      .leftJoin(classMemberships, activeMembershipOf(users.id))
       .where(
-        and(inArray(users.cohortId, cohortIds), eq(users.role, "student"), isNull(users.deletedAt)),
+        and(
+          inArray(learnerCohortIdColumn, cohortIds),
+          eq(users.role, "student"),
+          isNull(users.deletedAt),
+        ),
       ),
     db
       .select({
@@ -170,7 +176,10 @@ export async function getTeacherCohortOverview(
     })
     .from(users)
     .leftJoin(studentState, eq(studentState.studentId, users.id))
-    .where(and(eq(users.cohortId, cohortId), eq(users.role, "student"), isNull(users.deletedAt)))
+    .leftJoin(classMemberships, activeMembershipOf(users.id))
+    .where(
+      and(eq(learnerCohortIdColumn, cohortId), eq(users.role, "student"), isNull(users.deletedAt)),
+    )
     .orderBy(asc(users.displayName));
 
   const studentIds = studentRows.map((s) => s.id);
@@ -363,10 +372,11 @@ export async function getTeacherStudentDetail(
     })
     .from(users)
     .leftJoin(studentState, eq(studentState.studentId, users.id))
+    .leftJoin(classMemberships, activeMembershipOf(users.id))
     .where(
       and(
         eq(users.id, studentId),
-        eq(users.cohortId, cohortId),
+        eq(learnerCohortIdColumn, cohortId),
         eq(users.role, "student"),
         isNull(users.deletedAt),
       ),

@@ -34,6 +34,7 @@ import { getLearnerAgePolicy } from "./age-policy";
 import { cryptoRng } from "./learner";
 import { AuthError } from "./service";
 import { getLearnerClassContext } from "../classes/context";
+import { resolveLearnerSchool } from "../classes/school";
 
 export interface StudentAiAndOnboardingStatus {
   readonly learnerLevel: LearnerLevel | null;
@@ -90,7 +91,6 @@ export async function getStudentOnboardingAndAiStatus(
   const state = await repo.getStudentState();
   const [user] = await db
     .select({
-      cohortId: users.cohortId,
       birthYear: users.birthYear,
       birthMonth: users.birthMonth,
       settings: users.settings,
@@ -99,12 +99,13 @@ export async function getStudentOnboardingAndAiStatus(
     .where(eq(users.id, studentId))
     .limit(1);
 
-  const cohort = user?.cohortId
+  const { cohortId } = await resolveLearnerSchool(studentId, db);
+  const cohort = cohortId
     ? (
         await db
           .select({ grade: cohorts.grade, solveEnabled: cohorts.solveEnabled })
           .from(cohorts)
-          .where(eq(cohorts.id, user.cohortId))
+          .where(eq(cohorts.id, cohortId))
           .limit(1)
       )[0]
     : undefined;
@@ -223,7 +224,6 @@ export async function setSelfLearnerAiConsent(
   const [student] = await db
     .select({
       role: users.role,
-      cohortId: users.cohortId,
       birthYear: users.birthYear,
       birthMonth: users.birthMonth,
     })
@@ -376,7 +376,7 @@ export async function dismissSelfLearnerAiNoticeV2(
   env: Record<string, string | undefined> = process.env,
 ): Promise<StudentAiAndOnboardingStatus> {
   const [student] = await db
-    .select({ role: users.role, cohortId: users.cohortId, settings: users.settings })
+    .select({ role: users.role, settings: users.settings })
     .from(users)
     .where(eq(users.id, studentId))
     .limit(1);

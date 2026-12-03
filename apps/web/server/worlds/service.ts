@@ -29,7 +29,6 @@ import {
   getStudentWorld,
   listStudentWorlds,
   updateStudentWorld,
-  users,
   type DbClient,
   type WorldWithCourse,
 } from "@gaps/db";
@@ -48,6 +47,7 @@ import {
 } from "../intel/author";
 import { enqueueJob } from "../intel/jobs";
 import { runTopicSafetyGate } from "../open-topic/topic-gate";
+import { resolveLearnerSchool } from "../classes/school";
 import { slugifyTopicRef } from "./catalog";
 import {
   computeWorldBossInfos,
@@ -551,12 +551,8 @@ export async function createWorldForStudent(
   }
 
   // Class learners require cohort explore_requests_enabled before typing a new topic (§A13).
-  const [studentRow] = await db
-    .select({ cohortId: users.cohortId })
-    .from(users)
-    .where(eq(users.id, studentId))
-    .limit(1);
-  if (studentRow?.cohortId) {
+  const studentRow = await resolveLearnerSchool(studentId, db);
+  if (studentRow.cohortId) {
     const [cohortRow] = await db
       .select({
         exploreEnabled: cohorts.exploreEnabled,

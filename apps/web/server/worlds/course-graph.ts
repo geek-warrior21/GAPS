@@ -13,7 +13,6 @@ import {
   eq,
   inArray,
   studentState,
-  users,
   type DbClient,
 } from "@gaps/db";
 import {
@@ -25,6 +24,7 @@ import {
   type MisconceptionId,
 } from "@gaps/domain";
 import { areDraftsServable } from "../runtime-policy";
+import { resolveLearnerSchool } from "../classes/school";
 
 export interface LoadedCourseUnit {
   readonly id: string;
@@ -355,13 +355,9 @@ export async function deriveStudentLevel(db: DbClient, studentId: string): Promi
     return stateRow.learnerLevel;
   }
 
-  const [userRow] = await db
-    .select({ cohortId: users.cohortId })
-    .from(users)
-    .where(eq(users.id, studentId))
-    .limit(1);
+  const userRow = await resolveLearnerSchool(studentId, db);
 
-  if (userRow?.cohortId) {
+  if (userRow.cohortId) {
     const [cohort] = await db
       .select({ grade: cohorts.grade })
       .from(cohorts)

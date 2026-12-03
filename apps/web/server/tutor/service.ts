@@ -15,6 +15,7 @@ import type {
   TutorResponseDto,
 } from "@gaps/contracts";
 import { checkStudentAiPermission, createModelCaller } from "../ai/gateway";
+import { namesToScrubFor } from "../classes/school";
 import { EngineError, generateDomainId, serializeForDb } from "../session/engine";
 import { buildTutorContext } from "./context";
 import { determineDeterministicTutorReply } from "./policy";
@@ -108,7 +109,7 @@ export async function handleTutorTurn(
   }
 
   // Scrub PII from student input
-  const scrubbedInput = scrubPii(req.message);
+  const scrubbedInput = scrubPii(req.message, await namesToScrubFor(studentId, db));
 
   const studentMessage: TutorMessageDto = {
     id: `tut_${generateDomainId("decision")}`,
