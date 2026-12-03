@@ -47,6 +47,7 @@ import { createInitialRuntimeState, type NextStepOutput } from "@gaps/intelligen
 import type { z } from "zod";
 import { assertCanAccessCohort } from "@/server/auth/guard";
 import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
+import { classTeacherCohortFor } from "@/server/classes/teacher-context";
 import type { Principal } from "@/server/auth/session";
 import { makeIntelId } from "@/server/intel/ids";
 import { buildResolvedItemPayload } from "@/server/intel/runtime-helper";
@@ -319,6 +320,13 @@ export async function getAdminPlanDetail(
     }
   }
 
+  // D-I4 / F4: the preview shows the label this learner would see in this plan's world.
+  const previewClassTeacherSees =
+    (await classTeacherCohortFor(
+      row.plan.studentId,
+      { worldId: row.plan.worldId, conceptId: row.plan.conceptId },
+      db,
+    )) !== null;
   const conceptTitleById = new Map([
     [
       row.plan.conceptId,
@@ -354,7 +362,7 @@ export async function getAdminPlanDetail(
     try {
       const resolved = resolveScreenStep({
         decision,
-        learnerHasClass: Boolean(row.studentCohortId),
+        classTeacherSees: previewClassTeacherSees,
         abstractScreen: beat.screen,
         snapshot: parsedSnapshot,
         stepSeq: idx + 1,

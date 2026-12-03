@@ -8,13 +8,13 @@ export const SUBJECT_OR_LEGACY_WORDS =
   /\b(maths|fractions|fraction|photosynthesis|volcano|volcanoes|circuits|gapmap|GapMap|Return to Learn)\b/;
 
 /**
- * Founder decision D-I4 (docs/INTEL_PLAN.md §5, docs/INTELLIGENCE.md §A20.13): these two AI-made
- * label strings are the documented exception to the no-"wrong" rule. They instruct the learner;
- * they are not feedback on an answer. Exactly these strings are allowed, nothing else.
+ * Founder decision D-I4 (docs/INTEL_PLAN.md §5, docs/INTELLIGENCE.md §A20.13): this AI-made label
+ * string (class learners on school subjects) is the documented exception to the no-"wrong" rule.
+ * It instructs the learner; it is not feedback on an answer. Exactly this string is allowed. The
+ * other label wording (F4) needs no exception.
  */
 export const D_I4_ALLOWED_STRINGS: ReadonlySet<string> = new Set([
   "Made by Gaps AI and checked by AI. Tell your teacher if something looks wrong.",
-  "Made by Gaps AI and checked by AI. Tell us if something looks wrong.",
 ]);
 
 export const REQUIRED_NAMESPACES = ["nav", "home", "worlds", "map", "play", "welcome", "profile"];

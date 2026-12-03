@@ -120,10 +120,10 @@ import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gate
 import { getStudentOnboardingAndAiStatus } from "../auth/welcome";
 import { bumpLearnerStateVersion, lockLearner, withLearnerLock } from "./learner-lock";
 import { getLearnerClassContext } from "../classes/context";
-import { resolveLearnerSchool } from "../classes/school";
+import { classTeacherCohortFor } from "../classes/teacher-context";
 import { ESCALATE_WITHOUT_TEACHER, escalateLearner } from "./escalation";
 import { awardSpecSparks } from "./sparks";
-import { SCREEN_COPY } from "../copy";
+import { aiMadeLabel, SCREEN_COPY } from "../copy";
 import { renderComebackMessage } from "../comeback";
 import { log } from "../log";
 import {
@@ -1100,6 +1100,13 @@ export async function createStepFromItem(
         ...(createdItem.visual ? { visual: createdItem.visual as VisualSpecDto } : {}),
       },
       isGeneratedContent: tierInfo.isT3,
+      ...(tierInfo.isT3
+        ? {
+            aiMadeText: aiMadeLabel(
+              studentId ? await classTeacherSees(db, studentId, null, conceptId) : false,
+            ),
+          }
+        : {}),
       ...progressMeta,
     }),
   };
@@ -2096,7 +2103,7 @@ async function startLearningSessionUnlocked(
     );
 
     const resolved = resolveScreenStep({
-      learnerHasClass: await studentHasClass(db, studentId),
+      classTeacherSees: await classTeacherSees(db, studentId, worldId, focusConceptId),
       decision,
       abstractScreen: decision.screen,
       snapshot,
@@ -2300,9 +2307,17 @@ async function summarySkillRows(
   }));
 }
 
-/** D-I4: class learners and learners without a class see different AI-made label wording. */
-async function studentHasClass(db: DbClient, studentId: string): Promise<boolean> {
-  return Boolean((await resolveLearnerSchool(studentId, db)).cohortId);
+/**
+ * D-I4 / F4: the AI-made label tells a learner to tell their teacher only where a class teacher
+ * sees this work (a class learner on school subjects); elsewhere disputes go to Gaps staff.
+ */
+async function classTeacherSees(
+  db: DbClient,
+  studentId: string,
+  worldId: string | null | undefined,
+  conceptId: string | null | undefined,
+): Promise<boolean> {
+  return (await classTeacherCohortFor(studentId, { worldId, conceptId }, db)) !== null;
 }
 
 export async function processSessionAttempt(
@@ -3032,7 +3047,12 @@ export async function processSessionAttempt(
       );
 
       const resolved = resolveScreenStep({
-        learnerHasClass: await studentHasClass(db, studentId),
+        classTeacherSees: await classTeacherSees(
+          db,
+          studentId,
+          attemptWorldId,
+          session.focusConceptId ?? conceptId,
+        ),
         decision,
         abstractScreen: decision.screen,
         snapshot: intelSnapshot,
@@ -3226,6 +3246,18 @@ export async function processSessionAttempt(
         feedbackText: feedback,
         previousAnswer: payload.rawAnswer,
         isGeneratedContent,
+        ...(isGeneratedContent
+          ? {
+              aiMadeText: aiMadeLabel(
+                await classTeacherSees(
+                  db,
+                  studentId,
+                  attemptWorldId,
+                  session.focusConceptId ?? conceptId,
+                ),
+              ),
+            }
+          : {}),
       });
       await studentRepo.updateSession(sessionId, {
         currentStep: serializeForDb(nextStep) as Record<string, unknown>,
@@ -4016,7 +4048,12 @@ export async function requestSessionHelp(
       const completedSteps =
         typeof counters.completedSteps === "number" ? counters.completedSteps : 0;
       const resolved = resolveScreenStep({
-        learnerHasClass: await studentHasClass(db, studentId),
+        classTeacherSees: await classTeacherSees(
+          db,
+          studentId,
+          session.worldId,
+          session.focusConceptId,
+        ),
         decision,
         abstractScreen:
           req.kind === "hint"
@@ -4376,7 +4413,12 @@ export async function advanceLearningSessionStep(
             },
           };
           const resolved = resolveScreenStep({
-            learnerHasClass: await studentHasClass(db, studentId),
+            classTeacherSees: await classTeacherSees(
+              db,
+              studentId,
+              session.worldId,
+              session.focusConceptId,
+            ),
             decision: retryDecision,
             abstractScreen: retryDecision.screen,
             snapshot: intelSnapshot,
@@ -4482,7 +4524,12 @@ export async function advanceLearningSessionStep(
           | undefined) ?? [];
 
       const resolved = resolveScreenStep({
-        learnerHasClass: await studentHasClass(db, studentId),
+        classTeacherSees: await classTeacherSees(
+          db,
+          studentId,
+          session.worldId,
+          session.focusConceptId,
+        ),
         decision,
         abstractScreen: decision.screen,
         snapshot: intelSnapshot,

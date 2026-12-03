@@ -9,7 +9,11 @@ export const SCREEN_COPY = messages.screen;
 /** Teacher-facing copy that the server stores (flag summaries). */
 export const TEACHER_COPY = messages.teacher;
 
-/** D-I4: the AI-made label, with the class and no-class variants. */
-export function aiMadeLabel(learnerHasClass: boolean): string {
-  return learnerHasClass ? SCREEN_COPY.aiMadeClass : SCREEN_COPY.aiMadeNoClass;
+/**
+ * D-I4 (class join follow-up F4): the AI-made label by context. A class learner on school
+ * subjects (their teacher sees this work and its disputes) is told to tell their teacher;
+ * everywhere else (explore or typed-topic worlds, or no class) disputes go to Gaps staff.
+ */
+export function aiMadeLabel(classTeacherSees: boolean): string {
+  return classTeacherSees ? SCREEN_COPY.aiMadeClass : SCREEN_COPY.aiMadeOther;
 }

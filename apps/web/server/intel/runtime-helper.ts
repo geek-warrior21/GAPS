@@ -26,7 +26,7 @@ import type {
   PackMisconceptionsMap,
   ResolvedItemPayload,
 } from "./screen-resolver";
-import { SCREEN_COPY } from "../copy";
+import { aiMadeLabel, SCREEN_COPY } from "../copy";
 
 export function isIntelRuntimeMode(mode: string): mode is PlannerMode {
   return mode === "learn" || mode === "review" || mode === "explore";
@@ -52,6 +52,8 @@ export function buildRulesItemScreenStep(params: {
   readonly context: AttemptMode;
   readonly item: ItemViewDto;
   readonly isGeneratedContent?: boolean;
+  /** The AI-made label wording for this learner's context (copy.ts aiMadeLabel). */
+  readonly aiMadeText?: string;
   readonly currentProgress?: number;
   readonly totalProgress?: number;
   readonly bossHp?: number;
@@ -80,7 +82,12 @@ export function buildRulesItemScreenStep(params: {
     },
     ...(params.isGeneratedContent
       ? [
-          { c: "label.ai_made" as const, v: 1, props: {} },
+          {
+            c: "label.ai_made" as const,
+            v: 1,
+            props: {},
+            content: { text: params.aiMadeText ?? aiMadeLabel(false) },
+          },
           {
             c: "button.dispute" as const,
             v: 1,
@@ -117,6 +124,8 @@ export function buildRulesRetryScreenStep(params: {
   readonly feedbackText: string;
   readonly previousAnswer?: string;
   readonly isGeneratedContent?: boolean;
+  /** The AI-made label wording for this learner's context (copy.ts aiMadeLabel). */
+  readonly aiMadeText?: string;
 }): StepDto {
   const parsedContext = AttemptModeSchema.parse(params.context);
   const safeItem = normalizeItemViewForClient(params.item);
@@ -138,7 +147,12 @@ export function buildRulesRetryScreenStep(params: {
     },
     ...(params.isGeneratedContent
       ? [
-          { c: "label.ai_made" as const, v: 1, props: {} },
+          {
+            c: "label.ai_made" as const,
+            v: 1,
+            props: {},
+            content: { text: params.aiMadeText ?? aiMadeLabel(false) },
+          },
           {
             c: "button.dispute" as const,
             v: 1,

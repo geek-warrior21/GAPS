@@ -172,7 +172,7 @@
   },
   "screen": {
     "aiMadeClass": "Made by Gaps AI and checked by AI. Tell your teacher if something looks wrong.",
-    "aiMadeNoClass": "Made by Gaps AI and checked by AI. Tell us if something looks wrong.",
+    "aiMadeOther": "Made by AI and checked by Gaps. Something look off? Tap to tell us.",
     "defaultHint": "Look closely at each part of the question and try step by step.",
     "routeAnotherWay": "Another way to see it",
     "routeSteps": "One step at a time",

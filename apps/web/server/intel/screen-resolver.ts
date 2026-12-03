@@ -111,8 +111,8 @@ export interface ScreenResolutionInput {
   readonly feedback?: FeedbackBannerSpec | null;
   readonly summary?: SummaryContextData | null;
   readonly requestedHintRung?: 1 | 2 | 3;
-  /** D-I4: picks the class or no-class AI-made label wording. */
-  readonly learnerHasClass?: boolean;
+  /** D-I4 / F4: whether a class teacher sees this work (see classTeacherCohortFor). */
+  readonly classTeacherSees?: boolean;
   readonly conceptTitleById?: ReadonlyMap<
     string,
     { readonly studentTitle: string; readonly description: string }
@@ -332,7 +332,7 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
           c: "label.ai_made",
           v: 1,
           props: { tier: "T3" },
-          content: { text: aiMadeLabel(input.learnerHasClass ?? false) },
+          content: { text: aiMadeLabel(input.classTeacherSees ?? false) },
         });
         resolvedComponents.push({
           c: "button.dispute",

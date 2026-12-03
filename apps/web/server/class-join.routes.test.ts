@@ -14,6 +14,7 @@ import {
   conceptBeliefs,
   concepts,
   consentRecords,
+  contentPacks,
   courses,
   createOrUnarchiveWorld,
   eq,
@@ -29,6 +30,7 @@ import {
   jobs,
   learningSessions,
   organizations,
+  packItems,
   practiceStatus,
   sparksLedger,
   sql,
@@ -92,8 +94,11 @@ import { planForStudentWorld } from "./intel/planner";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
 import { log } from "./log";
 import { escalateLearner } from "./session/escalation";
+import { classTeacherCohortFor } from "./classes/teacher-context";
+import { aiMadeLabel } from "./copy";
+import { submitItemDispute } from "./intel/disputes";
 import messages from "@/messages/en.json" with { type: "json" };
-import { deserializeAnswerSpec } from "./session/engine";
+import { createStepFromItem, deserializeAnswerSpec } from "./session/engine";
 import { getItemInstance } from "@gaps/db";
 
 /**
@@ -121,6 +126,7 @@ const created = {
   chapters: [] as string[],
   concepts: [] as string[],
   items: [] as string[],
+  packs: [] as string[],
 };
 
 function req(
@@ -368,6 +374,13 @@ afterAll(async () => {
   }
   if (created.items.length > 0)
     await db.delete(itemInstances).where(inArray(itemInstances.id, created.items));
+  // Items the engine made on the test's generated concepts (F4 builds a real step).
+  if (created.concepts.length > 0)
+    await db.delete(itemInstances).where(inArray(itemInstances.conceptId, created.concepts));
+  if (created.packs.length > 0) {
+    await db.delete(packItems).where(inArray(packItems.packId, created.packs));
+    await db.delete(contentPacks).where(inArray(contentPacks.id, created.packs));
+  }
   if (created.concepts.length > 0)
     await db.delete(concepts).where(inArray(concepts.id, created.concepts));
   if (created.chapters.length > 0)
@@ -2091,5 +2104,184 @@ describe("F3: escalation raises a teacher flag only where a teacher exists", () 
     });
     expect(await escalate(null, SCHOOL_CONCEPT)).toMatchObject({ cohortId: COHORT_A });
     expect(await openNeedsTeacher(learner)).toHaveLength(1);
+  });
+});
+
+describe("F4: AI-made label wording and dispute route by context", () => {
+  async function generatedPackItem(courseId: string, conceptId: string): Promise<string> {
+    const packId = id("pck");
+    const packItemId = id("pki");
+    const itemInstanceId = id("itm");
+    created.items.push(itemInstanceId);
+    created.packs.push(packId);
+    await db.insert(contentPacks).values({
+      id: packId,
+      courseId,
+      conceptId,
+      version: 1,
+      gradeBand: "7",
+      locale: "en-IN",
+      tier: "T3",
+      reviewStatus: "pending",
+      critic: { packLevel: { pass: true, codes: [], note: "ok" } },
+    });
+    await db.insert(packItems).values({
+      id: packItemId,
+      packId,
+      conceptId,
+      itemRefId: "item_1",
+      kind: "choice",
+      difficulty: 1,
+      prompt: [{ t: "text", v: "Which one?" }],
+      key: { kind: "choice", choiceId: "a" },
+      hints: [[{ t: "text", v: "Look again." }]],
+      workedExample: { steps: [[{ t: "text", v: "Step." }]], result: [{ t: "text", v: "a" }] },
+      solver: { agreed: true, votes: ["a", "a"] },
+      critic: { pass: true, codes: [] },
+      tier: "T3",
+      status: "active",
+    });
+    await db.insert(itemInstances).values({
+      id: itemInstanceId,
+      templateId: packId,
+      templateVersion: 1,
+      seed: 1,
+      conceptId,
+      source: "pack",
+      packItemId,
+      prompt: [{ t: "text", v: "Which one?" }],
+      answer: { kind: "choice", choiceId: "a" },
+      hints: [],
+      workedExample: {},
+    });
+    return itemInstanceId;
+  }
+
+  async function exploreCourseFixture(suffix: string) {
+    const [exploreCategory] = await db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(eq(categories.group, "explore"))
+      .limit(1);
+    const courseId = `GEN-F4${suffix}-${tag.toUpperCase()}`;
+    const chapterId = `${courseId}-U1`;
+    const conceptId = `${courseId}-C1`;
+    created.courses.push(courseId);
+    created.chapters.push(chapterId);
+    created.concepts.push(conceptId);
+    await db.insert(courses).values({
+      id: courseId,
+      kind: "generated",
+      categoryId: exploreCategory!.id,
+      title: `Rivers ${suffix} ${tag}`,
+      studentTitle: `Rivers ${suffix} ${tag}`,
+      description: "Typed topic",
+      icon: "compass",
+      status: "ready",
+    });
+    await db
+      .insert(chapters)
+      .values({ id: chapterId, courseId, strand: "explore", title: "U", ord: 1 });
+    await db.insert(concepts).values({
+      id: conceptId,
+      chapterId,
+      source: "generated",
+      title: "Deltas",
+      studentTitle: "Deltas",
+      description: "Generated concept",
+      gradeMin: 6,
+      gradeMax: 12,
+      topoOrder: 1,
+    });
+    return { courseId, conceptId };
+  }
+
+  async function worldFor(learner: string, courseId: string, origin: "suggested" | "typed") {
+    const worldId = id("wld");
+    await createOrUnarchiveWorld(db, {
+      id: worldId,
+      studentId: learner,
+      courseId,
+      origin,
+      lastOpenedAt: new Date(),
+    });
+    return worldId;
+  }
+
+  const disputeFlagCohort = async (studentId: string, itemInstanceId: string) => {
+    await submitItemDispute(db, { studentId, itemInstanceId, reason: "question_unclear" });
+    const rows = await db
+      .select({ cohortId: flags.cohortId, sourceId: flags.sourceId })
+      .from(flags)
+      .where(and(eq(flags.studentId, studentId), eq(flags.kind, "content_dispute")));
+    expect(rows).toHaveLength(1);
+    return rows[0]!.cohortId;
+  };
+
+  const teacherQueueHas = async (studentId: string) => {
+    const queue = (await (
+      await teacherFlagsHandler(
+        req("/api/v1/teacher/flags?status=open&kind=content_dispute", {
+          cookie: await cookieFor(TEACHER_A),
+        }),
+      )
+    ).json()) as { flags: Array<{ studentId: string | null }> };
+    return queue.flags.some((f) => f.studentId === studentId);
+  };
+
+  const labelFor = async (studentId: string, worldId: string, conceptId: string) =>
+    aiMadeLabel((await classTeacherCohortFor(studentId, { worldId, conceptId }, db)) !== null);
+
+  it("class learner, school-subject world: teacher wording, and the dispute goes to the class queue", async () => {
+    const code = await enableJoining(COHORT_A);
+    const learner = await selfLearner();
+    await joinClass(learner, code, db);
+    const worldId = await worldFor(learner, SCHOOL_COURSE, "suggested");
+    const itemId = await generatedPackItem(SCHOOL_COURSE, SCHOOL_CONCEPT);
+
+    expect(await labelFor(learner, worldId, SCHOOL_CONCEPT)).toBe(messages.screen.aiMadeClass);
+    expect(messages.screen.aiMadeClass).toContain("Tell your teacher if something looks wrong");
+    expect(await disputeFlagCohort(learner, itemId)).toBe(COHORT_A);
+    expect(await teacherQueueHas(learner)).toBe(true);
+  });
+
+  it("class learner, typed-topic world: Gaps wording on the real step, and the dispute goes to staff only", async () => {
+    const code = await enableJoining(COHORT_A);
+    const learner = await selfLearner();
+    await joinClass(learner, code, db);
+    const explore = await exploreCourseFixture("A");
+    const worldId = await worldFor(learner, explore.courseId, "typed");
+    const itemId = await generatedPackItem(explore.courseId, explore.conceptId);
+
+    expect(await labelFor(learner, worldId, explore.conceptId)).toBe(messages.screen.aiMadeOther);
+    // The engine's own step for a generated item carries the same wording.
+    const { step } = await createStepFromItem(
+      db,
+      explore.conceptId,
+      1,
+      undefined,
+      "learn",
+      undefined,
+      learner,
+    );
+    const label = (step.screen?.components ?? []).find((c) => c.c === "label.ai_made");
+    expect((label?.content as { text?: string } | undefined)?.text).toBe(
+      messages.screen.aiMadeOther,
+    );
+    expect(messages.screen.aiMadeOther).toBe(
+      "Made by AI and checked by Gaps. Something look off? Tap to tell us.",
+    );
+
+    expect(await disputeFlagCohort(learner, itemId)).toBeNull();
+    expect(await teacherQueueHas(learner)).toBe(false);
+  });
+
+  it("no class, school-subject world: Gaps wording, and the dispute goes to staff only", async () => {
+    const learner = await selfLearner();
+    const worldId = await worldFor(learner, SCHOOL_COURSE, "suggested");
+    const itemId = await generatedPackItem(SCHOOL_COURSE, SCHOOL_CONCEPT);
+
+    expect(await labelFor(learner, worldId, SCHOOL_CONCEPT)).toBe(messages.screen.aiMadeOther);
+    expect(await disputeFlagCohort(learner, itemId)).toBeNull();
   });
 });

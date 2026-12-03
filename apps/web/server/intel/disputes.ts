@@ -13,7 +13,7 @@ import {
   concepts,
   type DbClient,
 } from "@gaps/db";
-import { resolveLearnerSchool } from "../classes/school";
+import { classTeacherCohortFor } from "../classes/teacher-context";
 import { makeIntelId } from "./ids";
 
 export class DisputeError extends Error {
@@ -38,7 +38,8 @@ const DISPUTE_LABELS: Readonly<Record<DisputeReason, string>> = {
  * Records a student dispute against a pack-backed ItemInstance (§A5, §A19):
  * - Unique per `(pack_item_id, student_id)`.
  * - Auto-quarantines the pack item when 2 distinct students dispute it.
- * - Opens a `content_dispute` flag visible to the student's cohort teacher(s) and staff.
+ * - Opens a `content_dispute` flag: for the class queue (teacher and staff) when a class learner
+ *   disputes school-subject work, otherwise for staff only (class join follow-up F4).
  */
 export async function submitItemDispute(
   db: DbClient,
@@ -136,7 +137,14 @@ export async function submitItemDispute(
     if (inserted[0]) {
       await tx.insert(flags).values({
         id: makeIntelId("flg"),
-        cohortId: (await resolveLearnerSchool(params.studentId, tx)).cohortId,
+        // F4: to the class queue only where the class teacher sees this work (a class learner on
+        // school subjects); explore and typed-topic items, and learners without a class, go to
+        // Gaps staff only (null cohort).
+        cohortId: await classTeacherCohortFor(
+          params.studentId,
+          { worldId: studentWorld.id, conceptId: item.conceptId },
+          tx,
+        ),
         studentId: params.studentId,
         kind: "content_dispute",
         sourceType: "pack_item",

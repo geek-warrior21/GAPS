@@ -74,7 +74,8 @@ describe("copy:check guard (I7 rev 2 Part 0.7, D-I4)", () => {
     for (const label of D_I4_ALLOWED_STRINGS) {
       expect(checkMessages({ ...VALID_NAMESPACES, label: { aiMade: label } })).toEqual([]);
     }
-    expect(D_I4_ALLOWED_STRINGS.size).toBe(2);
+    // F4: the other AI-made label wording has no forbidden word, so one exception remains.
+    expect(D_I4_ALLOWED_STRINGS.size).toBe(1);
     const variant = checkMessages({
       ...VALID_NAMESPACES,
       label: { aiMade: "Made by Gaps AI. Tell us if something is wrong." },
