@@ -1732,3 +1732,49 @@ Gaps is organised around student-selected **Worlds** (`courses`, `units`, `cours
 - **Home (`/home`)**: Displays weekly rhythm strip, single primary Continue card (or empty-shelf invitation + inline typed topic entry when `aiAllowed`), cross-world Today's Quest (`QuestSlotRow` with `WorldChip`s), Comeback cards, `My worlds` card grid ending with `+ New world`, and `Suggested for you` while fewer than 3 worlds are active.
 - **Worlds (`/worlds`, `/worlds/new`, `/worlds/[worldId]`)**: Active / Taking a break / Put away tabs; catalog browser ordered `What do you want to learn?` (when AI allowed) -> `Suggested for <level>` -> `Browse` (school before explore); World header controls (Continue, Quick check, Pin, Pause, Put away with confirmation), generalized `ConceptMap` supporting `1..N` units and dashed bridge nodes, unit skill list, and unit boss cards when present.
 - **My Map (`/map`)**: Spiral island layout scaled by skill count (`MapCanvas` + `WorldIsland`) with dotted bridge paths and click-to-zoom-and-open.
+
+## Class join amendment (2026-12-04)
+
+Learners who signed up themselves (email or Google) can join a teacher's class with a class code, at sign-up, on first run or later in Profile. Staff-provisioned class students (class code + username + PIN) work exactly as before. Audit: [docs/CLASS_JOIN_AUDIT.md](CLASS_JOIN_AUDIT.md). Decisions: [docs/INTEL_PLAN.md](INTEL_PLAN.md) §5 D-C1–D-C5.
+
+### CJ.1 Memberships
+
+- `class_memberships` (`cmb_` ULID) is the source of truth for which class a learner is in: `source` (`provisioned` | `self_join` | `staff_added`), `joined_at`, and `ended_at` / `ended_by` / `end_reason` (`left` | `removed` | `class_deleted`). At most one active membership per learner (partial unique index on `student_id` where `ended_at IS NULL`). Re-joining creates a new row; ended rows are history.
+- `users.cohort_id` stays as a cache of the active membership. Only the membership service writes it, in the same transaction as the membership row, and tests assert the two never disagree.
+- Migration `0009` backfilled one `provisioned` membership for every existing class student, joined at the account's `created_at` (idempotent).
+- A learner is in at most one class (several classes per learner is a follow-up).
+
+### CJ.2 Invite code vs login code
+
+- `cohorts.join_code` is the **login code** printed on PIN cards; it never changes here.
+- `cohorts.invite_code` is the **invite code** for self-signed-up learners: 6 characters from the unambiguous alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, unique, never equal to any `join_code`. `self_join_enabled` (default off) switches joining on; "Make a new code" (`invite_code_rotated_at`) retires the old code and link at once. Printed PIN cards are unaffected.
+- An unknown, disabled or rotated code gets the same answer (`CLASS_NOT_FOUND`, "We couldn't find a class with that code. Check it with your teacher."). Lookup and join share a limit of 10 failed codes per learner and 30 per address per hour (429 `RATE_LIMITED`); successes don't count. The typed code is never logged.
+- The invite link is `${APP_BASE_URL}/join/<inviteCode>`.
+
+### CJ.3 Instant join
+
+- Joining is instant: no teacher approval. The learner looks the class up, sees a confirm card (class, school, grade) with the notice "Your teacher will see how you're doing in school subjects like the ones your class learns. They won't see the topics you explore on your own. You can leave the class anytime in Profile.", and taps **Join class**. A link never joins without that tap.
+- Only learners who signed up themselves may join (`NOT_SELF_SIGNUP` otherwise); a learner already in a class gets `ALREADY_IN_CLASS`; a class at `CLASS_MAX_LEARNERS` (default 60) active members gets `CLASS_FULL`.
+- Joining records a `class_sharing` consent (method `self_online`, evidence `class-join-notice-v1+cohort:<id>+policy:<LEARNER_AGE_POLICY>`), an audit entry and a `class_joined` event. Leaving or removal revokes it.
+
+### CJ.4 Teacher scope: school subjects only, for all class learners
+
+- For **every** class learner (provisioned and self-joined), the teacher sees only school-subject work: concepts in courses whose category `group` is `school`, worlds on those courses, sessions in those worlds (or world-less sessions on a school concept), and attempts on school concepts. Explore worlds, typed topics and their concepts, sessions, plans and review flags never reach a teacher surface: Class Overview, student timeline, "Why this lesson?", "Why this status?", the review queue and activity counts. School or explore is decided by `categories.group` only.
+- There is no CSV export yet (SPEC §20 lists `GET /admin/export/cohort/{id}`); when one is built it must use the same scope helper (`apps/web/server/classes/teacher-scope.ts`).
+- `safety` flags keep their routing (class teacher + staff). Review flags that cannot be placed on school work go to staff only.
+- This also narrows what teachers saw of provisioned students' explore work before this amendment (logged in D-C3).
+
+### CJ.5 Stricter AI rule for self-joined learners
+
+- A self-joined learner needs **both** their own rules and the class's rules to allow an AI call: the individual flag, their own `self_online` opt-in and the minor rules (including D-I3 `under_13`) **and** the class's `ai_enabled`, explore settings and `intel_mode`. The effective intel mode is the stricter of the class mode and the individual mode; beta components stay off.
+- Provisioned learners keep the class rules unchanged. Solve With Me stays provisioned-only.
+
+### CJ.6 Leave and remove
+
+- A self-joined learner can leave from Profile ("Your progress stays with you"). Provisioned learners cannot (`NOT_SELF_JOINED`).
+- The class teacher may remove self-joined learners; staff may remove anyone (`PROVISIONED_STAFF_ONLY` for a teacher removing a provisioned learner).
+- After leave or remove: the teacher gets 404 on that learner; open `needs_teacher` flags close with the note "learner left the class"; safety flags stay with staff; evidence, beliefs, worlds and Sparks are untouched. A removed learner sees one Home notice: "You're no longer in {className}. Your worlds and progress are all still here."
+
+### CJ.7 Endpoints
+
+`POST /api/v1/classes/lookup` · `POST /api/v1/classes/join` · `POST /api/v1/classes/leave` · `POST /api/v1/classes/notice/seen` · `GET /api/v1/me` (`user.class?: { name, schoolName, canLeave }`, `user.classNotice?`) · `GET`/`POST /api/v1/teacher/cohorts/{id}/invite` · `POST /api/v1/teacher/cohorts/{id}/students/{studentId}/remove` · `GET /api/v1/admin/cohorts` · `GET`/`POST /api/v1/admin/cohorts/{id}/invite` · `POST /api/v1/admin/cohorts/{id}/students/{studentId}/remove`. Learner pages: `/join/[code]`, Profile "My class", optional class step on `/welcome`, "Have a class code?" on `/signup`. Teacher: "Invite learners" panel on the Class Overview; staff: Pilot Console → Classes.

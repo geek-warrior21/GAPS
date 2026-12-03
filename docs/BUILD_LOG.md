@@ -2891,3 +2891,41 @@ Commits on `feat/intel` after `a92add7`: `bf588e2` A1 · `5a97023` A2 · `90d04a
 ### Follow-ups
 
 - I8: the simulator must count every `dbTimeoutKind(err) !== null` it hits as a violation in its report (founder instruction, 2026-12-01).
+
+## 2026-12-04 — Class join with a class code
+
+### Built
+
+Commits on `feat/intel` after `ab98ac9`: `97d3522` audit (`docs/CLASS_JOIN_AUDIT.md`) · `41aab06` Part 1 · `8dbffc0` Part 2 · `d714f53` Part 3 · docs. Spec: `docs/SPEC.md` "Class join amendment"; decisions D-C1–D-C5 in `docs/INTEL_PLAN.md` §5.
+
+- **Part 1 (memberships, invite codes, join and leave).** Migration `0009_class_memberships.sql`: `class_memberships` (`cmb_` ULID, `source` provisioned | self_join | staff_added, `ended_at`/`ended_by`/`end_reason` left | removed | class_deleted, partial unique active row per student, index `(cohort_id, ended_at)`) with an idempotent backfill (provisioned, `joined_at` = `users.created_at`); `cohorts.invite_code` (6 chars, unambiguous alphabet, unique, never equal to a `join_code`), `self_join_enabled` (default false), `invite_code_rotated_at`. `users.cohort_id` stays as a cache written only by the membership service (`packages/db/src/repos/memberships.ts`; `findMembershipCacheMismatches` asserts it). Service in `apps/web/server/classes/` (`membership.ts`, `context.ts`, `teacher-scope.ts`, `routes.ts`): lookup, join (lock, `class_sharing` consent `self_online` with evidence `class-join-notice-v1+cohort:<id>+policy:<LEARNER_AGE_POLICY>`, audit, `class_joined` event), leave, remove, invite enable/disable/rotate (audited), `/me` class and one-time removal notice. AI/intel gates: a self-joined learner needs their own rules and the class rules (stricter `intel_mode`, no beta components); Solve With Me stays provisioned-only. Teacher scope (school-group categories only, all class learners) on the Class Overview, student detail (beliefs, practice, timeline, "Why this lesson?"), review queue, flag resolve, "Why this status?" evidence and roster counts. Rate limit shared by lookup and join (10 failed codes per learner, 30 per address per hour; successes don't count; the code is never logged).
+- **Part 2 (learner UI).** `components/classes/`: `ClassCodeEntry` (auto-uppercase, lookup, confirm card with class, school and grade, the agreed notice, "Join class" / "Not now"; loaded as its own chunk), `/join/[code]` (signed out: sign up or log in, then back to the confirm card through a tab-scoped pending code that survives the Google round trip; PIN-card students and staff: "This link is for learners who signed up themselves"; never joins without the tap), "Have a class code?" on `/signup` (own chunk) and on `/welcome` (optional step; level preselected from the class grade), Profile "My class" (join; class and school; "Leave class" with "Your progress stays with you" for self-joined learners), one-time Home notice after removal. Profile and `/welcome` treat only school-added learners as class-managed for AI settings. `copy:check` now scans the class components, `/join`, `/signup` and `/welcome`; `check:bundle` covers `/join/[code]`.
+- **Part 3 (teacher and staff UI, E2E).** Class Overview "Invite learners" panel (`components/teacher/InvitePanel.tsx`: big code, copy code/link, joining switch, "Make a new code" with the PIN-card confirm, members / max) plus "New" chip and "Remove from class" (`RemoveStudentButton`); overview rows gained `joinedAt`, `isNew`, `selfJoined`, `canRemove`. Teacher student page lists school skill states. Pilot Console → Classes (`/console/classes`, `GET /api/v1/admin/cohorts`) with the same controls and removal of provisioned students. Mock Google OIDC for browser tests (`server/auth/google/mock-oidc.ts`, `GOOGLE_OIDC_MOCK=1`, honoured only on the loopback test harness or a dev server with dev tools on).
+
+### Checks + results
+
+- `pnpm verify` green before each commit: audit (with one flaky E2E, below) · Part 1 832 unit / 119 E2E · Part 2 836 / 125 · Part 3 840 / 129. Every run includes `check:no-hardcoded-content`, `copy:check` and `check:bundle`.
+- First-load JS (gzipped), before → after: `/profile` 145.9 → 149.6 KB, `/signup` 190.0 → 191.5 KB, `/welcome` 184.9 → 192.5 KB, `/home` 177.6 → 179.5 KB, new `/join/[code]` 144.0 KB.
+- Gate matrix (self-joined, individual mode `on`): class `off` → `intel_mode_off` at every age; age 12 → `under_13`; ages 15 and 18 → allowed in the class mode with their own opt-in, `no_consent` without.
+- Teacher-scope capture test: no explore course, chapter, concept, world, session, attempt or flag id, title or concept title in any teacher endpoint (classes list, overview, flags, roster, invite, student detail), for a self-joined and a provisioned learner, as teacher and as staff. There is no CSV export to capture (SPEC §20 lists one; not built).
+- Gate failures during this work, all resolved: Part 2's first run failed `learn.test.ts` copy invariants (ALL_CAPS keys in `en.json`, CSS `uppercase`, an arrow in a comment); fixed. Part 3's first run failed 13 E2E: the new specs signed staff in through `/staff-login` and pushed the shared production server past the staff-login limit (20 per 15 min), so `staff-signin` and S24 got 429; the specs now use session cookies for staff. The dev-server specs in that run kept reloading their pages; it did not recur in three later runs.
+- Flaky, logged: S16 (boss row stayed `active`) failed once in the first Part 2 gate and passed 3/3 alone (same symptom as the A5 watch item); the audit gate had one deadlock in `intel-ai.spec.ts` afterAll (passed 4/4 on re-run).
+
+### Assumptions
+
+- Re-joining after leaving or removal creates a new membership row; the Home notice shows once per removal (`users.settings.classNoticeSeen` holds the membership id).
+- `staff_added` memberships behave like self-joined ones for leave and AI rules (no writer uses `staff_added` yet).
+- Joining does not set `users.org_id`; staff reach self-joined learners through the class.
+- Leave and remove revoke `class_sharing`; they do not touch evidence, beliefs, worlds or Sparks (asserted by row snapshots and replay equality).
+- The pending class code lives in `sessionStorage` for the tab only, and is only ever used to show the confirm card again.
+- Teachers' student page now shows skill states (the response already carried them) so a teacher can see school concept states.
+- The class-join journey runs its teacher and PIN-card steps on the production build (`:3100`) and the learner on the dev server (`:3101`, mock model), sharing one database; dev-compiling staff pages took minutes. Generated items of kinds other than choice are answered through the same attempt endpoint the pad calls.
+- `POST /api/v1/classes/notice/seen` and `GET /api/v1/admin/cohorts` are extra endpoints beyond the brief, each with an authorization test.
+
+### Follow-ups
+
+- Counsel to confirm that `class_sharing` consent from a self-signed-up minor is sufficient, before 13 May 2027.
+- Teacher-assigned worlds; several classes per learner.
+- D-I4 label "Tell your teacher if something looks wrong" appears on generated (explore) content that teachers no longer see: decide the wording for class learners.
+- Build the SPEC §20 CSV export on `teacher-scope.ts`.
+- Watch the dev-server reload loop seen once in the Part 3 gate.

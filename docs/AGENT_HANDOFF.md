@@ -17,12 +17,21 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-04, Asia/Kolkata.
-- **Status: ACTIVE: Clau, class join (audit in `docs/CLASS_JOIN_AUDIT.md`; Parts 1–3 in progress).** Workspace
+- **Status: IDLE (yielded by Clau after class join).** Class join is done (audit, Parts 1–3, docs); see below. Workspace
   `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Gem's paused work stays on
   `wip/gem-paused-2026-12-01` (`315d99d`) until the founder deletes it.
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## Class join with a class code (2026-12-04)
+
+- **What:** learners who signed up with email or Google join a class with an invite code (at sign-up, on `/welcome`, from a `/join/<code>` link or in Profile) and can leave it; teachers and staff manage the invite code and remove learners. Spec: `docs/SPEC.md` "Class join amendment"; decisions D-C1–D-C5 (`docs/INTEL_PLAN.md` §5); details in [BUILD_LOG](BUILD_LOG.md). Commits `97d3522`, `41aab06`, `8dbffc0`, `d714f53`, then docs.
+- **Config:** `CLASS_MAX_LEARNERS` (default 60, in `.env.example`). Browser tests only: `GOOGLE_OIDC_MOCK=1` (honoured on the loopback test harness or a dev server with dev tools on).
+- **Endpoints:** `POST /api/v1/classes/{lookup,join,leave,notice/seen}`; `GET /api/v1/me` adds `user.class` and `user.classNotice`; `GET`/`POST /api/v1/teacher/cohorts/{id}/invite`; `POST /api/v1/teacher/cohorts/{id}/students/{studentId}/remove`; `GET /api/v1/admin/cohorts`; `GET`/`POST /api/v1/admin/cohorts/{id}/invite`; `POST /api/v1/admin/cohorts/{id}/students/{studentId}/remove`. Pages: `/join/[code]`, `/console/classes`.
+- **Rules to keep:** only the membership service writes `users.cohort_id`; the teacher scope (`server/classes/teacher-scope.ts`) applies to every teacher surface; self-joined learners need both their own and the class's AI rules.
+- **Open:** counsel to confirm `class_sharing` consent from a self-signed-up minor before 13 May 2027; teacher-assigned worlds; several classes per learner; D-I4 label wording for class learners on explore content; CSV export not built.
+- **E2E note:** new specs sign staff in with session cookies; UI staff sign-ins share a 20-per-15-minutes limit on the production test server.
 
 ## I7 follow-ups, Prompt A (2026-12-01)
 
