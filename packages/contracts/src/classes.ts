@@ -75,6 +75,20 @@ export const ClassInviteResponseSchema = z
   .strict();
 export type ClassInviteResponse = z.infer<typeof ClassInviteResponseSchema>;
 
+export const AdminCohortListItemSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    grade: z.number().int(),
+    memberCount: z.number().int().nonnegative(),
+    selfJoinEnabled: z.boolean(),
+  })
+  .strict();
+export const AdminCohortListResponseSchema = z
+  .object({ cohorts: z.array(AdminCohortListItemSchema) })
+  .strict();
+export type AdminCohortListResponse = z.infer<typeof AdminCohortListResponseSchema>;
+
 export const ClassInviteActionSchema = z.enum(["enable", "disable", "rotate"]);
 export type ClassInviteAction = z.infer<typeof ClassInviteActionSchema>;
 

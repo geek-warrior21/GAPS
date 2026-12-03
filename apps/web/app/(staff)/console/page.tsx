@@ -15,6 +15,7 @@ export default async function ConsoleHomePage() {
     ["/console/packs", C.homePacks],
     ["/console/intel", C.homeIntel],
     ["/console/components", C.homeComponents],
+    ["/console/classes", C.homeClasses],
   ] as const;
   return (
     <ConsoleFrame heading={C.homeHeading}>

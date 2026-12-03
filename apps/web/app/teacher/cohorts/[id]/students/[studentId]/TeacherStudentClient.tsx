@@ -3,6 +3,7 @@
 import React from "react";
 import type { TeacherStudentDetailResponse } from "@gaps/contracts";
 import { useApi } from "@/components/console/ConsoleUi";
+import { STATUS_LABELS } from "@/components/ui/StatusIcon";
 import messages from "@/messages/en.json";
 
 const T = messages.teacher;
@@ -26,6 +27,17 @@ export function TeacherStudentClient({
           <h1 className="font-display text-[26px] font-bold text-ink">
             {data.student.displayName}
           </h1>
+          <section className="space-y-2" data-testid="teacher-skills">
+            <h2 className="font-body text-[17px] font-bold text-ink">{T.skillsHeading}</h2>
+            {data.beliefs.length === 0 ? <p>{T.noSkills}</p> : null}
+            <ul className="space-y-1 font-body text-[14px] text-ink">
+              {data.beliefs.map((b) => (
+                <li key={b.conceptId} data-testid={`teacher-skill-${b.conceptId}`}>
+                  {b.title}: {STATUS_LABELS[b.status]}
+                </li>
+              ))}
+            </ul>
+          </section>
           <section className="space-y-3" data-testid="teacher-timeline">
             <h2 className="font-body text-[17px] font-bold text-ink">{T.timelineHeading}</h2>
             {data.sessions.length === 0 ? <p>{T.noSessions}</p> : null}

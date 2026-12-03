@@ -3,6 +3,7 @@ import {
   CLASS_CODE_ALPHABET,
   CLASS_CODE_LENGTH,
   CLASS_CODE_PATTERN,
+  type AdminCohortListResponse,
   type ClassInviteAction,
   type ClassInviteResponse,
   type ClassJoinResponse,
@@ -12,6 +13,7 @@ import {
 import { makeUlid } from "@gaps/domain";
 import {
   and,
+  asc,
   auditLog,
   classMemberships,
   cohorts,
@@ -564,4 +566,27 @@ export async function markClassNoticeSeen(
       settings: sql`coalesce(${users.settings}, '{}'::jsonb) || ${JSON.stringify({ classNoticeSeen: notice.membershipId })}::jsonb`,
     })
     .where(eq(users.id, studentId));
+}
+
+/** Pilot Console > Classes: the staff member's organisation's classes, with active member counts. */
+export async function listOrgCohorts(
+  principal: Principal,
+  db: DbClient = getDb(),
+): Promise<AdminCohortListResponse> {
+  if (principal.role !== "staff_admin" || !principal.orgId) return { cohorts: [] };
+  const rows = await db
+    .select({
+      id: cohorts.id,
+      name: cohorts.name,
+      grade: cohorts.grade,
+      selfJoinEnabled: cohorts.selfJoinEnabled,
+      memberCount: sql<number>`(
+        SELECT count(*)::int FROM class_memberships m
+        WHERE m.cohort_id = "cohorts"."id" AND m.ended_at IS NULL
+      )`,
+    })
+    .from(cohorts)
+    .where(eq(cohorts.orgId, principal.orgId))
+    .orderBy(asc(cohorts.name));
+  return { cohorts: rows.map((r) => ({ ...r, memberCount: Number(r.memberCount) })) };
 }

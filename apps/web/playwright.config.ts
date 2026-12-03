@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_DEV_DIST_DIR, E2E_DIST_DIR } from "./e2e/build-dirs";
 
-const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai)\.spec\.ts/;
+const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai|class-join-ai)\.spec\.ts/;
 // Next allows dev-server assets only from its own origin, which is localhost.
 const DEV_SERVER_URL = "http://localhost:3101";
 
@@ -64,6 +64,9 @@ export default defineConfig({
         GOOGLE_CLIENT_ID: "e2e-dummy-client-id.apps.googleusercontent.com",
         GOOGLE_CLIENT_SECRET: "e2e-dummy-client-secret",
         SESSION_SECRET: "e2e-dummy-session-secret-32-bytes-minimum",
+        // Google's token and key endpoints are mocked (server/auth/google/mock-oidc.ts); only
+        // honoured on this loopback test harness.
+        GOOGLE_OIDC_MOCK: "1",
       },
     },
     {
@@ -81,6 +84,11 @@ export default defineConfig({
         // and the player, not that a real model can teach.
         LLM_PROVIDER: "mock",
         AI_ZDR_CONFIRMED: "true",
+        // Mock Google sign-in for the class-join journey (dev tools on, never in production).
+        GOOGLE_CLIENT_ID: "e2e-dummy-client-id.apps.googleusercontent.com",
+        GOOGLE_CLIENT_SECRET: "e2e-dummy-client-secret",
+        SESSION_SECRET: "e2e-dummy-session-secret-32-bytes-minimum",
+        GOOGLE_OIDC_MOCK: "1",
       },
     },
   ],

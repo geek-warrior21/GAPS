@@ -13,7 +13,19 @@ import {
   studentState,
   users,
 } from "@gaps/db";
-import { DEMO_TEACHER, signInStaffViaUi } from "./staff-auth";
+import { createAuthSession } from "../server/auth/session";
+
+// Staff sign-in itself is covered by staff-signin.spec.ts; these tests sign staff in with a
+// session cookie so they do not spend the shared server's staff-login allowance.
+const DEMO_TEACHER_ID = "usr_01J00000000000000000000001";
+const DEMO_ADMIN_ID = "usr_01J00000000000000000000002";
+
+async function signInWithCookie(page: Page, userId: string) {
+  const { token } = await createAuthSession(userId, "personal", getDb());
+  await page
+    .context()
+    .addCookies([{ name: "gaps_session", value: token, url: test.info().project.use.baseURL! }]);
+}
 
 /**
  * Class join (Part 2): a learner who signed up with email joins a class from a teacher's link,
@@ -267,10 +279,66 @@ test.describe("Class join: link, sign-up, first run and Profile (email learner)"
     await axe(page, "/join for a PIN-card student");
     await page.context().clearCookies();
 
-    await signInStaffViaUi(page, DEMO_TEACHER);
+    await signInWithCookie(page, DEMO_TEACHER_ID);
     await page.goto(`/join/${klass.code}`);
     await expect(page.getByTestId("join-not-for-you")).toContainText(
       "This link is for learners who signed up themselves.",
     );
+  });
+
+  test("Pilot Console > Classes: staff manage the invite code and remove a provisioned student", async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    const klass = await makeClass();
+    const db = getDb();
+    const email = `e2e.classjoin.pin.${Date.now()}.${Math.random().toString(36).slice(2, 6)}@example.test`;
+    createdEmails.push(email);
+    const studentId = `stu_E2EPIN${Date.now().toString(36).toUpperCase()}`.slice(0, 30);
+    await db.insert(users).values({
+      id: studentId,
+      role: "student",
+      orgId: ORG_ID,
+      cohortId: klass.id,
+      displayName: "Pin Card Learner",
+      username: `pin${Date.now().toString(36)}`,
+      email,
+      pinHash: "not-used",
+      status: "active",
+    });
+    await db.insert(classMemberships).values({
+      id: `cmb_${Date.now().toString(36).toUpperCase().padEnd(26, "0")}`.slice(0, 30),
+      studentId,
+      cohortId: klass.id,
+      source: "provisioned",
+    });
+
+    await signInWithCookie(page, DEMO_ADMIN_ID);
+    await page.goto("/console/classes");
+    const row = page.getByTestId(`console-class-${klass.id}`);
+    await expect(row).toBeVisible();
+    await row.getByRole("button").click();
+    const detail = page.getByTestId("console-class-detail");
+    await expect(detail.getByTestId("invite-code")).toHaveText(klass.code);
+    await axe(page, "/console/classes");
+
+    await detail.getByTestId("invite-rotate").click();
+    await expect(detail.getByTestId("invite-rotate-confirm")).toContainText(
+      "Printed PIN cards are not affected.",
+    );
+    await expectTarget(detail.getByTestId("invite-rotate-confirm-button"));
+    await detail.getByTestId("invite-rotate-confirm-button").click();
+    await expect(detail.getByTestId("invite-code")).not.toHaveText(klass.code);
+
+    const member = detail.getByTestId(`console-member-${studentId}`);
+    await member.getByTestId("remove-student").click();
+    await member.getByTestId("remove-student-confirm-button").click();
+    await expect(detail.getByTestId(`console-member-${studentId}`)).toHaveCount(0);
+    const [ended] = await db
+      .select()
+      .from(classMemberships)
+      .where(eq(classMemberships.studentId, studentId));
+    expect(ended).toMatchObject({ endReason: "removed" });
+    expect(ended!.endedAt).not.toBeNull();
   });
 });

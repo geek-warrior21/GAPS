@@ -44,6 +44,7 @@ import {
   unsealOAuthState,
   type OAuthStatePayload,
 } from "./oauth-state";
+import { createMockGoogleOidcClient, isMockGoogleOidcAllowed } from "./mock-oidc";
 import {
   createGoogleOidcClient,
   GoogleOidcError,
@@ -340,7 +341,9 @@ export async function completeGoogleAuth(
     return { redirectTo: "/login?google=failed", setCookies: [clearOAuth] };
   }
 
-  const oidcClient = deps.oidcClient ?? createGoogleOidcClient(config);
+  const oidcClient =
+    deps.oidcClient ??
+    (isMockGoogleOidcAllowed() ? createMockGoogleOidcClient() : createGoogleOidcClient(config));
   let claims: GoogleVerifiedClaims;
   try {
     const { idToken } = await oidcClient.exchangeCode(code, payload.codeVerifier);

@@ -48,6 +48,14 @@ export const TeacherOverviewStudentSchema = z.object({
   openFlagsCount: z.number().int(),
   lastActiveAt: z.string().nullable(),
   cells: z.record(z.string(), TeacherOverviewCellSchema),
+  /** Class join: when this learner's current membership started. */
+  joinedAt: z.string().nullable(),
+  /** Joined in the last 7 days (the "New" chip). */
+  isNew: z.boolean(),
+  /** Signed up themselves and joined with the class's invite code. */
+  selfJoined: z.boolean(),
+  /** Whether this viewer may remove the learner (teachers: self-joined only; staff: anyone). */
+  canRemove: z.boolean(),
 });
 
 export const TeacherCohortOverviewResponseSchema = z.object({

@@ -4,6 +4,8 @@ import React from "react";
 import Link from "next/link";
 import type { TeacherCohortOverviewResponse, TeacherFlagsResponse } from "@gaps/contracts";
 import { DataTable, useApi } from "@/components/console/ConsoleUi";
+import { InvitePanel } from "@/components/teacher/InvitePanel";
+import { RemoveStudentButton } from "@/components/teacher/RemoveStudentButton";
 import { Button } from "@/components/ui/Button";
 import messages from "@/messages/en.json";
 
@@ -28,6 +30,7 @@ export function TeacherCohortClient({ cohortId }: { readonly cohortId: string })
       <h1 className="font-display text-[26px] font-bold text-ink">
         {overview.data?.cohort.name ?? T.overviewHeading}
       </h1>
+      <InvitePanel basePath={`/api/v1/teacher/cohorts/${id}`} onChanged={overview.reload} />
       {overview.error ? <p role="alert">{T.loadError}</p> : null}
       {!overview.data && !overview.error ? <p role="status">{T.loading}</p> : null}
       {overview.data ? (
@@ -36,10 +39,10 @@ export function TeacherCohortClient({ cohortId }: { readonly cohortId: string })
         ) : (
           <DataTable
             caption={T.overviewHeading}
-            headers={[T.colLearner, T.colCanDo, T.colWorkOn, T.colSparks, T.colFlags]}
+            headers={[T.colLearner, T.colCanDo, T.colWorkOn, T.colSparks, T.colFlags, T.colActions]}
           >
             {overview.data.students.map((s) => (
-              <tr key={s.id} className="border-t border-line">
+              <tr key={s.id} className="border-t border-line" data-testid={`teacher-row-${s.id}`}>
                 <td className="px-3 py-2">
                   <Link
                     href={`/teacher/cohorts/${id}/students/${encodeURIComponent(s.id)}`}
@@ -49,11 +52,30 @@ export function TeacherCohortClient({ cohortId }: { readonly cohortId: string })
                   >
                     {s.displayName}
                   </Link>
+                  {s.isNew ? (
+                    <span
+                      className="ml-2 inline-flex items-center rounded-full bg-primary-soft px-2 py-0.5 font-body text-[12px] font-bold text-primary-deep"
+                      title={T.newChipLabel}
+                      data-testid={`teacher-new-${s.id}`}
+                    >
+                      {T.newChip}
+                      <span className="sr-only">{`: ${T.newChipLabel}`}</span>
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-3 py-2">{s.demonstratedCount}</td>
                 <td className="px-3 py-2">{s.needsSupportCount}</td>
                 <td className="px-3 py-2">{s.sparksTotal}</td>
                 <td className="px-3 py-2">{s.openFlagsCount}</td>
+                <td className="px-3 py-2">
+                  {s.canRemove ? (
+                    <RemoveStudentButton
+                      path={`/api/v1/teacher/cohorts/${id}/students/${encodeURIComponent(s.id)}/remove`}
+                      studentName={s.displayName}
+                      onRemoved={overview.reload}
+                    />
+                  ) : null}
+                </td>
               </tr>
             ))}
           </DataTable>

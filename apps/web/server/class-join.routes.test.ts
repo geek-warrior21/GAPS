@@ -1662,3 +1662,81 @@ describe("AI and intel gates for self-joined learners", () => {
     expect((await resolveStudentIntelContext(db, teen)).intelMode).toBe("off");
   });
 });
+
+describe("Part 3: console class list and overview membership fields", () => {
+  it("GET /admin/cohorts lists only the staff member's organisation, for staff only", async () => {
+    const { GET: adminCohortsHandler } = await import("@/app/api/v1/admin/cohorts/route");
+    const call = async (userId: string | null) =>
+      adminCohortsHandler(
+        req("/api/v1/admin/cohorts", { cookie: userId ? await cookieFor(userId) : undefined }),
+      );
+    const learner = await selfLearner();
+    const provisioned = await provisionedStudent(COHORT_A, `list_${tag}`);
+    expect((await call(null)).status).toBe(401);
+    for (const who of [learner, provisioned, TEACHER_A, TEACHER_B]) {
+      expect((await call(who)).status, who).toBe(403);
+    }
+    const res = await call(STAFF);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      cohorts: Array<{ id: string; memberCount: number; selfJoinEnabled: boolean }>;
+    };
+    const ids = body.cohorts.map((c) => c.id);
+    expect(ids).toEqual(expect.arrayContaining([COHORT_A, COHORT_B]));
+    expect(ids).not.toContain(COHORT_OTHER_ORG);
+    const a = body.cohorts.find((c) => c.id === COHORT_A)!;
+    const counted = (await db.execute(
+      sql`SELECT count(*)::int AS n FROM class_memberships WHERE cohort_id = ${COHORT_A} AND ended_at IS NULL`,
+    )) as unknown as Array<{ n: number }>;
+    expect(a.memberCount).toBe(counted[0]!.n);
+    const other = (await (await call(STAFF_OTHER_ORG)).json()) as {
+      cohorts: Array<{ id: string }>;
+    };
+    expect(other.cohorts.map((c) => c.id)).toEqual([COHORT_OTHER_ORG]);
+  });
+
+  it("the overview marks new and self-joined learners and who the viewer may remove", async () => {
+    const code = await enableJoining(COHORT_A);
+    const joiner = await selfLearner();
+    await joinClass(joiner, code, db);
+    const prov = await provisionedStudent(COHORT_A, `ov_${tag}`);
+    await db
+      .update(classMemberships)
+      .set({ joinedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) })
+      .where(and(eq(classMemberships.studentId, prov), isNull(classMemberships.endedAt)));
+
+    type Row = {
+      id: string;
+      isNew: boolean;
+      selfJoined: boolean;
+      canRemove: boolean;
+      joinedAt: string | null;
+    };
+    const rows = async (userId: string) =>
+      (
+        (await (
+          await teacherOverviewHandler(
+            req(`/api/v1/teacher/cohorts/${COHORT_A}/overview`, {
+              cookie: await cookieFor(userId),
+            }),
+            p1(COHORT_A),
+          )
+        ).json()) as { students: Row[] }
+      ).students;
+
+    const asTeacher = await rows(TEACHER_A);
+    expect(asTeacher.find((s) => s.id === joiner)).toMatchObject({
+      isNew: true,
+      selfJoined: true,
+      canRemove: true,
+    });
+    expect(asTeacher.find((s) => s.id === prov)).toMatchObject({
+      isNew: false,
+      selfJoined: false,
+      canRemove: false,
+    });
+    const asStaff = await rows(STAFF);
+    expect(asStaff.find((s) => s.id === prov)?.canRemove).toBe(true);
+    await leaveClass(joiner, db);
+  });
+});

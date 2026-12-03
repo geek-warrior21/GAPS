@@ -12,6 +12,7 @@ import {
   asc,
   attempts,
   chapters,
+  classMemberships,
   cohorts,
   conceptBeliefs,
   concepts,
@@ -144,6 +145,9 @@ export async function listTeacherCohorts(
   };
 }
 
+/** The "New" chip: learners whose membership started in the last 7 days. */
+const NEW_MEMBER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
 export async function getTeacherCohortOverview(
   principal: Principal,
   cohortId: string,
@@ -193,6 +197,27 @@ export async function getTeacherCohortOverview(
         : eq(courses.id, "__none__"),
     )
     .orderBy(asc(courses.id), asc(chapters.ord), asc(concepts.topoOrder), asc(concepts.id));
+
+  // Class join: when each learner's current membership started, and how they joined.
+  const membershipRows =
+    studentIds.length > 0
+      ? await db
+          .select({
+            studentId: classMemberships.studentId,
+            source: classMemberships.source,
+            joinedAt: classMemberships.joinedAt,
+          })
+          .from(classMemberships)
+          .where(
+            and(
+              eq(classMemberships.cohortId, cohortId),
+              isNull(classMemberships.endedAt),
+              inArray(classMemberships.studentId, studentIds),
+            ),
+          )
+      : [];
+  const membershipByStudent = new Map(membershipRows.map((m) => [m.studentId, m]));
+  const newSince = Date.now() - NEW_MEMBER_WINDOW_MS;
 
   const [beliefRows, practiceRows, allOpenFlagRows, allSessionRows] =
     studentIds.length > 0
@@ -256,6 +281,8 @@ export async function getTeacherCohortOverview(
   }));
 
   const students = studentRows.map((s) => {
+    const membership = membershipByStudent.get(s.id);
+    const selfJoined = membership !== undefined && membership.source !== "provisioned";
     const cells: TeacherCohortOverviewResponse["students"][number]["cells"] = {};
     let demonstratedCount = 0;
     let needsSupportCount = 0;
@@ -290,6 +317,10 @@ export async function getTeacherCohortOverview(
       openFlagsCount: openFlagsByStudent.get(s.id) ?? 0,
       lastActiveAt: lastActiveByStudent.get(s.id) ?? null,
       cells,
+      joinedAt: membership?.joinedAt.toISOString() ?? null,
+      isNew: membership !== undefined && membership.joinedAt.getTime() >= newSince,
+      selfJoined,
+      canRemove: principal.role === "staff_admin" || selfJoined,
     };
   });
 
