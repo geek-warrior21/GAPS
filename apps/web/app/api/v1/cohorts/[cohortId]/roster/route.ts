@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { assertCanAccessCohort, requirePrincipal } from "@/server/auth/guard";
+import { loadTeacherScope } from "@/server/classes/teacher-scope";
 import {
   and,
   conceptBeliefs,
@@ -59,9 +60,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ cohortId
     }
 
     // Fetch demonstrated beliefs count
-    const demonstratedBeliefs = await db
+    // Class join amendment: counts cover school-subject concepts only.
+    const scope = await loadTeacherScope(studentIds, db);
+    const allDemonstratedBeliefs = await db
       .select({
         studentId: conceptBeliefs.studentId,
+        conceptId: conceptBeliefs.conceptId,
       })
       .from(conceptBeliefs)
       .where(
@@ -71,6 +75,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ cohortId
         ),
       );
 
+    const demonstratedBeliefs = allDemonstratedBeliefs.filter((b) =>
+      scope.isSchoolConcept(b.conceptId),
+    );
     const demonstratedCountMap = new Map<string, number>();
     for (const b of demonstratedBeliefs) {
       demonstratedCountMap.set(b.studentId, (demonstratedCountMap.get(b.studentId) ?? 0) + 1);

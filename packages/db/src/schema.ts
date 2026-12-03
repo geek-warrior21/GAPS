@@ -43,11 +43,20 @@ export const cohorts = pgTable(
     exploreEnabled: boolean("explore_enabled").default(false).notNull(),
     exploreRequestsEnabled: boolean("explore_requests_enabled").default(false).notNull(),
     allowBetaComponents: boolean("allow_beta_components").default(false).notNull(),
+    // Class join: the code self-signed-up learners join with. Separate from join_code (PIN sign-in).
+    inviteCode: text("invite_code"),
+    selfJoinEnabled: boolean("self_join_enabled").default(false).notNull(),
+    inviteCodeRotatedAt: timestamp("invite_code_rotated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     check("cohorts_grade_check", sql`${t.grade} >= 6 AND ${t.grade} <= 12`),
     check("cohorts_intel_mode_check", sql`${t.intelMode} IN ('off', 'shadow', 'on')`),
+    check(
+      "cohorts_invite_code_format_check",
+      sql`${t.inviteCode} IS NULL OR ${t.inviteCode} ~ '^[A-HJ-NP-Z2-9]{6}$'`,
+    ),
+    uniqueIndex("cohorts_invite_code_idx").on(t.inviteCode),
   ],
 );
 
@@ -119,6 +128,41 @@ export const teacherCohorts = pgTable(
   (t) => [primaryKey({ columns: [t.teacherId, t.cohortId] })],
 );
 
+// Class Memberships (source of truth for a learner's class; users.cohort_id caches the active one)
+export const classMemberships = pgTable(
+  "class_memberships",
+  {
+    id: text("id").primaryKey(), // cmb_ ULID
+    studentId: text("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    cohortId: text("cohort_id")
+      .notNull()
+      .references(() => cohorts.id, { onDelete: "cascade" }),
+    source: text("source").notNull(), // provisioned | self_join | staff_added
+    joinedAt: timestamp("joined_at", { withTimezone: true }).defaultNow().notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    endedBy: text("ended_by").references(() => users.id, { onDelete: "set null" }),
+    endReason: text("end_reason"), // left | removed | class_deleted
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("class_memberships_active_student_idx")
+      .on(t.studentId)
+      .where(sql`ended_at IS NULL`),
+    index("class_memberships_cohort_ended_idx").on(t.cohortId, t.endedAt),
+    check(
+      "class_memberships_source_check",
+      sql`${t.source} IN ('provisioned', 'self_join', 'staff_added')`,
+    ),
+    check(
+      "class_memberships_end_reason_check",
+      sql`${t.endReason} IS NULL OR ${t.endReason} IN ('left', 'removed', 'class_deleted')`,
+    ),
+    check("class_memberships_ended_check", sql`(${t.endedAt} IS NULL) = (${t.endReason} IS NULL)`),
+  ],
+);
+
 // Consent Records
 export const consentRecords = pgTable(
   "consent_records",
@@ -127,7 +171,7 @@ export const consentRecords = pgTable(
     studentId: text("student_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    scope: text("scope").notNull(), // core_learning | ai_free_text | research_use
+    scope: text("scope").notNull(), // core_learning | ai_free_text | ai_personalization | research_use | class_sharing
     method: text("method").notNull(), // school_paper | school_digital
     evidenceRef: text("evidence_ref").notNull(),
     recordedBy: text("recorded_by")

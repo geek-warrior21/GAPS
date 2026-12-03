@@ -1,13 +1,13 @@
 import { pathToFileURL } from "node:url";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { isMinorFromBirthMonthYear, todayInKolkata } from "@gaps/contracts";
 import { closeSqlClients, getDb, type DbClient } from "./client";
 import { loadRootEnv } from "./env";
 import { users } from "./schema";
 
 /**
- * Find user IDs of active self-signed-up learners who are (or may conservatively be)
- * under 18 as of `now` in Asia/Kolkata. Selects only id, birthYear and birthMonth so
+ * Find user IDs of active self-signed-up learners (including those who joined a class with an
+ * invite code) who are (or may conservatively be) under 18 as of `now` in Asia/Kolkata. Selects only id, birthYear and birthMonth so
  * names and emails are never read or printed.
  */
 export async function findMinorLearnerIds(
@@ -27,7 +27,12 @@ export async function findMinorLearnerIds(
         eq(users.role, "student"),
         eq(users.status, "active"),
         isNull(users.deletedAt),
-        isNull(users.cohortId),
+        // Self-signed-up learners: no class, or a class they joined themselves (class join
+        // amendment). Provisioned class accounts are the school's and are never reported.
+        or(
+          isNull(users.cohortId),
+          sql`EXISTS (SELECT 1 FROM class_memberships m WHERE m.student_id = ${users.id} AND m.ended_at IS NULL AND m.source <> 'provisioned')`,
+        ),
       ),
     )
     .orderBy(asc(users.id));

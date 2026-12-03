@@ -28,7 +28,6 @@ import {
   and,
   attempts,
   cohortPriors,
-  cohorts,
   conceptBeliefs,
   contentPacks,
   desc,
@@ -58,6 +57,7 @@ import {
   normalizeSnapshotReliability,
   validatePlan,
 } from "@gaps/intelligence";
+import { getLearnerClassContext, stricterIntelMode } from "../classes/context";
 import { isPackItemServable, isPackServable } from "../runtime-policy";
 import type { LoadedCourseGraph } from "../worlds/course-graph";
 import { deriveStudentLevel, isTemplateServable } from "../worlds/course-graph";
@@ -105,47 +105,48 @@ function formatParsedScalarForSnapshot(raw: unknown): string | null {
 /**
  * Resolves effective intelligence mode for a learner per §A15 / §A16 / §A20.4:
  * - Kill switch forces `"off"`.
- * - Class learners inherit `cohorts.intel_mode` & `allow_beta_components`.
+ * - Provisioned class learners inherit `cohorts.intel_mode` & `allow_beta_components`.
  * - Learners without a class read `feature_flags.individual_intel_mode`.
+ * - Self-joined class learners (class join amendment) get the stricter of the two, and no beta
+ *   components: the class's settings and the learner's own rules must both allow.
  */
 export async function resolveStudentIntelContext(
   db: DbClient,
   studentId: string,
 ): Promise<StudentIntelContext> {
-  const [flagRows, userCohortRows] = await Promise.all([
+  const [flagRows, classCtx] = await Promise.all([
     db
       .select({ key: featureFlags.key, value: featureFlags.value })
       .from(featureFlags)
       .where(inArray(featureFlags.key, ["intel_kill_switch", "individual_intel_mode"])),
-    db
-      .select({
-        cohortId: users.cohortId,
-        intelMode: cohorts.intelMode,
-        allowBetaComponents: cohorts.allowBetaComponents,
-      })
-      .from(users)
-      .leftJoin(cohorts, eq(cohorts.id, users.cohortId))
-      .where(eq(users.id, studentId))
-      .limit(1),
+    getLearnerClassContext(studentId, db),
   ]);
 
   const killFlag = flagRows.find((f) => f.key === "intel_kill_switch");
   const indivFlag = flagRows.find((f) => f.key === "individual_intel_mode");
   const killed = Boolean((killFlag?.value as { enabled?: boolean } | null)?.enabled);
+  const individualMode = parseIntelMode((indivFlag?.value as { mode?: unknown } | null)?.mode);
 
-  const row = userCohortRows[0];
-  if (row?.cohortId && row.intelMode !== null) {
+  if (classCtx.kind === "provisioned" && classCtx.cohort) {
     return {
-      intelMode: killed ? "off" : parseIntelMode(row.intelMode),
-      allowBetaComponents: Boolean(row.allowBetaComponents),
-      cohortId: row.cohortId,
+      intelMode: killed ? "off" : classCtx.cohort.intelMode,
+      allowBetaComponents: classCtx.cohort.allowBetaComponents,
+      cohortId: classCtx.cohort.id,
       killed,
     };
   }
 
-  const modeRaw = (indivFlag?.value as { mode?: unknown } | null)?.mode;
+  if (classCtx.kind === "self_join" && classCtx.cohort) {
+    return {
+      intelMode: killed ? "off" : stricterIntelMode(classCtx.cohort.intelMode, individualMode),
+      allowBetaComponents: false,
+      cohortId: classCtx.cohort.id,
+      killed,
+    };
+  }
+
   return {
-    intelMode: killed ? "off" : parseIntelMode(modeRaw),
+    intelMode: killed ? "off" : individualMode,
     allowBetaComponents: false,
     cohortId: null,
     killed,

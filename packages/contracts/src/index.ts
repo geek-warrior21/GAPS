@@ -232,6 +232,7 @@ export * from "./session";
 export * from "./worlds";
 export * from "./profile";
 export * from "./teacher";
+export * from "./classes";
 export * from "./admin";
 export * from "./tutor";
 export * from "./lesson";

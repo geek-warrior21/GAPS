@@ -12,6 +12,9 @@ export const ConsentScopeSchema = z.enum([
   "ai_free_text",
   "ai_personalization",
   "research_use",
+  // Class join: a self-signed-up learner agrees that their class teacher sees their school-subject
+  // progress (`self_online`, evidence `class-join-notice-v1+cohort:<id>+policy:<policy>`).
+  "class_sharing",
 ]);
 export type ConsentScope = z.infer<typeof ConsentScopeSchema>;
 

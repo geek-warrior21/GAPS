@@ -13,6 +13,7 @@ import {
 } from "@gaps/db";
 import { entryConcept, makeId } from "@gaps/domain";
 import { cryptoRng } from "@/server/auth/learner";
+import { provisionMembership } from "@/server/classes/membership";
 import { getCatalogCourses } from "@/server/worlds/catalog";
 import { loadCourseGraph, toDomainConcepts } from "@/server/worlds/course-graph";
 
@@ -49,23 +50,28 @@ export async function POST(req: Request, { params }: { params: Promise<{ cohortI
     const studentId = `stu_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const pinHash = hashPin(parsed.pin);
 
-    const [created] = await db
-      .insert(users)
-      .values({
-        id: studentId,
-        role: "student",
-        orgId: cohort.orgId,
-        cohortId,
-        displayName: parsed.displayName,
-        username: parsed.username,
-        pinHash,
-        status: "pending_consent",
-      })
-      .returning();
-
-    if (!created) {
-      throw new Error("Failed to create student");
-    }
+    // The class link is written by the membership service (provisioned membership + cache).
+    const created = await db.transaction(async (rawTx) => {
+      const tx = rawTx as unknown as typeof db;
+      const [row] = await tx
+        .insert(users)
+        .values({
+          id: studentId,
+          role: "student",
+          orgId: cohort.orgId,
+          cohortId: null,
+          displayName: parsed.displayName,
+          username: parsed.username,
+          pinHash,
+          status: "pending_consent",
+        })
+        .returning();
+      if (!row) {
+        throw new Error("Failed to create student");
+      }
+      await provisionMembership(tx, { studentId, cohortId, actorId: principal.userId });
+      return { ...row, cohortId };
+    });
 
     // Initialize student state and default curated world for the cohort grade (never hardcoding course/concept IDs)
     const studentRepo = createStudentRepo(studentId, db);

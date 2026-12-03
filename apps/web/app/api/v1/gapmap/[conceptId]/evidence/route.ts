@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { assertCanAccessStudent, requirePrincipal } from "@/server/auth/guard";
+import { loadTeacherScope } from "@/server/classes/teacher-scope";
 import { createStudentRepo, eq, getDb, users } from "@gaps/db";
 import messages from "@/messages/en.json" with { type: "json" };
 
@@ -32,6 +33,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ conceptI
       }
       await assertCanAccessStudent(principal, queryStudentId, db);
       targetStudentId = queryStudentId;
+      // Class join amendment: a teacher sees school-subject concepts only. A school concept shows
+      // all its evidence (status is per concept, whichever world earned it).
+      if (
+        principal.role === "teacher" &&
+        !(await loadTeacherScope([queryStudentId], db)).isSchoolConcept(conceptId)
+      ) {
+        return NextResponse.json(
+          { error: { code: "NOT_FOUND", message: "Concept not found" } },
+          { status: 404 },
+        );
+      }
     }
 
     const repo = createStudentRepo(targetStudentId, db);

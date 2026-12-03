@@ -2,12 +2,19 @@ import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { requirePrincipal } from "@/server/auth/guard";
 import { getStudentOnboardingAndAiStatus } from "@/server/auth/welcome";
+import { getClassRemovedNotice, getMeClass } from "@/server/classes/membership";
 
 export async function GET(req: Request) {
   try {
     const principal = await requirePrincipal(req);
-    const studentMeta =
-      principal.role === "student" ? await getStudentOnboardingAndAiStatus(principal.userId) : null;
+    const isStudent = principal.role === "student";
+    const [studentMeta, meClass, classNotice] = isStudent
+      ? await Promise.all([
+          getStudentOnboardingAndAiStatus(principal.userId),
+          getMeClass(principal.userId),
+          getClassRemovedNotice(principal.userId),
+        ])
+      : [null, null, null];
     return NextResponse.json({
       user: {
         id: principal.userId,
@@ -25,6 +32,8 @@ export async function GET(req: Request) {
               onboardedAt: studentMeta.onboardedAt,
               isMinor: studentMeta.isMinor,
               ai: studentMeta.ai,
+              ...(meClass ? { class: meClass } : {}),
+              ...(classNotice ? { classNotice: { className: classNotice.className } } : {}),
             }
           : {}),
         status: principal.status,

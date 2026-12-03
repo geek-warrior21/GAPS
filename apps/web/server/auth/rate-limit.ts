@@ -12,6 +12,8 @@ export interface RateLimitRule {
 export interface RateLimiter {
   /** Records one attempt for the key and reports whether it is within the limit. */
   hit(key: string): { readonly allowed: boolean; readonly retryAfterSeconds: number };
+  /** Reports whether the key has used up its limit, without recording anything. */
+  isLimited(key: string): boolean;
   reset(): void;
 }
 
@@ -45,6 +47,11 @@ export function createRateLimiter(rule: RateLimitRule, now: () => number = Date.
       hits.set(key, recent);
       return { allowed: true, retryAfterSeconds: 0 };
     },
+    isLimited(key) {
+      const time = now();
+      const recent = (hits.get(key) ?? []).filter((stamp) => time - stamp < rule.windowMs);
+      return recent.length >= rule.limit;
+    },
     reset() {
       hits.clear();
     },
@@ -65,6 +72,30 @@ export const learnerLoginLimiter = createRateLimiter({ limit: 60, windowMs: 15 *
 export const googleStartLimiter = createRateLimiter({ limit: 60, windowMs: 15 * 60 * 1000 });
 // Teacher and staff sign-in: far fewer people share an address; per-account lockout applies too.
 export const staffLoginLimiter = createRateLimiter({ limit: 20, windowMs: 15 * 60 * 1000 });
+
+// Class codes (lookup and join share these): only codes that find no class count, so a learner
+// who mistypes 10 times in an hour, or an address that does 30 times, waits.
+export const classCodeLearnerLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 });
+export const classCodeAddressLimiter = createRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
+
+export const CLASS_CODE_RATE_LIMITED_MESSAGE =
+  "Let's take a short break from codes. Please try again in a little while.";
+
+/** Refuses a class-code request when the learner or their address has used up its tries. */
+export function assertClassCodeTriesLeft(studentId: string, req: Request): void {
+  if (
+    classCodeLearnerLimiter.isLimited(studentId) ||
+    classCodeAddressLimiter.isLimited(clientAddress(req))
+  ) {
+    throw new AuthError(CLASS_CODE_RATE_LIMITED_MESSAGE, 429, "RATE_LIMITED");
+  }
+}
+
+/** Counts one code that found no class against the learner and their address. */
+export function recordFailedClassCode(studentId: string, req: Request): void {
+  classCodeLearnerLimiter.hit(studentId);
+  classCodeAddressLimiter.hit(clientAddress(req));
+}
 
 export function enforceRateLimit(limiter: RateLimiter, req: Request): void {
   const result = limiter.hit(clientAddress(req));

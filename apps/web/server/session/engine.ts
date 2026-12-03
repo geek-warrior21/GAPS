@@ -119,6 +119,7 @@ import type {
 import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gateway";
 import { getStudentOnboardingAndAiStatus } from "../auth/welcome";
 import { bumpLearnerStateVersion, lockLearner, withLearnerLock } from "./learner-lock";
+import { getLearnerClassContext } from "../classes/context";
 import { awardSpecSparks } from "./sparks";
 import { SCREEN_COPY } from "../copy";
 import { renderComebackMessage } from "../comeback";
@@ -1644,13 +1645,20 @@ export async function initSolveWithMe(
     }
   }
 
-  // 3. Class-level flag
+  // 3. Class-level flag. Solve With Me is a class feature with no rule for learners' own accounts,
+  // so a self-joined learner (both rule sets must allow) does not get it (class join amendment).
   const [studentRow] = await db
     .select({ role: users.role, cohortId: users.cohortId })
     .from(users)
     .where(eq(users.id, studentId))
     .limit(1);
-  if (!studentRow || studentRow.role !== "student" || !studentRow.cohortId) {
+  const solveClassCtx = await getLearnerClassContext(studentId, db);
+  if (
+    !studentRow ||
+    studentRow.role !== "student" ||
+    !studentRow.cohortId ||
+    solveClassCtx.kind !== "provisioned"
+  ) {
     throw new EngineError(
       "Solve With Me is not enabled for your class.",
       403,

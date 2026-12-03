@@ -33,6 +33,7 @@ import {
 import { getLearnerAgePolicy } from "./age-policy";
 import { cryptoRng } from "./learner";
 import { AuthError } from "./service";
+import { getLearnerClassContext } from "../classes/context";
 
 export interface StudentAiAndOnboardingStatus {
   readonly learnerLevel: LearnerLevel | null;
@@ -107,6 +108,10 @@ export async function getStudentOnboardingAndAiStatus(
           .limit(1)
       )[0]
     : undefined;
+  // Class join amendment: provisioned class accounts have school-managed consent; learners
+  // without a class and self-joined learners manage their own AI consent (their own rules apply).
+  const classCtx = await getLearnerClassContext(studentId, db);
+  const schoolManaged = classCtx.kind === "provisioned";
 
   const activeAiRows = await db
     .select({
@@ -141,7 +146,7 @@ export async function getStudentOnboardingAndAiStatus(
   const killSwitchOn = await isKillSwitchEnabled(db);
   const individualEnabled = await isIndividualAiEnabled(db);
   const agePolicy = getLearnerAgePolicy(env.LEARNER_AGE_POLICY);
-  const isMinor = user?.cohortId
+  const isMinor = schoolManaged
     ? true
     : isMinorFromBirthMonthYear(
         { birthYear: user?.birthYear ?? null, birthMonth: user?.birthMonth ?? null },
@@ -150,7 +155,7 @@ export async function getStudentOnboardingAndAiStatus(
 
   const permission = await checkStudentAiPermission(studentId, db, env);
   const canOptIn =
-    !user?.cohortId &&
+    !schoolManaged &&
     runtimeEnabled &&
     !killSwitchOn &&
     individualEnabled &&
@@ -159,7 +164,7 @@ export async function getStudentOnboardingAndAiStatus(
   // D-I3: learners who are, or may be, under AI_PERSONALIZATION_MIN_AGE never get
   // ai_personalization; under any other policy the existing minor rule applies.
   const personalizationEligible =
-    !user?.cohortId &&
+    !schoolManaged &&
     canOptIn &&
     isPersonalizationEligibleAge(
       { birthYear: user?.birthYear ?? null, birthMonth: user?.birthMonth ?? null },
@@ -177,7 +182,7 @@ export async function getStudentOnboardingAndAiStatus(
       : {};
   const dismissedV2 = userSettings.aiNoticeV2Dismissed === true;
   const aiNoticeUpgradePending =
-    !user?.cohortId &&
+    !schoolManaged &&
     canOptIn &&
     personalizationEligible &&
     aiConsent?.method === "self_online" &&
@@ -198,7 +203,7 @@ export async function getStudentOnboardingAndAiStatus(
         null,
       dailyCallsLimit: readAiEnv(env).dailyCallsPerStudent,
       agePolicy,
-      solveEnabled: Boolean(user?.cohortId && cohort?.solveEnabled && solveGlobalOn),
+      solveEnabled: Boolean(schoolManaged && cohort?.solveEnabled && solveGlobalOn),
       personalizationAllowed:
         personalizationEligible && permission.allowed && Boolean(aiPersonalizationConsent),
       personalizationEligible,
@@ -229,7 +234,7 @@ export async function setSelfLearnerAiConsent(
   if (!student || student.role !== "student") {
     throw new AuthError("Student account not found.", 404, "NOT_FOUND");
   }
-  if (student.cohortId !== null) {
+  if ((await getLearnerClassContext(studentId, db)).kind === "provisioned") {
     throw new AuthError(
       "AI help for class accounts is managed by your school.",
       403,
@@ -379,7 +384,7 @@ export async function dismissSelfLearnerAiNoticeV2(
   if (!student || student.role !== "student") {
     throw new AuthError("Student account not found.", 404, "NOT_FOUND");
   }
-  if (student.cohortId === null) {
+  if ((await getLearnerClassContext(studentId, db)).kind !== "provisioned") {
     const prevSettings =
       student.settings && typeof student.settings === "object" && !Array.isArray(student.settings)
         ? (student.settings as Record<string, unknown>)

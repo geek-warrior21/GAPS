@@ -35,6 +35,7 @@ import {
   todayInKolkata,
 } from "@gaps/contracts";
 import { getLearnerAgePolicy } from "../auth/age-policy";
+import { getLearnerClassContext, stricterIntelMode } from "../classes/context";
 import { generateDomainId } from "../session/engine";
 import { log } from "../log";
 
@@ -42,11 +43,14 @@ import { log } from "../log";
  * Permission and accounting for model calls made on behalf of a student
  * (SPEC §21, Non-negotiable 6). A call is allowed only when ALL of these hold:
  * - AI runtime is on (provider configured, AI_ZDR_CONFIRMED) and global kill switch is off;
- * - For learners in a class: cohort aiEnabled is true and active ai_free_text consent exists;
+ * - For provisioned class learners: cohort aiEnabled is true and active ai_free_text consent exists;
  * - For learners without a class: feature_flags.individual_ai_enabled is true, active
  *   self_online ai_free_text consent exists, and if the learner is/may be a minor,
  *   LEARNER_AGE_POLICY is "open";
+ * - For self-joined class learners (class join amendment): both of the above, the class's
+ *   settings AND the learner's own rules;
  * - Student daily call budget is not spent.
+ * Which rules apply comes from `getLearnerClassContext` only, never from call sites.
  */
 
 export type AiDenialReason =
@@ -145,6 +149,17 @@ export async function isIntelKillSwitchEnabled(db: DbClient): Promise<boolean> {
     .where(eq(featureFlags.key, "intel_kill_switch"))
     .limit(1);
   return (killSwitch?.value as { enabled?: unknown } | undefined)?.enabled === true;
+}
+
+/** `feature_flags.individual_intel_mode` (`off` when missing or malformed). */
+export async function readIndividualIntelMode(db: DbClient): Promise<"off" | "shadow" | "on"> {
+  const [flag] = await db
+    .select({ value: featureFlags.value })
+    .from(featureFlags)
+    .where(eq(featureFlags.key, "individual_intel_mode"))
+    .limit(1);
+  const mode = (flag?.value as { mode?: unknown } | null)?.mode;
+  return mode === "shadow" || mode === "on" ? mode : "off";
 }
 
 export async function isIndividualAiEnabled(db: DbClient): Promise<boolean> {
@@ -315,7 +330,6 @@ export async function checkStudentAiPermission(
   const [student] = await db
     .select({
       role: users.role,
-      cohortId: users.cohortId,
       birthYear: users.birthYear,
       birthMonth: users.birthMonth,
     })
@@ -327,14 +341,13 @@ export async function checkStudentAiPermission(
     return { allowed: false, reason: "class_not_enabled" };
   }
 
-  if (student.cohortId) {
-    const [cohort] = await db
-      .select({ aiEnabled: cohorts.aiEnabled })
-      .from(cohorts)
-      .where(eq(cohorts.id, student.cohortId))
-      .limit(1);
-    if (!cohort?.aiEnabled) return { allowed: false, reason: "class_not_enabled" };
+  const classCtx = await getLearnerClassContext(studentId, db);
+  // Any class: the class's AI switch must be on.
+  if (classCtx.cohort && !classCtx.cohort.aiEnabled) {
+    return { allowed: false, reason: "class_not_enabled" };
+  }
 
+  if (classCtx.kind === "provisioned") {
     const [consent] = await db
       .select({ id: consentRecords.id })
       .from(consentRecords)
@@ -393,51 +406,36 @@ export async function checkPlannerAiPermission(
   db: DbClient,
   env: Record<string, string | undefined> = process.env,
 ): Promise<PlannerAiPermission> {
-  const [llmKilled, intelKilled, studentRows] = await Promise.all([
+  const [llmKilled, intelKilled, studentRows, classCtx, individualMode] = await Promise.all([
     isKillSwitchEnabled(db),
     isIntelKillSwitchEnabled(db),
     db
       .select({
         role: users.role,
-        cohortId: users.cohortId,
         birthYear: users.birthYear,
         birthMonth: users.birthMonth,
       })
       .from(users)
       .where(eq(users.id, studentId))
       .limit(1),
+    getLearnerClassContext(studentId, db),
+    readIndividualIntelMode(db),
   ]);
 
   const student = studentRows[0];
-  let rawMode: "off" | "shadow" | "on" = "off";
-  let allowBetaComponents = false;
-  let cohortId: string | null = null;
-
-  if (student?.cohortId) {
-    cohortId = student.cohortId;
-    const [cohort] = await db
-      .select({
-        intelMode: cohorts.intelMode,
-        allowBetaComponents: cohorts.allowBetaComponents,
-      })
-      .from(cohorts)
-      .where(eq(cohorts.id, student.cohortId))
-      .limit(1);
-    if (cohort?.intelMode === "shadow" || cohort?.intelMode === "on") {
-      rawMode = cohort.intelMode;
-    }
-    allowBetaComponents = Boolean(cohort?.allowBetaComponents);
-  } else if (student?.role === "student") {
-    const [indivFlag] = await db
-      .select({ value: featureFlags.value })
-      .from(featureFlags)
-      .where(eq(featureFlags.key, "individual_intel_mode"))
-      .limit(1);
-    const modeVal = (indivFlag?.value as { mode?: unknown } | null)?.mode;
-    if (modeVal === "shadow" || modeVal === "on") {
-      rawMode = modeVal;
-    }
-  }
+  // Provisioned class learners: the class's mode. Learners without a class: the individual flag.
+  // Self-joined class learners: both must allow, so the stricter of the two.
+  const ownRules = classCtx.kind !== "provisioned";
+  const classMode = classCtx.cohort?.intelMode ?? null;
+  const rawMode: "off" | "shadow" | "on" =
+    classCtx.kind === "provisioned"
+      ? (classMode ?? "off")
+      : classCtx.kind === "self_join"
+        ? stricterIntelMode(classMode ?? "off", individualMode)
+        : individualMode;
+  const allowBetaComponents =
+    classCtx.kind === "provisioned" ? Boolean(classCtx.cohort?.allowBetaComponents) : false;
+  const cohortId = classCtx.cohort?.id ?? null;
 
   if (llmKilled || intelKilled) {
     return { allowed: false, reason: "kill_switch", intelMode: "off" };
@@ -455,7 +453,7 @@ export async function checkPlannerAiPermission(
     return { allowed: false, reason: "runtime_disabled", intelMode: rawMode };
   }
 
-  if (!student.cohortId) {
+  if (ownRules) {
     const isMinor = isMinorFromBirthMonthYear(
       { birthYear: student.birthYear, birthMonth: student.birthMonth },
       todayInKolkata(),
@@ -464,8 +462,8 @@ export async function checkPlannerAiPermission(
     if (isMinor && policy !== "open") {
       return { allowed: false, reason: "minor_policy", intelMode: rawMode };
     }
-    // D-I3: under `open`, a learner without a class who is, or may be, under
-    // AI_PERSONALIZATION_MIN_AGE never gets AI lesson planning; lessons run on rules plans.
+    // D-I3: under `open`, a learner whose own rules apply (no class, or a self-joined class) who is,
+    // or may be, under AI_PERSONALIZATION_MIN_AGE never gets AI lesson planning; rules plans run.
     if (
       policy === "open" &&
       mayBeUnderAge(
@@ -478,6 +476,7 @@ export async function checkPlannerAiPermission(
     }
   }
 
+  // Learners whose own rules apply must have granted it themselves (`self_online`).
   const [consent] = await db
     .select({ id: consentRecords.id })
     .from(consentRecords)
@@ -485,6 +484,7 @@ export async function checkPlannerAiPermission(
       and(
         eq(consentRecords.studentId, studentId),
         eq(consentRecords.scope, "ai_personalization"),
+        ...(ownRules ? [eq(consentRecords.method, "self_online")] : []),
         isNull(consentRecords.revokedAt),
       ),
     )

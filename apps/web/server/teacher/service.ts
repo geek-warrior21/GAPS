@@ -34,6 +34,7 @@ import {
   type DbClient,
 } from "@gaps/db";
 import { assertCanAccessCohort } from "@/server/auth/guard";
+import { filterTeacherVisibleFlags, loadTeacherScope } from "@/server/classes/teacher-scope";
 import type { Principal } from "@/server/auth/session";
 
 export class TeacherServiceError extends Error {
@@ -89,7 +90,7 @@ export async function listTeacherCohorts(
   }
 
   const cohortIds = cohortRows.map((c) => c.id);
-  const [studentRows, openFlagRows] = await Promise.all([
+  const [studentRows, allOpenFlagRows] = await Promise.all([
     db
       .select({ id: users.id, cohortId: users.cohortId })
       .from(users)
@@ -97,10 +98,22 @@ export async function listTeacherCohorts(
         and(inArray(users.cohortId, cohortIds), eq(users.role, "student"), isNull(users.deletedAt)),
       ),
     db
-      .select({ id: flags.id, cohortId: flags.cohortId })
+      .select({
+        id: flags.id,
+        cohortId: flags.cohortId,
+        studentId: flags.studentId,
+        kind: flags.kind,
+        sourceType: flags.sourceType,
+        sourceId: flags.sourceId,
+      })
       .from(flags)
       .where(and(inArray(flags.cohortId, cohortIds), eq(flags.status, "open"))),
   ]);
+  const flagScope = await loadTeacherScope(
+    Array.from(new Set(allOpenFlagRows.map((f) => f.studentId).filter((v): v is string => !!v))),
+    db,
+  );
+  const openFlagRows = await filterTeacherVisibleFlags(allOpenFlagRows, flagScope, db);
 
   const studentsByCohort = new Map<string, number>();
   for (const s of studentRows) {
@@ -156,7 +169,11 @@ export async function getTeacherCohortOverview(
     .where(and(eq(users.cohortId, cohortId), eq(users.role, "student"), isNull(users.deletedAt)))
     .orderBy(asc(users.displayName));
 
-  const curatedConceptRows = await db
+  const studentIds = studentRows.map((s) => s.id);
+  // Class join amendment: the teacher sees school-subject concepts and worlds only.
+  const scope = await loadTeacherScope(studentIds, db);
+
+  const schoolConceptRows = await db
     .select({
       id: concepts.id,
       title: concepts.title,
@@ -170,29 +187,42 @@ export async function getTeacherCohortOverview(
     .from(concepts)
     .innerJoin(chapters, eq(concepts.chapterId, chapters.id))
     .innerJoin(courses, eq(chapters.courseId, courses.id))
-    .where(eq(courses.kind, "curated"))
+    .where(
+      scope.schoolCourseIds.size > 0
+        ? inArray(courses.id, Array.from(scope.schoolCourseIds))
+        : eq(courses.id, "__none__"),
+    )
     .orderBy(asc(courses.id), asc(chapters.ord), asc(concepts.topoOrder), asc(concepts.id));
 
-  const studentIds = studentRows.map((s) => s.id);
-  const [beliefRows, practiceRows, openFlagRows, sessionRows] =
+  const [beliefRows, practiceRows, allOpenFlagRows, allSessionRows] =
     studentIds.length > 0
       ? await Promise.all([
           db.select().from(conceptBeliefs).where(inArray(conceptBeliefs.studentId, studentIds)),
           db.select().from(practiceStatus).where(inArray(practiceStatus.studentId, studentIds)),
           db
-            .select({ id: flags.id, studentId: flags.studentId })
+            .select({
+              id: flags.id,
+              studentId: flags.studentId,
+              kind: flags.kind,
+              sourceType: flags.sourceType,
+              sourceId: flags.sourceId,
+            })
             .from(flags)
             .where(and(eq(flags.cohortId, cohortId), eq(flags.status, "open"))),
           db
             .select({
               studentId: learningSessions.studentId,
               startedAt: learningSessions.startedAt,
+              worldId: learningSessions.worldId,
+              focusConceptId: learningSessions.focusConceptId,
             })
             .from(learningSessions)
             .where(inArray(learningSessions.studentId, studentIds))
             .orderBy(desc(learningSessions.startedAt)),
         ])
       : [[], [], [], []];
+  const openFlagRows = await filterTeacherVisibleFlags(allOpenFlagRows, scope, db);
+  const sessionRows = allSessionRows.filter((row) => scope.isVisibleSession(row));
 
   const beliefMap = new Map<string, (typeof beliefRows)[number]>();
   for (const b of beliefRows) {
@@ -216,7 +246,7 @@ export async function getTeacherCohortOverview(
     }
   }
 
-  const conceptList = curatedConceptRows.map((c) => ({
+  const conceptList = schoolConceptRows.map((c) => ({
     id: c.id,
     title: c.title,
     studentTitle: c.studentTitle,
@@ -316,7 +346,8 @@ export async function getTeacherStudentDetail(
     throw new TeacherServiceError("Student not found in this class", 404, "STUDENT_NOT_FOUND");
   }
 
-  const [beliefRows, practiceRows, sessionRows, openFlags] = await Promise.all([
+  const scope = await loadTeacherScope([studentId], db);
+  const [allBeliefRows, allPracticeRows, allSessionRows, allOpenFlags] = await Promise.all([
     db
       .select({
         conceptId: conceptBeliefs.conceptId,
@@ -364,8 +395,7 @@ export async function getTeacherStudentDetail(
       .leftJoin(concepts, eq(learningSessions.focusConceptId, concepts.id))
       .leftJoin(lessonPlans, eq(learningSessions.planId, lessonPlans.id))
       .where(eq(learningSessions.studentId, studentId))
-      .orderBy(desc(learningSessions.startedAt))
-      .limit(30),
+      .orderBy(desc(learningSessions.startedAt)),
     db
       .select({
         id: flags.id,
@@ -382,14 +412,22 @@ export async function getTeacherStudentDetail(
       .orderBy(desc(flags.createdAt)),
   ]);
 
+  // Class join amendment: school-subject concepts, worlds and sessions only.
+  const beliefRows = allBeliefRows.filter((b) => scope.isSchoolConcept(b.conceptId));
+  const practiceRows = allPracticeRows.filter((p) => scope.isSchoolConcept(p.conceptId));
+  const sessionRows = allSessionRows.filter((row) => scope.isVisibleSession(row)).slice(0, 30);
+  const openFlags = await filterTeacherVisibleFlags(allOpenFlags, scope, db);
+
   const sessionIds = sessionRows.map((s) => s.id);
-  const [attemptRows, traceRows] =
+  const [allAttemptRows, traceRows] =
     sessionIds.length > 0
       ? await Promise.all([
           db
             .select({
               sessionId: attempts.sessionId,
               outcome: attempts.outcome,
+              worldId: attempts.worldId,
+              conceptId: attempts.conceptId,
             })
             .from(attempts)
             .where(inArray(attempts.sessionId, sessionIds)),
@@ -406,6 +444,7 @@ export async function getTeacherStudentDetail(
         ])
       : [[], []];
 
+  const attemptRows = allAttemptRows.filter((a) => scope.isVisibleAttempt(a));
   const attemptCountsBySession = new Map<string, { total: number; correct: number }>();
   for (const a of attemptRows) {
     const entry = attemptCountsBySession.get(a.sessionId) ?? { total: 0, correct: 0 };
@@ -621,7 +660,23 @@ export async function listTeacherFlags(
       : [];
   const packItemById = new Map(packItemRows.map((p) => [p.id, p]));
 
-  const mapped: TeacherFlagDto[] = rows.map((r) => {
+  // Class join amendment: review flags from explore worlds go to staff only.
+  const scope = await loadTeacherScope(
+    Array.from(new Set(rows.map((r) => r.flag.studentId).filter((v): v is string => !!v))),
+    db,
+  );
+  const visibleFlagIds = new Set(
+    (
+      await filterTeacherVisibleFlags(
+        rows.map((r) => r.flag),
+        scope,
+        db,
+      )
+    ).map((f) => f.id),
+  );
+  const visibleRows = rows.filter((r) => visibleFlagIds.has(r.flag.id));
+
+  const mapped: TeacherFlagDto[] = visibleRows.map((r) => {
     const packItem =
       r.flag.sourceType === "pack_item" ? packItemById.get(r.flag.sourceId) : undefined;
     return {
@@ -671,6 +726,11 @@ export async function resolveTeacherFlag(
     const repo = createTeacherRepo(principal.userId, db);
     if (!(await repo.isAssignedToCohort(existing.cohortId))) {
       throw new TeacherServiceError("Access denied to this flag", 403, "FORBIDDEN");
+    }
+    const flagScope = await loadTeacherScope(existing.studentId ? [existing.studentId] : [], db);
+    if ((await filterTeacherVisibleFlags([existing], flagScope, db)).length === 0) {
+      // Review flags from explore worlds belong to staff; never confirm they exist.
+      throw new TeacherServiceError("Flag not found", 404, "FLAG_NOT_FOUND");
     }
     const updated = await repo.resolveFlag(flagId, body.resolutionNote);
     if (!updated) {

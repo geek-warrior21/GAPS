@@ -24,6 +24,7 @@ import {
 } from "../ai/gateway";
 import { cryptoRng } from "../auth/learner";
 import { log } from "../log";
+import { getLearnerClassContext } from "../classes/context";
 
 /** Scrubs personal data from typed topic text and bounds its length before gating (§A13, I5). */
 function sanitizeTopic(raw: string): string {
@@ -71,11 +72,14 @@ function isSolveEnabledFlagValue(value: unknown): boolean {
 }
 
 async function canLearnerUseSolveWithMe(
+  studentId: string,
   cohortId: string | null,
   db: DbClient,
   env: Record<string, string | undefined>,
 ): Promise<boolean> {
   if (!cohortId) return false;
+  // Provisioned class learners only (class join amendment: self-joined learners' own rules have none).
+  if ((await getLearnerClassContext(studentId, db)).kind !== "provisioned") return false;
   const envFlag = env.FEATURE_SOLVE_WITH_ME?.trim().toLowerCase();
   if (envFlag === "false" || envFlag === "0") return false;
 
@@ -261,7 +265,7 @@ export async function runTopicSafetyGate(
 
   const offerSolveWithMe =
     outcome === "not_a_topic"
-      ? await canLearnerUseSolveWithMe(student?.cohortId ?? null, db, env)
+      ? await canLearnerUseSolveWithMe(studentId, student?.cohortId ?? null, db, env)
       : false;
 
   return {

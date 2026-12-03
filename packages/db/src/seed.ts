@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { toIstDateString } from "@gaps/domain";
+import { createRng, makeUlid, toIstDateString } from "@gaps/domain";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { backfillWorlds, deterministicWorldId } from "./backfill";
 import { closeSqlClients, getDb, type DbClient } from "./client";
@@ -8,6 +8,7 @@ import { hashPassword, hashPin } from "./crypto";
 import { encryptTotpSecret, resolveTotpKey } from "./totp";
 import { loadRootEnv } from "./env";
 import { backfillGeneratedEvidenceAndReplay } from "./replay-e2";
+import { getActiveMembership, startMembership } from "./repos/memberships";
 import {
   attempts,
   bossBattles,
@@ -95,6 +96,10 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         joinCode: "DEMO7A",
         aiEnabled: false,
         solveEnabled: true,
+        // Class join: every seed starts with joining off and no invite code.
+        inviteCode: null,
+        selfJoinEnabled: false,
+        inviteCodeRotatedAt: null,
       },
     });
 
@@ -428,6 +433,32 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         status: "active",
       },
     });
+
+  // 4b. Class memberships (class join amendment): each seeded class student has an active
+  // provisioned membership, written through the same primitive the membership service uses, so
+  // the users.cohort_id cache always equals it. Idempotent.
+  const seededClassStudents = [
+    meeraId,
+    kabirId,
+    aaravId,
+    ananyaId,
+    rohanId,
+    priyaId,
+    ashaId,
+    raviId,
+  ];
+  for (const [index, studentId] of seededClassStudents.entries()) {
+    if (await getActiveMembership(db, studentId)) continue;
+    await db.transaction(async (tx) => {
+      await startMembership(tx as unknown as DbClient, {
+        id: `cmb_${makeUlid(Date.now(), createRng(Date.now() + index * 7919))}`,
+        studentId,
+        cohortId,
+        source: "provisioned",
+        joinedAt: new Date(),
+      });
+    });
+  }
 
   // 5. Consent Records
   const consentMeeraId = "con_01J00000000000000000000001";
