@@ -8,6 +8,8 @@ import type {
   CreateWorldResponse,
   WorldsHomeResponse,
 } from "@gaps/contracts";
+import { ClassRemovedNotice } from "@/components/classes/ClassRemovedNotice";
+import { joinPathFor, takePendingClassCode } from "@/components/classes/class-join-helpers";
 import { ConsentPendingScreen } from "@/components/common/ConsentPendingScreen";
 import { StudentShell } from "@/components/common/StudentShell";
 import { Button } from "@/components/ui/Button";
@@ -83,6 +85,13 @@ export default function HomePage() {
         if (json.student.onboardedAt === null) {
           redirecting = true;
           router.replace("/welcome");
+          return;
+        }
+        // Back from logging in to join a class: show the class confirm card.
+        const pendingCode = takePendingClassCode();
+        if (pendingCode) {
+          redirecting = true;
+          router.replace(joinPathFor(pendingCode));
           return;
         }
         if (active) setHomeData(json);
@@ -287,6 +296,7 @@ export default function HomePage() {
       sparksTotal={homeData.student.sparksTotal}
     >
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 pt-3 pb-6 md:px-6 md:py-7 space-y-6">
+        <ClassRemovedNotice />
         {/* Greeting + Week Rhythm */}
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <h1 className="sr-only md:not-sr-only font-display font-bold text-[36px] leading-[1.1] text-ink">

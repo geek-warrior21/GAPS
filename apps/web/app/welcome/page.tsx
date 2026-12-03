@@ -11,6 +11,13 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Mascot } from "@/components/ui/Mascot";
+import { ClassCodeEntryLazy } from "@/components/classes/ClassCodeEntryLazy";
+import {
+  CLASS_JOIN_COPY,
+  fillTemplate,
+  joinPathFor,
+  takePendingClassCode,
+} from "@/components/classes/class-join-helpers";
 import {
   WELCOME_COPY,
   type WelcomePayload,
@@ -18,7 +25,7 @@ import {
   pickInitialLevel,
 } from "@/components/welcome/welcome-helpers";
 
-type Step = "level" | "topic" | "ai";
+type Step = "class" | "level" | "topic" | "ai";
 
 export default function WelcomePage() {
   const router = useRouter();
@@ -30,6 +37,7 @@ export default function WelcomePage() {
 
   const [selectedLevel, setSelectedLevel] = useState<LearnerLevel | null>(null);
   const [levelMessage, setLevelMessage] = useState<string | null>(null);
+  const [joinedClassName, setJoinedClassName] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
   const [customTopic, setCustomTopic] = useState("");
@@ -61,6 +69,13 @@ export default function WelcomePage() {
         if (json.student.onboardedAt !== null) {
           redirecting = true;
           router.replace("/home");
+          return;
+        }
+        // A class code from /signup or a /join link: show its confirm card first.
+        const pendingCode = json.student.cohortId ? null : takePendingClassCode();
+        if (pendingCode) {
+          redirecting = true;
+          router.replace(joinPathFor(pendingCode));
           return;
         }
         setPayload(json);
@@ -371,7 +386,8 @@ export default function WelcomePage() {
     );
   }
 
-  const canShowAiStep = student.cohortId === null && student.ai.canOptIn;
+  // canOptIn is false for learners added by their school; self-joined learners opt in themselves.
+  const canShowAiStep = student.ai.canOptIn;
   const aiAllowed = student.ai.allowed;
 
   return (
@@ -400,8 +416,26 @@ export default function WelcomePage() {
       </header>
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {step === "class" && (
+          <Card tone="surface" data-testid="welcome-step-class">
+            <ClassCodeEntryLazy
+              onJoined={(joined) => {
+                setJoinedClassName(joined.name);
+                setSelectedLevel(pickInitialLevel(student.learnerLevel, joined.grade));
+                setStep("level");
+              }}
+              onNotNow={() => setStep("level")}
+            />
+          </Card>
+        )}
+
         {step === "level" && (
           <Card tone="surface" data-testid="welcome-step-level" className="space-y-6">
+            {joinedClassName && (
+              <p role="status" className="font-body text-sm font-semibold text-primary-deep">
+                {fillTemplate(CLASS_JOIN_COPY.joined, { className: joinedClassName })}
+              </p>
+            )}
             <div className="space-y-2">
               <h1 className="font-display font-bold text-[28px] sm:text-[34px] leading-[1.12] text-ink">
                 {WELCOME_COPY.levelHeading}
@@ -453,6 +487,15 @@ export default function WelcomePage() {
                 >
                   {isBusy ? WELCOME_COPY.savingLevel : WELCOME_COPY.levelContinue}
                 </Button>
+                {!student.cohortId && !joinedClassName && (
+                  <Button
+                    variant="text"
+                    onClick={() => setStep("class")}
+                    data-testid="welcome-have-class-code"
+                  >
+                    {CLASS_JOIN_COPY.haveCode}
+                  </Button>
+                )}
               </div>
             </form>
           </Card>

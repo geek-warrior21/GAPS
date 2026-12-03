@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,6 +12,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Mascot } from "@/components/ui/Mascot";
 import { GoogleSignInButton } from "@/components/common/GoogleSignInButton";
+
 import {
   MONTH_NAMES,
   SIGNUP_COPY,
@@ -23,6 +25,12 @@ import {
 } from "@/components/common/signup-helpers";
 
 type Step = "birth" | "under_18" | "details";
+
+// "Have a class code?" loads as its own small chunk after the page.
+const SignupClassCodeField = dynamic(
+  () => import("@/components/classes/SignupClassCodeField").then((m) => m.SignupClassCodeField),
+  { ssr: false, loading: () => <div className="min-h-[44px]" /> },
+);
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const FIELD_CLASS =
@@ -462,6 +470,12 @@ export default function SignupPage() {
             </div>
           ) : null}
         </div>
+
+        {step !== "under_18" ? (
+          <div className="mt-4 flex justify-center">
+            <SignupClassCodeField />
+          </div>
+        ) : null}
 
         {step !== "under_18" ? (
           <p className="mt-5 text-center font-body text-[15px] leading-[1.4] text-muted">

@@ -28,6 +28,7 @@ export const STUDENT_ROUTES = [
   "/session",
   "/solve",
   "/profile",
+  "/join/[code]",
 ] as const;
 
 export interface BuildManifestLike {

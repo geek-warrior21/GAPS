@@ -317,5 +317,58 @@
     "tooMany": "Too many tries. Please wait a few minutes and try again.",
     "networkError": "Could not reach Gaps. Check your connection and try again.",
     "failed": "Email, password or code not recognised."
+  },
+  "classJoin": {
+    "haveCode": "Have a class code?",
+    "entryHeading": "Join your class",
+    "entryHint": "Type the 6-character code your teacher gave you.",
+    "codeLabel": "Class code",
+    "findClass": "Find my class",
+    "finding": "Looking…",
+    "confirmHeading": "Is this your class?",
+    "gradeLine": "Grade {grade}",
+    "notice": "Your teacher will see how you're doing in school subjects like the ones your class learns. They won't see the topics you explore on your own. You can leave the class anytime in Profile.",
+    "joinButton": "Join class",
+    "joining": "Joining…",
+    "notNow": "Not now",
+    "differentCode": "Use a different code",
+    "joined": "You're in {className}.",
+    "errors": {
+      "classNotFound": "We couldn't find a class with that code. Check it with your teacher.",
+      "classFull": "This class is full right now. Your teacher can help with that.",
+      "alreadyInClass": "You're already in a class. You can leave it in Profile, then join another.",
+      "rateLimited": "Let's pause for a bit. You can try a code again later.",
+      "notSelfSignup": "This link is for learners who signed up themselves.",
+      "codeIncomplete": "Class codes have 6 letters and numbers.",
+      "generic": "Something got in the way. Please try again in a moment."
+    },
+    "joinPage": {
+      "heading": "Join a class",
+      "loading": "Getting things ready…",
+      "signedOutBody": "Sign up or log in first, and we'll bring you straight back here to join.",
+      "signUp": "Sign up",
+      "logIn": "I already have an account",
+      "notForYouHeading": "This link isn't for your account",
+      "notForYouBody": "This link is for learners who signed up themselves.",
+      "goHome": "Go to my home"
+    },
+    "profile": {
+      "heading": "My class",
+      "none": "You're not in a class. If your teacher gave you a code, you can join here.",
+      "joinButton": "Join a class",
+      "schoolAdded": "Your school added you to this class.",
+      "leaveButton": "Leave class",
+      "leaveHeading": "Leave {className}?",
+      "leaveBody": "Your progress stays with you. Your teacher won't see your learning after you leave.",
+      "leaveConfirm": "Leave class",
+      "leaveCancel": "Stay in class",
+      "leaving": "Leaving…",
+      "left": "You've left the class. Your worlds and progress are all still here."
+    },
+    "signup": {
+      "codeHint": "We'll help you join your class after you sign up."
+    },
+    "removedNotice": "You're no longer in {className}. Your worlds and progress are all still here.",
+    "removedDismiss": "Got it"
   }
 }

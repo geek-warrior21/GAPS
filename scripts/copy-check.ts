@@ -22,6 +22,11 @@ const STUDENT_PAGE_PATHS = [
   "apps/web/components/session",
   "apps/web/components/profile",
   "apps/web/components/gapmap",
+  // Class join: the code entry, /join links, sign-up and first run.
+  "apps/web/components/classes",
+  "apps/web/app/join",
+  "apps/web/app/signup/page.tsx",
+  "apps/web/app/welcome/page.tsx",
 ];
 
 function collectTsx(absPath: string, out: string[]): void {

@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { LearningPrefsCard } from "@/components/profile/LearningPrefsCard";
+import { MyClassCard, type MyClassInfo } from "@/components/classes/MyClassCard";
 import { SparksStar } from "@/components/ui/SparksStar";
 import {
   WELCOME_COPY,
@@ -32,6 +33,7 @@ interface MeUser {
   onboardedAt?: string | null;
   isMinor?: boolean;
   ai?: WelcomeAiStatus;
+  class?: MyClassInfo;
   status: string;
 }
 
@@ -80,8 +82,8 @@ export default function ProfilePage() {
   const handleLogoutToLogin = async () => {
     if (isSigningOut) return;
     setIsSigningOut(true);
-    // Classroom students return directly to the class-code tab on shared devices.
-    const loginPath = user?.cohortId ? "/login?tab=class" : "/login";
+    // Class students who sign in with a PIN card return to the class-code tab on shared devices.
+    const loginPath = user?.username ? "/login?tab=class" : "/login";
     try {
       await fetch("/api/v1/auth/logout", { method: "POST" });
     } catch {
@@ -121,6 +123,9 @@ export default function ProfilePage() {
       setIsUpdatingAi(false);
     }
   };
+
+  // Only learners added by their school (PIN card) have AI settings managed by the class.
+  const schoolManaged = Boolean(user?.cohortId) && !user?.class?.canLeave;
 
   if (isLoading) {
     return (
@@ -198,6 +203,21 @@ export default function ProfilePage() {
               </Card>
             )}
 
+            {user.role === "student" && (
+              <MyClassCard
+                initialClass={user.class ?? null}
+                onChanged={() => {
+                  void fetch("/api/v1/me")
+                    .then((res) => (res.ok ? res.json() : null))
+                    .then((json: unknown) => {
+                      const next = (json as { user?: MeUser } | null)?.user;
+                      if (next) setUser(next);
+                    })
+                    .catch(() => undefined);
+                }}
+              />
+            )}
+
             {user.role === "student" && <LearningPrefsCard />}
 
             {user.role === "student" && user.ai && (
@@ -206,7 +226,7 @@ export default function ProfilePage() {
                   <h2 className="font-display font-bold text-[20px] leading-tight text-ink">
                     {WELCOME_COPY.profileAiHeading}
                   </h2>
-                  {user.cohortId ? (
+                  {schoolManaged ? (
                     <p className="text-sm text-text leading-relaxed">
                       {WELCOME_COPY.profileAiClassManaged}{" "}
                       {user.ai.allowed
@@ -251,7 +271,7 @@ export default function ProfilePage() {
                   </p>
                 )}
 
-                {!user.cohortId &&
+                {!schoolManaged &&
                   (user.ai.consentMethod === "self_online" || user.ai.canOptIn) && (
                     <div className="flex flex-wrap items-center gap-3">
                       {user.ai.consentMethod === "self_online" ? (
