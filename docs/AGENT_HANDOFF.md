@@ -17,9 +17,8 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-04, Asia/Kolkata.
-- **Status: IDLE (yielded by Clau after the class-join follow-ups F1–F7).** See below. Workspace
-  `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Gem's paused work stays on
-  `wip/gem-paused-2026-12-01` (`315d99d`) until the founder deletes it.
+- **Status: ACTIVE — Clau, task E1 (earned trust for AI-made content), started 2026-12-04.** Workspace
+  `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
