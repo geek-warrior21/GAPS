@@ -15,6 +15,7 @@ import {
 } from "@gaps/db";
 import { classTeacherCohortFor } from "../classes/teacher-context";
 import { makeIntelId } from "./ids";
+import { changePackItemTrust } from "./trust-store";
 
 export class DisputeError extends Error {
   readonly statusCode: number;
@@ -128,11 +129,16 @@ export async function submitItemDispute(
 
     await tx
       .update(packItems)
-      .set({
-        disputesN: disputesCount,
-        ...(shouldQuarantine ? { status: "quarantined" } : {}),
-      })
+      .set({ disputesN: disputesCount })
       .where(eq(packItems.id, packItem.id));
+    if (shouldQuarantine && packItem.status !== "retired") {
+      await changePackItemTrust(tx as unknown as DbClient, {
+        packItemId: packItem.id,
+        to: "quarantined",
+        reason: "disputes",
+        stats: { distinctLearnerDisputes: disputesCount },
+      });
+    }
 
     if (inserted[0]) {
       await tx.insert(flags).values({

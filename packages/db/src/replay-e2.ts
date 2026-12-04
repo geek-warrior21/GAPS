@@ -50,9 +50,10 @@ export async function backfillGeneratedEvidenceAndReplay(
     .where(eq(conceptsTable.source, "generated"));
   const generatedConceptIds = new Set(generatedConcepts.map((c) => c.id));
 
-  // D-I1 audit: an attempt graded E1 on generated or pack content that an educator has not
-  // promoted (pack_items.tier <> 'T1') is unverified evidence. Re-grade exactly those rows to
-  // E2/T3; promoted pack items keep their E1 grade, and E3 rows are never touched.
+  // D-I1 audit: an attempt graded E1 on generated or pack content that has not earned trust is
+  // unverified evidence. Re-grade exactly those rows to E2/T3. Items that earned trust (I21:
+  // computed, graduated or promoted; tier T1 is promoted) keep their E1 grade, and E3 rows are
+  // never touched.
   const regraded = (await db.execute(sql`
     UPDATE attempts AS a
     SET evidence_grade = 'E2', content_tier = 'T3'
@@ -61,6 +62,7 @@ export async function backfillGeneratedEvidenceAndReplay(
     WHERE ii.id = a.item_instance_id
       AND a.evidence_grade = 'E1'
       AND COALESCE(pi.tier, '') <> 'T1'
+      AND COALESCE(pi.trust_status, '') NOT IN ('computed', 'graduated', 'promoted')
       AND (
         ii.source = 'pack'
         OR ii.pack_item_id IS NOT NULL

@@ -45,6 +45,7 @@ import {
   type DbClient,
 } from "@gaps/db";
 import { checkStaffAiPermission, createModelCaller } from "../ai/gateway";
+import { recordAuthoredTrust } from "./trust-store";
 import { log } from "../log";
 import { slugifyTopicRef } from "../worlds/catalog";
 import { makeIntelId } from "./ids";
@@ -308,9 +309,10 @@ async function persistConceptPackTx(
   const criticElByRef = new Map((result.criticOutput?.elements ?? []).map((e) => [e.ref, e]));
 
   if (result.pack.items.length > 0) {
+    const itemIds = result.pack.items.map(() => makeIntelId("pki"));
     await tx.insert(packItems).values(
-      result.pack.items.map((item) => ({
-        id: makeIntelId("pki"),
+      result.pack.items.map((item, index) => ({
+        id: itemIds[index]!,
         packId,
         conceptId,
         itemRefId: item.id,
@@ -340,6 +342,11 @@ async function persistConceptPackTx(
         tier: "T3",
         status: "active",
       })),
+    );
+    // Every item's trust history starts with the status it is stored with (I21, §A20.14).
+    await recordAuthoredTrust(
+      tx,
+      itemIds.map((packItemId) => ({ packItemId, status: "practice", reason: "authored" })),
     );
   }
 

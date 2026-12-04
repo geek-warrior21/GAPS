@@ -85,6 +85,13 @@
       "when": 1796382973293,
       "tag": "0011_membership_source_no_staff_added",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796394485364,
+      "tag": "0012_pack_item_trust",
+      "breakpoints": true
     }
   ]
 }

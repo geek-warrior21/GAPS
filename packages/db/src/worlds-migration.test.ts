@@ -343,6 +343,11 @@ describe("Part A Worlds migrations, seed, and idempotent backfill", () => {
         "0005_intel_runtime.sql",
         "0006_author_packs.sql",
         "0007_evidence_grade_not_null.sql",
+        "0008_staff_totp.sql",
+        "0009_class_memberships.sql",
+        "0010_needs_teacher_flag_once.sql",
+        "0011_membership_source_no_staff_added.sql",
+        "0012_pack_item_trust.sql",
       ]) {
         await executeSqlStatements(client, file);
       }

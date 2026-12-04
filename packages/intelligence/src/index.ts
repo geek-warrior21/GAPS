@@ -11,3 +11,5 @@ export * from "./interpreter";
 export * from "./validate/index";
 export * from "./pedagogy-stats";
 export * from "./practice-reducer";
+export * from "./trust-config";
+export * from "./trust";

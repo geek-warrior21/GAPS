@@ -89,6 +89,8 @@ import type { LearnerSnapshot, LessonPlan, PlanBasis, PlannerMode } from "@gaps/
 import {
   computeAttemptAssistance,
   createInitialRuntimeState,
+  evidenceGradeForPackItem,
+  isTrustStatus,
   nextStep as evaluateIntelNextStep,
   type IntelRuntimeEvent,
   type IntelRuntimeState,
@@ -553,12 +555,18 @@ async function resolveItemTierInfo(
     readonly templateId: string;
   },
   courseKind?: string | null,
-): Promise<{ readonly contentTier: "T1" | "T3"; readonly isT3: boolean }> {
+): Promise<{
+  readonly contentTier: "T1" | "T3";
+  readonly isT3: boolean;
+  /** The grade an attempt on this item gets now (D-I1 explicit; I21 for AI-made items). */
+  readonly evidenceGrade: "E1" | "E2";
+}> {
   if (item.packItemId) {
     const [row] = await db
       .select({
         itemTier: packItems.tier,
         packTier: contentPacks.tier,
+        trustStatus: packItems.trustStatus,
       })
       .from(packItems)
       .innerJoin(contentPacks, eq(packItems.packId, contentPacks.id))
@@ -567,11 +575,18 @@ async function resolveItemTierInfo(
     if (row) {
       const effectiveTier: "T1" | "T3" =
         row.itemTier === "T1" || row.packTier === "T1" ? "T1" : "T3";
-      return { contentTier: effectiveTier, isT3: effectiveTier === "T3" };
+      // I21: an AI-made item's grade comes from its earned trust only (§A20.14).
+      const evidenceGrade = evidenceGradeForPackItem({
+        trustStatus: isTrustStatus(row.trustStatus) ? row.trustStatus : "practice",
+        classApproved: false,
+      });
+      return { contentTier: effectiveTier, isT3: effectiveTier === "T3", evidenceGrade };
     }
   }
   const isLegacyGen = courseKind === "generated" || item.templateId.startsWith("dyn_");
-  return isLegacyGen ? { contentTier: "T3", isT3: true } : { contentTier: "T1", isT3: false };
+  return isLegacyGen
+    ? { contentTier: "T3", isT3: true, evidenceGrade: "E2" }
+    : { contentTier: "T1", isT3: false, evidenceGrade: "E1" };
 }
 
 async function loadConceptPackContentForResolution(
@@ -2513,7 +2528,7 @@ export async function processSessionAttempt(
     const tierInfo = await resolveItemTierInfo(db, item, conceptMeta?.courseKind);
     const isGeneratedContent = tierInfo.isT3;
     const contentTier: "T1" | "T3" = tierInfo.contentTier;
-    const evidenceGrade: "E1" | "E2" = tierInfo.isT3 ? "E2" : "E1";
+    const evidenceGrade: "E1" | "E2" = tierInfo.evidenceGrade;
 
     // Authoritative assistance from what was shown on screen with the item (invariant I18)
     const shownComponentsMap =

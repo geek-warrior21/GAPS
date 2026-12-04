@@ -917,6 +917,11 @@ export const packItems = pgTable(
     reviewedBy: text("reviewed_by").references(() => users.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     disputesN: integer("disputes_n").default(0).notNull(),
+    // Earned trust (§A20.14, I21). Written only by apps/web/server/intel/trust-store.ts.
+    trustStatus: text("trust_status").default("practice").notNull(), // practice | computed | graduated | promoted | quarantined | retired
+    trustRuleVersion: text("trust_rule_version").default("trust-1.0").notNull(),
+    trustChangedAt: timestamp("trust_changed_at", { withTimezone: true }).defaultNow().notNull(),
+    trustStats: jsonb("trust_stats").default({}).notNull(), // the numbers behind the last change
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -925,7 +930,30 @@ export const packItems = pgTable(
     check("pack_items_tier_check", sql`${t.tier} IN ('T1', 'T3', 'T4')`),
     check("pack_items_status_check", sql`${t.status} IN ('active', 'quarantined', 'retired')`),
     check("pack_items_difficulty_check", sql`${t.difficulty} >= 1 AND ${t.difficulty} <= 3`),
+    check(
+      "pack_items_trust_status_check",
+      sql`${t.trustStatus} IN ('practice', 'computed', 'graduated', 'promoted', 'quarantined', 'retired')`,
+    ),
   ],
+);
+
+// Pack item trust history (§A20.14, I21): one row per trust change, with its rule version and stats.
+export const packItemTrustEvents = pgTable(
+  "pack_item_trust_events",
+  {
+    id: text("id").primaryKey(), // pte_ ULID
+    packItemId: text("pack_item_id")
+      .notNull()
+      .references(() => packItems.id, { onDelete: "cascade" }),
+    fromStatus: text("from_status"), // null for the status an item was stored with
+    toStatus: text("to_status").notNull(),
+    reason: text("reason").notNull(),
+    ruleVersion: text("rule_version").notNull(),
+    stats: jsonb("stats").default({}).notNull(),
+    actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("pack_item_trust_events_item_idx").on(t.packItemId, t.createdAt)],
 );
 
 // Pack Explanations (picture / everyday / steps routes per pack)

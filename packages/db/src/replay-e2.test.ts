@@ -161,6 +161,11 @@ describe("Phase I4 E2 backfill and E1-only belief replay (§A20.6)", () => {
       await runMigrationSql(client, "0005_intel_runtime.sql");
       await runMigrationSql(client, "0006_author_packs.sql");
       await runMigrationSql(client, "0007_evidence_grade_not_null.sql");
+      await runMigrationSql(client, "0008_staff_totp.sql");
+      await runMigrationSql(client, "0009_class_memberships.sql");
+      await runMigrationSql(client, "0010_needs_teacher_flag_once.sql");
+      await runMigrationSql(client, "0011_membership_source_no_staff_added.sql");
+      await runMigrationSql(client, "0012_pack_item_trust.sql");
       await syncContent(db);
       await backfillWorlds(db);
 

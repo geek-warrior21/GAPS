@@ -29,6 +29,7 @@ import { renderComebackMessage } from "../comeback";
 import { makeIntelId } from "./ids";
 import { enqueueJob, type JobRow } from "./jobs";
 import { syncPracticeStatusOnAttemptTx } from "./pedagogy-sync";
+import { changePackItemTrust } from "./trust-store";
 import { bumpLearnerStateVersion } from "../session/learner-lock";
 import { awardSpecSparks } from "../session/sparks";
 
@@ -110,18 +111,35 @@ export async function reviewContentPack(
     let nextReviewStatus = pack.reviewStatus;
     let regradeJobId: string | null = null;
 
-    if (params.action === "promote") {
+    const stampReviewer = async () => {
       if (targetItemIds.length > 0) {
         await tx
           .update(packItems)
-          .set({
-            tier: "T1",
-            status: "active",
-            reviewedBy: params.reviewerId,
-            reviewedAt: now,
-          })
+          .set({ reviewedBy: params.reviewerId, reviewedAt: now })
           .where(inArray(packItems.id, targetItemIds));
       }
+    };
+    // Every trust change goes through the trust store (I21): it logs the change and keeps the
+    // serving status (and, for promotion, the T1 tier) in step.
+    const moveTrust = async (
+      to: "promoted" | "quarantined" | "retired",
+      reason: "staff_promoted" | "staff_quarantined" | "staff_retired",
+    ) => {
+      for (const packItemId of targetItemIds) {
+        await changePackItemTrust(txDb, {
+          packItemId,
+          to,
+          reason,
+          actorId: params.reviewerId,
+          stats: params.note ? { note: params.note } : {},
+          now,
+        });
+      }
+    };
+
+    if (params.action === "promote") {
+      await moveTrust("promoted", "staff_promoted");
+      await stampReviewer();
 
       const promotedWholePack = !params.itemIds || targetItemIds.length === packAllItems.length;
       if (promotedWholePack) {
@@ -154,16 +172,8 @@ export async function reviewContentPack(
       });
       regradeJobId = job.id;
     } else if (params.action === "quarantine") {
-      if (targetItemIds.length > 0) {
-        await tx
-          .update(packItems)
-          .set({
-            status: "quarantined",
-            reviewedBy: params.reviewerId,
-            reviewedAt: now,
-          })
-          .where(inArray(packItems.id, targetItemIds));
-      }
+      await moveTrust("quarantined", "staff_quarantined");
+      await stampReviewer();
       if (!params.itemIds) {
         nextReviewStatus = "quarantined";
         await tx
@@ -178,16 +188,8 @@ export async function reviewContentPack(
       }
     } else {
       // retire
-      if (targetItemIds.length > 0) {
-        await tx
-          .update(packItems)
-          .set({
-            status: "retired",
-            reviewedBy: params.reviewerId,
-            reviewedAt: now,
-          })
-          .where(inArray(packItems.id, targetItemIds));
-      }
+      await moveTrust("retired", "staff_retired");
+      await stampReviewer();
       if (!params.itemIds) {
         nextReviewStatus = "retired";
         await tx
