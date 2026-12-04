@@ -61,6 +61,7 @@ import { getLearnerClassContext, stricterIntelMode } from "../classes/context";
 import { isPackItemServable, isPackServable } from "../runtime-policy";
 import type { LoadedCourseGraph } from "../worlds/course-graph";
 import { deriveStudentLevel, isTemplateServable } from "../worlds/course-graph";
+import { withLearnerLock } from "../session/learner-lock";
 import { makeIntelId } from "./ids";
 import { enqueueJob } from "./jobs";
 
@@ -1049,24 +1050,27 @@ export async function getOrCompileSessionPlan(
   };
 
   const planId = makeIntelId("pln");
-  await db.insert(lessonPlans).values({
-    id: planId,
-    studentId: params.studentId,
-    worldId: params.worldId,
-    conceptId: params.conceptId,
-    mode: params.mode,
-    basis,
-    snapshot: params.snapshot,
-    plan: compiled,
-    status: "active",
-    provider: "rules",
-    model: "rules-1.0",
-    promptVersion: "rules-1.0",
-    validation,
-    repairCount: 0,
-    latencyMs: 0,
-    costMicroInr: "0",
-    activatedAt: now,
+  // F6: learner lock first (a savepoint re-taking it when the caller already holds it).
+  await withLearnerLock(db, params.studentId, async (tx) => {
+    await tx.insert(lessonPlans).values({
+      id: planId,
+      studentId: params.studentId,
+      worldId: params.worldId,
+      conceptId: params.conceptId,
+      mode: params.mode,
+      basis,
+      snapshot: params.snapshot,
+      plan: compiled,
+      status: "active",
+      provider: "rules",
+      model: "rules-1.0",
+      promptVersion: "rules-1.0",
+      validation,
+      repairCount: 0,
+      latencyMs: 0,
+      costMicroInr: "0",
+      activatedAt: now,
+    });
   });
 
   return {

@@ -37,6 +37,7 @@ import {
   loadCourseGraph,
   toDomainConcepts,
 } from "../worlds/course-graph";
+import { withLearnerLock } from "../session/learner-lock";
 import { makeIntelId } from "./ids";
 import { enqueueJob, type JobRow } from "./jobs";
 import { buildPlanBasis, buildSessionSnapshot, INTEL_POLICY_VERSION } from "./plan-store";
@@ -275,46 +276,50 @@ export async function planForStudentWorld(
       ? "shadow"
       : "ready";
 
-  if (planStatus === "ready") {
-    await db
-      .update(lessonPlans)
-      .set({ status: "superseded" })
-      .where(
-        and(
-          eq(lessonPlans.studentId, params.studentId),
-          eq(lessonPlans.worldId, params.worldId),
-          eq(lessonPlans.mode, mode),
-          eq(lessonPlans.status, "ready"),
-        ),
-      );
-  }
-
   const planId = makeIntelId("pln");
-  await db.insert(lessonPlans).values({
-    id: planId,
-    studentId: params.studentId,
-    worldId: params.worldId,
-    conceptId: targetConceptId,
-    mode,
-    basis,
-    snapshot,
-    plan: result.plan,
-    status: planStatus,
-    provider: caller.providerName,
-    model: modelName,
-    promptVersion: result.promptVersion,
-    validation: {
-      ...result.validation,
-      basisHash,
-      source: result.source,
-      fallbackUsed: result.fallbackUsed,
-      fallbackReason: result.fallbackReason,
-      ...(result.initialValidation ? { initialErrors: result.initialValidation.errors } : {}),
-    },
-    repairCount: result.repairCount,
-    latencyMs,
-    costMicroInr: "0",
-    createdAt: now,
+  // F6: plan writes take the learner lock first, like every learner writer, so a plan job never
+  // deadlocks with erasure (see @gaps/db eraseLearner).
+  await withLearnerLock(db, params.studentId, async (tx) => {
+    if (planStatus === "ready") {
+      await tx
+        .update(lessonPlans)
+        .set({ status: "superseded" })
+        .where(
+          and(
+            eq(lessonPlans.studentId, params.studentId),
+            eq(lessonPlans.worldId, params.worldId),
+            eq(lessonPlans.mode, mode),
+            eq(lessonPlans.status, "ready"),
+          ),
+        );
+    }
+
+    await tx.insert(lessonPlans).values({
+      id: planId,
+      studentId: params.studentId,
+      worldId: params.worldId,
+      conceptId: targetConceptId,
+      mode,
+      basis,
+      snapshot,
+      plan: result.plan,
+      status: planStatus,
+      provider: caller.providerName,
+      model: modelName,
+      promptVersion: result.promptVersion,
+      validation: {
+        ...result.validation,
+        basisHash,
+        source: result.source,
+        fallbackUsed: result.fallbackUsed,
+        fallbackReason: result.fallbackReason,
+        ...(result.initialValidation ? { initialErrors: result.initialValidation.errors } : {}),
+      },
+      repairCount: result.repairCount,
+      latencyMs,
+      costMicroInr: "0",
+      createdAt: now,
+    });
   });
 
   return {

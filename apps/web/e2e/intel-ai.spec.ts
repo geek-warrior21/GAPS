@@ -6,6 +6,7 @@ import {
   consentRecords,
   disputes,
   eq,
+  eraseLearner,
   featureFlags,
   getDb,
   inArray,
@@ -104,7 +105,14 @@ test.describe("I7 ★ journeys with the mock provider (dev server)", () => {
       if (saved.has(key)) await setFlag(key, saved.get(key));
       else await db.delete(featureFlags).where(eq(featureFlags.key, key));
     }
-    if (createdEmails.length) await db.delete(users).where(inArray(users.email, createdEmails));
+    // Erase like production (learner lock first): a plan job may still be writing for them (F6).
+    if (createdEmails.length) {
+      const rows = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(inArray(users.email, createdEmails));
+      for (const row of rows) await eraseLearner(db, row.id);
+    }
   });
 
   for (const vp of VIEWPORTS) {

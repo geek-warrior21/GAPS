@@ -1,4 +1,4 @@
-import { sql, type DbClient } from "@gaps/db";
+import { learnerLockStatement, sql, type DbClient } from "@gaps/db";
 
 /**
  * Minimal transaction surface needed for the learner lock (a Drizzle transaction or client).
@@ -17,7 +17,7 @@ interface SqlExecutor {
  * invert (no deadlocks). The lock is released automatically at commit or rollback.
  */
 export async function lockLearner(tx: SqlExecutor, studentId: string): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('student'), hashtext(${studentId}))`);
+  await tx.execute(learnerLockStatement(studentId));
 }
 
 /**

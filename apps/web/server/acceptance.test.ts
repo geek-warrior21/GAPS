@@ -28,7 +28,8 @@ import {
   verifyStudentReplay,
   worlds,
 } from "@gaps/db";
-import { format, type AnswerSpec } from "@gaps/domain";
+import { TEMPLATES, generateItem } from "@gaps/content";
+import { format, verify, type AnswerSpec } from "@gaps/domain";
 import { ENVELOPES } from "@gaps/intelligence";
 import { POST as startSessionHandler } from "@/app/api/v1/sessions/start/route";
 import { GET as getSessionHandler } from "@/app/api/v1/sessions/[sessionId]/route";
@@ -103,7 +104,10 @@ function correctAnswer(spec: AnswerSpec): string {
 function wrongAnswer(spec: AnswerSpec): string {
   switch (spec.kind) {
     case "rational":
-      return `${spec.value.n + 7n}/${spec.value.d + 3n}`;
+      // One more than the answer, in lowest terms: always a different value. (It used to be
+      // (n+7)/(d+3), which for 7/3 gives 14/6, the right value unsimplified; a boss counts that
+      // as a format retry, not an answer, so S16 sometimes ended on 7 counted answers.)
+      return format({ n: spec.value.n + spec.value.d, d: spec.value.d }, "improper");
     case "integer":
       return (spec.value + 99n).toString();
     case "decimal":
@@ -140,6 +144,24 @@ function screenComponents(step: StepDto | null | undefined): string[] {
 
 afterAll(async () => {
   await closeSqlClients();
+});
+
+// F6 (S16 isolation): the scenarios answer whatever item the engine serves, so their answers
+// must be right and wrong for every item a template can make: a "wrong" answer that is the right
+// value unsimplified is a format retry, not an answer, and a boss does not count it.
+it("the scenario answer helpers grade as intended for every maths template", () => {
+  const off: string[] = [];
+  for (const template of TEMPLATES.filter((t) => t.conceptId.startsWith("MATH-"))) {
+    for (let seed = 1; seed <= 300; seed++) {
+      const spec = generateItem(template, seed).answer as AnswerSpec;
+      const right = verify(spec, correctAnswer(spec)).outcome;
+      const wrong = verify(spec, wrongAnswer(spec)).outcome;
+      if (right !== "correct" || wrong !== "incorrect") {
+        off.push(`${template.id} seed ${seed}: right ${right}, wrong ${wrong}`);
+      }
+    }
+  }
+  expect(off).toEqual([]);
 });
 
 describe.each(RUNS)("V0.1 acceptance S1–S16 (SPEC §26 + Appendix H) — $name", (run) => {
@@ -831,6 +853,7 @@ describe.each(RUNS)("V0.1 acceptance S1–S16 (SPEC §26 + Appendix H) — $name
     const battle = (await started.json()) as { session: { id: string }; initialStep: StepDto };
     let step: StepDto = battle.initialStep;
     let served = 0;
+    const bossTrail: string[] = [];
     while (served < 8) {
       const item = await ensureItem(learner, battle.session.id, step);
       expect(screenComponents(item.step)).not.toEqual(expect.arrayContaining(["hint.card"]));
@@ -847,10 +870,12 @@ describe.each(RUNS)("V0.1 acceptance S1–S16 (SPEC §26 + Appendix H) — $name
           "HELP_NOT_AVAILABLE",
         );
       }
+      const rawAnswer = served < 6 ? correctAnswer(item.spec) : wrongAnswer(item.spec);
       const res = await submit(learner, battle.session.id, {
         itemInstanceId: item.itemId,
-        rawAnswer: served < 6 ? correctAnswer(item.spec) : wrongAnswer(item.spec),
+        rawAnswer,
       });
+      bossTrail.push(`${item.itemId} ${item.spec.kind} "${rawAnswer}" -> ${res.outcome}`);
       served += 1;
       if (res.sessionCompleted || !res.nextStep) break;
       step = res.nextStep;
@@ -860,7 +885,7 @@ describe.each(RUNS)("V0.1 acceptance S1–S16 (SPEC §26 + Appendix H) — $name
       .select()
       .from(bossBattles)
       .where(eq(bossBattles.studentId, learner.studentId));
-    expect(bossRow!.status).toBe("defeated");
+    expect(bossRow!.status, bossTrail.join("; ")).toBe("defeated");
     expect(bossRow!.correctN).toBe(6);
     const bossAttempts = await db
       .select()

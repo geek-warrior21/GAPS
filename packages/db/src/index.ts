@@ -8,6 +8,7 @@ export {
 export * as schema from "./schema";
 export * from "./schema";
 export * from "./crypto";
+export * from "./erasure";
 export * from "./db-timeouts";
 export * from "./lock-watchdog";
 export * from "./totp";

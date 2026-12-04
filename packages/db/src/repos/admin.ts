@@ -1,5 +1,6 @@
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { DbClient } from "../client";
+import { eraseLearner } from "../erasure";
 import {
   auditLog,
   cohorts,
@@ -159,11 +160,8 @@ export function createAdminRepo(adminId: string, db: DbClient): AdminRepo {
     },
 
     async deleteStudentHard(studentId: string) {
-      const [deleted] = await db
-        .delete(users)
-        .where(and(eq(users.id, studentId), eq(users.role, "student")))
-        .returning();
-      return Boolean(deleted);
+      // Learner lock first, so erasure never deadlocks with a session or plan write (F6).
+      return eraseLearner(db, studentId);
     },
   };
 }

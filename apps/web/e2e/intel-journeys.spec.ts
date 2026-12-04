@@ -9,6 +9,7 @@ import {
   createOrUnarchiveWorld,
   decisionTraces,
   eq,
+  eraseLearner,
   featureFlags,
   getDb,
   getItemInstance,
@@ -123,7 +124,8 @@ async function makeLearner(cohortId: string, scopes: readonly string[]) {
 
 async function cleanup(studentIds: string[], cohortIds: string[]) {
   const db = getDb();
-  if (studentIds.length) await db.delete(users).where(inArray(users.id, studentIds));
+  // Erase like production (learner lock first), so a plan job still writing cannot deadlock it.
+  for (const id of studentIds) await eraseLearner(db, id);
   if (cohortIds.length) {
     await db.delete(teacherCohorts).where(inArray(teacherCohorts.cohortId, cohortIds));
     await db.delete(cohorts).where(inArray(cohorts.id, cohortIds));
