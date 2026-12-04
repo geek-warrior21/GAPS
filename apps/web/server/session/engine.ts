@@ -690,7 +690,8 @@ function extractPackClientInput(rawPrompt: unknown, itemKind: string): ItemViewD
     }
   }
   if (itemKind === "quantity") {
-    return { kind: "quantity", units: [] };
+    // No stored units: a free-text unit field. (An empty list would mean "no unit", §A20.14.)
+    return { kind: "quantity" };
   }
   if (itemKind === "cloze") {
     return { kind: "cloze", blankCount: 1 };

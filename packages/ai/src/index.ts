@@ -81,6 +81,8 @@ export {
   buildMockGatePayload,
   buildMockTopicMapPayload,
   type AuthorFaultFixtureName,
+  AUTHOR_TRUST_FIXTURE_NAMES,
+  type AuthorTrustFixtureName,
 } from "./providers/mock-author-fixtures";
 
 export { buildAuthorPackPrompt } from "./prompts/author";
@@ -89,12 +91,14 @@ export { buildCriticPrompt } from "./prompts/critic";
 
 export {
   averageSentenceWords,
+  computedLaneKind,
   itemToBlindSolverSpec,
   runAuthorTopicPipeline,
   runPackAuthorPipeline,
   tokenJaccard,
   verifyPackItemAnswer,
   type AuthorPipelineRunner,
+  type ComputedLaneKind,
   type DroppedElementRecord,
   type ItemSolverAudit,
   type PackAttemptTrace,

@@ -137,6 +137,21 @@ export function isAnswerParseable(input: ItemViewDto["input"], rawValue: string)
   }
 
   if (input.kind === "quantity") {
+    // An empty unit list means a plain number: no unit field, and no unit expected (§A20.14).
+    if (input.units && input.units.length === 0) {
+      const parts = trimmed.startsWith("{")
+        ? extractQuantityParts(trimmed)
+        : { value: trimmed, unit: "" };
+      if (!parts || !parts.value || parts.unit) return false;
+      const parsedNum = parseAnswer(parts.value);
+      return (
+        parsedNum !== null &&
+        (parsedNum.kind === "integer" ||
+          parsedNum.kind === "fraction" ||
+          parsedNum.kind === "mixed" ||
+          parsedNum.kind === "decimal")
+      );
+    }
     const parts = extractQuantityParts(trimmed);
     if (!parts || !parts.value || !parts.unit) return false;
     const parsedNum = parseAnswer(parts.value);

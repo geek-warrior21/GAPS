@@ -28,7 +28,27 @@ export const AUTHOR_FAULT_FIXTURE_NAMES = [
 
 export type AuthorFaultFixtureName = (typeof AUTHOR_FAULT_FIXTURE_NAMES)[number];
 
-export const AUTHOR_FIXTURE_SET = new Set<string>(AUTHOR_FAULT_FIXTURE_NAMES);
+/**
+ * Computed-lane fixtures (§A20.14, E1.2). By default the mock pack carries no expressions, so
+ * every mock item starts in practice (E2); these fixtures add the two computed cases and a
+ * mismatch that must be dropped.
+ * - computed_quantity: a plain-number quantity item (no unit) and a quantity item with units,
+ *   both with expressions.
+ * - computed_choice_numeric: a choice item with numeric options and an expression equal to its key.
+ * - computed_choice_mismatch: the same item, but the expression equals a different option.
+ */
+export const AUTHOR_TRUST_FIXTURE_NAMES = [
+  "computed_quantity",
+  "computed_choice_numeric",
+  "computed_choice_mismatch",
+] as const;
+
+export type AuthorTrustFixtureName = (typeof AUTHOR_TRUST_FIXTURE_NAMES)[number];
+
+export const AUTHOR_FIXTURE_SET = new Set<string>([
+  ...AUTHOR_FAULT_FIXTURE_NAMES,
+  ...AUTHOR_TRUST_FIXTURE_NAMES,
+]);
 
 function prefixMockTag(text: string, tagMock: boolean): string {
   return tagMock ? `[mock] ${text}` : text;
@@ -637,6 +657,41 @@ function buildValidBaseItems(concept: string, tagMock: boolean): PackItem[] {
   ];
 }
 
+function withoutExpression(item: PackItem): PackItem {
+  if (item.kind !== "quantity" || item.expression === undefined) return item;
+  const { expression: _omit, ...rest } = item;
+  return rest;
+}
+
+/** A choice item whose options are all exact numbers (computed-lane fixtures). */
+function numericChoiceItem(tag: string, expression: string): PackItem {
+  return {
+    id: "itm1",
+    kind: "choice",
+    difficulty: 1,
+    prompt: `${tag}Ravi stacks 4 tiles in each of 3 rows. Compute 4 * 3 to count the tiles.`,
+    options: [
+      { id: "opt_a", label: "12" },
+      { id: "opt_b", label: "16" },
+      { id: "opt_c", label: "7" },
+      { id: "opt_d", label: "1/2" },
+    ],
+    key: "opt_a",
+    distractorMap: { opt_b: "GMC-1", opt_c: "GMC-2", opt_d: "careless" },
+    expression,
+    hints: [
+      "Each row has the same number of tiles.",
+      "Count three equal groups of 4.",
+      "Multiply the tiles in one row by the number of rows.",
+    ],
+    workedExample: {
+      prompt: "Asha puts 5 cups on each of 2 shelves. How many cups?",
+      steps: ["Each shelf holds 5 cups.", "Two shelves hold 5 * 2 = 10 cups."],
+      result: "10 cups",
+    },
+  };
+}
+
 export function buildMockAuthorPackPayload(
   input: string,
   options: { readonly fault?: string; readonly tagMock?: boolean } = {},
@@ -646,7 +701,23 @@ export function buildMockAuthorPackPayload(
   const { topic, concept } = extractPackTopicAndConcept(input);
   const shortConcept = concept.split(/[:-]/)[0]?.trim() || topic;
 
-  let items = buildValidBaseItems(concept, tagMock);
+  const baseItems = buildValidBaseItems(concept, tagMock);
+  let items = baseItems.map(withoutExpression);
+
+  if (options.fault === "computed_quantity") {
+    // itm2 becomes a plain number (no unit expected); itm7 keeps its units. Both carry expressions.
+    items = baseItems.map((item) => {
+      if (item.id === "itm2" && item.kind === "quantity") {
+        return { ...item, acceptedUnits: [] };
+      }
+      return item.id === "itm7" ? item : withoutExpression(item);
+    });
+  } else if (options.fault === "computed_choice_numeric") {
+    items[0] = numericChoiceItem(tag, "4 * 3");
+  } else if (options.fault === "computed_choice_mismatch") {
+    // 4 * 4 = 16 is option opt_b, not the key opt_a: the item must be dropped and logged.
+    items[0] = numericChoiceItem(tag, "4 * 4");
+  }
 
   if (options.fault === "author_key_not_in_options") {
     const first = items[0]!;
@@ -882,6 +953,9 @@ export function buildMockBlindSolverPayload(
     }
     case "quantity": {
       const val = solveExpressionInPrompt(prompt);
+      if (spec.acceptedUnits.length === 0) {
+        return { answer: val !== null ? `${val}` : "1", ambiguous: false, issue: null };
+      }
       const unit = spec.acceptedUnits[0] ?? "units";
       if (val !== null) {
         return { answer: `${val} ${unit}`, ambiguous: false, issue: null };

@@ -646,3 +646,111 @@ describe("quantity-1.0 verifier (≥ 60 cases)", () => {
     });
   }
 });
+
+describe("quantity-1.0 with an empty accepted-unit list (no unit expected, §A20.14)", () => {
+  const plain: QuantityAnswerSpec = { kind: "quantity", value: "12", acceptedUnits: [] };
+  const fraction: QuantityAnswerSpec = { kind: "quantity", value: "3/4", acceptedUnits: [] };
+  const negative: QuantityAnswerSpec = { kind: "quantity", value: "-2 1/2", acceptedUnits: [] };
+  const ranged: QuantityAnswerSpec = {
+    kind: "quantity",
+    value: "1/2",
+    acceptedUnits: [],
+    interval: { min: "0.4", max: "0.6" },
+  };
+
+  const UNITLESS_CASES: ReadonlyArray<{
+    readonly name: string;
+    readonly spec: QuantityAnswerSpec;
+    readonly raw: string | { readonly value: string | number; readonly unit: string };
+    readonly outcome: "correct" | "incorrect" | "unparseable";
+  }> = [
+    { name: "plain integer string", spec: plain, raw: "12", outcome: "correct" },
+    { name: "plain integer padded", spec: plain, raw: "  12 ", outcome: "correct" },
+    { name: "equal decimal", spec: plain, raw: "12.0", outcome: "correct" },
+    { name: "equal fraction", spec: plain, raw: "24/2", outcome: "correct" },
+    { name: "wrong value", spec: plain, raw: "13", outcome: "incorrect" },
+    {
+      name: "JSON with empty unit",
+      spec: plain,
+      raw: '{"value":"12","unit":""}',
+      outcome: "correct",
+    },
+    {
+      name: "object with empty unit",
+      spec: plain,
+      raw: { value: "12", unit: "" },
+      outcome: "correct",
+    },
+    {
+      name: "object with numeric value",
+      spec: plain,
+      raw: { value: 12, unit: "" },
+      outcome: "correct",
+    },
+    {
+      name: "object with blank unit",
+      spec: plain,
+      raw: { value: "12", unit: "  " },
+      outcome: "correct",
+    },
+    { name: "string with a unit is not yet", spec: plain, raw: "12 cm", outcome: "incorrect" },
+    { name: "glued unit is not yet", spec: plain, raw: "12cm", outcome: "incorrect" },
+    {
+      name: "object with a unit is not yet",
+      spec: plain,
+      raw: { value: "12", unit: "notes" },
+      outcome: "incorrect",
+    },
+    {
+      name: "JSON with a unit is not yet",
+      spec: plain,
+      raw: '{"value":"12","unit":"m"}',
+      outcome: "incorrect",
+    },
+    { name: "fraction exact", spec: fraction, raw: "3/4", outcome: "correct" },
+    { name: "fraction as decimal", spec: fraction, raw: "0.75", outcome: "correct" },
+    { name: "fraction unreduced", spec: fraction, raw: "6/8", outcome: "correct" },
+    {
+      name: "fraction near miss is not yet",
+      spec: fraction,
+      raw: "0.76",
+      outcome: "incorrect",
+    },
+    { name: "negative mixed exact", spec: negative, raw: "-2 1/2", outcome: "correct" },
+    { name: "negative as decimal", spec: negative, raw: "-2.5", outcome: "correct" },
+    { name: "negative unicode minus", spec: negative, raw: "−2.5", outcome: "correct" },
+    { name: "sign dropped is not yet", spec: negative, raw: "2.5", outcome: "incorrect" },
+    { name: "interval inside", spec: ranged, raw: "0.55", outcome: "correct" },
+    { name: "interval edge", spec: ranged, raw: "3/5", outcome: "correct" },
+    { name: "interval outside", spec: ranged, raw: "0.61", outcome: "incorrect" },
+    { name: "empty string", spec: plain, raw: "", outcome: "unparseable" },
+    { name: "words only", spec: plain, raw: "twelve", outcome: "unparseable" },
+    { name: "bad JSON", spec: plain, raw: "{bad", outcome: "unparseable" },
+    {
+      name: "an expression instead of a number is not yet",
+      spec: plain,
+      raw: "4 * 3",
+      outcome: "incorrect",
+    },
+    {
+      name: "object without a value",
+      spec: plain,
+      raw: { value: "", unit: "" },
+      outcome: "unparseable",
+    },
+  ];
+
+  for (const tc of UNITLESS_CASES) {
+    it(tc.name, () => {
+      const res = verifyQuantity(tc.spec, tc.raw);
+      expect(res.verifierVersion).toBe(QUANTITY_VERIFIER_VERSION);
+      expect(res.outcome).toBe(tc.outcome);
+    });
+  }
+
+  it("leaves verification with units unchanged (a unit is still required when units are listed)", () => {
+    const withUnits: QuantityAnswerSpec = { kind: "quantity", value: "12", acceptedUnits: ["cm"] };
+    expect(verifyQuantity(withUnits, "12").outcome).toBe("unparseable");
+    expect(verifyQuantity(withUnits, "12 cm").outcome).toBe("correct");
+  });
+});

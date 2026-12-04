@@ -100,6 +100,72 @@ function splitQuantityString(
 }
 
 /**
+ * An empty `acceptedUnits` list means "no unit expected" (§A20.14, computed lane): the value is
+ * parsed exactly, and an answer that carries any unit is "not yet".
+ */
+function verifyUnitlessQuantity(
+  spec: QuantityAnswerSpec,
+  raw: string | { readonly value: string | number; readonly unit: string },
+): QuantityVerifyResult {
+  let numPart: string;
+  let unitPart: string;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return { outcome: "unparseable", verifierVersion: QUANTITY_VERIFIER_VERSION };
+    if (trimmed.startsWith("{")) {
+      const split = splitQuantityString(trimmed);
+      if (!split) return { outcome: "unparseable", verifierVersion: QUANTITY_VERIFIER_VERSION };
+      numPart = split.numPart;
+      unitPart = split.unitPart;
+    } else {
+      const split = splitQuantityString(trimmed);
+      numPart = split ? split.numPart : trimmed;
+      unitPart = split ? split.unitPart : "";
+    }
+  } else if (
+    raw &&
+    typeof raw === "object" &&
+    (typeof raw.value === "string" || typeof raw.value === "number") &&
+    typeof raw.unit === "string"
+  ) {
+    numPart = String(raw.value);
+    unitPart = raw.unit;
+  } else {
+    return { outcome: "unparseable", verifierVersion: QUANTITY_VERIFIER_VERSION };
+  }
+
+  const submittedVal = parseExactRational(numPart);
+  if (!submittedVal) return { outcome: "unparseable", verifierVersion: QUANTITY_VERIFIER_VERSION };
+  if (normalizeUnit(unitPart) !== "") {
+    return { outcome: "incorrect", verifierVersion: QUANTITY_VERIFIER_VERSION };
+  }
+  return compareToKey(spec, submittedVal);
+}
+
+function compareToKey(spec: QuantityAnswerSpec, submittedVal: Rational): QuantityVerifyResult {
+  if (spec.interval) {
+    const minR = parseExactRational(spec.interval.min);
+    const maxR = parseExactRational(spec.interval.max);
+    if (!minR || !maxR) {
+      return { outcome: "unparseable", verifierVersion: QUANTITY_VERIFIER_VERSION };
+    }
+    const inBounds = cmp(submittedVal, minR) >= 0 && cmp(submittedVal, maxR) <= 0;
+    return {
+      outcome: inBounds ? "correct" : "incorrect",
+      verifierVersion: QUANTITY_VERIFIER_VERSION,
+    };
+  }
+  const expectedVal = parseExactRational(spec.value);
+  if (!expectedVal) {
+    return { outcome: "unparseable", verifierVersion: QUANTITY_VERIFIER_VERSION };
+  }
+  return {
+    outcome: eq(submittedVal, expectedVal) ? "correct" : "incorrect",
+    verifierVersion: QUANTITY_VERIFIER_VERSION,
+  };
+}
+
+/**
  * Pure exact `quantity-1.0` verifier (§A4): parses value strictly as BigInt `Rational`, validates
  * unit membership in `acceptedUnits`, and enforces exact equality (or explicit `interval` bounds).
  */
@@ -107,6 +173,7 @@ export function verifyQuantity(
   spec: QuantityAnswerSpec,
   raw: string | { readonly value: string | number; readonly unit: string },
 ): QuantityVerifyResult {
+  if (spec.acceptedUnits.length === 0) return verifyUnitlessQuantity(spec, raw);
   const extracted =
     typeof raw === "string"
       ? splitQuantityString(raw)

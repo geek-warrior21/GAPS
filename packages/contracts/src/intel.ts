@@ -839,7 +839,7 @@ export const ConsentScopeCheckHelper = {
   minLevel: LearnerLevelSchema,
 };
 
-export const AUTHOR_PROMPT_VERSION = "author-1.0" as const;
+export const AUTHOR_PROMPT_VERSION = "author-1.1" as const;
 export const SOLVER_PROMPT_VERSION = "solve-1.0" as const;
 export const CRITIC_PROMPT_VERSION = "critic-1.0" as const;
 
@@ -953,6 +953,8 @@ export const PackItemSchema = z.discriminatedUnion("kind", [
       options: z.array(PackOptionSchema).min(2).max(6),
       key: z.string().min(1).max(40),
       distractorMap: z.record(z.string(), z.string()),
+      /** Numeric options only (§A20.14 computed lane): exact arithmetic whose value is the key. */
+      expression: z.string().min(1).max(160).optional(),
     })
     .strict(),
   z
@@ -999,7 +1001,8 @@ export const PackItemSchema = z.discriminatedUnion("kind", [
       kind: z.literal("quantity"),
       ...PackItemCommonFields,
       value: z.string().min(1).max(80),
-      acceptedUnits: z.array(z.string().min(1).max(32)).min(1).max(8),
+      // An empty list means "no unit expected": a plain number (§A20.14).
+      acceptedUnits: z.array(z.string().min(1).max(32)).max(8),
       interval: z
         .object({
           min: z.string().min(1).max(80),

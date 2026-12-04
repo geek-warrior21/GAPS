@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   type AuthorPackInput,
+  type PackItem,
   AuthorPackInputSchema,
   type AuthorTopicMapInput,
   AuthorTopicMapInputSchema,
@@ -18,6 +19,7 @@ import {
   buildCriticPrompt,
   buildTopicGatePrompt,
   buildTopicMapPrompt,
+  computedLaneKind,
   readAuthorEnv,
   resolveGroqModelForPurpose,
   resolveOpenAiModelForPurpose,
@@ -396,5 +398,167 @@ describe("@gaps/ai §I14, §A12, §A20.3 & §B8 author pipeline", () => {
     expect(resolveGroqModelForPurpose("solve_check", {})).not.toBe(
       resolveGroqModelForPurpose("author", {}),
     );
+  });
+});
+
+describe("E1.2 computed lane (§A20.14)", () => {
+  const common = {
+    difficulty: 1 as const,
+    prompt: "Ravi stacks 4 tiles in each of 3 rows. How many tiles?",
+    hints: ["Rows are equal.", "Count groups of 4.", "Multiply 4 by the rows."] as [
+      string,
+      string,
+      string,
+    ],
+    workedExample: {
+      prompt: "5 cups on 2 shelves?",
+      steps: ["5 per shelf.", "5 * 2."],
+      result: "10",
+    },
+  };
+  const quantity = (over: Partial<Extract<PackItem, { kind: "quantity" }>>): PackItem => ({
+    id: "q",
+    kind: "quantity",
+    ...common,
+    value: "12",
+    acceptedUnits: [],
+    ...over,
+  });
+  const choice = (over: Partial<Extract<PackItem, { kind: "choice" }>>): PackItem => ({
+    id: "c",
+    kind: "choice",
+    ...common,
+    options: [
+      { id: "a", label: "12" },
+      { id: "b", label: "16" },
+      { id: "c", label: "1 1/2" },
+    ],
+    key: "a",
+    distractorMap: { b: "GMC-1", c: "careless" },
+    ...over,
+  });
+
+  it("classifies computed-lane cases (rule table)", () => {
+    const table: Array<[string, PackItem, "quantity" | "choice" | null]> = [
+      ["plain number with expression", quantity({ expression: "4 * 3" }), "quantity"],
+      [
+        "number with units and expression",
+        quantity({ acceptedUnits: ["tiles"], expression: "4 * 3" }),
+        "quantity",
+      ],
+      [
+        "fraction key, exact expression",
+        quantity({ value: "3/4", expression: "(10 - 4) / 8" }),
+        "quantity",
+      ],
+      [
+        "decimal key equals expression exactly",
+        quantity({ value: "0.3", expression: "0.1 + 0.2" }),
+        "quantity",
+      ],
+      ["quantity without expression", quantity({}), null],
+      ["quantity whose expression differs from key", quantity({ expression: "4 * 4" }), null],
+      ["quantity with unparseable expression", quantity({ expression: "4 * x" }), null],
+      ["numeric choice, expression equals key", choice({ expression: "4 * 3" }), "choice"],
+      [
+        "numeric choice, mixed-number option is the key",
+        choice({ key: "c", distractorMap: { a: "GMC-1", b: "careless" }, expression: "3 / 2" }),
+        "choice",
+      ],
+      ["numeric choice without expression", choice({}), null],
+      ["numeric choice, expression equals another option", choice({ expression: "4 * 4" }), null],
+      ["numeric choice, expression equals no option", choice({ expression: "4 * 5" }), null],
+      [
+        "numeric choice, two options equal the expression",
+        choice({
+          options: [
+            { id: "a", label: "12" },
+            { id: "b", label: "24/2" },
+            { id: "c", label: "7" },
+          ],
+          expression: "4 * 3",
+        }),
+        null,
+      ],
+      [
+        "choice with a non-numeric option",
+        choice({
+          options: [
+            { id: "a", label: "12" },
+            { id: "b", label: "twelve" },
+            { id: "c", label: "7" },
+          ],
+          expression: "4 * 3",
+        }),
+        null,
+      ],
+    ];
+    for (const [name, item, lane] of table) {
+      expect(computedLaneKind(item), name).toBe(lane);
+    }
+  });
+
+  it("by default the mock pack carries no expressions, so no item enters the computed lane", async () => {
+    const res = await runPackAuthorPipeline({
+      input: makeSamplePackInput(),
+      authorRunner: new MockProvider(),
+    });
+    expect(res.status).toBe("ready");
+    expect(res.computedLane).toEqual({});
+  });
+
+  it("computed_quantity: a plain-number item and a unit item both enter the computed lane", async () => {
+    const res = await runPackAuthorPipeline({
+      input: makeSamplePackInput(),
+      authorRunner: new MockProvider({ fault: "computed_quantity" }),
+    });
+    expect(res.status).toBe("ready");
+    const itm2 = res.pack?.items.find((i) => i.id === "itm2");
+    expect(itm2?.kind === "quantity" && itm2.acceptedUnits).toEqual([]);
+    expect(res.computedLane).toEqual({ itm2: "quantity", itm7: "quantity" });
+    // Both blind solvers agreed with the key on each computed item.
+    for (const id of ["itm2", "itm7"]) {
+      const audit = res.solverAudit.find((a) => a.itemId === id);
+      expect(audit?.call1Matched && audit.call2Matched, id).toBe(true);
+    }
+  });
+
+  it("computed_choice_numeric: a numeric choice whose expression equals its key enters the computed lane", async () => {
+    const res = await runPackAuthorPipeline({
+      input: makeSamplePackInput(),
+      authorRunner: new MockProvider({ fault: "computed_choice_numeric" }),
+    });
+    expect(res.status).toBe("ready");
+    expect(res.pack?.items.some((i) => i.id === "itm1")).toBe(true);
+    expect(res.computedLane).toEqual({ itm1: "choice" });
+  });
+
+  it("computed_choice_mismatch: an expression that picks another option drops the item and logs it", async () => {
+    const res = await runPackAuthorPipeline({
+      input: makeSamplePackInput(),
+      authorRunner: new MockProvider({ fault: "computed_choice_mismatch" }),
+    });
+    expect(res.status).toBe("ready");
+    expect(res.pack?.items.some((i) => i.id === "itm1")).toBe(false);
+    expect(res.computedLane).toEqual({});
+    expect(
+      res.traces[0]?.dropped.some(
+        (d) =>
+          d.refId === "itm1" &&
+          d.stage === "code" &&
+          d.reasons.includes("choice_expression_mismatch"),
+      ),
+    ).toBe(true);
+    // A mismatched item never reaches the solvers.
+    expect(res.solverAudit.some((s) => s.itemId === "itm1")).toBe(false);
+  });
+
+  it("the author prompt asks for an expression on every numeric answer (author-1.1)", () => {
+    const prompt = buildAuthorPackPrompt(makeSamplePackInput());
+    expect(prompt.version).toBe("author-1.1");
+    expect(prompt.system).toContain(
+      'Every question whose answer is a number must carry "expression"',
+    );
+    expect(prompt.system).toContain('"acceptedUnits": []');
   });
 });

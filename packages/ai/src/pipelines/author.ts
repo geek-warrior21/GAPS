@@ -88,6 +88,11 @@ export interface RunPackAuthorPipelineResult {
   readonly solverAudit: readonly ItemSolverAudit[];
   readonly traces: readonly PackAttemptTrace[];
   readonly failureReason?: string;
+  /**
+   * Final items that entered the computed lane (§A20.14): the computed key equals the author's
+   * key, both blind solvers agreed, and every check passed. Item id → lane case.
+   */
+  readonly computedLane?: Readonly<Record<string, ComputedLaneKind>>;
 }
 
 export interface RunAuthorTopicPipelineResult {
@@ -159,6 +164,54 @@ function parseExactRationalString(raw: string): Rational | null {
     }
   }
   return null;
+}
+
+/**
+ * Computed lane for a choice item (§A20.14, E1.2). A choice item with an expression must have
+ * numeric options only, exactly one of which equals the expression's exact value, and that
+ * option must be the author's key. Anything else is a mismatch: the item is dropped and logged.
+ */
+function choiceExpressionIssue(item: Extract<PackItem, { kind: "choice" }>): string | null {
+  if (item.expression === undefined) return null;
+  const values = item.options.map((o) => parseExactRationalString(o.label));
+  if (values.some((v) => v === null)) return "choice_expression_non_numeric_options";
+  const target = evaluateArithmeticExpression(item.expression);
+  if (!target) return "choice_expression_mismatch";
+  const matching = item.options.filter((_, i) => eq(values[i]!, target));
+  if (matching.length !== 1 || matching[0]!.id !== item.key) return "choice_expression_mismatch";
+  return null;
+}
+
+/** Which computed-lane case an item is, or null (§A20.14, E1.2); apply only to items that passed every check. */
+export type ComputedLaneKind = "quantity" | "choice";
+
+export function computedLaneKind(item: PackItem): ComputedLaneKind | null {
+  if (item.kind === "quantity") {
+    if (item.expression === undefined) return null;
+    const key = parseExactRationalString(item.value);
+    const computed = evaluateArithmeticExpression(item.expression);
+    return key && computed && eq(key, computed) ? "quantity" : null;
+  }
+  if (item.kind === "choice") {
+    return item.expression !== undefined && choiceExpressionIssue(item) === null ? "choice" : null;
+  }
+  return null;
+}
+
+/** Final items in the computed lane: a computed case whose two blind solves both matched the key. */
+function computedLaneFor(
+  items: readonly PackItem[],
+  audit: readonly ItemSolverAudit[],
+): Record<string, ComputedLaneKind> {
+  const bothAgreed = new Set(
+    audit.filter((a) => a.call1Matched && a.call2Matched).map((a) => a.itemId),
+  );
+  const out: Record<string, ComputedLaneKind> = {};
+  for (const item of items) {
+    const lane = computedLaneKind(item);
+    if (lane && bothAgreed.has(item.id)) out[item.id] = lane;
+  }
+  return out;
 }
 
 function collectItemStrings(item: PackItem): string[] {
@@ -351,6 +404,8 @@ function checkItemCodeRules(
       if (!optIds.has(item.key)) {
         issues.push("choice_key_not_in_options");
       }
+      const expressionIssue = choiceExpressionIssue(item);
+      if (expressionIssue) issues.push(expressionIssue);
       for (const opt of item.options) {
         if (opt.id === item.key) continue;
         const mapped = item.distractorMap[opt.id];
@@ -930,6 +985,7 @@ export async function runPackAuthorPipeline(params: {
       criticOutput: criticOut,
       solverAudit,
       traces,
+      computedLane: computedLaneFor(finalItems, solverAudit),
     };
   }
 

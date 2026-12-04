@@ -343,10 +343,31 @@ async function persistConceptPackTx(
         status: "active",
       })),
     );
-    // Every item's trust history starts with the status it is stored with (I21, §A20.14).
+    // Every item's trust history starts with the status it is stored with (I21, §A20.14): the
+    // computed lane (E1.2) or practice.
+    const lanes = result.computedLane ?? {};
     await recordAuthoredTrust(
       tx,
-      itemIds.map((packItemId) => ({ packItemId, status: "practice", reason: "authored" })),
+      result.pack.items.map((item, index) => {
+        const lane = lanes[item.id];
+        return lane
+          ? {
+              packItemId: itemIds[index]!,
+              status: "computed" as const,
+              reason: "computed_lane" as const,
+              // Server-side only: the expression never reaches an item payload.
+              stats: {
+                lane,
+                expression: "expression" in item ? (item.expression ?? null) : null,
+                solversAgreed: 2,
+              },
+            }
+          : {
+              packItemId: itemIds[index]!,
+              status: "practice" as const,
+              reason: "authored" as const,
+            };
+      }),
     );
   }
 

@@ -23,18 +23,18 @@ const PACK_SCHEMA_FOR_PROMPT = `{
       "prompt": string (<= 50 words),
       "hints": [nudge, targetedStep, nearCompleteStep],
       "workedExample": { "prompt": string, "steps": [string, string], "result": string },
-      // choice: options (3..5), key (optionId), distractorMap ({ [wrongId]: misconceptionId | "careless" })
+      // choice: options (3..5), key (optionId), distractorMap ({ [wrongId]: misconceptionId | "careless" }), expression? (required when every option is a number)
       // multi_select: options (3..5), key (optionId[]), distractorMap ({ [wrongId]: misconceptionId | "careless" })
       // order: options (3..5), key (ordered optionId[])
       // match: leftItems (2..5), rightOptions (2..5), key ({ [leftId]: rightId })
       // cloze: before, after, wordBank?, blanks ([acceptedVariants[]])
-      // quantity: value (string number), acceptedUnits (string[]), interval?, expression?
+      // quantity: value (string number), acceptedUnits (string[]; [] for a plain number), interval?, expression (required)
     }
   ]
 }`;
 
 /**
- * Builds §C5 Pack Author prompt (author-1.0) using strictly AuthorPackInput (I14 zero learner fields).
+ * Builds §C5 Pack Author prompt (author-1.1) using strictly AuthorPackInput (I14 zero learner fields).
  */
 export function buildAuthorPackPrompt(input: AuthorPackInput): {
   readonly version: typeof AUTHOR_PROMPT_VERSION;
@@ -46,7 +46,7 @@ export function buildAuthorPackPrompt(input: AuthorPackInput): {
 Return JSON matching SCHEMA:
 - misconceptions: 2 to 5 common mistaken ideas students have about this concept. Each has an id (GMC-1, GMC-2, …), a title, studentFeedback (at most 40 words: kind, explains why the idea is tempting and what is true instead) and teacherNote (at most 25 words).
 - explanations: exactly three, with routes "picture", "everyday" and "steps", each at most 90 words. The picture route includes one visual of a type in VISUAL_TYPES, with its data. No other images.
-- items: 10 to 14 practice questions across difficulty 1 to 3 (at least 3 at each level), of kinds in ITEM_KINDS. Each item has: prompt (at most 50 words); the input fields for its kind; key; for choice and multi_select items, a distractor map { optionId: misconceptionId | "careless" } covering every wrong option; hints, exactly 3 rungs (a nudge, then a targeted step, then a near-complete step), none of which states the answer; and workedExample, a fully worked sibling question with different details. Quantity items may add "expression": digits, + - * / ( ) only, whose exact value is the key.
+- items: 10 to 14 practice questions across difficulty 1 to 3 (at least 3 at each level), of kinds in ITEM_KINDS. Each item has: prompt (at most 50 words); the input fields for its kind; key; for choice and multi_select items, a distractor map { optionId: misconceptionId | "careless" } covering every wrong option; hints, exactly 3 rungs (a nudge, then a targeted step, then a near-complete step), none of which states the answer; and workedExample, a fully worked sibling question with different details. Every question whose answer is a number must carry "expression": digits, + - * / ( ) only, whose exact value is the answer. Ask for a plain number as a quantity item with "acceptedUnits": []. A choice item whose options are all numbers also carries "expression", and exactly one option (its key) must equal its value.
 Rules:
 - Exactly one correct answer per item, clear to a careful student at this level. No trick questions, no "all of the above" or "none of the above", no negatively worded stems, no answer given away in the stem.
 - Every distractor is something a student holding one of your misconceptions would choose.

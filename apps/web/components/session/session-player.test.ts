@@ -185,6 +185,15 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
         JSON.stringify({ value: "5", unit: "kg" }),
       ),
     ).toBe(false);
+
+    // An empty unit list is a plain number (§A20.14): no unit, exact value only.
+    const plain = { kind: "quantity" as const, units: [] as string[] };
+    expect(isAnswerParseable(plain, JSON.stringify({ value: "12", unit: "" }))).toBe(true);
+    expect(isAnswerParseable(plain, JSON.stringify({ value: "3/4", unit: "" }))).toBe(true);
+    expect(isAnswerParseable(plain, "2 1/2")).toBe(true);
+    expect(isAnswerParseable(plain, JSON.stringify({ value: "12", unit: "cm" }))).toBe(false);
+    expect(isAnswerParseable(plain, JSON.stringify({ value: "abc", unit: "" }))).toBe(false);
+    expect(isAnswerParseable(plain, "")).toBe(false);
   });
 
   it("renders all Explore AnswerPad kinds and dispute + goal disclosures on screen steps", () => {
@@ -263,6 +272,9 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
     const quantity = pad({ kind: "quantity", units: ["V", "mV"] });
     expect(quantity).toContain('data-testid="answer-quantity-value"');
     expect(quantity).toContain('data-testid="answer-quantity-unit"');
+    const plainNumber = pad({ kind: "quantity", units: [] });
+    expect(plainNumber).toContain('data-testid="answer-quantity-value"');
+    expect(plainNumber).not.toContain('data-testid="answer-quantity-unit"');
     const order = pad({
       kind: "order",
       choices: [

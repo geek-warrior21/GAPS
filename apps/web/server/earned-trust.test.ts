@@ -1,10 +1,13 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { MockProvider, type AuthorTrustFixtureName } from "@gaps/ai";
 import { TRUST_RULE_VERSION, type TrustStatus } from "@gaps/intelligence";
 import {
+  and,
   asc,
   attempts,
+  categories,
   chapters,
   closeSqlClients,
   comebackCards,
@@ -14,6 +17,7 @@ import {
   consentRecords,
   contentPacks,
   courses,
+  createOrUnarchiveWorld,
   decisionTraces,
   disputes,
   eq,
@@ -40,6 +44,7 @@ import {
 } from "@gaps/db";
 import { POST as createWorldHandler } from "@/app/api/v1/worlds/route";
 import { createAuthSession } from "./auth/session";
+import { authorCourseTopic } from "./intel/author";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
 import { changePackItemTrust } from "./intel/trust-store";
 import {
@@ -428,5 +433,190 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  /** Authors a catalog course with a computed-lane mock fixture; returns its pack items. */
+  async function authorWithFixture(fixture: AuthorTrustFixtureName) {
+    const idTag = tag();
+    // Letters only: a long digit run in an id would trip the snapshot's phone-number guard.
+    const courseId = `GEN-E1-${Array.from({ length: 10 }, () => "ABCDEFGHJKMNPQRSTVWXYZ"[Math.floor(Math.random() * 22)]).join("")}`;
+    createdCourseIds.push(courseId);
+    const [category] = await db.select().from(categories).limit(1);
+    await db.insert(courses).values({
+      id: courseId,
+      kind: "generated",
+      categoryId: category!.id,
+      subjectId: null,
+      title: `Tiles ${fixture}`,
+      studentTitle: `Tiles ${fixture}`,
+      description: "Computed lane test course",
+      icon: "flame",
+      gradeMin: 7,
+      gradeMax: 7,
+      status: "preparing",
+      generatedTopicRef: `tiles-${fixture}-${idTag}`,
+      contentVersion: 1,
+    });
+    const res = await authorCourseTopic(db, {
+      courseId,
+      canonicalTitle: `Tiles ${fixture}`,
+      slug: `tiles-${fixture}-${idTag}`,
+      gradeBand: 7,
+      createdFrom: "catalog",
+      fallbackCategoryId: "earth-space",
+      fallbackIcon: "flame",
+      runner: new MockProvider({ fault: fixture }),
+    });
+    expect(res.status).toBe("ready");
+    const packs = await db.select().from(contentPacks).where(eq(contentPacks.courseId, courseId));
+    const items = await db
+      .select()
+      .from(packItems)
+      .where(
+        inArray(
+          packItems.packId,
+          packs.map((p) => p.id),
+        ),
+      );
+    return { courseId, packs, items };
+  }
+
+  it("E1.2 computed lane: a plain-number item and a unit item with expressions are born computed, logged, expression kept server-side", async () => {
+    const { items } = await authorWithFixture("computed_quantity");
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      const expected =
+        item.itemRefId === "itm2" || item.itemRefId === "itm7" ? "computed" : "practice";
+      expect(item.trustStatus, `${item.itemRefId}`).toBe(expected);
+      // The expression never reaches what a learner's device receives.
+      expect(JSON.stringify(item.prompt)).not.toContain("expression");
+      expect(JSON.stringify(item.key)).not.toContain("expression");
+    }
+    const plain = items.find((i) => i.itemRefId === "itm2")!;
+    expect((plain.key as { acceptedUnits: string[] }).acceptedUnits).toEqual([]);
+    expect((plain.prompt as { input: { units: string[] } }).input.units).toEqual([]);
+
+    const born = await db
+      .select()
+      .from(packItemTrustEvents)
+      .where(
+        and(
+          inArray(
+            packItemTrustEvents.packItemId,
+            items.filter((i) => i.trustStatus === "computed").map((i) => i.id),
+          ),
+          eq(packItemTrustEvents.reason, "computed_lane"),
+        ),
+      );
+    expect(born.length).toBe(items.filter((i) => i.trustStatus === "computed").length);
+    for (const row of born) {
+      expect(row.fromStatus).toBeNull();
+      expect(row.toStatus).toBe("computed");
+      expect(row.ruleVersion).toBe(TRUST_RULE_VERSION);
+      expect(row.stats).toMatchObject({ lane: "quantity", solversAgreed: 2 });
+      expect(["4 * 3", "15 + 10"]).toContain((row.stats as { expression: string }).expression);
+    }
+  });
+
+  it("E1.2 computed lane: a numeric choice whose expression equals its key is born computed", async () => {
+    const { items } = await authorWithFixture("computed_choice_numeric");
+    const choice = items.filter((i) => i.itemRefId === "itm1");
+    expect(choice.length).toBeGreaterThan(0);
+    for (const item of choice) expect(item.trustStatus).toBe("computed");
+    for (const item of items.filter((i) => i.itemRefId !== "itm1")) {
+      expect(item.trustStatus).toBe("practice");
+    }
+  });
+
+  it("E1.2 computed lane: a mismatch drops the item and logs it", async () => {
+    const { items, packs } = await authorWithFixture("computed_choice_mismatch");
+    expect(items.some((i) => i.itemRefId === "itm1")).toBe(false);
+    expect(items.every((i) => i.trustStatus === "practice")).toBe(true);
+    const ready = packs.filter((p) => p.tier === "T3");
+    expect(ready.length).toBeGreaterThan(0);
+    for (const pack of ready) {
+      const traces = (
+        pack.critic as {
+          traces: Array<{ dropped: Array<{ refId: string; stage: string; reasons: string[] }> }>;
+        }
+      ).traces;
+      expect(
+        traces.some((t) =>
+          t.dropped.some(
+            (d) =>
+              d.refId === "itm1" &&
+              d.stage === "code" &&
+              d.reasons.includes("choice_expression_mismatch"),
+          ),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("E1.2 computed lane: a plain-number answer is checked exactly, a unit is not yet, and the attempt is E1", async () => {
+    const { courseId, items } = await authorWithFixture("computed_quantity");
+    const plain = items.find((i) => i.itemRefId === "itm2")!;
+    // Serve only the plain-number item for its concept.
+    await db.transaction(async (tx) => {
+      for (const other of items.filter(
+        (i) => i.conceptId === plain.conceptId && i.id !== plain.id,
+      )) {
+        await changePackItemTrust(tx, {
+          packItemId: other.id,
+          to: "quarantined",
+          reason: "staff_quarantined",
+        });
+      }
+    });
+    const learner = await createLearner();
+    const { world } = await createOrUnarchiveWorld(db, {
+      id: `wld_e1_${tag()}`,
+      studentId: learner.studentId,
+      courseId,
+      origin: "browsed",
+    });
+    const ses = await startLearningSession(
+      learner.studentId,
+      { mode: "explore", worldId: world.id, focusConceptId: plain.conceptId, budgetS: 900 },
+      db,
+    );
+    let screen: unknown = ses.initialStep;
+    const outcomes: Array<{ outcome: string; grade: string }> = [];
+    const answers = [
+      JSON.stringify({ value: "12", unit: "cm" }),
+      JSON.stringify({ value: "24/2", unit: "" }),
+    ];
+    for (let guard = 0; guard < 24 && outcomes.length < answers.length; guard++) {
+      const view = extractItemViewFromStep(screen);
+      if (view) {
+        const inst = await getItemInstance(db, view.id);
+        expect(inst!.packItemId).toBe(plain.id);
+        const res = await processSessionAttempt(
+          learner.studentId,
+          ses.session.id,
+          {
+            clientAttemptId: `e1q_${guard}_${tag()}`,
+            itemInstanceId: view.id,
+            rawAnswer: answers[outcomes.length]!,
+            assistanceLevel: 0,
+            tryNo: outcomes.length === 0 ? 1 : 2,
+            latencyMs: 400,
+          },
+          db,
+        );
+        const [row] = await db.select().from(attempts).where(eq(attempts.id, res.attemptId));
+        outcomes.push({ outcome: row!.outcome, grade: row!.evidenceGrade });
+        screen = res.nextStep;
+        if (res.sessionCompleted) break;
+        continue;
+      }
+      const adv = await advanceLearningSessionStep(learner.studentId, ses.session.id, db);
+      screen = adv.step;
+      if (adv.sessionCompleted) break;
+    }
+    expect(outcomes).toEqual([
+      { outcome: "incorrect", grade: "E1" },
+      { outcome: "correct", grade: "E1" },
+    ]);
   });
 });

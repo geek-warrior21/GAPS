@@ -912,6 +912,8 @@ export function AnswerPad({
     };
 
     const unitChoices = inputSpec.units ?? [];
+    // An empty unit list (not a missing one) means a plain number: no unit field (§A20.14).
+    const plainNumber = inputSpec.units !== undefined && inputSpec.units.length === 0;
 
     return (
       <div
@@ -940,37 +942,39 @@ export function AnswerPad({
                 className="min-h-[48px] w-full rounded-[var(--radius-md)] border-2 border-line bg-surface px-3.5 py-2 font-body text-[18px] font-bold tabular-nums text-ink focus:border-primary ui-focus-ring"
               />
             </label>
-            <label className="sm:w-[180px] flex flex-col gap-1">
-              <span className="font-body text-[13px] font-bold text-text">Unit</span>
-              {unitChoices.length > 0 ? (
-                <select
-                  data-testid="answer-quantity-unit"
-                  aria-label="Quantity unit"
-                  value={quantityUnit}
-                  onChange={(e) => commitQuantity(quantityNum, e.target.value)}
-                  disabled={disabled}
-                  className="min-h-[48px] w-full rounded-[var(--radius-md)] border-2 border-line bg-surface-2 px-3 py-2 font-body text-[16px] font-bold text-ink focus:border-primary ui-focus-ring"
-                >
-                  <option value="">Unit...</option>
-                  {unitChoices.map((u) => (
-                    <option key={u} value={u}>
-                      {u}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  data-testid="answer-quantity-unit"
-                  aria-label="Quantity unit"
-                  value={quantityUnit}
-                  onChange={(e) => commitQuantity(quantityNum, e.target.value)}
-                  disabled={disabled}
-                  placeholder="Unit"
-                  className="min-h-[48px] w-full rounded-[var(--radius-md)] border-2 border-line bg-surface px-3 py-2 font-body text-[16px] font-bold text-ink focus:border-primary ui-focus-ring"
-                />
-              )}
-            </label>
+            {plainNumber ? null : (
+              <label className="sm:w-[180px] flex flex-col gap-1">
+                <span className="font-body text-[13px] font-bold text-text">Unit</span>
+                {unitChoices.length > 0 ? (
+                  <select
+                    data-testid="answer-quantity-unit"
+                    aria-label="Quantity unit"
+                    value={quantityUnit}
+                    onChange={(e) => commitQuantity(quantityNum, e.target.value)}
+                    disabled={disabled}
+                    className="min-h-[48px] w-full rounded-[var(--radius-md)] border-2 border-line bg-surface-2 px-3 py-2 font-body text-[16px] font-bold text-ink focus:border-primary ui-focus-ring"
+                  >
+                    <option value="">Unit...</option>
+                    {unitChoices.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    data-testid="answer-quantity-unit"
+                    aria-label="Quantity unit"
+                    value={quantityUnit}
+                    onChange={(e) => commitQuantity(quantityNum, e.target.value)}
+                    disabled={disabled}
+                    placeholder="Unit"
+                    className="min-h-[48px] w-full rounded-[var(--radius-md)] border-2 border-line bg-surface px-3 py-2 font-body text-[16px] font-bold text-ink focus:border-primary ui-focus-ring"
+                  />
+                )}
+              </label>
+            )}
           </div>
 
           <Button

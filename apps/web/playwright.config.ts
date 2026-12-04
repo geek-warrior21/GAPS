@@ -7,6 +7,9 @@ const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai)\.spec\.ts/;
 const DESKTOP_ONLY_PROD_SPEC = /class-join-ai\.spec\.ts/;
 // Next allows dev-server assets only from its own origin, which is localhost.
 const DEV_SERVER_URL = "http://localhost:3101";
+// Specs that author directly from the test process (not through a web server) share the same
+// test-only lift of the Gaps-wide daily topic cap as the web servers below and Vitest.
+process.env.EXPLORE_GENERATIONS_PER_DAY ??= "100000";
 
 export default defineConfig({
   testDir: "./e2e",
