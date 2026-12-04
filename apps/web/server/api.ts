@@ -20,6 +20,7 @@ const KNOWN_SERVICE_ERROR_NAMES = new Set([
   "AdminConsoleError",
   "ClassJoinError",
   "ClassApprovalError",
+  "BudgetError",
 ]);
 
 function isHttpServiceError(err: unknown): err is HttpServiceError {

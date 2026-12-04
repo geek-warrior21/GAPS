@@ -324,8 +324,14 @@ export function readAuthorEnv(
     authorTimeoutMs: parsePositiveInt(env.AUTHOR_TIMEOUT_MS, 60000),
     solveCheckTimeoutMs: parsePositiveInt(env.SOLVE_CHECK_TIMEOUT_MS, 15000),
     criticTimeoutMs: parsePositiveInt(env.CRITIC_TIMEOUT_MS, 25000),
-    exploreTopicsPerStudentPerDay: parsePositiveInt(env.EXPLORE_TOPICS_PER_STUDENT_PER_DAY, 2),
-    exploreGenerationsPerDay: parsePositiveInt(env.EXPLORE_GENERATIONS_PER_DAY, 50),
+    // B3: 3 new AI topics per learner per day, for everyone.
+    exploreTopicsPerStudentPerDay: parsePositiveInt(env.EXPLORE_TOPICS_PER_STUDENT_PER_DAY, 3),
+    // B4: the Gaps-wide daily cap derives from the monthly budget (server/ai/budget.ts); this env
+    // value is only an optional hard ceiling on top of it (unset = none).
+    exploreGenerationsPerDay: parsePositiveInt(
+      env.EXPLORE_GENERATIONS_PER_DAY,
+      Number.MAX_SAFE_INTEGER,
+    ),
     authorModel: resolveOpenAiModelForPurpose("author", env),
     solverModel: resolveOpenAiModelForPurpose("solve_check", env),
     criticModel: resolveOpenAiModelForPurpose("critic", env),

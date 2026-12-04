@@ -256,6 +256,23 @@ export const AdminIntelMetricsResponseSchema = z.object({
   ),
   cohorts: z.array(CohortIntelSettingsDtoSchema),
   individualIntelMode: IntelModeSchema,
+  /** E2.4: month-to-date AI spend against the monthly cap (H5), and the B4 daily topic cap. */
+  budget: z
+    .object({
+      monthToDateInr: z.number(),
+      capInr: z.number(),
+      percentUsed: z.number(),
+      warning: z.enum(["none", "50", "80", "cap"]),
+      daysLeft: z.number().int(),
+      dailyTopicCap: z.object({
+        cap: z.number().int().nullable(),
+        avgTopicCostInr: z.number(),
+        costSource: z.enum(["estimate", "measured"]),
+        remainingInr: z.number(),
+        computedAt: z.string(),
+      }),
+    })
+    .optional(),
   /** E2.2: the configured model pair and whether it breaks the different-families rule. */
   models: z
     .object({
@@ -295,6 +312,12 @@ export const AdminIntelGateResponseSchema = z.object({
   checks: z.array(AdminIntelGateCheckSchema),
 });
 export type AdminIntelGateResponse = z.infer<typeof AdminIntelGateResponseSchema>;
+
+/** E2.4 (H5): staff raise the monthly AI budget cap (audit-logged; lowering is not offered). */
+export const RaiseAiBudgetRequestSchema = z
+  .object({ capInr: z.number().positive().max(10_000_000) })
+  .strict();
+export type RaiseAiBudgetRequest = z.infer<typeof RaiseAiBudgetRequestSchema>;
 
 /** Staff setting for learners without a class (INTELLIGENCE §A20.4): `individual_intel_mode`. */
 export const UpdateIndividualIntelModeRequestSchema = z.object({ mode: IntelModeSchema }).strict();

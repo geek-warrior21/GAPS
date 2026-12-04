@@ -562,6 +562,8 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
 
   it("authors full T3 topic packs without grade clamping, enforces canonical dedupe & daily budgets, and re-authors pre-I6 courses on open (§A20.3, §A20.6)", async () => {
     await setAiFlags(true);
+    // The per-learner cap mechanism, at 2 here (the default is 3 since B3; tested in ai-budget.test.ts).
+    process.env.EXPLORE_TOPICS_PER_STUDENT_PER_DAY = "2";
     const idTag = tag();
 
     // Class cohort with explore_requests_enabled = false denies typed topic request
@@ -669,7 +671,7 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
     expect(diffGradeBody.world.courseId).not.toBe(body1.world.courseId);
     await whenCourseGenerationSettled(diffGradeBody.world.courseId);
 
-    // Explore student daily budget = 2 new generations/day; 3rd new generation returns 429,
+    // Explore student daily budget (2 in this test) new generations/day; the 3rd returns 429,
     // while reusing an already generated canonical topic still succeeds.
     const t2Res = await createWorldHandler(
       makeReq("/api/v1/worlds", {

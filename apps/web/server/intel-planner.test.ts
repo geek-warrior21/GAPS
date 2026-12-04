@@ -14,6 +14,7 @@ import {
   featureFlags,
   getDb,
   getItemInstance,
+  gte,
   inArray,
   jobs,
   lessonPlans,
@@ -504,6 +505,55 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
       expect(payloadText).not.toContain(worldId);
       expect(payloadText).not.toMatch(/\b(usr|stu|coh|ses|att|evt|dec|wld)_[A-Za-z0-9]+/);
     }
+  });
+
+  it("E2.4: when the monthly budget runs out mid-session, the next plan falls back to rules and the session goes on", async () => {
+    const { studentId, worldId } = await setupClassStudent({
+      tag: "budget",
+      intelMode: "on",
+      grantPersonalization: true,
+    });
+    const env = { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" };
+    const first = await planForStudentWorld(db, {
+      studentId,
+      worldId,
+      trigger: "plan_ahead",
+      provider: new MockProvider(),
+      env,
+    });
+    expect(first.status).toBe("stored");
+    expect(first.fallbackUsed).toBe(false);
+
+    const started = await startLearningSession(
+      studentId,
+      { mode: "learn", worldId, focusConceptId: primaryConceptId, budgetS: 900 },
+      db,
+    );
+    expect(started.initialStep).toBeTruthy();
+
+    // The month's budget is now spent (cap ₹0): the next plan's model call refuses.
+    const startedAt = new Date();
+    const provider = new MockProvider();
+    const next = await planForStudentWorld(db, {
+      studentId,
+      worldId,
+      trigger: "plan_refresh",
+      provider,
+      env: { ...env, AI_MONTHLY_BUDGET_INR: "0" },
+    });
+    expect(next.status).toBe("stored");
+    expect(next.fallbackUsed).toBe(true);
+    expect(provider.recordedCalls).toHaveLength(0);
+    const refused = await db
+      .select()
+      .from(llmCalls)
+      .where(and(gte(llmCalls.createdAt, startedAt), eq(llmCalls.outcome, "budget_monthly")));
+    expect(refused.some((r) => r.purpose === "plan")).toBe(true);
+
+    // The session's next step is served (rules), with no model call.
+    const adv = await advanceLearningSessionStep(studentId, started.session.id, db);
+    expect(adv.step).toBeTruthy();
+    expect(provider.recordedCalls).toHaveLength(0);
   });
 
   it("shadow mode stores status='shadow', writes decision_traces source='shadow', and never alters student steps", async () => {

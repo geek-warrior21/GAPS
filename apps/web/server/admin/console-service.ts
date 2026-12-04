@@ -59,6 +59,7 @@ import {
 } from "@gaps/ai";
 import type { z } from "zod";
 import { assertCanAccessCohort } from "@/server/auth/guard";
+import { getBudgetStatus, getDailyTopicCap } from "@/server/ai/budget";
 import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
 import { classTeacherCohortFor } from "@/server/classes/teacher-context";
 import type { Principal } from "@/server/auth/session";
@@ -892,6 +893,28 @@ export function describeModelPair(
   };
 }
 
+/** E2.4: month-to-date spend against the cap, and the B4 daily topic cap, for the console. */
+export async function describeBudget(
+  db: DbClient,
+  env: Record<string, string | undefined> = process.env,
+  now: Date = new Date(),
+): Promise<NonNullable<AdminIntelMetricsResponse["budget"]>> {
+  const [status, topicCap] = await Promise.all([
+    getBudgetStatus(db, env, now),
+    getDailyTopicCap(db, env, now),
+  ]);
+  return {
+    ...status,
+    dailyTopicCap: {
+      cap: topicCap.cap,
+      avgTopicCostInr: topicCap.avgTopicCostInr,
+      costSource: topicCap.costSource,
+      remainingInr: topicCap.remainingInr,
+      computedAt: topicCap.computedAt,
+    },
+  };
+}
+
 export async function getAdminIntelMetrics(
   principal: Principal,
   db: DbClient = getDb(),
@@ -1182,6 +1205,7 @@ export async function getAdminIntelMetrics(
     })),
     individualIntelMode,
     models: describeModelPair(),
+    budget: await describeBudget(db),
   };
 }
 

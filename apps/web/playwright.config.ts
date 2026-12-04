@@ -10,6 +10,8 @@ const DEV_SERVER_URL = "http://localhost:3101";
 // Specs that author directly from the test process (not through a web server) share the same
 // test-only lift of the Gaps-wide daily topic cap as the web servers below and Vitest.
 process.env.EXPLORE_GENERATIONS_PER_DAY ??= "100000";
+// Since E2.4 the binding Gaps-wide cap derives from the monthly AI budget (B4); lift it too.
+process.env.AI_MONTHLY_BUDGET_INR ??= "100000000";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -82,6 +84,7 @@ export default defineConfig({
         // The Gaps-wide daily topic cap counts every topic created today in the shared test
         // database, so repeated runs on one day would exhaust it; browser tests never test it.
         EXPLORE_GENERATIONS_PER_DAY: "100000",
+        AI_MONTHLY_BUDGET_INR: "100000000",
       },
     },
     {
@@ -100,6 +103,7 @@ export default defineConfig({
         LLM_PROVIDER: "mock",
         AI_ZDR_CONFIRMED: "true",
         EXPLORE_GENERATIONS_PER_DAY: "100000",
+        AI_MONTHLY_BUDGET_INR: "100000000",
       },
     },
   ],

@@ -48,7 +48,9 @@ export type GenerateFailureReason =
   | "invalid_output"
   | "disabled"
   | "rate_limited"
-  | "budget_exceeded";
+  | "budget_exceeded"
+  /** The monthly AI budget is reached (E2.4, H5). */
+  | "budget_monthly";
 
 export type GenerateResult<T> =
   | { ok: true; value: T; usage: GenerateUsage }

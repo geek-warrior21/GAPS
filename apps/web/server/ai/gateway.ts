@@ -19,6 +19,7 @@ import {
   type GenerateResult,
   type LLMProvider,
   applyRoleSettings,
+  callCostMicroInr,
   checkModelPair,
   getLlmProvider,
   isAiRuntimeEnabled,
@@ -29,7 +30,9 @@ import {
   resolveGroqModelForPurpose,
   resolveOpenAiModel,
   resolveOpenAiModelForPurpose,
+  priceForPurpose,
   withModelNotes,
+  worstCaseCostMicroInr,
 } from "@gaps/ai";
 import {
   AI_PERSONALIZATION_MIN_AGE,
@@ -41,6 +44,7 @@ import { getLearnerAgePolicy } from "../auth/age-policy";
 import { getLearnerClassContext, stricterIntelMode } from "../classes/context";
 import { generateDomainId } from "../session/engine";
 import { log } from "../log";
+import { getDailyTopicCap, reserveModelCall, settleModelCall } from "./budget";
 import { resolveLearnerSchool } from "../classes/school";
 
 /**
@@ -259,7 +263,9 @@ export async function isTopicRequestEntryAllowed(
 /**
  * Checks per-student Explore generation eligibility and daily limits (§A13):
  * - Class learners require cohort `explore_requests_enabled = true`.
- * - Student & global daily generation caps (`EXPLORE_TOPICS_PER_STUDENT_PER_DAY` / `EXPLORE_GENERATIONS_PER_DAY`).
+ * - Per-learner cap `EXPLORE_TOPICS_PER_STUDENT_PER_DAY` (B3, default 3) and the Gaps-wide cap
+ *   derived from the monthly budget (B4, `getDailyTopicCap`), under the optional ceiling
+ *   `EXPLORE_GENERATIONS_PER_DAY`.
  */
 export async function checkExploreRequestPermissionAndBudget(
   studentId: string,
@@ -289,15 +295,21 @@ export async function checkExploreRequestPermissionAndBudget(
   }
 
   const authorCfg = readAuthorEnv(env);
-  const [studentUsed, globalUsed] = await Promise.all([
+  const [studentUsed, globalUsed, topicCap] = await Promise.all([
     countStudentExploreGenerationsToday(studentId, db, now),
     countGlobalExploreGenerationsToday(db, now),
+    getDailyTopicCap(db, env, now),
   ]);
 
   if (studentUsed >= authorCfg.exploreTopicsPerStudentPerDay) {
     return { allowed: false, reason: "student_explore_budget" };
   }
-  if (globalUsed >= authorCfg.exploreGenerationsPerDay) {
+  // B4: the budget-derived Gaps-wide cap (null when topics cost nothing), under any env ceiling.
+  const globalCap = Math.min(
+    topicCap.cap ?? Number.MAX_SAFE_INTEGER,
+    authorCfg.exploreGenerationsPerDay,
+  );
+  if (globalUsed >= globalCap) {
     return { allowed: false, reason: "global_explore_budget" };
   }
   return { allowed: true };
@@ -572,6 +584,8 @@ export function createModelCaller(options: {
   sessionId?: string;
   provider?: LLMProvider;
   env?: Record<string, string | undefined>;
+  /** Clock for budget accounting (tests); defaults to the real time. */
+  now?: () => Date;
 }): ModelCaller {
   const env = options.env ?? process.env;
   const defaultProvider = options.provider ?? getLlmProvider(env);
@@ -615,6 +629,24 @@ export function createModelCaller(options: {
           : activeProvider.name === "groq"
             ? resolveGroqModelForPurpose(req.purpose, env)
             : (activeProvider.model ?? activeProvider.name);
+      // E2.4 (H5): reserve the call's worst-case cost first; at the monthly cap every call refuses
+      // (rules mode, catalog only, Solve With Me guided). Learners see nothing new (H7).
+      const reserveMicroInr = worstCaseCostMicroInr(req, env);
+      const reservation = await reserveModelCall(options.db, {
+        purpose: req.purpose,
+        provider: activeProvider.name,
+        model: activeModel,
+        reserveMicroInr,
+        env,
+        ...(options.now ? { now: options.now() } : {}),
+      });
+      if (!reservation.ok) {
+        log.warn("ai.gateway.budget_monthly", {
+          purpose: req.purpose,
+          provider: activeProvider.name,
+        });
+        return { ok: false, reason: "budget_monthly", message: "Monthly AI budget reached" };
+      }
       const started = Date.now();
       const result = await activeProvider.generate(req);
       const outcome = result.ok ? "ok" : result.reason;
@@ -631,14 +663,19 @@ export function createModelCaller(options: {
         });
       }
       try {
-        await options.db.insert(llmCalls).values({
-          id: `llm_${generateDomainId("decision")}`,
-          purpose: req.purpose,
-          provider: activeProvider.name,
-          model: activeModel,
+        await settleModelCall(options.db, reservation, {
           inputTokens: result.ok ? result.usage.inTok : 0,
           outputTokens: result.ok ? result.usage.outTok : 0,
-          costMicroInr: "0",
+          // A timed-out call may still have been billed: keep its worst-case reservation.
+          costMicroInr: result.ok
+            ? callCostMicroInr(
+                result.usage.inTok,
+                result.usage.outTok,
+                priceForPurpose(req.purpose, env),
+              )
+            : result.reason === "timeout"
+              ? reserveMicroInr
+              : 0,
           latencyMs: Date.now() - started,
           outcome,
         });

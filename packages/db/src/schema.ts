@@ -713,17 +713,33 @@ export const topicChecks = pgTable("topic_checks", {
 });
 
 // LLM Calls
-export const llmCalls = pgTable("llm_calls", {
-  id: text("id").primaryKey(),
-  purpose: text("purpose").notNull(),
-  provider: text("provider").notNull(),
-  model: text("model").notNull(),
-  inputTokens: integer("input_tokens").default(0).notNull(),
-  outputTokens: integer("output_tokens").default(0).notNull(),
-  costMicroInr: numeric("cost_micro_inr").default("0").notNull(),
-  latencyMs: integer("latency_ms").default(0).notNull(),
-  outcome: text("outcome").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+export const llmCalls = pgTable(
+  "llm_calls",
+  {
+    id: text("id").primaryKey(),
+    purpose: text("purpose").notNull(),
+    provider: text("provider").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").default(0).notNull(),
+    outputTokens: integer("output_tokens").default(0).notNull(),
+    costMicroInr: numeric("cost_micro_inr").default("0").notNull(),
+    latencyMs: integer("latency_ms").default(0).notNull(),
+    outcome: text("outcome").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // E2.4: month-to-date spend is summed by created_at before every model call.
+    index("llm_calls_created_at_idx").on(t.createdAt),
+  ],
+);
+
+// Monthly AI spend counter (E2.4, H5): one row per IST calendar month, seeded from the llm_calls
+// sum the first time the month is used and kept in step in the same transactions that write
+// llm_calls costs, so the before-call budget check is O(1) and serialised by the row lock.
+export const aiBudgetMonths = pgTable("ai_budget_months", {
+  month: text("month").primaryKey(), // YYYY-MM (Asia/Kolkata)
+  spentMicroInr: numeric("spent_micro_inr").default("0").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Audit Log

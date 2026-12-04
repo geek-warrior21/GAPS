@@ -105,6 +105,78 @@ function CohortRow({ cohort, onSaved }: { cohort: CohortIntelSettingsDto; onSave
   );
 }
 
+/** E2.4: month-to-date AI spend, the 50% / 80% warnings, the B4 daily topic cap, and raising it. */
+function BudgetTile({
+  budget,
+  onRaised,
+}: {
+  readonly budget: NonNullable<AdminIntelMetricsResponse["budget"]>;
+  readonly onRaised: () => void;
+}) {
+  const [cap, setCap] = useState("");
+  const [state, setState] = useState<"idle" | "saved" | "error">("idle");
+  const warning =
+    budget.warning === "cap"
+      ? C.budgetAtCap
+      : budget.warning === "80"
+        ? C.budgetWarn80
+        : budget.warning === "50"
+          ? C.budgetWarn50
+          : null;
+  const raise = async () => {
+    const capInr = Number(cap);
+    if (!Number.isFinite(capInr) || capInr <= 0) return;
+    const ok = await sendJson("/api/v1/admin/intel/budget", "PUT", { capInr });
+    setState(ok ? "saved" : "error");
+    if (ok) onRaised();
+  };
+  return (
+    <section
+      className="space-y-2 rounded-[var(--radius-md)] border border-line bg-surface p-3"
+      data-testid="ai-budget-tile"
+    >
+      <h2 className="font-body text-[15px] font-bold text-ink">{C.budgetHeading}</h2>
+      <p className="font-body text-[20px] font-bold text-ink" data-testid="ai-budget-spend">
+        ₹{budget.monthToDateInr.toFixed(2)} / ₹{budget.capInr} ({budget.percentUsed}%)
+      </p>
+      {warning ? (
+        <p
+          role="alert"
+          className="font-body text-[14px] font-bold text-orange-ink"
+          data-testid="ai-budget-warning"
+        >
+          {warning}
+        </p>
+      ) : null}
+      <p className="font-body text-[14px] text-ink" data-testid="ai-daily-topic-cap">
+        {C.budgetDailyTopicCap}: {budget.dailyTopicCap.cap ?? C.budgetNoTopicCap} ·{" "}
+        {C.budgetTopicCost} ₹{budget.dailyTopicCap.avgTopicCostInr} (
+        {budget.dailyTopicCap.costSource})
+      </p>
+      <label className="flex flex-col gap-1 font-body text-[13px] font-semibold text-ink">
+        {C.budgetRaiseLabel}
+        <input
+          type="number"
+          min={1}
+          value={cap}
+          onChange={(e) => setCap(e.target.value)}
+          className="min-h-[44px] rounded-[var(--radius-md)] border border-line bg-surface px-3 text-[14px] ui-focus-ring"
+        />
+      </label>
+      <Button
+        variant="secondary"
+        size="md"
+        onClick={() => void raise()}
+        data-testid="ai-budget-raise"
+      >
+        {C.budgetRaise}
+      </Button>
+      {state === "saved" ? <p role="status">{C.actionDone}</p> : null}
+      {state === "error" ? <p role="alert">{C.actionError}</p> : null}
+    </section>
+  );
+}
+
 export function IntelConsoleClient() {
   const { data, error, reload } = useApi<AdminIntelMetricsResponse>("/api/v1/admin/intel/metrics");
   const [individual, setIndividual] = useState<Mode | null>(null);
@@ -135,6 +207,7 @@ export function IntelConsoleClient() {
       {!data && !error ? <p role="status">{C.loading}</p> : null}
       {data ? (
         <div className="space-y-6">
+          {data.budget ? <BudgetTile budget={data.budget} onRaised={reload} /> : null}
           {data.models?.sameFamily ? (
             <p
               role="alert"
