@@ -32,6 +32,7 @@ import {
   type DbClient,
   type WorldWithCourse,
 } from "@gaps/db";
+import { refreshConceptIds } from "./refresh";
 import { computeWorldProgress, entryConcept, focusConcept, makeId } from "@gaps/domain";
 import {
   checkExploreRequestPermissionAndBudget,
@@ -252,6 +253,7 @@ export async function getWorldDetail(
   const practiceByConcept = new Map(
     practiceRows.map((p) => [p.conceptId, p.status as PracticeStatus]),
   );
+  const refreshing = await refreshConceptIds(db, studentId, beliefRows);
   const units = graph.units.map((u) => {
     const unitConcepts = graph.ownConcepts
       .filter((c) => c.unitId === u.id)
@@ -271,6 +273,7 @@ export async function getWorldDetail(
             "missing" | "stale" | "conflicting" | "supported",
           practiceStatus: (practiceByConcept.get(c.id) ?? "unexplored") as PracticeStatus,
           conceptSource: c.source,
+          ...(refreshing.has(c.id) ? { refresh: true } : {}),
         };
       });
     return {
@@ -355,6 +358,7 @@ export async function getWorldMap(
     practiceRows.map((p) => [p.conceptId, p.status as PracticeStatus]),
   );
   const worldByCourse = new Map(studentWorlds.map((w) => [w.course.id, w]));
+  const refreshing = await refreshConceptIds(db, studentId, beliefRows);
 
   const nodes = graph.allConcepts.map((c) => {
     const b = beliefByConcept.get(c.id);
@@ -371,6 +375,7 @@ export async function getWorldMap(
         "missing") as WorldMapResponse["nodes"][number]["reliability"],
       practiceStatus: (practiceByConcept.get(c.id) ?? "unexplored") as PracticeStatus,
       conceptSource: c.source,
+      ...(refreshing.has(c.id) ? { refresh: true } : {}),
       independentN: b?.independentN ?? 0,
       independentCorrectN: b?.independentCorrectN ?? 0,
       prereqIds: [...c.prereqIds],
@@ -415,6 +420,7 @@ export async function getMyMap(studentId: string, db: DbClient = getDb()): Promi
     worldRows.map(async (w) => [w.world.id, await loadCourseGraph(w.course.id, db)] as const),
   );
   const graphByWorld = new Map(graphs);
+  const refreshing = await refreshConceptIds(db, studentId, beliefRows);
 
   const worldsSummary: MyMapWorldDto[] = worldRows.map((row) => {
     const graph = graphByWorld.get(row.world.id)!;
@@ -427,8 +433,10 @@ export async function getMyMap(studentId: string, db: DbClient = getDb()): Promi
     let pExplored = 0;
     let pPractising = 0;
     let pConfident = 0;
+    let refreshCount = 0;
 
     for (const c of graph.ownConcepts) {
+      if (refreshing.has(c.id)) refreshCount++;
       const s = beliefByConcept.get(c.id)?.status ?? "not_assessed";
       if (s === "retained") retained++;
       else if (s === "demonstrated") demonstrated++;
@@ -436,7 +444,10 @@ export async function getMyMap(studentId: string, db: DbClient = getDb()): Promi
       else if (s === "needs_support") needsSupport++;
       else notAssessed++;
 
-      const ps = practiceByConcept.get(c.id) ?? "unexplored";
+      // Practice states only while a concept has no mastery evidence: once E1 exists (a trusted
+      // AI-made item, or curated work) the concept shows its normal state (§A20.14, E1.5).
+      const ps =
+        s === "not_assessed" ? (practiceByConcept.get(c.id) ?? "unexplored") : "unexplored";
       if (ps === "confident") pConfident++;
       else if (ps === "practising") pPractising++;
       else if (ps === "explored") pExplored++;
@@ -467,6 +478,7 @@ export async function getMyMap(studentId: string, db: DbClient = getDb()): Promi
         confident: pConfident,
         total: graph.ownConcepts.length,
       },
+      refreshCount,
       lastOpenedAt: row.world.lastOpenedAt ? row.world.lastOpenedAt.toISOString() : null,
     };
   });

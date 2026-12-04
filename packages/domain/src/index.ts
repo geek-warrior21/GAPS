@@ -89,6 +89,7 @@ export {
   isBeliefEligibleAttemptMode,
   parseEvidenceGrade,
   replayBeliefs,
+  wasEverDemonstrated,
   replayTransitions,
   toPublicBelief,
   type BeliefReducerContext,

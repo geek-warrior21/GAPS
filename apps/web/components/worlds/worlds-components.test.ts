@@ -26,6 +26,7 @@ import {
   WorldChip,
   WorldHeader,
   WorldIcon,
+  WorldIsland,
   computeConceptMapLayout,
   computeIslandSpiralLayout,
   resolveCategoryTone,
@@ -389,5 +390,53 @@ describe("Worlds components & layout", () => {
     );
     expect(headerHtml).toContain("Take a break from this world");
     expect(headerHtml).toContain("Put away");
+  });
+
+  it('E1.5: practice states only without mastery evidence, normal states once E1 exists, and "Let\'s refresh this" for a concept that fell', () => {
+    const base = makeMap(1);
+    const generated = (over: Partial<WorldMapResponse["nodes"][number]>) => ({
+      ...base.nodes[1]!,
+      conceptSource: "generated" as const,
+      practiceStatus: "practising" as const,
+      ...over,
+    });
+    const render = (node: WorldMapResponse["nodes"][number]) =>
+      renderToStaticMarkup(
+        React.createElement(ConceptMap, {
+          map: { ...base, nodes: [base.nodes[0]!, node] },
+          onSelectConcept: vi.fn(),
+        }),
+      );
+
+    // No E1 yet: the practice state with its AI-checked mark.
+    const practice = render(generated({ status: "not_assessed" }));
+    expect(practice).toContain('data-testid="practice-state"');
+
+    // E1 exists (a trusted item): the normal state, no practice state, no AI-checked marker.
+    const normal = render(generated({ status: "developing", reliability: "supported" }));
+    expect(normal).not.toContain('data-testid="practice-state"');
+    expect(normal).toContain("Getting there");
+
+    // Fell from mastery: "Let's refresh this".
+    const fell = render(generated({ status: "needs_support", refresh: true }));
+    expect(fell).toContain('data-testid="concept-refresh"');
+    expect(fell).toContain("Let&#x27;s refresh this");
+    expect(render(generated({ status: "needs_support" }))).not.toContain("concept-refresh");
+  });
+
+  it('E1.5: My Map islands show "Let\'s refresh this" when a concept in the world fell', () => {
+    const island = (refreshCount: number) =>
+      renderToStaticMarkup(
+        React.createElement(WorldIsland, {
+          world: { ...makeIslandWorld(0), refreshCount },
+          radius: 60,
+          cx: 100,
+          cy: 100,
+          onOpen: vi.fn(),
+        }),
+      );
+    expect(island(1)).toContain('data-testid="island-refresh"');
+    expect(island(1)).toContain("Let&#x27;s refresh this");
+    expect(island(0)).not.toContain("island-refresh");
   });
 });

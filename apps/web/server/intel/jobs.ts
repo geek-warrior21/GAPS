@@ -8,6 +8,9 @@ export const INTEL_JOB_KINDS = [
   "author_topic",
   "regrade",
   "priors_rollup",
+  "trust_eval",
+  "trust_recheck",
+  "trust_nightly",
 ] as const;
 
 export type IntelJobKind = (typeof INTEL_JOB_KINDS)[number];
@@ -128,6 +131,18 @@ const DEFAULT_STUB_HANDLERS: Readonly<Record<IntelJobKind, IntelJobHandler>> = {
   },
   async priors_rollup({ job }) {
     log.info("intel.job.stub_executed", { jobId: job.id, kind: "priors_rollup" });
+  },
+  async trust_eval({ db, job }) {
+    const { handleTrustEvalJob } = await import("./trust-eval");
+    await handleTrustEvalJob(db, job);
+  },
+  async trust_recheck({ db, job }) {
+    const { handleTrustRecheckJob } = await import("./trust-eval");
+    await handleTrustRecheckJob(db, job);
+  },
+  async trust_nightly({ db }) {
+    const { handleTrustNightlyJob } = await import("./trust-eval");
+    await handleTrustNightlyJob(db);
   },
 };
 

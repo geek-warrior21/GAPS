@@ -2,12 +2,15 @@ import { pathToFileURL } from "node:url";
 import { closeSqlClients, getDb, loadRootEnv } from "@gaps/db";
 import { log } from "../log";
 import { getWorkerConcurrency, runWorkerBatch } from "./jobs";
+import { ensureTrustNightlyScheduled } from "./trust-eval";
 
 /** Standalone intel job worker entrypoint respecting `INTEL_WORKER_CONCURRENCY`. */
 export async function runIntelWorkerOnce(): Promise<number> {
   loadRootEnv();
   const db = getDb();
   const concurrency = getWorkerConcurrency();
+  // The nightly trust run (E1.3) re-queues itself; this seeds it if the queue has none.
+  await ensureTrustNightlyScheduled(db);
   const res = await runWorkerBatch(db, { concurrency });
   log.info("intel.worker.batch_done", {
     concurrency,

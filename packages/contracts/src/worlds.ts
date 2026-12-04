@@ -180,6 +180,8 @@ export const WorldConceptItemDtoSchema = z.object({
   reliability: ReliabilitySchema,
   practiceStatus: PracticeStatusSchema.optional(),
   conceptSource: z.enum(["curated", "generated"]).optional(),
+  /** SPEC §9: was demonstrated or retained and is now needs_support ("Let's refresh this"). */
+  refresh: z.boolean().optional(),
   isBridge: z.boolean().optional(),
 });
 export type WorldConceptItemDto = z.infer<typeof WorldConceptItemDtoSchema>;
@@ -236,6 +238,8 @@ export const WorldMapNodeDtoSchema = z.object({
   reliability: ReliabilitySchema,
   practiceStatus: PracticeStatusSchema.optional(),
   conceptSource: z.enum(["curated", "generated"]).optional(),
+  /** SPEC §9: was demonstrated or retained and is now needs_support ("Let's refresh this"). */
+  refresh: z.boolean().optional(),
   independentN: z.number(),
   independentCorrectN: z.number(),
   prereqIds: z.array(ConceptIdSchema),
@@ -295,6 +299,8 @@ export const MyMapWorldDtoSchema = z.object({
       total: z.number(),
     })
     .optional(),
+  /** Concepts showing "Let's refresh this" (SPEC §9). */
+  refreshCount: z.number().optional(),
   lastOpenedAt: z.string().nullable(),
 });
 export type MyMapWorldDto = z.infer<typeof MyMapWorldDtoSchema>;

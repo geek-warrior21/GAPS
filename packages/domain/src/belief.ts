@@ -278,6 +278,30 @@ export function beliefReducer(
 }
 
 /** Replay a concept's attempt list in chronological order to reconstruct exact BeliefState. */
+/**
+ * True when replaying the evidence ever reached demonstrated or retained (SPEC §9: a concept that
+ * was demonstrated or retained and is now needs_support shows "Let's refresh this"). Exact: the
+ * same reducer and order as `replayBeliefs`.
+ */
+export function wasEverDemonstrated(
+  conceptId: ConceptId,
+  attempts: readonly CheckedAttempt[],
+  ctx: BeliefReducerContext,
+): boolean {
+  const ordered = [...attempts]
+    .filter((a) => a.conceptId === conceptId)
+    .sort((a, b) => {
+      const diff = Date.parse(a.at) - Date.parse(b.at);
+      return diff !== 0 ? diff : a.attemptId.localeCompare(b.attemptId);
+    });
+  let state = createInitialBeliefState(conceptId);
+  for (const a of ordered) {
+    state = beliefReducer(state, a, ctx);
+    if (state.status === "demonstrated" || state.status === "retained") return true;
+  }
+  return false;
+}
+
 export function replayBeliefs(
   conceptId: ConceptId,
   attempts: readonly CheckedAttempt[],

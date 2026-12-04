@@ -97,6 +97,7 @@ import {
   type NextStepOutput,
   type ShownComponentRecord,
 } from "@gaps/intelligence";
+import { isQualifyingAttempt, noteQualifyingAnswer } from "../intel/trust-eval";
 import type {
   ComebackCardDto,
   ItemViewDto,
@@ -2565,6 +2566,24 @@ export async function processSessionAttempt(
       latencyMs: payload.latencyMs,
       createdAt: attemptCreatedAt,
     });
+
+    // E1.3: a qualifying answer on an AI-made item may queue its trust evaluation (debounced;
+    // the job runs later, never a model call here).
+    if (
+      item.packItemId &&
+      isQualifyingAttempt({
+        tryNo: effectiveTryNo,
+        assistance: effectiveAssistance,
+        mode: session.mode,
+        outcome,
+      })
+    ) {
+      await noteQualifyingAnswer(db, {
+        packItemId: item.packItemId,
+        studentId,
+        attemptId,
+      });
+    }
 
     // 5. Update Belief State (E1 only; E2 updates practice_status separately per I13)
     let updatedBelief: ReturnType<typeof toPublicBelief> | undefined;

@@ -2,11 +2,23 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MockProvider, type AuthorTrustFixtureName } from "@gaps/ai";
-import { TRUST_RULE_VERSION, type TrustStatus } from "@gaps/intelligence";
+import {
+  TRUST_RULE_VERSION,
+  evidenceGradeForPackItem,
+  isTrustStatus,
+  type TrustStatus,
+} from "@gaps/intelligence";
+import {
+  parseEvidenceGrade,
+  replayBeliefs,
+  type CheckedAttempt,
+  type ConceptId,
+} from "@gaps/domain";
 import {
   and,
   asc,
   attempts,
+  backfillGeneratedEvidenceAndReplay,
   categories,
   chapters,
   closeSqlClients,
@@ -39,12 +51,24 @@ import {
   sparksLedger,
   studentState,
   syncContent,
+  sql,
   users,
+  verifyStudentReplay,
   worlds,
 } from "@gaps/db";
 import { POST as createWorldHandler } from "@/app/api/v1/worlds/route";
 import { createAuthSession } from "./auth/session";
 import { authorCourseTopic } from "./intel/author";
+import { submitItemDispute } from "./intel/disputes";
+import { replayStudentConceptsTx } from "./intel/promotion";
+import {
+  evaluatePackItemTrust,
+  nextNightlyRun,
+  noteQualifyingAnswer,
+  recheckPackItemKey,
+  regradeItemAttempts,
+  runTrustNightly,
+} from "./intel/trust-eval";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
 import { changePackItemTrust } from "./intel/trust-store";
 import {
@@ -52,7 +76,12 @@ import {
   processSessionAttempt,
   startLearningSession,
 } from "./session/engine";
-import { getWorldDetail, whenCourseGenerationSettled } from "./worlds/service";
+import {
+  getMyMap,
+  getWorldDetail,
+  getWorldMap,
+  whenCourseGenerationSettled,
+} from "./worlds/service";
 
 /**
  * Earned trust for AI-made items (INTELLIGENCE §A20.14, task E1), against real PostgreSQL with
@@ -418,9 +447,11 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
     const repoRoot = resolve(__dirname, "../../..");
     const roots = ["apps/web/server", "apps/web/app", "packages"].map((r) => join(repoRoot, r));
     const writes = [
-      /\.set\(\s*\{[\s\S]{0,600}?\btrustStatus\s*:/,
-      /\btrust_status\s*=/i,
-      /\binsert\(packItems\)[\s\S]{0,1200}?\btrustStatus\s*:/,
+      // Inside one `.set({...})` object (one level of nested braces allowed), not past its end.
+      /\.set\(\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\btrustStatus\s*:/,
+      // A SQL assignment (`SET ..., trust_status = ...`), not a comparison in a WHERE clause.
+      /\bSET\s+(?:[a-z_."]+\s*=\s*[^,;]+,\s*)*"?trust_status"?\s*=/i,
+      /\binsert\(packItems\)\s*\.values\(\s*[\s\S]{0,1200}?\btrustStatus\s*:/,
     ];
     const allowed = new Set(["apps/web/server/intel/trust-store.ts"]);
     const offenders: string[] = [];
@@ -436,7 +467,7 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
   });
 
   /** Authors a catalog course with a computed-lane mock fixture; returns its pack items. */
-  async function authorWithFixture(fixture: AuthorTrustFixtureName) {
+  async function authorWithFixture(fixture: AuthorTrustFixtureName | "default") {
     const idTag = tag();
     // Letters only: a long digit run in an id would trip the snapshot's phone-number guard.
     const courseId = `GEN-E1-${Array.from({ length: 10 }, () => "ABCDEFGHJKMNPQRSTVWXYZ"[Math.floor(Math.random() * 22)]).join("")}`;
@@ -465,7 +496,7 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
       createdFrom: "catalog",
       fallbackCategoryId: "earth-space",
       fallbackIcon: "flame",
-      runner: new MockProvider({ fault: fixture }),
+      runner: fixture === "default" ? new MockProvider() : new MockProvider({ fault: fixture }),
     });
     expect(res.status).toBe("ready");
     const packs = await db.select().from(contentPacks).where(eq(contentPacks.courseId, courseId));
@@ -618,5 +649,607 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
       { outcome: "incorrect", grade: "E1" },
       { outcome: "correct", grade: "E1" },
     ]);
+  });
+
+  // -------------------------------------------------------------------------------------------
+  // E1.3 / E1.4: populations of answers, seeded straight into the database (graded at write time
+  // by I21, as the engine does), then the real trust jobs.
+  // -------------------------------------------------------------------------------------------
+
+  const createdPackItemIds: string[] = [];
+  let attemptClock = Date.now() - 6 * 60 * 60 * 1000;
+
+  afterAll(async () => {
+    if (createdPackItemIds.length > 0) {
+      await db.execute(sql`
+        DELETE FROM jobs
+        WHERE kind IN ('trust_eval', 'trust_recheck')
+          AND payload->>'packItemId' IN (${sql.join(
+            createdPackItemIds.map((id) => sql`${id}`),
+            sql`, `,
+          )})
+      `);
+    }
+  });
+
+  type Pack = Awaited<ReturnType<typeof authorWithFixture>>;
+
+  /** One concept's items from a freshly authored default mock course, with `itm1` as the target. */
+  async function conceptWithTarget(pack: Pack) {
+    const target = pack.items.find((i) => i.itemRefId === "itm1")!;
+    const others = pack.items.filter((i) => i.conceptId === target.conceptId && i.id !== target.id);
+    expect(others.length).toBeGreaterThanOrEqual(3);
+    createdPackItemIds.push(...pack.items.map((i) => i.id));
+    // One materialised instance per item (distinct template ids, as the engine's are).
+    const instanceByItem = new Map<string, string>();
+    for (const item of [target, ...others]) {
+      const id = `itm_e1_${tag()}`;
+      await db.insert(itemInstances).values({
+        id,
+        templateId: `pack:${item.id}`,
+        templateVersion: 1,
+        seed: 0,
+        conceptId: item.conceptId,
+        source: "pack",
+        packItemId: item.id,
+        prompt: item.prompt as object,
+        answer: item.key as object,
+        hints: [],
+        workedExample: {},
+      });
+      instanceByItem.set(item.id, id);
+    }
+    return { courseId: pack.courseId, conceptId: target.conceptId, target, others, instanceByItem };
+  }
+
+  async function gradeNow(packItemId: string): Promise<"E1" | "E2"> {
+    const [row] = await db
+      .select({ trustStatus: packItems.trustStatus })
+      .from(packItems)
+      .where(eq(packItems.id, packItemId));
+    return evidenceGradeForPackItem({
+      trustStatus: isTrustStatus(row!.trustStatus) ? row!.trustStatus : "practice",
+      classApproved: false,
+    });
+  }
+
+  interface LearnerPlan {
+    /** Outcomes on the other items, in order. */
+    readonly others: readonly boolean[];
+    /** The answer on the target and whether it matches the key. */
+    readonly target: { readonly response: string; readonly correct: boolean };
+  }
+
+  /**
+   * Seeds learners who answer the concept's other items, then the target (first try, no help,
+   * Explore), each attempt graded by the item's trust status at that moment; then replays their
+   * beliefs as the engine would have. Returns learner ids in plan order.
+   */
+  async function seedLearners(
+    c: Awaited<ReturnType<typeof conceptWithTarget>>,
+    plans: readonly LearnerPlan[],
+  ): Promise<string[]> {
+    const ids: string[] = [];
+    const grades = new Map<string, "E1" | "E2">();
+    for (const item of [c.target, ...c.others]) grades.set(item.id, await gradeNow(item.id));
+    for (const plan of plans) {
+      const learner = await createLearner();
+      ids.push(learner.studentId);
+      const sessionId = `ses_e1_${tag()}`;
+      await db.insert(learningSessions).values({
+        id: sessionId,
+        studentId: learner.studentId,
+        mode: "explore",
+        focusConceptId: c.conceptId,
+        status: "completed",
+      });
+      const steps: Array<{ item: (typeof c.others)[number]; response: string; correct: boolean }> =
+        [
+          ...plan.others.map((correct, j) => ({
+            item: c.others[j]!,
+            response: correct ? "right" : "wrong",
+            correct,
+          })),
+          { item: c.target, response: plan.target.response, correct: plan.target.correct },
+        ];
+      let seq = 0;
+      for (const step of steps) {
+        attemptClock += 1000;
+        await db.insert(attempts).values({
+          id: `att_e1_${tag()}`,
+          sessionId,
+          studentId: learner.studentId,
+          worldId: null,
+          clientAttemptId: `e1p_${tag()}`,
+          stepSeq: seq++,
+          itemInstanceId: c.instanceByItem.get(step.item.id)!,
+          conceptId: c.conceptId,
+          rawAnswer: step.response,
+          outcome: step.correct ? "correct" : "incorrect",
+          assistanceLevel: 0,
+          evidenceGrade: grades.get(step.item.id)!,
+          contentTier: "T3",
+          tryNo: 1,
+          mode: "explore",
+          createdAt: new Date(attemptClock),
+        });
+      }
+    }
+    await db.transaction((tx) =>
+      replayStudentConceptsTx(
+        tx,
+        ids.map((studentId) => ({ studentId, conceptId: c.conceptId })),
+      ),
+    );
+    return ids;
+  }
+
+  async function checkedAttemptsFor(studentId: string): Promise<CheckedAttempt[]> {
+    const rows = await db
+      .select({
+        attemptId: attempts.id,
+        sessionId: attempts.sessionId,
+        clientAttemptId: attempts.clientAttemptId,
+        itemInstanceId: attempts.itemInstanceId,
+        templateId: itemInstances.templateId,
+        conceptId: attempts.conceptId,
+        mode: attempts.mode,
+        outcome: attempts.outcome,
+        assistance: attempts.assistanceLevel,
+        evidenceGrade: attempts.evidenceGrade,
+        tryNo: attempts.tryNo,
+        isReview: attempts.isReview,
+        at: attempts.createdAt,
+      })
+      .from(attempts)
+      .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
+      .where(eq(attempts.studentId, studentId))
+      .orderBy(asc(attempts.createdAt), asc(attempts.id));
+    return rows.map((r) => ({
+      attemptId: r.attemptId,
+      studentId,
+      sessionId: r.sessionId,
+      clientAttemptId: r.clientAttemptId,
+      itemInstanceId: r.itemInstanceId,
+      templateId: r.templateId,
+      conceptId: r.conceptId as ConceptId,
+      mode: r.mode as CheckedAttempt["mode"],
+      outcome: r.outcome as CheckedAttempt["outcome"],
+      assistance: r.assistance as 0 | 1 | 2 | 3,
+      tryNo: (r.tryNo === 2 ? 2 : 1) as 1 | 2,
+      isReview: r.isReview,
+      evidenceGrade: parseEvidenceGrade(r.evidenceGrade),
+      verifierVersion: "verify-1.0",
+      at: r.at.toISOString(),
+    }));
+  }
+
+  /** Stored belief equals a fresh replay of `attemptsToReplay` (status, counts, estimate, dates). */
+  async function expectBeliefEqualsReplay(
+    studentId: string,
+    conceptId: string,
+    attemptsToReplay: readonly CheckedAttempt[],
+  ) {
+    const fresh = replayBeliefs(conceptId as ConceptId, attemptsToReplay, {
+      templatesForConcept: 3,
+    });
+    const [stored] = await db
+      .select()
+      .from(conceptBeliefs)
+      .where(and(eq(conceptBeliefs.studentId, studentId), eq(conceptBeliefs.conceptId, conceptId)));
+    const ind = fresh.history.filter((a) => a.assistance === 0);
+    expect(stored?.status ?? "not_assessed", studentId).toBe(fresh.status);
+    expect(stored?.independentN ?? 0).toBe(ind.length);
+    expect(stored?.independentCorrectN ?? 0).toBe(
+      ind.filter((a) => a.outcome === "correct").length,
+    );
+    expect(
+      stored?.estimate === null || stored?.estimate === undefined ? null : Number(stored.estimate),
+    ).toBe(fresh.estimate === null ? null : Number(String(fresh.estimate)));
+    expect(stored?.demonstratedAt?.toISOString() ?? null).toBe(fresh.demonstratedAt ?? null);
+    expect((await verifyStudentReplay(studentId, db)).mismatches).toEqual([]);
+  }
+
+  async function sparksRows(studentIds: readonly string[]) {
+    return db
+      .select()
+      .from(sparksLedger)
+      .where(inArray(sparksLedger.studentId, [...studentIds]));
+  }
+
+  describe("graduation and retirement of one item (E1.3, E1.4)", () => {
+    let c: Awaited<ReturnType<typeof conceptWithTarget>>;
+    let learnerIds: string[] = [];
+    let knowers: string[] = [];
+    let sparksAfterGraduation = 0;
+
+    beforeAll(async () => {
+      await enableMockAi();
+      c = await conceptWithTarget(await authorWithFixture("default"));
+      // Two other items earned trust already (computed): their attempts are E1 at write time.
+      await db.transaction(async (tx) => {
+        for (const item of c.others.slice(0, 2)) {
+          await changePackItemTrust(tx, {
+            packItemId: item.id,
+            to: "computed",
+            reason: "computed_lane",
+          });
+        }
+      });
+      // 32 learners: 20 know the concept (right on everything), 12 do not (right on the first
+      // other item only; on the target, a spread of wrong options and some lucky guesses).
+      const plans: LearnerPlan[] = Array.from({ length: 32 }, (_, i) => {
+        if (i < 20)
+          return { others: [true, true, true], target: { response: "opt_a", correct: true } };
+        const wrong = ["opt_b", "opt_c", "opt_d", "opt_a"][i % 4]!;
+        return {
+          others: [true, false, false],
+          target: { response: wrong, correct: wrong === "opt_a" },
+        };
+      });
+      learnerIds = await seedLearners(c, plans);
+      knowers = learnerIds.slice(0, 20);
+    });
+
+    it("graduation: rule trust-1.0 plus a mock re-check graduates the item, regrades E2 -> E1, and beliefs equal a fresh replay", async () => {
+      const before = await db
+        .select({ grade: attempts.evidenceGrade })
+        .from(attempts)
+        .where(eq(attempts.itemInstanceId, c.instanceByItem.get(c.target.id)!));
+      expect(before.every((a) => a.grade === "E2")).toBe(true);
+
+      const result = await evaluatePackItemTrust(db, c.target.id, { runner: new MockProvider() });
+      expect(result.outcome).toBe("graduated");
+      if (result.outcome !== "graduated") return;
+      expect(result.stats.n).toBe(32);
+      expect(result.stats.discrimination).toBeGreaterThanOrEqual(0.2);
+      expect(result.attemptsRegraded).toBe(32);
+
+      const [item] = await db.select().from(packItems).where(eq(packItems.id, c.target.id));
+      expect(item!.trustStatus).toBe("graduated");
+      const [event] = await db
+        .select()
+        .from(packItemTrustEvents)
+        .where(
+          and(
+            eq(packItemTrustEvents.packItemId, c.target.id),
+            eq(packItemTrustEvents.reason, "graduated"),
+          ),
+        );
+      expect(event!.ruleVersion).toBe(TRUST_RULE_VERSION);
+      expect(event!.stats).toMatchObject({ n: 32, distinctLearners: 32, recheck: "agrees" });
+
+      const after = await db
+        .select({ grade: attempts.evidenceGrade })
+        .from(attempts)
+        .where(eq(attempts.itemInstanceId, c.instanceByItem.get(c.target.id)!));
+      expect(after.every((a) => a.grade === "E1")).toBe(true);
+
+      for (const studentId of learnerIds) {
+        await expectBeliefEqualsReplay(studentId, c.conceptId, await checkedAttemptsFor(studentId));
+      }
+      // The graduated item's answer completes the demonstration for every learner who knows it.
+      const beliefs = await db
+        .select()
+        .from(conceptBeliefs)
+        .where(
+          and(
+            inArray(conceptBeliefs.studentId, knowers),
+            eq(conceptBeliefs.conceptId, c.conceptId),
+          ),
+        );
+      expect(beliefs.map((b) => b.status)).toEqual(knowers.map(() => "demonstrated"));
+    });
+
+    it("Sparks are never negative and never double-awarded when the regrade and replay run again", async () => {
+      const first = await sparksRows(learnerIds);
+      sparksAfterGraduation = first.length;
+      expect(
+        first
+          .filter((r) => r.kind === "demonstrated")
+          .map((r) => r.studentId)
+          .sort(),
+      ).toEqual([...knowers].sort());
+      const again = await regradeItemAttempts(db, { packItemIds: [c.target.id], to: "E1" });
+      expect(again.attemptsRegraded).toBe(0);
+      const replayAgain = await db.transaction((tx) =>
+        replayStudentConceptsTx(
+          tx,
+          learnerIds.map((studentId) => ({ studentId, conceptId: c.conceptId })),
+        ),
+      );
+      expect(replayAgain.sparksGranted).toBe(0);
+      const second = await sparksRows(learnerIds);
+      expect(second.length).toBe(first.length);
+      expect(second.every((r) => r.amount > 0)).toBe(true);
+      const states = await db
+        .select()
+        .from(studentState)
+        .where(inArray(studentState.studentId, learnerIds));
+      expect(states.every((st) => st.sparksTotal >= 0)).toBe(true);
+    });
+
+    it("D-I1 still holds: the migration audit leaves a graduated item's E1 attempts alone", async () => {
+      await backfillGeneratedEvidenceAndReplay(db, () => undefined);
+      const rows = await db
+        .select({ grade: attempts.evidenceGrade })
+        .from(attempts)
+        .where(eq(attempts.itemInstanceId, c.instanceByItem.get(c.target.id)!));
+      expect(rows.every((a) => a.grade === "E1")).toBe(true);
+      for (const studentId of learnerIds.slice(0, 3)) {
+        expect((await verifyStudentReplay(studentId, db)).mismatches).toEqual([]);
+      }
+    });
+
+    it("retirement: a key re-check that fails retires the item, regrades it out of E1, and beliefs equal a replay without those attempts; Sparks stay", async () => {
+      await db.transaction((tx) =>
+        changePackItemTrust(tx, { packItemId: c.target.id, to: "quarantined", reason: "disputes" }),
+      );
+      // The mock solver disagrees at the second temperature: key judged wrong.
+      const res = await recheckPackItemKey(db, c.target.id, {
+        runner: new MockProvider({ fault: "solver_disagrees" }),
+        cause: "disputes",
+      });
+      expect(res.outcome).toBe("key_wrong");
+      if (res.outcome !== "key_wrong") return;
+      expect(res.attemptsRegraded).toBe(32);
+
+      const [item] = await db.select().from(packItems).where(eq(packItems.id, c.target.id));
+      expect(item!.trustStatus).toBe("retired");
+      expect(item!.status).toBe("retired");
+
+      const targetInstance = c.instanceByItem.get(c.target.id)!;
+      for (const studentId of learnerIds) {
+        const all = await checkedAttemptsFor(studentId);
+        expect(
+          all
+            .filter((a) => a.itemInstanceId === targetInstance)
+            .every((a) => a.evidenceGrade === "E2"),
+        ).toBe(true);
+        // Equal to a replay that never had the retired item's attempts.
+        await expectBeliefEqualsReplay(
+          studentId,
+          c.conceptId,
+          all.filter((a) => a.itemInstanceId !== targetInstance),
+        );
+      }
+      const knowerBeliefs = await db
+        .select()
+        .from(conceptBeliefs)
+        .where(
+          and(
+            inArray(conceptBeliefs.studentId, knowers),
+            eq(conceptBeliefs.conceptId, c.conceptId),
+          ),
+        );
+      expect(knowerBeliefs.every((b) => b.status === "developing")).toBe(true);
+      // Sparks are never deducted.
+      expect((await sparksRows(learnerIds)).length).toBe(sparksAfterGraduation);
+    });
+
+    it('a learner whose concept fell sees "Let\'s refresh this" on the ConceptMap and My Map', async () => {
+      const studentId = knowers[0]!;
+      const { world } = await createOrUnarchiveWorld(db, {
+        id: `wld_e1_${tag()}`,
+        studentId,
+        courseId: c.courseId,
+        origin: "browsed",
+      });
+      const map = await getWorldMap(studentId, world.id, db);
+      const node = map.nodes.find((n) => n.id === c.conceptId)!;
+      expect(node.status).toBe("developing");
+      expect(node.refresh).toBe(true);
+      expect(map.nodes.filter((n) => n.refresh).map((n) => n.id)).toEqual([c.conceptId]);
+      const myMap = await getMyMap(studentId, db);
+      expect(myMap.worlds.find((w) => w.id === world.id)?.refreshCount).toBe(1);
+      // A learner who never held it does not.
+      const other = learnerIds[25]!;
+      const { world: otherWorld } = await createOrUnarchiveWorld(db, {
+        id: `wld_e1_${tag()}`,
+        studentId: other,
+        courseId: c.courseId,
+        origin: "browsed",
+      });
+      const otherMap = await getWorldMap(other, otherWorld.id, db);
+      expect(otherMap.nodes.find((n) => n.id === c.conceptId)?.refresh).toBeUndefined();
+    });
+  });
+
+  it("E1.4 automatic pull: a suspected wrong key at n >= 10 quarantines the item and queues a key re-check", async () => {
+    await enableMockAi();
+    const c = await conceptWithTarget(await authorWithFixture("default"));
+    // The 4 strongest learners (by rest-score) all pick opt_b; the weaker 8 pick the key.
+    const plans: LearnerPlan[] = Array.from({ length: 12 }, (_, i) =>
+      i < 4
+        ? { others: [true, true, true], target: { response: "opt_b", correct: false } }
+        : { others: [false, false, i % 2 === 0], target: { response: "opt_a", correct: true } },
+    );
+    await seedLearners(c, plans);
+    const res = await evaluatePackItemTrust(db, c.target.id, { runner: new MockProvider() });
+    expect(res.outcome).toBe("pulled");
+    if (res.outcome !== "pulled") return;
+    expect(res.reason).toBe("suspected_wrong_key");
+    expect(res.stats.suspectedWrongKey).toBe(true);
+    const [item] = await db.select().from(packItems).where(eq(packItems.id, c.target.id));
+    expect(item!.trustStatus).toBe("quarantined");
+    expect(item!.status).toBe("quarantined");
+    const queued = await db
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.dedupeKey, `trust_recheck:${c.target.id}`), eq(jobs.status, "pending")));
+    expect(queued).toHaveLength(1);
+    expect(queued[0]!.payload).toMatchObject({
+      packItemId: c.target.id,
+      cause: "suspected_wrong_key",
+    });
+    await db.delete(jobs).where(eq(jobs.id, queued[0]!.id));
+  });
+
+  it("E1.4 automatic pull: discrimination <= 0 at n >= 30 quarantines without a re-check", async () => {
+    await enableMockAi();
+    const c = await conceptWithTarget(await authorWithFixture("default"));
+    // Top 10 by rest-score: 4 right, wrong answers spread (no wrong-key signal). Bottom 20: 10 right.
+    const top = [
+      "opt_a",
+      "opt_a",
+      "opt_a",
+      "opt_a",
+      "opt_b",
+      "opt_b",
+      "opt_c",
+      "opt_c",
+      "opt_d",
+      "opt_d",
+    ];
+    const plans: LearnerPlan[] = [
+      ...top.map((r) => ({
+        others: [true, true, true],
+        target: { response: r, correct: r === "opt_a" },
+      })),
+      ...Array.from({ length: 20 }, (_, i) => {
+        const r = ["opt_a", "opt_b", "opt_a", "opt_c"][i % 4]!;
+        return { others: [false, false, false], target: { response: r, correct: r === "opt_a" } };
+      }),
+    ];
+    await seedLearners(c, plans);
+    const res = await evaluatePackItemTrust(db, c.target.id, { runner: new MockProvider() });
+    expect(res.outcome).toBe("pulled");
+    if (res.outcome !== "pulled") return;
+    expect(res.reason).toBe("non_discriminating");
+    expect(res.stats.discrimination).toBeLessThanOrEqual(0);
+    expect(res.stats.suspectedWrongKey).toBe(false);
+    const queued = await db
+      .select()
+      .from(jobs)
+      .where(eq(jobs.dedupeKey, `trust_recheck:${c.target.id}`));
+    expect(queued).toHaveLength(0);
+  });
+
+  it("E1.3 debounce and nightly: the 10th qualifying learner queues one evaluation; the nightly run queues due items and the next night", async () => {
+    await enableMockAi();
+    const c = await conceptWithTarget(await authorWithFixture("default"));
+    const plan: LearnerPlan = {
+      others: [true, true, true],
+      target: { response: "opt_a", correct: true },
+    };
+    const pendingEval = () =>
+      db
+        .select()
+        .from(jobs)
+        .where(and(eq(jobs.dedupeKey, `trust_eval:${c.target.id}`), eq(jobs.status, "pending")));
+    const targetAttempt = async (studentId: string) => {
+      const [row] = await db
+        .select({ id: attempts.id })
+        .from(attempts)
+        .where(
+          and(
+            eq(attempts.studentId, studentId),
+            eq(attempts.itemInstanceId, c.instanceByItem.get(c.target.id)!),
+          ),
+        );
+      return row!.id;
+    };
+
+    const nine = await seedLearners(
+      c,
+      Array.from({ length: 9 }, () => plan),
+    );
+    await noteQualifyingAnswer(db, {
+      packItemId: c.target.id,
+      studentId: nine[8]!,
+      attemptId: await targetAttempt(nine[8]!),
+    });
+    expect(await pendingEval()).toHaveLength(0);
+
+    const [tenth] = await seedLearners(c, [plan]);
+    await noteQualifyingAnswer(db, {
+      packItemId: c.target.id,
+      studentId: tenth!,
+      attemptId: await targetAttempt(tenth!),
+    });
+    await noteQualifyingAnswer(db, {
+      packItemId: c.target.id,
+      studentId: tenth!,
+      attemptId: await targetAttempt(tenth!),
+    });
+    expect(await pendingEval()).toHaveLength(1);
+    await db.delete(jobs).where(eq(jobs.dedupeKey, `trust_eval:${c.target.id}`));
+
+    const now = new Date();
+    const nightly = await runTrustNightly(db, now);
+    expect(nightly.evaluationsQueued).toBeGreaterThanOrEqual(1);
+    expect(await pendingEval()).toHaveLength(1);
+    const next = nextNightlyRun(now);
+    const [scheduled] = await db
+      .select()
+      .from(jobs)
+      .where(
+        and(
+          eq(jobs.dedupeKey, `trust_nightly:${next.toISOString().slice(0, 10)}`),
+          eq(jobs.status, "pending"),
+        ),
+      );
+    expect(scheduled?.runAfter.toISOString()).toBe(next.toISOString());
+    await db.delete(jobs).where(eq(jobs.dedupeKey, `trust_eval:${c.target.id}`));
+  });
+
+  it("nextNightlyRun is 02:00 IST (20:30 UTC), always in the future", () => {
+    expect(nextNightlyRun(new Date("2026-12-04T10:00:00Z")).toISOString()).toBe(
+      "2026-12-04T20:30:00.000Z",
+    );
+    expect(nextNightlyRun(new Date("2026-12-04T20:30:00Z")).toISOString()).toBe(
+      "2026-12-05T20:30:00.000Z",
+    );
+    expect(nextNightlyRun(new Date("2026-12-31T23:00:00Z")).toISOString()).toBe(
+      "2027-01-01T20:30:00.000Z",
+    );
+  });
+
+  it("E1.4 disputes from 2 learners (any reason) quarantine the item and re-check the key: key right -> back in service, disputes checked; key wrong -> retired, disputes upheld", async () => {
+    await enableMockAi();
+    for (const [runner, expected] of [
+      [new MockProvider(), "key_right"],
+      [new MockProvider({ fault: "solver_disagrees" }), "key_wrong"],
+    ] as const) {
+      const c = await conceptWithTarget(await authorWithFixture("default"));
+      const learners = await seedLearners(c, [
+        { others: [true, true, true], target: { response: "opt_a", correct: true } },
+        { others: [true, true, true], target: { response: "opt_b", correct: false } },
+      ]);
+      for (const [i, studentId] of learners.entries()) {
+        await createOrUnarchiveWorld(db, {
+          id: `wld_e1_${tag()}`,
+          studentId,
+          courseId: c.courseId,
+          origin: "browsed",
+        });
+        const r = await submitItemDispute(db, {
+          studentId,
+          itemInstanceId: c.instanceByItem.get(c.target.id)!,
+          reason: i === 0 ? "answer_looks_wrong" : "not_ok_for_me",
+        });
+        expect(r.quarantined).toBe(i === 1);
+      }
+      const queued = await db
+        .select()
+        .from(jobs)
+        .where(and(eq(jobs.dedupeKey, `trust_recheck:${c.target.id}`), eq(jobs.status, "pending")));
+      expect(queued).toHaveLength(1);
+      await db.delete(jobs).where(eq(jobs.id, queued[0]!.id));
+
+      const res = await recheckPackItemKey(db, c.target.id, { runner, cause: "disputes" });
+      expect(res.outcome).toBe(expected);
+      const [item] = await db.select().from(packItems).where(eq(packItems.id, c.target.id));
+      const rows = await db.select().from(disputes).where(eq(disputes.packItemId, c.target.id));
+      expect(rows).toHaveLength(2);
+      if (expected === "key_right") {
+        expect(item!.trustStatus).toBe("practice");
+        expect(item!.status).toBe("active");
+        expect(rows.every((d) => d.status === "checked" && d.checkedAt !== null)).toBe(true);
+      } else {
+        expect(item!.trustStatus).toBe("retired");
+        expect(rows.every((d) => d.status === "upheld")).toBe(true);
+      }
+    }
   });
 });

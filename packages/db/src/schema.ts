@@ -817,7 +817,7 @@ export const jobs = pgTable(
   "jobs",
   {
     id: text("id").primaryKey(),
-    kind: text("kind").notNull(), // plan_ahead | plan_refresh | author_topic | regrade | priors_rollup
+    kind: text("kind").notNull(), // plan_ahead | plan_refresh | author_topic | regrade | priors_rollup | trust_eval | trust_nightly | trust_recheck
     dedupeKey: text("dedupe_key"),
     payload: jsonb("payload").default({}).notNull(),
     runAfter: timestamp("run_after", { withTimezone: true }).defaultNow().notNull(),
@@ -1010,10 +1010,20 @@ export const disputes = pgTable(
       onDelete: "set null",
     }),
     reason: text("reason").notNull(), // answer_looks_wrong | question_unclear | not_ok_for_me
+    // Who reported it (E1.4): a learner, or a teacher or staff member (`studentId` holds their user id).
+    reporterRole: text("reporter_role").default("learner").notNull(), // learner | teacher | staff
+    // open -> checked (the key re-check found the key right) | upheld (key wrong; item retired).
+    status: text("status").default("open").notNull(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex("disputes_pack_item_student_idx").on(t.packItemId, t.studentId),
     index("disputes_pack_item_idx").on(t.packItemId),
+    check("disputes_status_check", sql`${t.status} IN ('open', 'checked', 'upheld')`),
+    check(
+      "disputes_reporter_role_check",
+      sql`${t.reporterRole} IN ('learner', 'teacher', 'staff')`,
+    ),
   ],
 );

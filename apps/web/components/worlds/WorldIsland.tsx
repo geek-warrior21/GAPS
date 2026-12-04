@@ -118,6 +118,15 @@ export function WorldIsland({
         </span>
       )}
 
+      {(world.refreshCount ?? 0) > 0 && (
+        <span
+          className="rounded-[var(--radius-xs)] bg-orange-soft border border-feedback-line px-1.5 py-0.5 font-body text-[10px] font-bold text-orange-ink leading-none"
+          data-testid="island-refresh"
+        >
+          {messages.map.refreshThis}
+        </span>
+      )}
+
       {practicedCount(world) > 0 && (
         <span
           className="rounded-[var(--radius-xs)] border-2 border-primary bg-surface px-1.5 py-0.5 font-body text-[10px] font-bold text-primary-deep leading-none"

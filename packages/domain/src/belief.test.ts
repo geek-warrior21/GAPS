@@ -7,6 +7,7 @@ import {
   parseEvidenceGrade,
   replayBeliefs,
   toPublicBelief,
+  wasEverDemonstrated,
 } from "./belief";
 import type {
   AttemptMode,
@@ -409,6 +410,50 @@ describe("beliefReducer", () => {
         expect(actual).toEqual(expected);
       }),
       { numRuns: 300 },
+    );
+  });
+});
+
+describe('wasEverDemonstrated (SPEC §9 "Let\'s refresh this")', () => {
+  const ctx = { templatesForConcept: 2 };
+  const run = (outcomes: readonly AttemptOutcome[]) =>
+    outcomes.map((outcome, i) => makeAttempt(i + 1, { outcome }));
+
+  it("is true after a demonstration that was later lost, and false when never demonstrated", () => {
+    const demotedAfter = run(["correct", "correct", "correct", "incorrect", "incorrect"]);
+    expect(replayBeliefs("MATH-FRAC-EQUIV", demotedAfter, ctx).status).toBe("needs_support");
+    expect(wasEverDemonstrated("MATH-FRAC-EQUIV", demotedAfter, ctx)).toBe(true);
+
+    const neverDemonstrated = run(["incorrect", "incorrect", "correct"]);
+    expect(wasEverDemonstrated("MATH-FRAC-EQUIV", neverDemonstrated, ctx)).toBe(false);
+    expect(wasEverDemonstrated("MATH-FRAC-EQUIV", [], ctx)).toBe(false);
+  });
+
+  it("ignores E2 evidence and other concepts, like the replay", () => {
+    const e2Only = run(["correct", "correct", "correct"]).map((a) => ({
+      ...a,
+      evidenceGrade: "E2" as EvidenceGrade,
+    }));
+    expect(wasEverDemonstrated("MATH-FRAC-EQUIV", e2Only, ctx)).toBe(false);
+    expect(wasEverDemonstrated("MATH-FRAC-PART", run(["correct", "correct", "correct"]), ctx)).toBe(
+      false,
+    );
+  });
+
+  it("property: agrees with replaying every prefix", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom<AttemptOutcome>("correct", "incorrect"), { maxLength: 12 }),
+        (outcomes) => {
+          const attempts = run(outcomes);
+          const anyPrefix = attempts.some((_, i) => {
+            const st = replayBeliefs("MATH-FRAC-EQUIV", attempts.slice(0, i + 1), ctx).status;
+            return st === "demonstrated" || st === "retained";
+          });
+          expect(wasEverDemonstrated("MATH-FRAC-EQUIV", attempts, ctx)).toBe(anyPrefix);
+        },
+      ),
+      { numRuns: 500 },
     );
   });
 });

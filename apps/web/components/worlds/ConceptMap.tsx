@@ -60,18 +60,28 @@ const PRACTICE_LABELS = {
 
 /**
  * Practice states (E2, AI-checked) are drawn distinctly from mastery states (§A5, §A20.9): a node
- * shows its practice state only while it has no mastery evidence of its own.
+ * shows its practice state only while it has no mastery evidence of its own. Once E1 exists (a
+ * trusted AI-made item, or curated work) it shows its normal state (§A20.14, E1.5).
  */
 function practiceStateOf(node: WorldMapNodeDto): keyof typeof PRACTICE_LABELS | null {
   const p = node.practiceStatus;
   if (!p || p === "unexplored") return null;
-  if (node.status === "demonstrated" || node.status === "retained") return null;
-  if (node.status !== "not_assessed" && node.conceptSource !== "generated") return null;
+  if (node.status !== "not_assessed") return null;
   return p;
 }
 
-/** Status line for a node: the mastery label, or the practice label with the "AI-checked" mark. */
+/**
+ * Status line for a node: "Let's refresh this" for a concept that fell from mastery (SPEC §9),
+ * else the mastery label, or the practice label with the "AI-checked" mark.
+ */
 function NodeStatusLine({ node, className }: { node: WorldMapNodeDto; className: string }) {
+  if (node.refresh) {
+    return (
+      <span className={className} data-testid="concept-refresh">
+        {messages.map.refreshThis}
+      </span>
+    );
+  }
   const practice = practiceStateOf(node);
   if (!practice) return <span className={className}>{STATUS_LABELS[node.status]}</span>;
   return (

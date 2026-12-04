@@ -138,3 +138,18 @@ export async function recordAuthoredTrust(
     })),
   );
 }
+
+/**
+ * Records an item's latest statistics without changing its status (an evaluation that changed
+ * nothing). Not a trust change, so no history row.
+ */
+export async function recordTrustStats(
+  db: DbClient,
+  packItemId: string,
+  stats: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  await db
+    .update(packItems)
+    .set({ trustStats: stats as Record<string, unknown> })
+    .where(eq(packItems.id, packItemId));
+}

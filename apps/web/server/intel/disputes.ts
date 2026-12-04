@@ -14,7 +14,9 @@ import {
   type DbClient,
 } from "@gaps/db";
 import { classTeacherCohortFor } from "../classes/teacher-context";
+import { disputesTriggerRecheck, isTrustStatus } from "@gaps/intelligence";
 import { makeIntelId } from "./ids";
+import { enqueueKeyRecheck } from "./trust-eval";
 import { changePackItemTrust } from "./trust-store";
 
 export class DisputeError extends Error {
@@ -38,7 +40,9 @@ const DISPUTE_LABELS: Readonly<Record<DisputeReason, string>> = {
 /**
  * Records a student dispute against a pack-backed ItemInstance (§A5, §A19):
  * - Unique per `(pack_item_id, student_id)`.
- * - Auto-quarantines the pack item when 2 distinct students dispute it.
+ * - When 2 distinct learners have open disputes on an item in service (E1.4; any reason), it is
+ *   quarantined and its key re-checked automatically: key right -> back in service and the
+ *   disputes marked checked; key wrong -> retired.
  * - Opens a `content_dispute` flag: for the class queue (teacher and staff) when a class learner
  *   disputes school-subject work, otherwise for staff only (class join follow-up F4).
  */
@@ -97,7 +101,7 @@ export async function submitItemDispute(
     await tx.execute(sql`SELECT id FROM pack_items WHERE id = ${item.packItemId} FOR UPDATE`);
 
     const [packItem] = await tx
-      .select({ id: packItems.id, status: packItems.status })
+      .select({ id: packItems.id, status: packItems.status, trustStatus: packItems.trustStatus })
       .from(packItems)
       .where(eq(packItems.id, item.packItemId))
       .limit(1);
@@ -122,23 +126,17 @@ export async function submitItemDispute(
       .select({ n: sql<number>`count(*)::int` })
       .from(disputes)
       .where(eq(disputes.packItemId, packItem.id));
-
     const disputesCount = countRow?.n ?? 0;
-    const shouldQuarantine = disputesCount >= 2;
-    const nextStatus = shouldQuarantine ? "quarantined" : packItem.status;
-
     await tx
       .update(packItems)
       .set({ disputesN: disputesCount })
       .where(eq(packItems.id, packItem.id));
-    if (shouldQuarantine && packItem.status !== "retired") {
-      await changePackItemTrust(tx as unknown as DbClient, {
-        packItemId: packItem.id,
-        to: "quarantined",
-        reason: "disputes",
-        stats: { distinctLearnerDisputes: disputesCount },
-      });
-    }
+
+    const quarantined = await quarantineForRecheckIfDue(tx as unknown as DbClient, {
+      packItemId: packItem.id,
+      trustStatus: packItem.trustStatus,
+    });
+    const nextStatus = quarantined ? "quarantined" : packItem.status;
 
     if (inserted[0]) {
       await tx.insert(flags).values({
@@ -167,4 +165,39 @@ export async function submitItemDispute(
       quarantined: nextStatus === "quarantined",
     };
   });
+}
+
+/**
+ * E1.4: counts the item's open disputes (distinct learners, and teacher or staff reports) and, when
+ * they reach the trigger and the item is still in service, quarantines it and queues the automatic
+ * key re-check. Returns whether the item is now quarantined. Runs in the caller's transaction with
+ * the item row locked.
+ */
+export async function quarantineForRecheckIfDue(
+  tx: DbClient,
+  params: { readonly packItemId: string; readonly trustStatus: string },
+): Promise<boolean> {
+  if (params.trustStatus === "quarantined") return true;
+  if (params.trustStatus === "retired" || !isTrustStatus(params.trustStatus)) return false;
+  const [open] = await tx
+    .select({
+      learners: sql<number>`count(*) FILTER (WHERE ${disputes.reporterRole} = 'learner')::int`,
+      reports: sql<number>`count(*) FILTER (WHERE ${disputes.reporterRole} <> 'learner')::int`,
+    })
+    .from(disputes)
+    .where(and(eq(disputes.packItemId, params.packItemId), eq(disputes.status, "open")));
+  const learners = open?.learners ?? 0;
+  const reports = open?.reports ?? 0;
+  if (!disputesTriggerRecheck({ distinctLearners: learners, teacherOrStaffReports: reports })) {
+    return false;
+  }
+  const reason = reports > 0 ? (learners >= 2 ? "disputes" : "teacher_report") : "disputes";
+  await changePackItemTrust(tx, {
+    packItemId: params.packItemId,
+    to: "quarantined",
+    reason,
+    stats: { openLearnerDisputes: learners, openReports: reports },
+  });
+  await enqueueKeyRecheck(tx, params.packItemId, reason);
+  return true;
 }

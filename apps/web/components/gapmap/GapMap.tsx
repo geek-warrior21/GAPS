@@ -242,8 +242,7 @@ export function ConceptEvidenceModal({
           {topSlot}
           {evidence?.practiceStatus &&
           evidence.practiceStatus !== "unexplored" &&
-          evidence.status !== "demonstrated" &&
-          evidence.status !== "retained" ? (
+          evidence.status === "not_assessed" ? (
             <section
               className="rounded-[var(--radius-md)] border-2 border-primary bg-surface p-3 space-y-1"
               data-testid="practice-why-status"

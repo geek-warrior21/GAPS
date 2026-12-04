@@ -33,6 +33,9 @@ import { changePackItemTrust } from "./trust-store";
 import { bumpLearnerStateVersion } from "../session/learner-lock";
 import { awardSpecSparks } from "../session/sparks";
 
+/** A transaction handle from `db.transaction`. */
+export type TxClient = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
+
 export class PackReviewError extends Error {
   readonly statusCode: number;
   readonly code: string;
@@ -314,211 +317,10 @@ export async function runRegradeForPack(
       });
     }
 
-    let sparksGranted = 0;
-    let comebackCardsCreated = 0;
-
-    for (const { studentId, conceptId } of affectedPairs.values()) {
-      const studentRepo = createStudentRepo(studentId, txDb);
-      const [allRows, conceptMetaRows, templateRows, existingBeliefRows] = await Promise.all([
-        tx
-          .select({
-            attemptId: attempts.id,
-            studentId: attempts.studentId,
-            sessionId: attempts.sessionId,
-            clientAttemptId: attempts.clientAttemptId,
-            itemInstanceId: attempts.itemInstanceId,
-            templateId: itemInstances.templateId,
-            conceptId: attempts.conceptId,
-            mode: attempts.mode,
-            outcome: attempts.outcome,
-            misconceptionId: attempts.misconceptionId,
-            assistance: attempts.assistanceLevel,
-            evidenceGrade: attempts.evidenceGrade,
-            contentTier: attempts.contentTier,
-            tryNo: attempts.tryNo,
-            isReview: attempts.isReview,
-            at: attempts.createdAt,
-          })
-          .from(attempts)
-          .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
-          .where(and(eq(attempts.studentId, studentId), eq(attempts.conceptId, conceptId)))
-          .orderBy(asc(attempts.createdAt), asc(attempts.id)),
-        tx
-          .select({ studentTitle: conceptsTable.studentTitle })
-          .from(conceptsTable)
-          .where(eq(conceptsTable.id, conceptId))
-          .limit(1),
-        tx.select({ id: templates.id }).from(templates).where(eq(templates.conceptId, conceptId)),
-        tx
-          .select()
-          .from(conceptBeliefs)
-          .where(
-            and(eq(conceptBeliefs.studentId, studentId), eq(conceptBeliefs.conceptId, conceptId)),
-          )
-          .limit(1),
-      ]);
-
-      const checkedAttempts: CheckedAttempt[] = allRows.map((row) => ({
-        attemptId: row.attemptId,
-        studentId: row.studentId,
-        sessionId: row.sessionId,
-        clientAttemptId: row.clientAttemptId,
-        itemInstanceId: row.itemInstanceId,
-        templateId: row.templateId,
-        conceptId: row.conceptId as ConceptId,
-        mode: row.mode as CheckedAttempt["mode"],
-        outcome: row.outcome as CheckedAttempt["outcome"],
-        misconceptionId: row.misconceptionId ? (row.misconceptionId as MisconceptionId) : undefined,
-        assistance: (row.assistance >= 0 && row.assistance <= 3 ? row.assistance : 0) as
-          0 | 1 | 2 | 3,
-        tryNo: (row.tryNo === 2 ? 2 : 1) as 1 | 2,
-        isReview: row.isReview,
-        evidenceGrade: parseEvidenceGrade(row.evidenceGrade),
-        contentTier: (row.contentTier as "T1" | "T2" | "T3") ?? "T1",
-        verifierVersion: "verify-1.0",
-        at: row.at.toISOString(),
-      }));
-
-      const tplCount = templateRows.length > 0 ? templateRows.length : 3;
-      const transitionHistory = replayTransitions(conceptId as ConceptId, checkedAttempts, {
-        templatesForConcept: tplCount,
-      });
-      const newState = transitionHistory.state;
-      const publicBelief = toPublicBelief(newState);
-      const eligibleInd = newState.history.filter((a) => a.assistance === 0);
-
-      await tx
-        .insert(conceptBeliefs)
-        .values({
-          studentId,
-          conceptId,
-          status: publicBelief.status,
-          estimate: newState.estimate ? String(newState.estimate) : null,
-          reliability: publicBelief.reliability,
-          demonstratedAt: newState.demonstratedAt ? new Date(newState.demonstratedAt) : null,
-          retainedAt: newState.retainedAt ? new Date(newState.retainedAt) : null,
-          firstNeedsSupportAt: newState.firstNeedsSupportAt
-            ? new Date(newState.firstNeedsSupportAt)
-            : null,
-          lastEvidenceAt: newState.lastEvidenceAt ? new Date(newState.lastEvidenceAt) : new Date(),
-          activeMisconceptionIds: [...publicBelief.activeMisconceptionIds],
-          independentN: eligibleInd.length,
-          independentCorrectN: eligibleInd.filter((a) => a.outcome === "correct").length,
-          policyVersion: "rules-1.0",
-          version: (existingBeliefRows[0]?.version ?? 0) + 1,
-        })
-        .onConflictDoUpdate({
-          target: [conceptBeliefs.studentId, conceptBeliefs.conceptId],
-          set: {
-            status: publicBelief.status,
-            estimate: newState.estimate ? String(newState.estimate) : null,
-            reliability: publicBelief.reliability,
-            demonstratedAt: newState.demonstratedAt ? new Date(newState.demonstratedAt) : null,
-            retainedAt: newState.retainedAt ? new Date(newState.retainedAt) : null,
-            firstNeedsSupportAt: newState.firstNeedsSupportAt
-              ? new Date(newState.firstNeedsSupportAt)
-              : null,
-            lastEvidenceAt: newState.lastEvidenceAt
-              ? new Date(newState.lastEvidenceAt)
-              : new Date(),
-            activeMisconceptionIds: [...publicBelief.activeMisconceptionIds],
-            independentN: eligibleInd.length,
-            independentCorrectN: eligibleInd.filter((a) => a.outcome === "correct").length,
-            policyVersion: "rules-1.0",
-            version: sql`${conceptBeliefs.version} + 1`,
-          },
-        });
-
-      // Recompute remaining E2 practice_status using the shared replay projector (matches verifyStudentReplay)
-      await syncPracticeStatusOnAttemptTx(txDb, { studentId, conceptId });
-
-      const studentTitle = conceptMetaRows[0]?.studentTitle ?? conceptId;
-
-      if (transitionHistory.currentDemonstration) {
-        // SPEC §19.7 (same helper as the live engine): +30 under (attemptId, "demonstrated").
-        sparksGranted += await awardSpecSparks(
-          txDb,
-          studentId,
-          "demonstrated",
-          transitionHistory.currentDemonstration.attemptId,
-          new Date(),
-        );
-
-        const comebackData = buildComebackCard({
-          conceptId,
-          studentTitle,
-          status: newState.status,
-          firstNeedsSupportAt: newState.firstNeedsSupportAt,
-          achievedAt:
-            newState.demonstratedAt ??
-            newState.lastEvidenceAt ??
-            transitionHistory.currentDemonstration.demonstratedAt,
-          demonstratedAt: newState.demonstratedAt,
-          history: checkedAttempts,
-        });
-        if (comebackData) {
-          const existingCount = (await studentRepo.getComebackCards()).some(
-            (c) => c.transitionEventId === transitionHistory.currentDemonstration!.attemptId,
-          );
-          await studentRepo.createComebackCard({
-            id: `cmk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-            conceptId,
-            transitionEventId: transitionHistory.currentDemonstration.attemptId,
-            pastAttemptIds: [...comebackData.pastAttemptIds],
-            presentAttemptIds: [...comebackData.presentAttemptIds],
-            message: {
-              headline: "Your hard work paid off!",
-              story: renderComebackMessage(comebackData),
-              pastPrompt: `Initial practice on ${comebackData.pastDate}`,
-              presentPrompt: "Demonstrated today!",
-            },
-          });
-          if (!existingCount) comebackCardsCreated += 1;
-        }
-      }
-
-      if (transitionHistory.retentionTransition) {
-        const retentionAttemptId = transitionHistory.retentionTransition.retentionAttemptId;
-        sparksGranted += await awardSpecSparks(
-          txDb,
-          studentId,
-          "retained",
-          retentionAttemptId,
-          new Date(),
-        );
-        // SPEC §19.7: a Comeback Card also when a concept becomes retained (24-hour rule applies).
-        const retainedCard = buildComebackCard({
-          conceptId,
-          studentTitle,
-          status: "retained",
-          firstNeedsSupportAt: newState.firstNeedsSupportAt,
-          achievedAt: newState.retainedAt ?? newState.lastEvidenceAt ?? new Date().toISOString(),
-          demonstratedAt: newState.demonstratedAt,
-          history: checkedAttempts,
-        });
-        if (retainedCard) {
-          const alreadyCreated = (await studentRepo.getComebackCards()).some(
-            (c) => c.transitionEventId === retentionAttemptId,
-          );
-          if (!alreadyCreated) {
-            await studentRepo.createComebackCard({
-              id: `cmk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-              conceptId,
-              transitionEventId: retentionAttemptId,
-              pastAttemptIds: [...retainedCard.pastAttemptIds],
-              presentAttemptIds: [...retainedCard.presentAttemptIds],
-              message: {
-                headline: "Your hard work paid off!",
-                story: renderComebackMessage(retainedCard),
-                pastPrompt: `Initial practice on ${retainedCard.pastDate}`,
-                presentPrompt: "Remembered today!",
-              },
-            });
-            comebackCardsCreated += 1;
-          }
-        }
-      }
-    }
+    const { sparksGranted, comebackCardsCreated } = await replayStudentConceptsTx(
+      tx,
+      affectedPairs.values(),
+    );
 
     return {
       attemptsRegraded: promotedAttempts.length,
@@ -541,4 +343,221 @@ export async function handleRegradeJob(db: DbClient, job: JobRow): Promise<void>
     : undefined;
 
   await runRegradeForPack(db, { packId, itemIds });
+}
+
+/**
+ * Replays E1 beliefs and the E2 practice projection for each (learner, concept) after a regrade,
+ * awarding milestone Sparks and Comeback Cards only through their idempotent keys. Never deducts
+ * Sparks or removes cards (§A5, §A20.14). Runs inside the caller's transaction, after the caller
+ * has locked the affected learners.
+ */
+export async function replayStudentConceptsTx(
+  tx: TxClient,
+  pairs: Iterable<{ readonly studentId: string; readonly conceptId: string }>,
+): Promise<{ readonly sparksGranted: number; readonly comebackCardsCreated: number }> {
+  const txDb = tx as unknown as DbClient;
+  let sparksGranted = 0;
+  let comebackCardsCreated = 0;
+
+  for (const { studentId, conceptId } of pairs) {
+    const studentRepo = createStudentRepo(studentId, txDb);
+    const [allRows, conceptMetaRows, templateRows, existingBeliefRows] = await Promise.all([
+      tx
+        .select({
+          attemptId: attempts.id,
+          studentId: attempts.studentId,
+          sessionId: attempts.sessionId,
+          clientAttemptId: attempts.clientAttemptId,
+          itemInstanceId: attempts.itemInstanceId,
+          templateId: itemInstances.templateId,
+          conceptId: attempts.conceptId,
+          mode: attempts.mode,
+          outcome: attempts.outcome,
+          misconceptionId: attempts.misconceptionId,
+          assistance: attempts.assistanceLevel,
+          evidenceGrade: attempts.evidenceGrade,
+          contentTier: attempts.contentTier,
+          tryNo: attempts.tryNo,
+          isReview: attempts.isReview,
+          at: attempts.createdAt,
+        })
+        .from(attempts)
+        .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
+        .where(and(eq(attempts.studentId, studentId), eq(attempts.conceptId, conceptId)))
+        .orderBy(asc(attempts.createdAt), asc(attempts.id)),
+      tx
+        .select({ studentTitle: conceptsTable.studentTitle })
+        .from(conceptsTable)
+        .where(eq(conceptsTable.id, conceptId))
+        .limit(1),
+      tx.select({ id: templates.id }).from(templates).where(eq(templates.conceptId, conceptId)),
+      tx
+        .select()
+        .from(conceptBeliefs)
+        .where(
+          and(eq(conceptBeliefs.studentId, studentId), eq(conceptBeliefs.conceptId, conceptId)),
+        )
+        .limit(1),
+    ]);
+
+    const checkedAttempts: CheckedAttempt[] = allRows.map((row) => ({
+      attemptId: row.attemptId,
+      studentId: row.studentId,
+      sessionId: row.sessionId,
+      clientAttemptId: row.clientAttemptId,
+      itemInstanceId: row.itemInstanceId,
+      templateId: row.templateId,
+      conceptId: row.conceptId as ConceptId,
+      mode: row.mode as CheckedAttempt["mode"],
+      outcome: row.outcome as CheckedAttempt["outcome"],
+      misconceptionId: row.misconceptionId ? (row.misconceptionId as MisconceptionId) : undefined,
+      assistance: (row.assistance >= 0 && row.assistance <= 3 ? row.assistance : 0) as
+        0 | 1 | 2 | 3,
+      tryNo: (row.tryNo === 2 ? 2 : 1) as 1 | 2,
+      isReview: row.isReview,
+      evidenceGrade: parseEvidenceGrade(row.evidenceGrade),
+      contentTier: (row.contentTier as "T1" | "T2" | "T3") ?? "T1",
+      verifierVersion: "verify-1.0",
+      at: row.at.toISOString(),
+    }));
+
+    const tplCount = templateRows.length > 0 ? templateRows.length : 3;
+    const transitionHistory = replayTransitions(conceptId as ConceptId, checkedAttempts, {
+      templatesForConcept: tplCount,
+    });
+    const newState = transitionHistory.state;
+    const publicBelief = toPublicBelief(newState);
+    const eligibleInd = newState.history.filter((a) => a.assistance === 0);
+
+    await tx
+      .insert(conceptBeliefs)
+      .values({
+        studentId,
+        conceptId,
+        status: publicBelief.status,
+        estimate: newState.estimate ? String(newState.estimate) : null,
+        reliability: publicBelief.reliability,
+        demonstratedAt: newState.demonstratedAt ? new Date(newState.demonstratedAt) : null,
+        retainedAt: newState.retainedAt ? new Date(newState.retainedAt) : null,
+        firstNeedsSupportAt: newState.firstNeedsSupportAt
+          ? new Date(newState.firstNeedsSupportAt)
+          : null,
+        lastEvidenceAt: newState.lastEvidenceAt ? new Date(newState.lastEvidenceAt) : new Date(),
+        activeMisconceptionIds: [...publicBelief.activeMisconceptionIds],
+        independentN: eligibleInd.length,
+        independentCorrectN: eligibleInd.filter((a) => a.outcome === "correct").length,
+        policyVersion: "rules-1.0",
+        version: (existingBeliefRows[0]?.version ?? 0) + 1,
+      })
+      .onConflictDoUpdate({
+        target: [conceptBeliefs.studentId, conceptBeliefs.conceptId],
+        set: {
+          status: publicBelief.status,
+          estimate: newState.estimate ? String(newState.estimate) : null,
+          reliability: publicBelief.reliability,
+          demonstratedAt: newState.demonstratedAt ? new Date(newState.demonstratedAt) : null,
+          retainedAt: newState.retainedAt ? new Date(newState.retainedAt) : null,
+          firstNeedsSupportAt: newState.firstNeedsSupportAt
+            ? new Date(newState.firstNeedsSupportAt)
+            : null,
+          lastEvidenceAt: newState.lastEvidenceAt ? new Date(newState.lastEvidenceAt) : new Date(),
+          activeMisconceptionIds: [...publicBelief.activeMisconceptionIds],
+          independentN: eligibleInd.length,
+          independentCorrectN: eligibleInd.filter((a) => a.outcome === "correct").length,
+          policyVersion: "rules-1.0",
+          version: sql`${conceptBeliefs.version} + 1`,
+        },
+      });
+
+    // Recompute remaining E2 practice_status using the shared replay projector (matches verifyStudentReplay)
+    await syncPracticeStatusOnAttemptTx(txDb, { studentId, conceptId });
+
+    const studentTitle = conceptMetaRows[0]?.studentTitle ?? conceptId;
+
+    if (transitionHistory.currentDemonstration) {
+      // SPEC §19.7 (same helper as the live engine): +30 under (attemptId, "demonstrated").
+      sparksGranted += await awardSpecSparks(
+        txDb,
+        studentId,
+        "demonstrated",
+        transitionHistory.currentDemonstration.attemptId,
+        new Date(),
+      );
+
+      const comebackData = buildComebackCard({
+        conceptId,
+        studentTitle,
+        status: newState.status,
+        firstNeedsSupportAt: newState.firstNeedsSupportAt,
+        achievedAt:
+          newState.demonstratedAt ??
+          newState.lastEvidenceAt ??
+          transitionHistory.currentDemonstration.demonstratedAt,
+        demonstratedAt: newState.demonstratedAt,
+        history: checkedAttempts,
+      });
+      if (comebackData) {
+        const existingCount = (await studentRepo.getComebackCards()).some(
+          (c) => c.transitionEventId === transitionHistory.currentDemonstration!.attemptId,
+        );
+        await studentRepo.createComebackCard({
+          id: `cmk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          conceptId,
+          transitionEventId: transitionHistory.currentDemonstration.attemptId,
+          pastAttemptIds: [...comebackData.pastAttemptIds],
+          presentAttemptIds: [...comebackData.presentAttemptIds],
+          message: {
+            headline: "Your hard work paid off!",
+            story: renderComebackMessage(comebackData),
+            pastPrompt: `Initial practice on ${comebackData.pastDate}`,
+            presentPrompt: "Demonstrated today!",
+          },
+        });
+        if (!existingCount) comebackCardsCreated += 1;
+      }
+    }
+
+    if (transitionHistory.retentionTransition) {
+      const retentionAttemptId = transitionHistory.retentionTransition.retentionAttemptId;
+      sparksGranted += await awardSpecSparks(
+        txDb,
+        studentId,
+        "retained",
+        retentionAttemptId,
+        new Date(),
+      );
+      // SPEC §19.7: a Comeback Card also when a concept becomes retained (24-hour rule applies).
+      const retainedCard = buildComebackCard({
+        conceptId,
+        studentTitle,
+        status: "retained",
+        firstNeedsSupportAt: newState.firstNeedsSupportAt,
+        achievedAt: newState.retainedAt ?? newState.lastEvidenceAt ?? new Date().toISOString(),
+        demonstratedAt: newState.demonstratedAt,
+        history: checkedAttempts,
+      });
+      if (retainedCard) {
+        const alreadyCreated = (await studentRepo.getComebackCards()).some(
+          (c) => c.transitionEventId === retentionAttemptId,
+        );
+        if (!alreadyCreated) {
+          await studentRepo.createComebackCard({
+            id: `cmk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            conceptId,
+            transitionEventId: retentionAttemptId,
+            pastAttemptIds: [...retainedCard.pastAttemptIds],
+            presentAttemptIds: [...retainedCard.presentAttemptIds],
+            message: {
+              headline: "Your hard work paid off!",
+              story: renderComebackMessage(retainedCard),
+              pastPrompt: `Initial practice on ${retainedCard.pastDate}`,
+              presentPrompt: "Remembered today!",
+            },
+          });
+          comebackCardsCreated += 1;
+        }
+      }
+    }
+  }
+  return { sparksGranted, comebackCardsCreated };
 }
