@@ -63,6 +63,7 @@ This plan executes Phases `I1–I9` of [docs/INTELLIGENCE.md](INTELLIGENCE.md) (
 
 ## 4. Key-Day Checklist
 
+- ISOQUANT (task E2): set `LLM_PROVIDER=isoquant`, `ISOQUANT_BASE_URL`, `ISOQUANT_API_KEY`, `LLM_MODEL_WRITER` and `LLM_MODEL_CHECKER` (families differ) and the per-model prices, then run `pnpm ai:ping` yourself (never in CI, never by an agent). Set `ISOQUANT_JSON_MODE_WRITER` / `_CHECKER` from its JSON-mode column and check the costs it prints against the price sheet. Learner data reaches the models only after `PROVIDER_TERMS_*` record the written no-retention terms (H6).
 - Set the provider and key; set `AI_ZDR_CONFIRMED=true` only for local testing with your own test accounts, never for real children's data, until a written zero-data-retention or equivalent agreement exists.
 - `pnpm intel:eval --arm both --sessions 200 --provider <real>` and the golden-snapshot run; compare with the mock baseline.
 - Open `/console/plans` and read ten real plans end to end.

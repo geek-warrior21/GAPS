@@ -188,3 +188,5 @@ export {
   worstCaseCostMicroInr,
   type ModelPrice,
 } from "./cost";
+
+export { formatPingRows, runAiPing, type PingOutcome, type PingRow } from "./ping";

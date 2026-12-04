@@ -3010,3 +3010,33 @@ Commits on `feat/intel` after `ab98ac9`: `97d3522` audit (`docs/CLASS_JOIN_AUDIT
 - Teacher wording per the founder ("Report a problem"; "Mastery from AI-made questions, confirmed by:"; sources "Calculation check", "Learner results", "Gaps team", "You" for the approving teacher and "Class teacher" for anyone else), listed in `docs/COPY_REVIEW_I7.md`.
 - A retirement replay that leaves a concept below demonstrated cancels its pending reviews (one test).
 - "Let's refresh this" for needs_support or developing, and the mock packs, stay as built.
+
+## 2026-12-05 — E2: the ISOQUANT model pair and the AI budget (founder decisions H1–H6, E2, B3, B4)
+
+### Built
+
+- **E2.1 `981989a` — ISOQUANT provider.** `packages/ai/src/providers/isoquant.ts`: OpenAI-compatible Chat Completions (`ISOQUANT_BASE_URL`, `ISOQUANT_API_KEY`, `LLM_MODEL_WRITER`/`_CHECKER` with family labels); `response_format` only with a per-model JSON-mode flag, otherwise strict parsing then the existing validator, repair and fallback; reasoning sent only through a configured control. `isoquant` is a valid stored-plan provider.
+- **E2.2 `0862792` — role map and per-role settings.** `packages/ai/src/roles.ts`: writer for planner, plan_repair, topic_gate, topic_map, author, rephrase, tutor (and the writer half of the E1 key re-check); checker for solve_check, critic (and the graduation re-check). §A18 output caps, default temperatures, reasoning off by default, timeouts from the call sites' env; versioned model notes (none yet). Same family → every model call refuses, one error log, console warning.
+- **E2.3 `c472043` — provider terms.** `PROVIDER_TERMS_*`; for ISOQUANT, `AI_ZDR_CONFIRMED` counts only with confirmed written terms (no retention, no training, a date). `/api/v1/health` `aiProviderTerms`, `/console/intel` terms block; handoff line.
+- **E2.4 `e01ac6e` — monthly budget and topic caps.** Cost per call written to `llm_calls`; ₹2,000 IST-month cap with a worst-case reservation per call (counter row `ai_budget_months`, migrations `0015`, `0016`); at the cap every call refuses (`budget_monthly`); console spend tile, warnings and staff raise (audit-logged); B3 = 3; B4 budget-derived daily topic cap.
+- **E2.5 (this commit) — `pnpm ai:ping`.** Founder-run check, one "Reply with OK" call per model (model id, latency, JSON-mode support, cost); refuses in CI and without keys.
+
+### Checks + results
+
+- Each commit's gate and reruns are in its commit message. Mock only: every ISOQUANT test uses a stubbed `fetch` and a `.invalid` host; nothing called a real model, and `pnpm ai:ping` was never run.
+- Budget tests (fake clock, February 2025): sequential calls with room for 3 worst cases → 3 succeed, then `budget_monthly` (provider not called); 16 parallel calls with room for 4 → exactly 4 succeed, month spend ≤ cap, counter = `llm_calls` sum; a free call at a ₹0 cap refuses; B4 = floor(2000 / 19 / 10) = 10, unchanged within the hour, recomputed after it, 0 when spent; budget exhausted mid-session → next plan falls back to rules, no model call, the session goes on.
+
+### Assumptions
+
+- ISOQUANT is OpenAI-compatible as the prompt states (no docs yet). JSON mode defaults off per model until `pnpm ai:ping` shows it works; reasoning control defaults to `none` (nothing sent) with `chat_template_kwargs` and `reasoning_effort` available.
+- "Rules mode, catalog only" for a same-family pair is read as every model call refusing, not only author and checker calls (the planner would otherwise still plan with AI).
+- Provider terms are enforced for `isoquant`; OpenAI and Groq keep `AI_ZDR_CONFIRMED` / `AI_DPA_NO_RETENTION` as before (existing tests assert that).
+- Budget reservations: input tokens over-estimated as (characters / 3) + 32; a timed-out call keeps its reservation (it may have been billed); other failures cost 0. A reservation left by a crashed process stays counted (conservative).
+- B4: the average topic cost is the last 30 days' cost of `topic_gate`, `topic_map`, `author`, `solve_check` and `critic` calls divided by topics created in those days (E1 key re-checks also use `solve_check`); `EXPLORE_TOPIC_COST_ESTIMATE_INR` defaults to ₹10; `EXPLORE_GENERATIONS_PER_DAY` remains only an optional ceiling.
+- Per-role settings use the §A18 output caps, so `solve_check` is capped at 150 tokens and `topic_gate` at 200 (call sites asked for 300 and 250).
+
+### Follow-ups
+
+- From ISOQUANT's docs: confirm OpenAI compatibility, `response_format` support per model, how to switch reasoning, rate limits and error shapes, token usage reporting, and the exact model ids.
+- Decide whether OpenAI and Groq should also need `PROVIDER_TERMS_*`.
+- Model notes per family once key-day reading shows a need.

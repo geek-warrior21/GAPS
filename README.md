@@ -155,7 +155,8 @@ are tagged `[mock]`; they prove the wiring, not that a real model can teach.
 
 ## AI providers and small checks
 
-The provider layer supports `disabled`, `mock`, `openai` and `groq`.
+The provider layer supports `disabled`, `mock`, `openai`, `groq` and `isoquant` (the two models
+ISOQUANT hosts for Gaps: a writer and a checker from different model families).
 
 | Setting | Purpose |
 | --- | --- |
@@ -166,9 +167,19 @@ The provider layer supports `disabled`, `mock`, `openai` and `groq`.
 | `OPENAI_BASE_URL` / `GROQ_BASE_URL` | Optional provider-specific endpoint overrides |
 | `DEV_TOOLS_ENABLED` | Enables protected developer tools outside production |
 | `AI_ZDR_CONFIRMED` | Part of the student AI readiness gate; defaults to `false` |
+| `ISOQUANT_BASE_URL` / `ISOQUANT_API_KEY` | The ISOQUANT endpoint and key (server only) |
+| `LLM_MODEL_WRITER` / `LLM_MODEL_CHECKER` (+ `_FAMILY`) | The writer and checker models; families must differ |
+| `PROVIDER_TERMS_*` | Written no-retention terms; for ISOQUANT, `AI_ZDR_CONFIRMED` counts only when confirmed |
+| `AI_MONTHLY_BUDGET_INR` | Monthly AI cap (default ₹2,000); at the cap every model call is refused |
+| `LLM_PRICE_{WRITER,CHECKER}_{IN,OUT}_PER_MTOK_INR` | Prices per model, for cost per call and the budget |
 
 Student model calls also require the applicable consent, class setting, budget
-and kill-switch checks. Models are called only by background jobs (planning and
+and kill-switch checks.
+
+**`pnpm ai:ping` (founder only, on key day).** With the ISOQUANT keys in `.env`, it makes one
+harmless "Reply with OK" call per model and prints the model id, latency, whether JSON mode works,
+and the cost. It sends no learner data, refuses in CI and without keys, and is never run by agents
+or tests. Set `ISOQUANT_JSON_MODE_WRITER` / `ISOQUANT_JSON_MODE_CHECKER` from its JSON mode column. Models are called only by background jobs (planning and
 authoring) through the AI gateway, never while handling an answer or a help request.
 
 ## Development commands
