@@ -77,6 +77,8 @@ export const TeacherSessionTimelineItemSchema = z.object({
   endedAt: z.string().nullable(),
   attemptsCount: z.number().int().nonnegative(),
   correctCount: z.number().int().nonnegative(),
+  /** E1.5: where this session's E1 evidence on AI-made items got its trust. */
+  trustSources: z.array(z.enum(["computed", "graduated", "promoted", "class_approved"])).optional(),
   plan: z.object({
     planId: z.string().nullable(),
     source: z.string(),
@@ -152,6 +154,10 @@ export const TeacherFlagDtoSchema = z.object({
       packItemStatus: z.string(),
       disputesN: z.number().int(),
       promptPreview: z.string(),
+      // E1.4: earned trust, and whether this class approved it / this viewer may approve it.
+      trustStatus: z.string().optional(),
+      classApproved: z.boolean().optional(),
+      canApproveForClass: z.boolean().optional(),
     })
     .nullable()
     .optional(),

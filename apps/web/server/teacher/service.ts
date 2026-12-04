@@ -25,15 +25,18 @@ import {
   getDb,
   inArray,
   isNull,
+  itemInstances,
   learningSessions,
   lessonPlans,
   packItems,
+  classItemApprovals,
   practiceStatus,
   studentState,
   users,
   worlds,
   type DbClient,
 } from "@gaps/db";
+import { isTrustStatus, trustSourceFor, type TrustSource } from "@gaps/intelligence";
 import { assertCanAccessCohort } from "@/server/auth/guard";
 import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
 import { filterTeacherVisibleFlags, loadTeacherScope } from "@/server/classes/teacher-scope";
@@ -469,8 +472,13 @@ export async function getTeacherStudentDetail(
               outcome: attempts.outcome,
               worldId: attempts.worldId,
               conceptId: attempts.conceptId,
+              evidenceGrade: attempts.evidenceGrade,
+              packItemId: itemInstances.packItemId,
+              trustStatus: packItems.trustStatus,
             })
             .from(attempts)
+            .innerJoin(itemInstances, eq(attempts.itemInstanceId, itemInstances.id))
+            .leftJoin(packItems, eq(itemInstances.packItemId, packItems.id))
             .where(inArray(attempts.sessionId, sessionIds)),
           db
             .select({
@@ -492,6 +500,38 @@ export async function getTeacherStudentDetail(
     entry.total += 1;
     if (a.outcome === "correct") entry.correct += 1;
     attemptCountsBySession.set(a.sessionId, entry);
+  }
+
+  // E1.5: where each session's E1 evidence on AI-made items got its trust (teacher timeline).
+  const aiPackItemIds = Array.from(
+    new Set(attemptRows.map((a) => a.packItemId).filter((v): v is string => !!v)),
+  );
+  const classApprovedItems = new Set(
+    aiPackItemIds.length > 0
+      ? (
+          await db
+            .select({ packItemId: classItemApprovals.packItemId })
+            .from(classItemApprovals)
+            .where(
+              and(
+                eq(classItemApprovals.cohortId, cohort.id),
+                inArray(classItemApprovals.packItemId, aiPackItemIds),
+              ),
+            )
+        ).map((r) => r.packItemId)
+      : [],
+  );
+  const trustSourcesBySession = new Map<string, Set<TrustSource>>();
+  for (const a of attemptRows) {
+    if (a.evidenceGrade !== "E1" || !a.packItemId || !a.trustStatus) continue;
+    const source = trustSourceFor({
+      trustStatus: isTrustStatus(a.trustStatus) ? a.trustStatus : "practice",
+      classApproved: classApprovedItems.has(a.packItemId),
+    });
+    if (!source) continue;
+    const set = trustSourcesBySession.get(a.sessionId) ?? new Set<TrustSource>();
+    set.add(source);
+    trustSourcesBySession.set(a.sessionId, set);
   }
 
   const movesBySession = new Map<string, Set<string>>();
@@ -572,6 +612,9 @@ export async function getTeacherStudentDetail(
       endedAt: s.endedAt ? s.endedAt.toISOString() : null,
       attemptsCount: counts.total,
       correctCount: counts.correct,
+      ...(trustSourcesBySession.has(s.id)
+        ? { trustSources: Array.from(trustSourcesBySession.get(s.id)!).sort() }
+        : {}),
       plan: {
         planId: s.planId ?? null,
         source: planSource,
@@ -695,11 +738,23 @@ export async function listTeacherFlags(
             status: packItems.status,
             disputesN: packItems.disputesN,
             prompt: packItems.prompt,
+            trustStatus: packItems.trustStatus,
           })
           .from(packItems)
           .where(inArray(packItems.id, packItemIds))
       : [];
   const packItemById = new Map(packItemRows.map((p) => [p.id, p]));
+  const approvalRows =
+    packItemIds.length > 0
+      ? await db
+          .select({
+            cohortId: classItemApprovals.cohortId,
+            packItemId: classItemApprovals.packItemId,
+          })
+          .from(classItemApprovals)
+          .where(inArray(classItemApprovals.packItemId, packItemIds))
+      : [];
+  const approved = new Set(approvalRows.map((a) => `${a.cohortId}:${a.packItemId}`));
 
   // Class join amendment: review flags from explore worlds go to staff only.
   const scope = await loadTeacherScope(
@@ -741,6 +796,11 @@ export async function listTeacherFlags(
             packItemStatus: packItem.status,
             disputesN: packItem.disputesN,
             promptPreview: extractPromptPreview(packItem.prompt),
+            trustStatus: packItem.trustStatus,
+            classApproved: r.flag.cohortId
+              ? approved.has(`${r.flag.cohortId}:${packItem.id}`)
+              : false,
+            canApproveForClass: principal.role === "teacher" && r.flag.cohortId !== null,
           }
         : null,
     };

@@ -17,11 +17,19 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-04, Asia/Kolkata.
-- **Status: ACTIVE — Clau, task E1 (earned trust for AI-made content), started 2026-12-04.** Workspace
-  `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
+- **Status: AVAILABLE — Clau finished task E1 (earned trust for AI-made content) on 2026-12-04 and
+  stopped for the founder's review (STOP report).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on
+  branch `feat/intel`. Nothing pushed.
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## E1 — AI-made content earns trust automatically (2026-12-04)
+
+- **What:** trust status on every AI-made item (I21), the computed lane, graduation by rule `trust-1.0`, automatic pulls and key re-checks, class approval, reports, console and timeline. Commits `2a5c333`, `764a786`, `50228c5`, `1a4abbc` and the class approval commit; details, numbers and assumptions in [BUILD_LOG](BUILD_LOG.md) and INTELLIGENCE §A20.14.
+- **Rules to keep:** only `server/intel/trust-store.ts` writes `pack_items.trust_status` (guard test); every rule number lives in `packages/intelligence/src/trust-config.ts` and changing one means bumping `TRUST_RULE_VERSION` and the pinned fingerprint; regrades go through `regradeItemAttempts` / `replayStudentConceptsTx` (Sparks only through idempotent keys, never deducted); the engine only counts qualifying answers and enqueues `trust_eval`, never calls a model.
+- **Migrations:** `0012` (trust status + history), `0013` (dispute status, reporter role), `0014` (class item approvals).
+- **Open:** see the E1 follow-ups in BUILD_LOG; founder to review the assumptions in the STOP report.
 
 ## Class join follow-ups F1–F7 (2026-12-04)
 

@@ -37,6 +37,8 @@ import {
   llmCalls,
   packExplanations,
   packItems,
+  packItemTrustEvents,
+  classItemApprovals,
   packMisconceptions,
   sql,
   topicChecks,
@@ -620,6 +622,31 @@ export async function getAdminPackDetail(
   ]);
 
   const itemIds = itemRows.map((i) => i.id);
+  const [historyRows, approvalRows] =
+    itemIds.length > 0
+      ? await Promise.all([
+          db
+            .select()
+            .from(packItemTrustEvents)
+            .where(inArray(packItemTrustEvents.packItemId, itemIds))
+            .orderBy(asc(packItemTrustEvents.createdAt), asc(packItemTrustEvents.id)),
+          db
+            .select({
+              packItemId: classItemApprovals.packItemId,
+              n: sql<number>`count(*)::int`,
+            })
+            .from(classItemApprovals)
+            .where(inArray(classItemApprovals.packItemId, itemIds))
+            .groupBy(classItemApprovals.packItemId),
+        ])
+      : [[], []];
+  const historyByItem = new Map<string, typeof historyRows>();
+  for (const h of historyRows) {
+    const list = historyByItem.get(h.packItemId) ?? [];
+    list.push(h);
+    historyByItem.set(h.packItemId, list);
+  }
+  const approvalsByItem = new Map(approvalRows.map((a) => [a.packItemId, a.n]));
   const disputeRows =
     itemIds.length > 0
       ? await db
@@ -682,6 +709,20 @@ export async function getAdminPackDetail(
       status: i.status,
       disputesN: i.disputesN,
       reviewedAt: i.reviewedAt ? i.reviewedAt.toISOString() : null,
+      trustStatus: i.trustStatus,
+      trustRuleVersion: i.trustRuleVersion,
+      trustChangedAt: i.trustChangedAt ? i.trustChangedAt.toISOString() : null,
+      trustStats: i.trustStats,
+      classApprovals: approvalsByItem.get(i.id) ?? 0,
+      trustHistory: (historyByItem.get(i.id) ?? []).map((h) => ({
+        from: h.fromStatus ?? null,
+        to: h.toStatus,
+        reason: h.reason,
+        ruleVersion: h.ruleVersion,
+        stats: h.stats,
+        actorId: h.actorId ?? null,
+        at: h.createdAt.toISOString(),
+      })),
     })),
     explanations: expRows.map((e) => ({
       id: e.id,

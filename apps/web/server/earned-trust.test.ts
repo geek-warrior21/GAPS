@@ -21,6 +21,9 @@ import {
   backfillGeneratedEvidenceAndReplay,
   categories,
   chapters,
+  classItemApprovals,
+  classMemberships,
+  cohorts,
   closeSqlClients,
   comebackCards,
   conceptBeliefs,
@@ -52,13 +55,20 @@ import {
   studentState,
   syncContent,
   sql,
+  teacherCohorts,
   users,
   verifyStudentReplay,
   worlds,
 } from "@gaps/db";
+import { POST as staffReportHandler } from "@/app/api/v1/admin/packs/[id]/items/[itemId]/report/route";
+import { POST as approveItemHandler } from "@/app/api/v1/teacher/flags/[id]/approve-item/route";
+import { POST as reportItemHandler } from "@/app/api/v1/teacher/flags/[id]/report-item/route";
 import { POST as createWorldHandler } from "@/app/api/v1/worlds/route";
 import { createAuthSession } from "./auth/session";
+import { getAdminPackDetail } from "./admin/console-service";
 import { authorCourseTopic } from "./intel/author";
+import { evidenceGradeForStudentItem } from "./intel/class-approval";
+import { getTeacherStudentDetail } from "./teacher/service";
 import { submitItemDispute } from "./intel/disputes";
 import { replayStudentConceptsTx } from "./intel/promotion";
 import {
@@ -467,12 +477,19 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
   });
 
   /** Authors a catalog course with a computed-lane mock fixture; returns its pack items. */
-  async function authorWithFixture(fixture: AuthorTrustFixtureName | "default") {
+  async function authorWithFixture(
+    fixture: AuthorTrustFixtureName | "default",
+    options: { readonly categoryGroup?: "school" | "explore" } = {},
+  ) {
     const idTag = tag();
     // Letters only: a long digit run in an id would trip the snapshot's phone-number guard.
     const courseId = `GEN-E1-${Array.from({ length: 10 }, () => "ABCDEFGHJKMNPQRSTVWXYZ"[Math.floor(Math.random() * 22)]).join("")}`;
     createdCourseIds.push(courseId);
-    const [category] = await db.select().from(categories).limit(1);
+    const [category] = await db
+      .select()
+      .from(categories)
+      .where(options.categoryGroup ? eq(categories.group, options.categoryGroup) : undefined)
+      .limit(1);
     await db.insert(courses).values({
       id: courseId,
       kind: "generated",
@@ -499,6 +516,11 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
       runner: fixture === "default" ? new MockProvider() : new MockProvider({ fault: fixture }),
     });
     expect(res.status).toBe("ready");
+    if (options.categoryGroup) {
+      // Authoring picks the course's category from the topic map; put it back in the group asked
+      // for (school courses are what a class teacher sees).
+      await db.update(courses).set({ categoryId: category!.id }).where(eq(courses.id, courseId));
+    }
     const packs = await db.select().from(contentPacks).where(eq(contentPacks.courseId, courseId));
     const items = await db
       .select()
@@ -1251,5 +1273,310 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
         expect(rows.every((d) => d.status === "upheld")).toBe(true);
       }
     }
+  });
+
+  // -------------------------------------------------------------------------------------------
+  // E1.4 class approval and reports
+  // -------------------------------------------------------------------------------------------
+
+  const ORG_ID = "org_01J00000000000000000000001";
+  const STAFF_ID = "usr_01J00000000000000000000002";
+  const createdCohortIds: string[] = [];
+
+  afterAll(async () => {
+    if (createdCohortIds.length > 0) {
+      await db
+        .update(users)
+        .set({ cohortId: null })
+        .where(inArray(users.cohortId, createdCohortIds));
+      await db.delete(cohorts).where(inArray(cohorts.id, createdCohortIds));
+    }
+  });
+
+  async function createClassWithTeacher(label: string) {
+    const idTag = tag();
+    const cohortId = `coh_e1_${idTag}`;
+    createdCohortIds.push(cohortId);
+    await db.insert(cohorts).values({
+      id: cohortId,
+      orgId: ORG_ID,
+      name: `E1 ${label}`,
+      grade: 7,
+      joinCode: `E1${idTag.slice(-6).toUpperCase()}`,
+    });
+    const teacherId = `usr_e1_t_${idTag}`;
+    createdUserIds.push(teacherId);
+    await db.insert(users).values({
+      id: teacherId,
+      role: "teacher",
+      orgId: ORG_ID,
+      displayName: `Teacher ${label}`,
+      email: `e1_t_${idTag}@example.test`,
+      passwordHash: "unused",
+      status: "active",
+      avatar: {},
+      settings: {},
+    });
+    await db.insert(teacherCohorts).values({ teacherId, cohortId });
+    const auth = await createAuthSession(teacherId, "personal", db);
+    return { cohortId, teacherId, cookie: `gaps_session=${auth.token}` };
+  }
+
+  async function enrol(studentIds: readonly string[], cohortId: string) {
+    for (const studentId of studentIds) {
+      await db.insert(classMemberships).values({
+        id: `cmb_e1_${tag()}`,
+        studentId,
+        cohortId,
+        source: "provisioned",
+      });
+      await db.update(users).set({ cohortId, orgId: ORG_ID }).where(eq(users.id, studentId));
+    }
+  }
+
+  async function queueEntry(cohortId: string, studentId: string, packItemId: string) {
+    const id = `flg_e1_${tag()}`;
+    await db.insert(flags).values({
+      id,
+      cohortId,
+      studentId,
+      kind: "content_dispute",
+      sourceType: "pack_item",
+      sourceId: packItemId,
+      summary: "Student flagged answer key for review",
+      status: "open",
+    });
+    return id;
+  }
+
+  const post = (path: string, cookie: string | undefined, body: unknown = {}) =>
+    makeReq(path, { method: "POST", ...(cookie ? { cookie } : {}), body });
+
+  it("E1.4 class approval: grades only that class's learners E1 (past attempts regraded, beliefs replayed), never changes the item's global trust, and survives the D-I1 audit", async () => {
+    await enableMockAi();
+    const c = await conceptWithTarget(
+      await authorWithFixture("default", { categoryGroup: "school" }),
+    );
+    const classA = await createClassWithTeacher("A");
+    const classB = await createClassWithTeacher("B");
+    const plan: LearnerPlan = {
+      others: [true, true, true],
+      target: { response: "opt_a", correct: true },
+    };
+    const [a1, a2, b1, b2] = await seedLearners(c, [plan, plan, plan, plan]);
+    await enrol([a1!, a2!], classA.cohortId);
+    await enrol([b1!, b2!], classB.cohortId);
+    const flagId = await queueEntry(classA.cohortId, a1!, c.target.id);
+    const targetInstance = c.instanceByItem.get(c.target.id)!;
+    const gradesOf = async (ids: readonly string[]) =>
+      (
+        await db
+          .select({ grade: attempts.evidenceGrade })
+          .from(attempts)
+          .where(
+            and(inArray(attempts.studentId, [...ids]), eq(attempts.itemInstanceId, targetInstance)),
+          )
+      ).map((r) => r.grade);
+    const eventsBefore = await db
+      .select()
+      .from(packItemTrustEvents)
+      .where(eq(packItemTrustEvents.packItemId, c.target.id));
+    expect(await gradesOf([a1!, a2!, b1!, b2!])).toEqual(["E2", "E2", "E2", "E2"]);
+
+    const res = await approveItemHandler(
+      post(`/api/v1/teacher/flags/${flagId}/approve-item`, classA.cookie),
+      {
+        params: Promise.resolve({ id: flagId }),
+      },
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      cohortId: classA.cohortId,
+      packItemId: c.target.id,
+      attemptsRegraded: 2,
+    });
+
+    expect(await gradesOf([a1!, a2!])).toEqual(["E1", "E1"]);
+    expect(await gradesOf([b1!, b2!])).toEqual(["E2", "E2"]);
+    for (const studentId of [a1!, a2!, b1!, b2!]) {
+      await expectBeliefEqualsReplay(studentId, c.conceptId, await checkedAttemptsFor(studentId));
+    }
+    // Global trust unchanged: still practice, no new history row.
+    const [item] = await db.select().from(packItems).where(eq(packItems.id, c.target.id));
+    expect(item!.trustStatus).toBe("practice");
+    expect(
+      await db
+        .select()
+        .from(packItemTrustEvents)
+        .where(eq(packItemTrustEvents.packItemId, c.target.id)),
+    ).toHaveLength(eventsBefore.length);
+    // The queue entry is resolved; the approval is recorded once (approving again regrades nothing).
+    const [flag] = await db.select().from(flags).where(eq(flags.id, flagId));
+    expect(flag!.status).toBe("resolved");
+    const again = await approveItemHandler(
+      post(`/api/v1/teacher/flags/${flagId}/approve-item`, classA.cookie),
+      {
+        params: Promise.resolve({ id: flagId }),
+      },
+    );
+    expect(await again.json()).toMatchObject({ attemptsRegraded: 0 });
+    expect(
+      await db
+        .select()
+        .from(classItemApprovals)
+        .where(eq(classItemApprovals.packItemId, c.target.id)),
+    ).toHaveLength(1);
+
+    // New attempts: E1 for class A, E2 for class B; never E1 once the item is quarantined.
+    expect(await evidenceGradeForStudentItem(db, a1!, c.target.id, "practice")).toBe("E1");
+    expect(await evidenceGradeForStudentItem(db, b1!, c.target.id, "practice")).toBe("E2");
+    expect(await evidenceGradeForStudentItem(db, a1!, c.target.id, "quarantined")).toBe("E2");
+
+    // D-I1: the migration audit leaves class-approved E1 attempts alone.
+    await backfillGeneratedEvidenceAndReplay(db, () => undefined);
+    expect(await gradesOf([a1!, a2!])).toEqual(["E1", "E1"]);
+
+    // E1.5: the teacher timeline names the source.
+    const teacherA = { userId: classA.teacherId, role: "teacher" } as Parameters<
+      typeof getTeacherStudentDetail
+    >[0];
+    const detail = await getTeacherStudentDetail(teacherA, classA.cohortId, a1!, db);
+    expect(detail.sessions.some((s) => s.trustSources?.includes("class_approved"))).toBe(true);
+  });
+
+  it("E1.4 routes: approve-item and report-item are for the class's own teacher; the staff report is staff-only (every role)", async () => {
+    await enableMockAi();
+    const c = await conceptWithTarget(
+      await authorWithFixture("default", { categoryGroup: "school" }),
+    );
+    const classA = await createClassWithTeacher("A");
+    const classB = await createClassWithTeacher("B");
+    const [a1] = await seedLearners(c, [
+      { others: [true, true, true], target: { response: "opt_a", correct: true } },
+    ]);
+    await enrol([a1!], classA.cohortId);
+    const learner = await createLearner();
+    const staffCookie = `gaps_session=${(await createAuthSession(STAFF_ID, "personal", db)).token}`;
+    const flagId = await queueEntry(classA.cohortId, a1!, c.target.id);
+    const approve = (cookie?: string) =>
+      approveItemHandler(post(`/api/v1/teacher/flags/${flagId}/approve-item`, cookie), {
+        params: Promise.resolve({ id: flagId }),
+      });
+    const report = (cookie?: string, body: unknown = { reason: "answer_looks_wrong" }) =>
+      reportItemHandler(post(`/api/v1/teacher/flags/${flagId}/report-item`, cookie, body), {
+        params: Promise.resolve({ id: flagId }),
+      });
+    const staffReport = (cookie?: string, itemId = c.target.id) =>
+      staffReportHandler(
+        post(`/api/v1/admin/packs/${c.target.packId}/items/${itemId}/report`, cookie, {
+          reason: "question_unclear",
+        }),
+        { params: Promise.resolve({ id: c.target.packId, itemId }) },
+      );
+
+    // approve-item
+    expect((await approve()).status).toBe(401);
+    expect((await approve(learner.cookie)).status).toBe(403);
+    expect((await approve(classB.cookie)).status).toBe(403);
+    expect((await approve(staffCookie)).status).toBe(403);
+    // report-item
+    expect((await report()).status).toBe(401);
+    expect((await report(learner.cookie)).status).toBe(403);
+    expect((await report(classB.cookie)).status).toBe(403);
+    expect((await report(staffCookie)).status).toBe(403);
+    expect((await report(classA.cookie, { reason: "nonsense" })).status).toBe(400);
+    // staff report
+    expect((await staffReport()).status).toBe(401);
+    expect((await staffReport(learner.cookie)).status).toBe(403);
+    expect((await staffReport(classA.cookie)).status).toBe(403);
+    expect((await staffReport(staffCookie, "pki_missing")).status).toBe(404);
+    // Nothing above changed the item.
+    const [untouched] = await db.select().from(packItems).where(eq(packItems.id, c.target.id));
+    expect(untouched!.trustStatus).toBe("practice");
+    expect(
+      await db
+        .select()
+        .from(classItemApprovals)
+        .where(eq(classItemApprovals.packItemId, c.target.id)),
+    ).toHaveLength(0);
+
+    // One teacher report quarantines the item and queues the automatic key re-check.
+    const reported = await report(classA.cookie);
+    expect(reported.status).toBe(200);
+    expect(await reported.json()).toMatchObject({
+      packItemId: c.target.id,
+      recorded: true,
+      quarantined: true,
+    });
+    const [item] = await db.select().from(packItems).where(eq(packItems.id, c.target.id));
+    expect(item!.trustStatus).toBe("quarantined");
+    const [quarantineEvent] = await db
+      .select()
+      .from(packItemTrustEvents)
+      .where(
+        and(
+          eq(packItemTrustEvents.packItemId, c.target.id),
+          eq(packItemTrustEvents.toStatus, "quarantined"),
+        ),
+      );
+    expect(quarantineEvent!.reason).toBe("teacher_report");
+    const [teacherDispute] = await db
+      .select()
+      .from(disputes)
+      .where(and(eq(disputes.packItemId, c.target.id), eq(disputes.studentId, classA.teacherId)));
+    expect(teacherDispute!.reporterRole).toBe("teacher");
+    const queued = await db
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.dedupeKey, `trust_recheck:${c.target.id}`), eq(jobs.status, "pending")));
+    expect(queued).toHaveLength(1);
+    await db.delete(jobs).where(eq(jobs.id, queued[0]!.id));
+
+    // Staff report on another item: 200 and the same automatic path.
+    const other = c.others[2]!;
+    const staffRes = await staffReport(staffCookie, other.id);
+    expect(staffRes.status).toBe(200);
+    expect(await staffRes.json()).toMatchObject({ packItemId: other.id, quarantined: true });
+    const [staffEvent] = await db
+      .select()
+      .from(packItemTrustEvents)
+      .where(
+        and(
+          eq(packItemTrustEvents.packItemId, other.id),
+          eq(packItemTrustEvents.toStatus, "quarantined"),
+        ),
+      );
+    expect(staffEvent!.reason).toBe("staff_report");
+    await db.delete(jobs).where(eq(jobs.dedupeKey, `trust_recheck:${other.id}`));
+    await db.delete(disputes).where(eq(disputes.studentId, STAFF_ID));
+  });
+
+  it("E1.4 /console/packs shows each item's trust status, statistics and history", async () => {
+    await enableMockAi();
+    const pack = await authorWithFixture("computed_quantity");
+    const packId = pack.items.find((i) => i.itemRefId === "itm2")!.packId;
+    const computed = pack.items.find((i) => i.itemRefId === "itm2" && i.packId === packId)!;
+    await db.transaction((tx) =>
+      changePackItemTrust(tx, {
+        packItemId: computed.id,
+        to: "quarantined",
+        reason: "staff_quarantined",
+        stats: { note: "console test" },
+      }),
+    );
+    const detail = await getAdminPackDetail(packId, db);
+    const row = detail.items.find((i) => i.id === computed.id)!;
+    expect(row.trustStatus).toBe("quarantined");
+    expect(row.trustRuleVersion).toBe(TRUST_RULE_VERSION);
+    expect(row.trustStats).toEqual({ note: "console test" });
+    expect(row.classApprovals).toBe(0);
+    expect(row.trustHistory.map((h) => [h.from, h.to, h.reason])).toEqual([
+      [null, "computed", "computed_lane"],
+      ["computed", "quarantined", "staff_quarantined"],
+    ]);
+    expect(row.trustHistory.every((h) => h.ruleVersion === TRUST_RULE_VERSION)).toBe(true);
+    const practiceRow = detail.items.find((i) => i.itemRefId === "itm1")!;
+    expect(practiceRow.trustStatus).toBe("practice");
+    expect(practiceRow.trustHistory).toHaveLength(1);
   });
 });

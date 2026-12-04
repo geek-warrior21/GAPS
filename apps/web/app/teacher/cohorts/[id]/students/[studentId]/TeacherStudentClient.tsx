@@ -54,6 +54,14 @@ export function TeacherStudentClient({
                 <p className="font-body text-[13px] text-muted">
                   {s.attemptsCount} {T.attempts} · {s.correctCount} {T.correct}
                 </p>
+                {s.trustSources && s.trustSources.length > 0 ? (
+                  <p
+                    className="font-body text-[13px] text-muted"
+                    data-testid="teacher-trust-sources"
+                  >
+                    {T.masterySource} {s.trustSources.map((src) => T.trustSource[src]).join(", ")}
+                  </p>
+                ) : null}
                 <div className="pt-1">
                   <h3 className="font-body text-[13px] font-bold text-ink">{T.whyThisLesson}</h3>
                   <p className="font-body text-[14px] text-ink" data-testid="teacher-plan-intent">

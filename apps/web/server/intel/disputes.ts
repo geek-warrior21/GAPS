@@ -182,21 +182,28 @@ export async function quarantineForRecheckIfDue(
   const [open] = await tx
     .select({
       learners: sql<number>`count(*) FILTER (WHERE ${disputes.reporterRole} = 'learner')::int`,
-      reports: sql<number>`count(*) FILTER (WHERE ${disputes.reporterRole} <> 'learner')::int`,
+      teacherReports: sql<number>`count(*) FILTER (WHERE ${disputes.reporterRole} = 'teacher')::int`,
+      staffReports: sql<number>`count(*) FILTER (WHERE ${disputes.reporterRole} = 'staff')::int`,
     })
     .from(disputes)
     .where(and(eq(disputes.packItemId, params.packItemId), eq(disputes.status, "open")));
   const learners = open?.learners ?? 0;
-  const reports = open?.reports ?? 0;
+  const teacherReports = open?.teacherReports ?? 0;
+  const staffReports = open?.staffReports ?? 0;
+  const reports = teacherReports + staffReports;
   if (!disputesTriggerRecheck({ distinctLearners: learners, teacherOrStaffReports: reports })) {
     return false;
   }
-  const reason = reports > 0 ? (learners >= 2 ? "disputes" : "teacher_report") : "disputes";
+  const reason = learners >= 2 ? "disputes" : staffReports > 0 ? "staff_report" : "teacher_report";
   await changePackItemTrust(tx, {
     packItemId: params.packItemId,
     to: "quarantined",
     reason,
-    stats: { openLearnerDisputes: learners, openReports: reports },
+    stats: {
+      openLearnerDisputes: learners,
+      openTeacherReports: teacherReports,
+      openStaffReports: staffReports,
+    },
   });
   await enqueueKeyRecheck(tx, params.packItemId, reason);
   return true;

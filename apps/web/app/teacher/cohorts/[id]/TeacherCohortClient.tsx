@@ -16,6 +16,21 @@ export function TeacherCohortClient({ cohortId }: { readonly cohortId: string })
   const overview = useApi<TeacherCohortOverviewResponse>(`/api/v1/teacher/cohorts/${id}/overview`);
   const flags = useApi<TeacherFlagsResponse>(`/api/v1/teacher/flags?cohortId=${id}&status=open`);
 
+  const [notice, setNotice] = React.useState<string | null>(null);
+
+  /** E1.4: "Approve for my class" or "Report" on an AI-made item in the queue. */
+  const itemAction = async (flagId: string, action: "approve-item" | "report-item") => {
+    const res = await fetch(`/api/v1/teacher/flags/${encodeURIComponent(flagId)}/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(action === "report-item" ? { reason: "answer_looks_wrong" } : {}),
+    });
+    setNotice(
+      res.ok ? (action === "approve-item" ? T.approvedForClass : T.reportedItem) : T.loadError,
+    );
+    flags.reload();
+  };
+
   const resolve = async (flagId: string) => {
     await fetch(`/api/v1/teacher/flags/${encodeURIComponent(flagId)}/resolve`, {
       method: "POST",
@@ -84,6 +99,11 @@ export function TeacherCohortClient({ cohortId }: { readonly cohortId: string })
 
       <section className="space-y-2" data-testid="teacher-review-queue">
         <h2 className="font-body text-[17px] font-bold text-ink">{T.reviewQueue}</h2>
+        {notice ? (
+          <p role="status" data-testid="teacher-item-notice">
+            {notice}
+          </p>
+        ) : null}
         {flags.data && flags.data.flags.length === 0 ? <p>{T.noFlags}</p> : null}
         <ul className="space-y-2">
           {(flags.data?.flags ?? []).map((f) => (
@@ -96,9 +116,36 @@ export function TeacherCohortClient({ cohortId }: { readonly cohortId: string })
                 <strong>{f.kind}</strong> · {f.studentDisplayName ?? ""} · {f.summary}
                 {f.packItemContext ? ` · ${f.packItemContext.promptPreview}` : ""}
               </span>
-              <Button variant="secondary" size="md" onClick={() => void resolve(f.id)}>
-                {T.resolve}
-              </Button>
+              <span className="flex flex-wrap gap-2">
+                {f.packItemContext?.canApproveForClass &&
+                f.packItemContext.trustStatus === "practice" ? (
+                  f.packItemContext.classApproved ? (
+                    <span className="font-body text-[13px] text-muted">{T.approvedForClass}</span>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="md"
+                      onClick={() => void itemAction(f.id, "approve-item")}
+                      data-testid={`teacher-approve-${f.id}`}
+                    >
+                      {T.approveForClass}
+                    </Button>
+                  )
+                ) : null}
+                {f.packItemContext?.canApproveForClass ? (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => void itemAction(f.id, "report-item")}
+                    data-testid={`teacher-report-${f.id}`}
+                  >
+                    {T.reportItem}
+                  </Button>
+                ) : null}
+                <Button variant="secondary" size="md" onClick={() => void resolve(f.id)}>
+                  {T.resolve}
+                </Button>
+              </span>
             </li>
           ))}
         </ul>

@@ -995,6 +995,27 @@ export const packMisconceptions = pgTable(
   (t) => [uniqueIndex("pack_misconceptions_pack_code_idx").on(t.packId, t.code)],
 );
 
+// Class item approvals (E1.4, INTELLIGENCE §A20.14): a teacher's "Approve for my class" on an
+// AI-made item from the class review queue. That class's learners' attempts on the item are E1 while
+// it is in practice; the item's global trust never changes.
+export const classItemApprovals = pgTable(
+  "class_item_approvals",
+  {
+    cohortId: text("cohort_id")
+      .notNull()
+      .references(() => cohorts.id, { onDelete: "cascade" }),
+    packItemId: text("pack_item_id")
+      .notNull()
+      .references(() => packItems.id, { onDelete: "cascade" }),
+    approvedBy: text("approved_by").references(() => users.id, { onDelete: "set null" }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.cohortId, t.packItemId] }),
+    index("class_item_approvals_item_idx").on(t.packItemId),
+  ],
+);
+
 // Item Disputes (unique per packItemId + studentId; 2 distinct students trigger quarantine)
 export const disputes = pgTable(
   "disputes",

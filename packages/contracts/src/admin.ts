@@ -135,6 +135,23 @@ export const AdminPackDetailResponseSchema = z.object({
       status: z.string(),
       disputesN: z.number().int(),
       reviewedAt: z.string().nullable(),
+      // Earned trust (E1.4, INTELLIGENCE §A20.14).
+      trustStatus: z.string(),
+      trustRuleVersion: z.string(),
+      trustChangedAt: z.string().nullable(),
+      trustStats: z.unknown(),
+      classApprovals: z.number().int(),
+      trustHistory: z.array(
+        z.object({
+          from: z.string().nullable(),
+          to: z.string(),
+          reason: z.string(),
+          ruleVersion: z.string(),
+          stats: z.unknown(),
+          actorId: z.string().nullable(),
+          at: z.string(),
+        }),
+      ),
     }),
   ),
   explanations: z.array(

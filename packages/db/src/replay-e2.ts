@@ -52,8 +52,9 @@ export async function backfillGeneratedEvidenceAndReplay(
 
   // D-I1 audit: an attempt graded E1 on generated or pack content that has not earned trust is
   // unverified evidence. Re-grade exactly those rows to E2/T3. Items that earned trust (I21:
-  // computed, graduated or promoted; tier T1 is promoted) keep their E1 grade, and E3 rows are
-  // never touched.
+  // computed, graduated or promoted; tier T1 is promoted) keep their E1 grade, as do attempts on a
+  // practice item that the learner's class approved (E1.4; any class the learner was ever in, so
+  // leaving a class never quietly regrades past work). E3 rows are never touched.
   const regraded = (await db.execute(sql`
     UPDATE attempts AS a
     SET evidence_grade = 'E2', content_tier = 'T3'
@@ -63,6 +64,19 @@ export async function backfillGeneratedEvidenceAndReplay(
       AND a.evidence_grade = 'E1'
       AND COALESCE(pi.tier, '') <> 'T1'
       AND COALESCE(pi.trust_status, '') NOT IN ('computed', 'graduated', 'promoted')
+      AND NOT (
+        pi.trust_status = 'practice'
+        AND EXISTS (
+          SELECT 1 FROM class_item_approvals AS cia
+          WHERE cia.pack_item_id = pi.id
+            AND (
+              cia.cohort_id IN (
+                SELECT m.cohort_id FROM class_memberships AS m WHERE m.student_id = a.student_id
+              )
+              OR cia.cohort_id = (SELECT u.cohort_id FROM users AS u WHERE u.id = a.student_id)
+            )
+        )
+      )
       AND (
         ii.source = 'pack'
         OR ii.pack_item_id IS NOT NULL

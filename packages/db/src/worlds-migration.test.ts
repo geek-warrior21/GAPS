@@ -348,6 +348,8 @@ describe("Part A Worlds migrations, seed, and idempotent backfill", () => {
         "0010_needs_teacher_flag_once.sql",
         "0011_membership_source_no_staff_added.sql",
         "0012_pack_item_trust.sql",
+        "0013_dispute_status.sql",
+        "0014_class_item_approvals.sql",
       ]) {
         await executeSqlStatements(client, file);
       }

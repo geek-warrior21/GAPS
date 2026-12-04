@@ -89,14 +89,13 @@ import type { LearnerSnapshot, LessonPlan, PlanBasis, PlannerMode } from "@gaps/
 import {
   computeAttemptAssistance,
   createInitialRuntimeState,
-  evidenceGradeForPackItem,
-  isTrustStatus,
   nextStep as evaluateIntelNextStep,
   type IntelRuntimeEvent,
   type IntelRuntimeState,
   type NextStepOutput,
   type ShownComponentRecord,
 } from "@gaps/intelligence";
+import { evidenceGradeForStudentItem } from "../intel/class-approval";
 import { isQualifyingAttempt, noteQualifyingAnswer } from "../intel/trust-eval";
 import type {
   ComebackCardDto,
@@ -556,6 +555,8 @@ async function resolveItemTierInfo(
     readonly templateId: string;
   },
   courseKind?: string | null,
+  /** The learner, for class approval (E1.4); omitted where only the tier matters. */
+  studentId?: string | null,
 ): Promise<{
   readonly contentTier: "T1" | "T3";
   readonly isT3: boolean;
@@ -576,11 +577,14 @@ async function resolveItemTierInfo(
     if (row) {
       const effectiveTier: "T1" | "T3" =
         row.itemTier === "T1" || row.packTier === "T1" ? "T1" : "T3";
-      // I21: an AI-made item's grade comes from its earned trust only (§A20.14).
-      const evidenceGrade = evidenceGradeForPackItem({
-        trustStatus: isTrustStatus(row.trustStatus) ? row.trustStatus : "practice",
-        classApproved: false,
-      });
+      // I21: an AI-made item's grade comes from its earned trust, or the learner's class approval
+      // while it is in practice (§A20.14).
+      const evidenceGrade = await evidenceGradeForStudentItem(
+        db,
+        studentId,
+        item.packItemId,
+        row.trustStatus,
+      );
       return { contentTier: effectiveTier, isT3: effectiveTier === "T3", evidenceGrade };
     }
   }
@@ -2527,7 +2531,7 @@ export async function processSessionAttempt(
 
     // Authoritative evidence grade & content tier (§A5 / invariant I13)
     const conceptMeta = await getConceptDbRecord(db, conceptId);
-    const tierInfo = await resolveItemTierInfo(db, item, conceptMeta?.courseKind);
+    const tierInfo = await resolveItemTierInfo(db, item, conceptMeta?.courseKind, studentId);
     const isGeneratedContent = tierInfo.isT3;
     const contentTier: "T1" | "T3" = tierInfo.contentTier;
     const evidenceGrade: "E1" | "E2" = tierInfo.evidenceGrade;

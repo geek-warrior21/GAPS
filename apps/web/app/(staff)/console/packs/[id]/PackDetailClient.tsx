@@ -16,6 +16,24 @@ export function PackDetailClient({ packId }: { readonly packId: string }) {
   const [note, setNote] = useState("");
   const [state, setState] = useState<"idle" | "saving" | "done" | "error">("idle");
 
+  const report = async (itemId: string) => {
+    setState("saving");
+    try {
+      const res = await fetch(
+        `/api/v1/admin/packs/${encodeURIComponent(packId)}/items/${encodeURIComponent(itemId)}/report`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: "answer_looks_wrong" }),
+        },
+      );
+      setState(res.ok ? "done" : "error");
+      if (res.ok) reload();
+    } catch {
+      setState("error");
+    }
+  };
+
   const review = async (action: "promote" | "quarantine" | "retire") => {
     setState("saving");
     try {
@@ -93,7 +111,7 @@ export function PackDetailClient({ packId }: { readonly packId: string }) {
             <h2 className="font-body text-[15px] font-bold text-ink">{C.packItems}</h2>
             <DataTable
               caption={C.packItems}
-              headers={["#", "kind", C.colTier, C.colStatus, C.colDisputes, ""]}
+              headers={["#", "kind", C.colTier, C.colStatus, C.colTrust, C.colDisputes, ""]}
             >
               {data.items.map((item, idx) => (
                 <tr key={item.id} className="border-t border-line align-top">
@@ -101,10 +119,32 @@ export function PackDetailClient({ packId }: { readonly packId: string }) {
                   <td className="px-3 py-2">{item.kind}</td>
                   <td className="px-3 py-2">{item.tier}</td>
                   <td className="px-3 py-2">{item.status}</td>
+                  <td className="px-3 py-2" data-testid={`item-trust-${item.id}`}>
+                    <span data-testid="item-trust-status">{item.trustStatus}</span>
+                    <span className="block text-[12px] text-muted">{item.trustRuleVersion}</span>
+                    {item.classApprovals > 0 ? (
+                      <span className="block text-[12px] text-muted">
+                        {C.packClassApprovals}: {item.classApprovals}
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="px-3 py-2">{item.disputesN}</td>
                   <td className="px-3 py-2 space-y-2">
                     {Array.isArray(item.prompt) ? (
                       <RichTextViewer segments={item.prompt as RichTextDto} />
+                    ) : null}
+                    <JsonBlock label={C.packTrustStats} value={item.trustStats} />
+                    <JsonBlock label={C.packTrustHistory} value={item.trustHistory} />
+                    {item.trustStatus !== "retired" && item.trustStatus !== "quarantined" ? (
+                      <Button
+                        variant="secondary"
+                        size="md"
+                        disabled={state === "saving"}
+                        onClick={() => void report(item.id)}
+                        data-testid={`item-report-${item.id}`}
+                      >
+                        {C.actionReport}
+                      </Button>
                     ) : null}
                     <JsonBlock label={C.packSolver} value={item.solver} />
                     <JsonBlock label={C.packCritic} value={item.critic} />
