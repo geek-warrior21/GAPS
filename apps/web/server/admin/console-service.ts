@@ -48,7 +48,15 @@ import {
   type DbClient,
 } from "@gaps/db";
 import { createInitialRuntimeState, type NextStepOutput } from "@gaps/intelligence";
-import { ROLE_SETTINGS_VERSION, checkModelPair, readAiEnv, readIsoquantEnv } from "@gaps/ai";
+import {
+  ROLE_SETTINGS_VERSION,
+  areProviderTermsConfirmed,
+  checkModelPair,
+  isRealProvider,
+  readAiEnv,
+  readIsoquantEnv,
+  readProviderTerms,
+} from "@gaps/ai";
 import type { z } from "zod";
 import { assertCanAccessCohort } from "@/server/auth/guard";
 import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
@@ -873,6 +881,14 @@ export function describeModelPair(
     checker: iso ? { model: iso.checker.model, family: iso.checker.family } : null,
     sameFamily: !checkModelPair(env).ok,
     roleSettingsVersion: ROLE_SETTINGS_VERSION,
+    providerTerms: {
+      ...readProviderTerms(env),
+      confirmed: isRealProvider(ai.provider)
+        ? ai.provider === "isoquant"
+          ? areProviderTermsConfirmed("isoquant", env)
+          : ai.zdrConfirmed
+        : false,
+    },
   };
 }
 

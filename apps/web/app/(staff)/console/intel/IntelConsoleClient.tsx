@@ -144,6 +144,17 @@ export function IntelConsoleClient() {
               {C.modelPairSameFamily}
             </p>
           ) : null}
+          {data.models?.providerTerms ? (
+            <p
+              role="status"
+              className="font-body text-[14px] font-bold text-ink"
+              data-testid="provider-terms"
+            >
+              {data.models.providerTerms.confirmed
+                ? C.providerTermsConfirmed
+                : C.providerTermsPending}
+            </p>
+          ) : null}
           {data.models ? <JsonBlock label={C.modelsHeading} value={data.models} /> : null}
           <JsonBlock
             label={C.metricsHeading}

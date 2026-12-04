@@ -1,4 +1,4 @@
-import { getLlmHealthStatus, type LlmHealthStatus } from "@gaps/ai";
+import { getLlmHealthStatus, isRealProvider, readAiEnv, type LlmHealthStatus } from "@gaps/ai";
 import { HealthResponseSchema, type HealthResponse } from "@gaps/contracts";
 import { checkDatabaseHealth, loadRootEnv, type DatabaseHealthResult } from "@gaps/db";
 import { APP_VERSION } from "./env";
@@ -8,7 +8,20 @@ import { log } from "./log";
 export interface HealthDependencies {
   readonly checkDb?: () => Promise<DatabaseHealthResult>;
   readonly checkLlm?: () => LlmHealthStatus;
+  readonly env?: Record<string, string | undefined>;
   readonly version?: string;
+}
+
+/**
+ * E2.3: whether learner data may reach the configured provider (written terms confirmed). Shown
+ * only when a real provider is configured; mock and disabled send nothing anywhere.
+ */
+function providerTermsField(env: Record<string, string | undefined>): {
+  aiProviderTerms?: "confirmed" | "pending";
+} {
+  const cfg = readAiEnv(env);
+  if (!isRealProvider(cfg.provider)) return {};
+  return { aiProviderTerms: cfg.zdrConfirmed ? "confirmed" : "pending" };
 }
 
 export async function getHealthSnapshot(
@@ -28,6 +41,7 @@ export async function getHealthSnapshot(
     llm,
     version,
     staffTotp: staffTotpHealth(),
+    ...providerTermsField(deps.env ?? process.env),
   });
 
   if (!dbResult.ok) {

@@ -35,4 +35,34 @@ describe("GET /api/v1/health snapshot", () => {
       staffTotp: "dev_key",
     });
   });
+
+  it("E2.3: shows whether the model provider's written no-retention terms are confirmed", async () => {
+    const iso = {
+      LLM_PROVIDER: "isoquant",
+      AI_ZDR_CONFIRMED: "true",
+      ISOQUANT_BASE_URL: "https://isoquant.invalid/v1",
+      ISOQUANT_API_KEY: "iso-test-key-1234567890",
+      LLM_MODEL_WRITER: "deepseek-v4.1-flash",
+      LLM_MODEL_CHECKER: "glm-5.3-flash",
+    };
+    const snapshot = (env: Record<string, string>) =>
+      getHealthSnapshot({
+        checkDb: async () => ({ ok: true, latencyMs: 1 }),
+        version: "0.1.0",
+        env,
+      });
+    expect((await snapshot(iso)).body.aiProviderTerms).toBe("pending");
+    expect(
+      (
+        await snapshot({
+          ...iso,
+          PROVIDER_TERMS_PROVIDER: "isoquant",
+          PROVIDER_TERMS_NO_RETENTION: "true",
+          PROVIDER_TERMS_NO_TRAINING: "true",
+          PROVIDER_TERMS_CONFIRMED_ON: "2026-12-04",
+        })
+      ).body.aiProviderTerms,
+    ).toBe("confirmed");
+    expect((await snapshot({ LLM_PROVIDER: "mock" })).body).not.toHaveProperty("aiProviderTerms");
+  });
 });

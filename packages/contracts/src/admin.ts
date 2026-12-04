@@ -264,6 +264,17 @@ export const AdminIntelMetricsResponseSchema = z.object({
       checker: z.object({ model: z.string(), family: z.string() }).nullable(),
       sameFamily: z.boolean(),
       roleSettingsVersion: z.string(),
+      /** E2.3 (H6): written terms; learner data reaches a model only when `confirmed`. */
+      providerTerms: z
+        .object({
+          provider: z.string().nullable(),
+          noRetention: z.boolean(),
+          noTraining: z.boolean(),
+          confirmedOn: z.string().nullable(),
+          region: z.string().nullable(),
+          confirmed: z.boolean(),
+        })
+        .optional(),
     })
     .optional(),
 });

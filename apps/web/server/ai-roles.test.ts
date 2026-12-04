@@ -92,4 +92,32 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
     });
     expect(describeModelPair(ISO_ENV).sameFamily).toBe(false);
   });
+
+  it("E2.3: /console/intel shows the provider terms and whether they are confirmed", () => {
+    expect(describeModelPair(ISO_ENV).providerTerms).toEqual({
+      provider: null,
+      noRetention: false,
+      noTraining: false,
+      confirmedOn: null,
+      region: null,
+      confirmed: false,
+    });
+    expect(
+      describeModelPair({
+        ...ISO_ENV,
+        PROVIDER_TERMS_PROVIDER: "isoquant",
+        PROVIDER_TERMS_NO_RETENTION: "true",
+        PROVIDER_TERMS_NO_TRAINING: "true",
+        PROVIDER_TERMS_CONFIRMED_ON: "2026-12-04",
+        PROVIDER_TERMS_REGION: "India",
+      }).providerTerms,
+    ).toEqual({
+      provider: "isoquant",
+      noRetention: true,
+      noTraining: true,
+      confirmedOn: "2026-12-04",
+      region: "India",
+      confirmed: true,
+    });
+  });
 });

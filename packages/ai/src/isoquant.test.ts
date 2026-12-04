@@ -5,8 +5,12 @@ import {
   IsoquantProvider,
   MockProvider,
   getLlmHealthStatus,
+  areProviderTermsConfirmed,
   getLlmProvider,
   isAiRuntimeEnabled,
+  isPlannerAiEnabled,
+  readAiEnv,
+  readProviderTerms,
   parseStrictJsonReply,
   runPackAuthorPipeline,
   type GenerateRequest,
@@ -21,6 +25,12 @@ const ISO_ENV = {
   ISOQUANT_API_KEY: "iso-test-key-1234567890",
   LLM_MODEL_WRITER: "deepseek-v4.1-flash",
   LLM_MODEL_CHECKER: "glm-5.3-flash",
+  // Written no-retention terms (E2.3): without them ISOQUANT never gets learner data.
+  PROVIDER_TERMS_PROVIDER: "isoquant",
+  PROVIDER_TERMS_NO_RETENTION: "true",
+  PROVIDER_TERMS_NO_TRAINING: "true",
+  PROVIDER_TERMS_CONFIRMED_ON: "2026-12-04",
+  PROVIDER_TERMS_REGION: "India",
 };
 
 interface Captured {
@@ -295,5 +305,58 @@ describe("I14 through the ISOQUANT provider", () => {
         system.startsWith("You review learning material");
       expect(call.body.model).toBe(checking ? "glm-5.3-flash" : "deepseek-v4.1-flash");
     }
+  });
+});
+
+describe("provider terms (E2.3, H6)", () => {
+  const TERMS = {
+    PROVIDER_TERMS_PROVIDER: "ISOQUANT",
+    PROVIDER_TERMS_NO_RETENTION: "true",
+    PROVIDER_TERMS_NO_TRAINING: "true",
+    PROVIDER_TERMS_CONFIRMED_ON: "2026-12-04",
+    PROVIDER_TERMS_REGION: "India",
+  };
+  const NO_TERMS = Object.fromEntries(
+    Object.entries(ISO_ENV).filter(([k]) => !k.startsWith("PROVIDER_TERMS_")),
+  );
+
+  it("reads the written terms", () => {
+    expect(readProviderTerms(TERMS)).toEqual({
+      provider: "isoquant",
+      noRetention: true,
+      noTraining: true,
+      confirmedOn: "2026-12-04",
+      region: "India",
+    });
+    expect(readProviderTerms({})).toEqual({
+      provider: null,
+      noRetention: false,
+      noTraining: false,
+      confirmedOn: null,
+      region: null,
+    });
+    expect(readProviderTerms({ PROVIDER_TERMS_CONFIRMED_ON: "soon" }).confirmedOn).toBeNull();
+  });
+
+  it("AI_ZDR_CONFIRMED counts for ISOQUANT only with confirmed no-retention and no-training terms and a date", () => {
+    expect(readAiEnv({ ...NO_TERMS, ...TERMS }).zdrConfirmed).toBe(true);
+    expect(isAiRuntimeEnabled({ ...NO_TERMS, ...TERMS })).toBe(true);
+    const missing: Array<[string, Record<string, string>]> = [
+      ["no terms at all", {}],
+      ["another provider's terms", { ...TERMS, PROVIDER_TERMS_PROVIDER: "openai" }],
+      ["retention not ruled out", { ...TERMS, PROVIDER_TERMS_NO_RETENTION: "false" }],
+      ["training not ruled out", { ...TERMS, PROVIDER_TERMS_NO_TRAINING: "false" }],
+      ["no confirmation date", { ...TERMS, PROVIDER_TERMS_CONFIRMED_ON: "" }],
+    ];
+    for (const [name, terms] of missing) {
+      const env = { ...NO_TERMS, ...terms };
+      expect(areProviderTermsConfirmed("isoquant", env), name).toBe(false);
+      expect(readAiEnv(env).zdrConfirmed, name).toBe(false);
+      expect(isAiRuntimeEnabled(env), name).toBe(false);
+      // AI_DPA_NO_RETENTION is no substitute for written terms on ISOQUANT.
+      expect(isPlannerAiEnabled({ ...env, AI_DPA_NO_RETENTION: "true" }), name).toBe(false);
+    }
+    // Terms alone, without AI_ZDR_CONFIRMED, are not enough either.
+    expect(isAiRuntimeEnabled({ ...NO_TERMS, ...TERMS, AI_ZDR_CONFIRMED: "false" })).toBe(false);
   });
 });

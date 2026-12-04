@@ -174,6 +174,46 @@ export function readIsoquantEnv(
 }
 export type LlmHealthStatus = "ok" | "disabled" | "degraded";
 
+/**
+ * Written provider terms (task E2.3, founder decision H6): no learner data reaches a model without
+ * written no-retention terms. PROVIDER_TERMS_* record what was confirmed in writing, and when.
+ */
+export interface ProviderTerms {
+  readonly provider: string | null;
+  readonly noRetention: boolean;
+  readonly noTraining: boolean;
+  /** ISO date (YYYY-MM-DD) the written terms were confirmed. */
+  readonly confirmedOn: string | null;
+  readonly region: string | null;
+}
+
+export function readProviderTerms(
+  env: Record<string, string | undefined> = process.env,
+): ProviderTerms {
+  const text = (raw: string | undefined) => {
+    const t = raw?.trim();
+    return t && t.length > 0 ? t : null;
+  };
+  const date = text(env.PROVIDER_TERMS_CONFIRMED_ON);
+  return {
+    provider: text(env.PROVIDER_TERMS_PROVIDER)?.toLowerCase() ?? null,
+    noRetention: env.PROVIDER_TERMS_NO_RETENTION === "true",
+    noTraining: env.PROVIDER_TERMS_NO_TRAINING === "true",
+    confirmedOn:
+      date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) ? date : null,
+    region: text(env.PROVIDER_TERMS_REGION),
+  };
+}
+
+/** True when the written terms cover `provider`: no retention, no training, and a date. */
+export function areProviderTermsConfirmed(
+  provider: string,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const t = readProviderTerms(env);
+  return t.provider === provider && t.noRetention && t.noTraining && t.confirmedOn !== null;
+}
+
 export interface AiEnvConfig {
   readonly provider: LlmProviderKind;
   readonly apiKeyConfigured: boolean;
@@ -210,7 +250,10 @@ export function readAiEnv(env: Record<string, string | undefined> = process.env)
   return {
     provider,
     apiKeyConfigured,
-    zdrConfirmed: env.AI_ZDR_CONFIRMED === "true",
+    // H6: for ISOQUANT, AI_ZDR_CONFIRMED counts only with confirmed written terms (PROVIDER_TERMS_*).
+    zdrConfirmed:
+      env.AI_ZDR_CONFIRMED === "true" &&
+      (provider !== "isoquant" || areProviderTermsConfirmed("isoquant", env)),
     timeoutMs: parsePositiveInt(env.LLM_TIMEOUT_MS, 8000),
     dailyCallsPerStudent: parsePositiveInt(env.LLM_DAILY_CALLS_PER_STUDENT, 40),
   };
@@ -264,6 +307,8 @@ export function isPlannerAiEnabled(env: Record<string, string | undefined> = pro
   const cfg = readAiEnv(env);
   const plannerCfg = readPlannerEnv(env);
   if (cfg.provider === "disabled") return false;
+  // H6: ISOQUANT needs confirmed written terms; AI_DPA_NO_RETENTION is not a substitute there.
+  if (cfg.provider === "isoquant" && !cfg.zdrConfirmed) return false;
   if (!cfg.zdrConfirmed && !plannerCfg.dpaNoRetention) return false;
   if (isRealProvider(cfg.provider) && !cfg.apiKeyConfigured) return false;
   return true;
