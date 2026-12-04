@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 import { test, expect, type Page } from "@playwright/test";
-import { DEMO_ADMIN, demoAdminTotp } from "./staff-auth";
+import { DEMO_ADMIN, demoAdminTotp, ownAddressHeaders } from "./staff-auth";
 import { extractItemViewFromStep } from "../server/intel/runtime-helper";
 import {
   getDb,
@@ -498,6 +498,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.context().clearCookies();
     const login = await page.request.post("/api/v1/auth/staff-login", {
       data: { ...DEMO_ADMIN, totp: await demoAdminTotp() },
+      headers: ownAddressHeaders(),
     });
     expect(login.status()).toBe(200);
     await expectNoDevTools("staff admin");

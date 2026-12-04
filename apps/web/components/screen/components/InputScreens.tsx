@@ -69,9 +69,12 @@ function BoundAnswerPad({
   const effectiveVal = ctx.callbacks?.answerValue ?? localVal;
   const handleChange = ctx.callbacks?.onAnswerChange ?? setLocalVal;
 
+  const spec = specFrom(ctx.content, fallbackKind, wordBank);
   return (
     <AnswerPad
-      inputSpec={specFrom(ctx.content, fallbackKind, wordBank)}
+      // A fresh pad per question: the pad keeps order, match, blank and unit state of its own.
+      key={JSON.stringify([spec, ctx.content?.prompt ?? null])}
+      inputSpec={spec}
       value={effectiveVal}
       onChange={handleChange}
       onSubmit={ctx.callbacks?.onSubmitAnswer ?? (() => {})}

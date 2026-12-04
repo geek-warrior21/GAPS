@@ -24,6 +24,9 @@ export interface AnswerPadProps {
 type EntryMode = "fraction" | "mixed";
 type ActiveSlot = "single" | "whole" | "num" | "den";
 
+/** Stable test and option ids for the comparison buttons (symbols are not id-safe). */
+const COMPARE_IDS = { "<": "lt", "=": "eq", ">": "gt" } as const;
+
 const COMPARISON_OPTIONS: ReadonlyArray<{
   symbol: "<" | "=" | ">";
   ariaLabel: string;
@@ -566,6 +569,8 @@ export function AnswerPad({
                 <button
                   key={opt.symbol}
                   type="button"
+                  data-testid={`answer-compare-${COMPARE_IDS[opt.symbol]}`}
+                  data-option-id={opt.symbol}
                   aria-label={opt.ariaLabel}
                   aria-pressed={selected}
                   onClick={() => onChange(opt.symbol)}
@@ -615,6 +620,8 @@ export function AnswerPad({
                   key={choice.id}
                   type="button"
                   role="radio"
+                  data-testid={`answer-option-${choice.id}`}
+                  data-option-id={choice.id}
                   aria-checked={selected}
                   onClick={() => onChange(choice.id)}
                   disabled={disabled}
@@ -686,6 +693,8 @@ export function AnswerPad({
                   key={choice.id}
                   type="button"
                   role="checkbox"
+                  data-testid={`answer-option-${choice.id}`}
+                  data-option-id={choice.id}
                   aria-checked={checked}
                   onClick={() => toggleChoice(choice.id)}
                   disabled={disabled}
@@ -763,6 +772,7 @@ export function AnswerPad({
               >
                 <span className="font-body text-[15px] font-bold text-ink">{left.label}</span>
                 <select
+                  data-testid={`answer-match-${left.id}`}
                   aria-label={`Match for ${left.label}`}
                   value={matchPairs[left.id] ?? ""}
                   onChange={(e) => handleMatchSelect(left.id, e.target.value)}
@@ -834,6 +844,7 @@ export function AnswerPad({
                 ) : null}
                 <input
                   type="text"
+                  data-testid={`answer-blank-${idx}`}
                   aria-label={clozeBlanks.length > 1 ? `Blank ${idx + 1}` : "Fill in the blank"}
                   value={blankVal}
                   onFocus={() => setActiveBlankIdx(idx)}
@@ -858,10 +869,12 @@ export function AnswerPad({
 
           {inputSpec.wordBank && inputSpec.wordBank.length > 0 ? (
             <div className="flex flex-wrap gap-2" role="group" aria-label="Word bank">
-              {inputSpec.wordBank.map((word) => (
+              {inputSpec.wordBank.map((word, wordIdx) => (
                 <button
                   key={word}
                   type="button"
+                  data-testid={`answer-word-${wordIdx}`}
+                  data-option-id={word}
                   disabled={disabled}
                   onClick={() => handleWordBankPick(word)}
                   className="min-h-[44px] rounded-[var(--radius-sm)] border border-line bg-surface-2 px-3 py-1.5 font-body text-[14px] font-bold text-ink hover:border-primary hover:bg-primary-soft cursor-pointer ui-focus-ring"
@@ -912,6 +925,7 @@ export function AnswerPad({
               <input
                 type="text"
                 inputMode="decimal"
+                data-testid="answer-quantity-value"
                 aria-label="Quantity value"
                 value={quantityNum}
                 onChange={(e) => commitQuantity(e.target.value, quantityUnit)}
@@ -930,6 +944,7 @@ export function AnswerPad({
               <span className="font-body text-[13px] font-bold text-text">Unit</span>
               {unitChoices.length > 0 ? (
                 <select
+                  data-testid="answer-quantity-unit"
                   aria-label="Quantity unit"
                   value={quantityUnit}
                   onChange={(e) => commitQuantity(quantityNum, e.target.value)}
@@ -946,6 +961,7 @@ export function AnswerPad({
               ) : (
                 <input
                   type="text"
+                  data-testid="answer-quantity-unit"
                   aria-label="Quantity unit"
                   value={quantityUnit}
                   onChange={(e) => commitQuantity(quantityNum, e.target.value)}
@@ -1003,6 +1019,8 @@ export function AnswerPad({
               <div
                 key={`${entry.id}-${idx}`}
                 role="listitem"
+                data-testid={`answer-order-${entry.id}`}
+                data-option-id={entry.id}
                 className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border-2 border-line bg-surface px-3 py-1.5"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -1014,6 +1032,7 @@ export function AnswerPad({
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
+                    data-testid={`answer-order-up-${entry.id}`}
                     aria-label={`Move ${entry.label} up`}
                     disabled={disabled || idx === 0}
                     onClick={() => moveOrderItem(idx, -1)}
@@ -1035,6 +1054,7 @@ export function AnswerPad({
                   </button>
                   <button
                     type="button"
+                    data-testid={`answer-order-down-${entry.id}`}
                     aria-label={`Move ${entry.label} down`}
                     disabled={disabled || idx === orderItems.length - 1}
                     onClick={() => moveOrderItem(idx, 1)}

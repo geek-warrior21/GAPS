@@ -1,7 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_DEV_DIST_DIR, E2E_DIST_DIR } from "./e2e/build-dirs";
 
-const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai|class-join-ai)\.spec\.ts/;
+const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai)\.spec\.ts/;
+// The class-join journey runs whole on the production build (F5): staff sign in at /staff-login,
+// the learner taps real answer pads, and generated topics use the mock model on this server.
+const DESKTOP_ONLY_PROD_SPEC = /class-join-ai\.spec\.ts/;
 // Next allows dev-server assets only from its own origin, which is localhost.
 const DEV_SERVER_URL = "http://localhost:3101";
 
@@ -31,7 +34,8 @@ export default defineConfig({
     },
     {
       name: "Mobile Chrome",
-      testIgnore: DEV_TOOLS_SPEC,
+      // The class-join journey sets its own two viewports, so it runs once, under Desktop Chrome.
+      testIgnore: [DEV_TOOLS_SPEC, DESKTOP_ONLY_PROD_SPEC],
       use: { ...devices["Pixel 7"] },
     },
     // Developer tools are disabled in the production build, so their journeys
@@ -67,6 +71,11 @@ export default defineConfig({
         // Google's token and key endpoints are mocked (server/auth/google/mock-oidc.ts); only
         // honoured on this loopback test harness.
         GOOGLE_OIDC_MOCK: "1",
+        // The mock model, for journeys that generate topics (class join). Honoured in a production
+        // build only on this loopback harness (@gaps/contracts/runtime-switches, F1); AI stays off
+        // for every learner whose class or the individual flag does not allow it.
+        LLM_PROVIDER: "mock",
+        AI_ZDR_CONFIRMED: "true",
       },
     },
     {
@@ -84,11 +93,6 @@ export default defineConfig({
         // and the player, not that a real model can teach.
         LLM_PROVIDER: "mock",
         AI_ZDR_CONFIRMED: "true",
-        // Mock Google sign-in for the class-join journey (dev tools on, never in production).
-        GOOGLE_CLIENT_ID: "e2e-dummy-client-id.apps.googleusercontent.com",
-        GOOGLE_CLIENT_SECRET: "e2e-dummy-client-secret",
-        SESSION_SECRET: "e2e-dummy-session-secret-32-bytes-minimum",
-        GOOGLE_OIDC_MOCK: "1",
       },
     },
   ],

@@ -1,7 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { getDb, hashPasswordSalted, inArray, users } from "@gaps/db";
-import { DEMO_ADMIN, DEMO_TEACHER, demoAdminTotp, signInStaffViaUi } from "./staff-auth";
+import {
+  DEMO_ADMIN,
+  DEMO_TEACHER,
+  demoAdminTotp,
+  ownAddressHeaders,
+  signInStaffViaUi,
+} from "./staff-auth";
 
 /**
  * I7 follow-up A4: teacher and staff sign-in through the /staff-login form (SPEC §11), on the
@@ -42,7 +48,8 @@ test.describe("Teacher and staff sign-in (A4)", () => {
   });
 
   test("a wrong code and a student account both get the one generic answer", async ({ page }) => {
-    // Staff admin with a wrong code.
+    // Staff admin with a wrong code, from this test's own address (F5).
+    await page.setExtraHTTPHeaders(ownAddressHeaders());
     await page.goto("/staff-login");
     await page.locator("#staff-email").fill(DEMO_ADMIN.email);
     await page.locator("#staff-password").fill(DEMO_ADMIN.password);

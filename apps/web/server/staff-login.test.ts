@@ -73,6 +73,7 @@ describe("A4: teacher and staff sign-in", () => {
   afterEach(() => {
     staffLoginLimiter.reset();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   afterAll(async () => {
@@ -200,6 +201,54 @@ describe("A4: teacher and staff sign-in", () => {
         body: { error: { code: "INVALID_CREDENTIALS", message: STAFF_SIGN_IN_FAILED } },
       });
     }
+  });
+
+  it("keeps the SPEC limits in production: 5 failures lock for 15 minutes, 20 tries per address per 15 minutes", async () => {
+    // F5: E2E tests give each browser context its own address; production limits are unchanged.
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("PLAYWRIGHT_TEST", "");
+    const teacher = await makeUser("teacher");
+    const address = "198.51.100.77";
+    for (let i = 1; i <= 4; i++) {
+      await staffLoginHandler(
+        post({ email: teacher.email, password: "Wrong-password-1" }, address),
+      );
+    }
+    const [afterFour] = await db.select().from(users).where(eq(users.id, teacher.id));
+    expect(afterFour?.status).toBe("active");
+    const before = Date.now();
+    await staffLoginHandler(post({ email: teacher.email, password: "Wrong-password-1" }, address));
+    const [afterFive] = await db.select().from(users).where(eq(users.id, teacher.id));
+    expect(afterFive?.status).toBe("locked");
+    const lockMs = afterFive!.lockedUntil!.getTime() - before;
+    expect(lockMs).toBeGreaterThanOrEqual(15 * 60 * 1000 - 1000);
+    expect(lockMs).toBeLessThanOrEqual(15 * 60 * 1000 + 5000);
+
+    // 5 tries used from this address; 15 more are allowed, the 21st is refused for 15 minutes.
+    const statuses: number[] = [];
+    for (let i = 6; i <= 21; i++) {
+      statuses.push(
+        (
+          await staffLoginHandler(
+            post({ email: "nobody-here@example.test", password: PASSWORD }, address),
+          )
+        ).status,
+      );
+    }
+    expect(statuses.slice(0, 15).every((s) => s === 401)).toBe(true);
+    expect(statuses[15]).toBe(429);
+    const retry = staffLoginLimiter.hit(address);
+    expect(retry.allowed).toBe(false);
+    expect(retry.retryAfterSeconds).toBeGreaterThan(14 * 60);
+    expect(retry.retryAfterSeconds).toBeLessThanOrEqual(15 * 60);
+    // Another address is counted on its own.
+    expect(
+      (
+        await staffLoginHandler(
+          post({ email: "nobody-here@example.test", password: PASSWORD }, "198.51.100.78"),
+        )
+      ).status,
+    ).toBe(401);
   });
 
   it("rate-limits sign-in attempts per address", async () => {

@@ -118,6 +118,8 @@ export function ItemCardScreen({
     <div className="space-y-4" data-testid="screen-item-card">
       {card}
       <AnswerPad
+        // A fresh pad per item: the pad keeps order, match, blank and unit state of its own.
+        key={item.id}
         inputSpec={item.input}
         value={callbacks?.answerValue ?? localAnswer}
         onChange={callbacks?.onAnswerChange ?? setLocalAnswer}

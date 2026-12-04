@@ -225,6 +225,59 @@ describe("Lesson player helpers & ElementRenderer slots", () => {
     expect(matchHtml).toContain("Match for Cell");
   });
 
+  it("gives every answer control a stable id from its option id (F5)", () => {
+    const pad = (inputSpec: ItemViewDto["input"], value = "") =>
+      renderToStaticMarkup(
+        React.createElement(AnswerPad, {
+          inputSpec,
+          value,
+          onChange: () => {},
+          onSubmit: () => {},
+          itemPrompt: [],
+        }),
+      );
+    const label = (v: string) => [{ t: "text" as const, v }];
+    const choice = pad({
+      kind: "choice",
+      choices: [
+        { id: "c1", label: label("Metal") },
+        { id: "c2", label: label("Wood") },
+      ],
+    });
+    expect(choice).toContain('data-testid="answer-option-c1"');
+    expect(choice).toContain('data-option-id="c2"');
+    const multi = pad({ kind: "multi_select", choices: [{ id: "m1", label: label("A") }] });
+    expect(multi).toContain('data-testid="answer-option-m1"');
+    const match = pad({
+      kind: "match",
+      leftItems: [{ id: "L1", label: "Cell" }],
+      rightOptions: [{ id: "R1", label: "Energy" }],
+    });
+    expect(match).toContain('data-testid="answer-match-L1"');
+    expect(match).toContain('value="R1"');
+    const cloze = pad({ kind: "cloze", blankCount: 2, wordBank: ["switch", "wire"] });
+    expect(cloze).toContain('data-testid="answer-blank-0"');
+    expect(cloze).toContain('data-testid="answer-blank-1"');
+    expect(cloze).toContain('data-testid="answer-word-1"');
+    expect(cloze).toContain('data-option-id="wire"');
+    const quantity = pad({ kind: "quantity", units: ["V", "mV"] });
+    expect(quantity).toContain('data-testid="answer-quantity-value"');
+    expect(quantity).toContain('data-testid="answer-quantity-unit"');
+    const order = pad({
+      kind: "order",
+      choices: [
+        { id: "o2", label: label("Step 2") },
+        { id: "o1", label: label("Step 1") },
+      ],
+    });
+    expect(order).toContain('data-testid="answer-order-o2"');
+    expect(order).toContain('data-testid="answer-order-down-o2"');
+    expect(order).toContain('data-testid="answer-order-up-o1"');
+    const compare = pad({ kind: "comparison" });
+    for (const id of ["lt", "eq", "gt"])
+      expect(compare).toContain(`data-testid="answer-compare-${id}"`);
+  });
+
   it("computes progress dots, format hints, sparks breakdown, and belief lit-up gates", () => {
     expect(getConceptStudentTitle("MATH-FRAC-PART")).toBe("Parts of a whole");
     expect(getFormatHint(FRACTION_ITEM)).toBe("Write your answer as a fraction.");

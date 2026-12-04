@@ -7,6 +7,7 @@ import {
   cohorts,
   consentRecords,
   eq,
+  eraseLearner,
   featureFlags,
   getDb,
   hashPin,
@@ -20,17 +21,17 @@ import {
   users,
   worlds,
 } from "@gaps/db";
-import { createAuthSession } from "../server/auth/session";
 import { provisionMembership } from "../server/classes/membership";
+import { DEMO_TEACHER, ownAddressHeaders, signInStaffViaUi } from "./staff-auth";
 
-// Staff sign-in itself is covered by staff-signin.spec.ts; the teacher here gets a session
-// cookie so the journey does not spend the shared server's staff-login allowance.
 const DEMO_TEACHER_ID = "usr_01J00000000000000000000001";
 
 /**
- * Class join (Part 3) on the development server (mock model, mock Google sign-in):
- * a Google learner joins from a teacher's link, learns in a school world and a typed explore
- * world; the teacher sees the school side only; rotate, leave and remove all behave.
+ * Class join (Part 3) through the real UI on the one production E2E server (F5): the teacher
+ * signs in at /staff-login; a Google learner (mock Google sign-in) joins from the teacher's link
+ * and taps real answer pads in a school world and a typed explore world (mock model); the
+ * teacher sees the school side only; rotate, leave and remove all behave. The mock model and
+ * mock Google sign-in are honoured in a production build only on this loopback harness (F1).
  */
 
 const STAFF_ID = "usr_01J00000000000000000000002";
@@ -54,9 +55,6 @@ const PIN_USERNAME = `pin_${RUN}`;
 const PIN = "135791";
 const NOT_FOUND = "We couldn't find a class with that code. Check it with your teacher.";
 const EXPLORE_TOPIC = "volcanoes";
-// Teacher and PIN-card pages run on the production build (same database): compiling the staff
-// pages on the development server is too slow. The learner needs the dev server's mock model.
-const PROD_URL = "http://127.0.0.1:3100";
 const VIEWPORTS = [
   { name: "mobile", width: 390, height: 844 },
   { name: "desktop", width: 1280, height: 800 },
@@ -95,6 +93,11 @@ interface Item {
   readonly itemId: string;
   readonly inputKind: string;
   readonly choices: ReadonlyArray<{ id: string; label: unknown }>;
+  readonly leftItems: ReadonlyArray<{ id: string }>;
+  readonly rightOptions: ReadonlyArray<{ id: string }>;
+  readonly blankCount: number;
+  readonly wordBank: readonly string[];
+  readonly units: readonly string[];
 }
 
 async function currentItem(sessionId: string): Promise<Item> {
@@ -103,7 +106,18 @@ async function currentItem(sessionId: string): Promise<Item> {
     .from(learningSessions)
     .where(eq(learningSessions.id, sessionId));
   const step = sess?.currentStep as Record<string, unknown> | null;
-  type Raw = { id: string; input?: { kind?: string; choices?: Item["choices"] } };
+  type Raw = {
+    id: string;
+    input?: {
+      kind?: string;
+      choices?: Item["choices"];
+      leftItems?: Item["leftItems"];
+      rightOptions?: Item["rightOptions"];
+      blankCount?: number;
+      wordBank?: Item["wordBank"];
+      units?: Item["units"];
+    };
+  };
   const comps = ((step?.screen as { components?: Array<{ c: string; content?: { item?: Raw } }> })
     ?.components ?? []) as Array<{ c: string; content?: { item?: Raw } }>;
   const item = comps.find((c) => c.c === "item.card")?.content?.item;
@@ -112,39 +126,59 @@ async function currentItem(sessionId: string): Promise<Item> {
     itemId: item!.id,
     inputKind: String(item!.input?.kind ?? ""),
     choices: item!.input?.choices ?? [],
+    leftItems: item!.input?.leftItems ?? [],
+    rightOptions: item!.input?.rightOptions ?? [],
+    blankCount: item!.input?.blankCount ?? 1,
+    wordBank: item!.input?.wordBank ?? [],
+    units: item!.input?.units ?? [],
   };
 }
 
-function labelText(label: unknown): string {
-  if (typeof label === "string") return label;
-  if (Array.isArray(label)) {
-    return label
-      .map((seg: { t?: string; v?: string; n?: number; d?: number }) =>
-        seg.t === "frac" ? `${seg.n}/${seg.d}` : String(seg.v ?? ""),
-      )
-      .join("");
-  }
-  return "";
-}
+const FEEDBACK =
+  "[data-testid='feedback-correct'], [data-testid='feedback-not-yet'], " +
+  "[data-testid='feedback-not-simplified'], [data-testid='feedback-clarify'], " +
+  "[data-testid='celebrate-lit-up']";
 
 /**
- * One answer in a generated (explore) lesson, through the same attempt endpoint the answer pad
- * calls, with the learner's own session cookie. Mock items come in several kinds (choice, order,
- * match, cloze, quantity) in no fixed order; the school lesson above goes through the real pad.
+ * Taps an answer into a generated (explore) item through the real answer pad, by the stable
+ * option ids the pad gives its controls (F5), and presses Check. Mock items come in several
+ * kinds (choice, multi-select, order, match, cloze, quantity) in no fixed order; any complete
+ * answer will do, the journey checks the wiring, not the learner's score.
  */
-async function answerGeneratedItem(page: Page, sessionId: string) {
+async function tapGeneratedItem(page: Page, sessionId: string) {
   const item = await currentItem(sessionId);
-  const res = await page.request.post(`/api/v1/sessions/${sessionId}/attempt`, {
-    data: {
-      clientAttemptId: crypto.randomUUID(),
-      itemInstanceId: item.itemId,
-      rawAnswer: item.choices[0]?.id ?? "1",
-      assistanceLevel: 0,
-      tryNo: 1,
-      latencyMs: 4000,
-    },
-  });
-  expect(res.status(), await res.text()).toBe(200);
+  await expect(page.getByRole("button", { name: "Check", exact: true })).toBeVisible();
+  switch (item.inputKind) {
+    case "choice":
+    case "multi_select":
+      await page.getByTestId(`answer-option-${item.choices[0]!.id}`).click();
+      break;
+    case "order":
+      await page.getByTestId(`answer-order-down-${item.choices[0]!.id}`).click();
+      break;
+    case "match":
+      for (const left of item.leftItems) {
+        await page.getByTestId(`answer-match-${left.id}`).selectOption(item.rightOptions[0]!.id);
+      }
+      break;
+    case "cloze":
+      for (let i = 0; i < item.blankCount; i++) {
+        if (item.wordBank.length > 0) await page.getByTestId("answer-word-0").click();
+        else await page.getByTestId(`answer-blank-${i}`).fill("pattern");
+      }
+      break;
+    case "quantity": {
+      await page.getByTestId("answer-quantity-value").fill("1");
+      const unit = page.getByTestId("answer-quantity-unit");
+      if (item.units.length > 0) await unit.selectOption(item.units[0]!);
+      else await unit.fill("units");
+      break;
+    }
+    default:
+      throw new Error(`No pad taps for a generated ${item.inputKind} item`);
+  }
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.locator(FEEDBACK).first()).toBeVisible({ timeout: 30_000 });
   await expect
     .poll(
       async () =>
@@ -169,11 +203,10 @@ async function answerItem(page: Page, sessionId: string) {
   await expect(page.getByRole("button", { name: "Check", exact: true })).toBeVisible();
   if (ans?.kind === "comparison") {
     const v = String(ans.value);
-    const aria = v === "<" ? "is less than" : v === "=" ? "is equal to" : "is greater than";
-    await page.getByRole("button", { name: aria, exact: true }).click();
+    await page.getByTestId(`answer-compare-${v === "<" ? "lt" : v === "=" ? "eq" : "gt"}`).click();
   } else if (ans?.kind === "choice" || (!ans && item.choices.length > 0)) {
     const choice = item.choices.find((c) => c.id === String(ans?.value)) ?? item.choices[0];
-    await page.getByRole("button", { name: labelText(choice?.label), exact: true }).click();
+    await page.getByTestId(`answer-option-${choice!.id}`).click();
   } else if (ans?.kind === "integer") {
     for (const ch of String(ans.value)) await page.keyboard.press(ch);
   } else if (ans && typeof ans.value === "object" && ans.value !== null) {
@@ -185,24 +218,15 @@ async function answerItem(page: Page, sessionId: string) {
     await page.keyboard.press("1");
   }
   await page.getByRole("button", { name: "Check", exact: true }).click();
-  await expect(
-    page
-      .getByTestId("feedback-correct")
-      .or(page.getByTestId("feedback-not-yet"))
-      .or(page.getByTestId("feedback-not-simplified"))
-      .or(page.getByTestId("feedback-clarify"))
-      .or(page.getByTestId("celebrate-lit-up")),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(FEEDBACK).first()).toBeVisible({ timeout: 30_000 });
 }
 
+/** The teacher signs in through /staff-login (from the test's own address, see staff-auth.ts). */
 async function teacherPage(browser: Browser, vp: (typeof VIEWPORTS)[number]) {
-  const ctx = await browser.newContext({
-    baseURL: PROD_URL,
-    viewport: { width: vp.width, height: vp.height },
-  });
-  const { token } = await createAuthSession(DEMO_TEACHER_ID, "personal", getDb());
-  await ctx.addCookies([{ name: "gaps_session", value: token, url: PROD_URL }]);
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
+  await signInStaffViaUi(page, DEMO_TEACHER);
+  await expect(page).toHaveURL(/\/teacher\/cohorts\/coh_/);
   await page.goto(`/teacher/cohorts/${CLASS_ID}`);
   await expect(page.getByTestId("invite-panel")).toBeVisible();
   return { ctx, page };
@@ -304,11 +328,16 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
         await db.delete(featureFlags).where(eq(featureFlags.key, key));
       }
     }
+    // Erase like production (learner lock first): a plan job may still be writing (F6).
     if (createdEmails.length > 0) {
-      await db.delete(users).where(inArray(users.email, createdEmails));
+      const rows = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(inArray(users.email, createdEmails));
+      for (const row of rows) await eraseLearner(db, row.id);
     }
     await db.delete(consentRecords).where(eq(consentRecords.studentId, PIN_STUDENT_ID));
-    await db.delete(users).where(eq(users.id, PIN_STUDENT_ID));
+    await eraseLearner(db, PIN_STUDENT_ID);
     await db.delete(teacherCohorts).where(eq(teacherCohorts.cohortId, CLASS_ID));
     await db.delete(cohorts).where(eq(cohorts.id, CLASS_ID));
   });
@@ -334,6 +363,7 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
       await test.step("A Google learner signs up from the link.", async () => {});
       const learnerCtx = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
+        extraHTTPHeaders: ownAddressHeaders(),
       });
       const page = await learnerCtx.newPage();
       const email = `e2e.classjoin.g.${Date.now()}.${vp.name}@example.test`;
@@ -391,7 +421,7 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
       await page.goto(`/session?worldId=${exploreWorldId}&mode=learn`);
       await expect(page).toHaveURL(/sessionId=ses_/, { timeout: 60_000 });
       await expect(page.getByTestId("label-ai-made")).toBeVisible({ timeout: 60_000 });
-      await answerGeneratedItem(page, new URL(page.url()).searchParams.get("sessionId")!);
+      await tapGeneratedItem(page, new URL(page.url()).searchParams.get("sessionId")!);
 
       // Teacher: "New" chip, school concept states, no sign of the explore world.
       await test.step('Teacher: "New" chip, school concept states, no sign of the explore world.', async () => {});
@@ -441,8 +471,8 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
       await axe(page, "/join with a rotated code");
 
       const pinCtx = await browser.newContext({
-        baseURL: PROD_URL,
         viewport: { width: vp.width, height: vp.height },
+        extraHTTPHeaders: ownAddressHeaders(),
       });
       const pinPage = await pinCtx.newPage();
       await pinPage.goto("/login?tab=class");
