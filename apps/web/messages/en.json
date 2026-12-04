@@ -253,6 +253,8 @@
     "actionQuarantine": "Quarantine",
     "actionRetire": "Retire",
     "colTrust": "Trust",
+    "modelsHeading": "Models",
+    "modelPairSameFamily": "The writer and checker models are from the same family. Every model call is refused (rules mode, catalog only) until one of them is changed.",
     "colStaffFlags": "Staff flags",
     "packTrustStats": "Trust statistics",
     "packTrustHistory": "Trust history",

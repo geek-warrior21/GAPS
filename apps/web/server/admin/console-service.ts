@@ -48,6 +48,7 @@ import {
   type DbClient,
 } from "@gaps/db";
 import { createInitialRuntimeState, type NextStepOutput } from "@gaps/intelligence";
+import { ROLE_SETTINGS_VERSION, checkModelPair, readAiEnv, readIsoquantEnv } from "@gaps/ai";
 import type { z } from "zod";
 import { assertCanAccessCohort } from "@/server/auth/guard";
 import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
@@ -860,6 +861,21 @@ export async function updateCohortIntelSettings(
   };
 }
 
+/** The configured model pair (E2.2), for the console's warning when both share a family. */
+export function describeModelPair(
+  env: Record<string, string | undefined> = process.env,
+): NonNullable<AdminIntelMetricsResponse["models"]> {
+  const ai = readAiEnv(env);
+  const iso = ai.provider === "isoquant" ? readIsoquantEnv(env) : null;
+  return {
+    provider: ai.provider,
+    writer: iso ? { model: iso.writer.model, family: iso.writer.family } : null,
+    checker: iso ? { model: iso.checker.model, family: iso.checker.family } : null,
+    sameFamily: !checkModelPair(env).ok,
+    roleSettingsVersion: ROLE_SETTINGS_VERSION,
+  };
+}
+
 export async function getAdminIntelMetrics(
   principal: Principal,
   db: DbClient = getDb(),
@@ -1149,6 +1165,7 @@ export async function getAdminIntelMetrics(
       allowBetaComponents: c.allowBetaComponents,
     })),
     individualIntelMode,
+    models: describeModelPair(),
   };
 }
 

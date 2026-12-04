@@ -18,6 +18,8 @@ import {
   type GenerateRequest,
   type GenerateResult,
   type LLMProvider,
+  applyRoleSettings,
+  checkModelPair,
   getLlmProvider,
   isAiRuntimeEnabled,
   isPlannerAiEnabled,
@@ -27,6 +29,7 @@ import {
   resolveGroqModelForPurpose,
   resolveOpenAiModel,
   resolveOpenAiModelForPurpose,
+  withModelNotes,
 } from "@gaps/ai";
 import {
   AI_PERSONALIZATION_MIN_AGE,
@@ -534,6 +537,20 @@ export async function recordBlockedPlannerCall(
   }
 }
 
+let sameFamilyReported = false;
+
+/** One error log per process when the writer and checker share a family (E2 = A). */
+export function reportSameFamilyPair(family: string): void {
+  if (sameFamilyReported) return;
+  sameFamilyReported = true;
+  log.error("ai.model_pair_same_family", { family });
+}
+
+/** Test hook: forget that the same-family error was logged. */
+export function resetSameFamilyReportForTests(): void {
+  sameFamilyReported = false;
+}
+
 export interface ModelCaller {
   readonly providerName: string;
   readonly model: string;
@@ -575,8 +592,23 @@ export function createModelCaller(options: {
       const result = await defaultProvider.moderate(text);
       return result.ok && result.flagged === true;
     },
-    async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
-      const activeProvider = options.provider ?? getLlmProvider(env, undefined, req.purpose);
+    async generate<T>(rawReq: GenerateRequest<T>): Promise<GenerateResult<T>> {
+      // E2 = A: with the writer and checker from one family, every model call refuses (rules
+      // mode, catalog only), with one error log per process and a console warning.
+      const pair = checkModelPair(env);
+      if (!pair.ok) {
+        reportSameFamilyPair(pair.writerFamily);
+        return {
+          ok: false,
+          reason: "disabled",
+          message: "Writer and checker models are from the same family",
+        };
+      }
+      const activeProvider = options.provider ?? getLlmProvider(env, undefined, rawReq.purpose);
+      // E2.2: the role's settings, then the family's versioned model notes (Part C text unchanged).
+      const settled = applyRoleSettings(rawReq, env);
+      const noted = withModelNotes(settled.system, activeProvider.family, settled.purpose);
+      const req: GenerateRequest<T> = { ...settled, system: noted.system };
       const activeModel =
         activeProvider.name === "openai"
           ? resolveOpenAiModelForPurpose(req.purpose, env)

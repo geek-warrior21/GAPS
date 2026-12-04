@@ -153,3 +153,20 @@ export type {
   LlmPurpose,
   ModerationResult,
 } from "./types";
+
+export {
+  MODEL_NOTES,
+  ROLE_MAP,
+  ROLE_SETTINGS,
+  ROLE_SETTINGS_VERSION,
+  applyRoleSettings,
+  checkModelPair,
+  roleForPurpose,
+  roleTimeoutMs,
+  withModelNotes,
+  type ModelNote,
+  type ModelNotes,
+  type ModelPairCheck,
+  type ModelRole,
+  type RoleSettings,
+} from "./roles";

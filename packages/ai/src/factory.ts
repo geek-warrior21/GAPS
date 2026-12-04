@@ -9,6 +9,7 @@ import {
 import { DisabledProvider } from "./providers/disabled";
 import { GroqProvider } from "./providers/groq";
 import { IsoquantProvider } from "./providers/isoquant";
+import { roleForPurpose } from "./roles";
 import { MockProvider, type MockProviderOptions } from "./providers/mock";
 import { OpenAiProvider } from "./providers/openai";
 import type { LLMProvider, LlmPurpose } from "./types";
@@ -26,8 +27,8 @@ export function getLlmProvider(
 
   if (cfg.provider === "isoquant" && cfg.apiKeyConfigured) {
     const iso = readIsoquantEnv(env)!;
-    // The checker model checks (blind solve, critic); the writer model does everything else.
-    const model = purpose === "solve_check" || purpose === "critic" ? iso.checker : iso.writer;
+    // The role map (E2.2) picks the model: the checker checks, the writer does everything else.
+    const model = roleForPurpose(purpose) === "checker" ? iso.checker : iso.writer;
     return new IsoquantProvider({
       apiKey: iso.apiKey,
       baseUrl: iso.baseUrl,

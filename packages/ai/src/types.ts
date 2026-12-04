@@ -74,6 +74,8 @@ export interface LLMProvider {
   readonly name: "openai" | "groq" | "isoquant" | "mock" | "disabled";
   /** The model id this provider sends, when it has one. */
   readonly model?: string;
+  /** The model family label, when known (writer and checker must differ, E2 = A). */
+  readonly family?: string;
   generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>>;
   moderate(text: string): Promise<ModerationResult>;
 }

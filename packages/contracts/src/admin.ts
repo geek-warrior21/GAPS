@@ -256,6 +256,16 @@ export const AdminIntelMetricsResponseSchema = z.object({
   ),
   cohorts: z.array(CohortIntelSettingsDtoSchema),
   individualIntelMode: IntelModeSchema,
+  /** E2.2: the configured model pair and whether it breaks the different-families rule. */
+  models: z
+    .object({
+      provider: z.string(),
+      writer: z.object({ model: z.string(), family: z.string() }).nullable(),
+      checker: z.object({ model: z.string(), family: z.string() }).nullable(),
+      sameFamily: z.boolean(),
+      roleSettingsVersion: z.string(),
+    })
+    .optional(),
 });
 export type AdminIntelMetricsResponse = z.infer<typeof AdminIntelMetricsResponseSchema>;
 

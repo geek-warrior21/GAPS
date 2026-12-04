@@ -135,6 +135,16 @@ export function IntelConsoleClient() {
       {!data && !error ? <p role="status">{C.loading}</p> : null}
       {data ? (
         <div className="space-y-6">
+          {data.models?.sameFamily ? (
+            <p
+              role="alert"
+              className="rounded-[var(--radius-md)] border-2 border-feedback-line bg-orange-soft p-3 font-body text-[14px] font-bold text-orange-ink"
+              data-testid="model-pair-warning"
+            >
+              {C.modelPairSameFamily}
+            </p>
+          ) : null}
+          {data.models ? <JsonBlock label={C.modelsHeading} value={data.models} /> : null}
           <JsonBlock
             label={C.metricsHeading}
             value={{
