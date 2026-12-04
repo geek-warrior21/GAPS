@@ -11,6 +11,8 @@ import {
   getDb,
   inArray,
   isNull,
+  packItems,
+  sql,
   users,
   worlds,
 } from "@gaps/db";
@@ -111,7 +113,36 @@ test.describe("I7 ★ journeys with the mock provider (dev server)", () => {
         .select({ id: users.id })
         .from(users)
         .where(inArray(users.email, createdEmails));
-      for (const row of rows) await eraseLearner(db, row.id);
+      const learnerIds = rows.map((r) => r.id);
+      // Journey (2) disputes an item on the shared "volcanoes" course from two viewports, i.e. two
+      // learners, which quarantines it. Erasing the learners deletes their disputes, so put back
+      // what only these disputes quarantined; otherwise every later run finds nothing to serve.
+      const disputed = learnerIds.length
+        ? await db
+            .selectDistinct({ packItemId: disputes.packItemId })
+            .from(disputes)
+            .where(inArray(disputes.studentId, learnerIds))
+        : [];
+      for (const id of learnerIds) await eraseLearner(db, id);
+      for (const { packItemId } of disputed) {
+        await db
+          .update(packItems)
+          .set({
+            disputesN: sql`(SELECT count(*)::int FROM disputes WHERE pack_item_id = ${packItemId})`,
+          })
+          .where(eq(packItems.id, packItemId));
+        await db
+          .update(packItems)
+          .set({ status: "active" })
+          .where(
+            and(
+              eq(packItems.id, packItemId),
+              eq(packItems.status, "quarantined"),
+              isNull(packItems.reviewedBy),
+              sql`${packItems.disputesN} < 2`,
+            ),
+          );
+      }
     }
   });
 

@@ -76,6 +76,9 @@ export default defineConfig({
         // for every learner whose class or the individual flag does not allow it.
         LLM_PROVIDER: "mock",
         AI_ZDR_CONFIRMED: "true",
+        // The Gaps-wide daily topic cap counts every topic created today in the shared test
+        // database, so repeated runs on one day would exhaust it; browser tests never test it.
+        EXPLORE_GENERATIONS_PER_DAY: "100000",
       },
     },
     {
@@ -93,6 +96,7 @@ export default defineConfig({
         // and the player, not that a real model can teach.
         LLM_PROVIDER: "mock",
         AI_ZDR_CONFIRMED: "true",
+        EXPLORE_GENERATIONS_PER_DAY: "100000",
       },
     },
   ],
