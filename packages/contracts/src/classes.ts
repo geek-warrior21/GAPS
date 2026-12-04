@@ -11,7 +11,7 @@ export const CLASS_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const CLASS_CODE_LENGTH = 6;
 export const CLASS_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
 
-export const ClassMembershipSourceSchema = z.enum(["provisioned", "self_join", "staff_added"]);
+export const ClassMembershipSourceSchema = z.enum(["provisioned", "self_join"]);
 export type ClassMembershipSource = z.infer<typeof ClassMembershipSourceSchema>;
 
 export const ClassMembershipEndReasonSchema = z.enum(["left", "removed", "class_deleted"]);

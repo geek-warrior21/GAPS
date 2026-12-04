@@ -22,8 +22,8 @@ import {
  *
  * A student whose `users.cohort_id` is set without an active membership row (an account made
  * before memberships, outside the backfill, e.g. a test fixture) counts as `provisioned`, which
- * is what it was before. A `staff_added` membership (no path creates one yet) is gated like
- * `self_join`: it is a self-signed-up account, so the learner's own rules must still allow.
+ * is what it was before. (A third source, `staff_added`, was never written and was removed in
+ * migration 0011.)
  */
 export type LearnerClassKind = "none" | "provisioned" | "self_join";
 

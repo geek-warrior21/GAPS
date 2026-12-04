@@ -1739,7 +1739,7 @@ Learners who signed up themselves (email or Google) can join a teacher's class w
 
 ### CJ.1 Memberships
 
-- `class_memberships` (`cmb_` ULID) is the source of truth for which class a learner is in: `source` (`provisioned` | `self_join` | `staff_added`), `joined_at`, and `ended_at` / `ended_by` / `end_reason` (`left` | `removed` | `class_deleted`). At most one active membership per learner (partial unique index on `student_id` where `ended_at IS NULL`). Re-joining creates a new row; ended rows are history.
+- `class_memberships` (`cmb_` ULID) is the source of truth for which class a learner is in: `source` (`provisioned` | `self_join`; a planned `staff_added` was never written and was dropped in migration `0011`, class-join follow-up F7), `joined_at`, and `ended_at` / `ended_by` / `end_reason` (`left` | `removed` | `class_deleted`). At most one active membership per learner (partial unique index on `student_id` where `ended_at IS NULL`). Re-joining creates a new row; ended rows are history.
 - `users.cohort_id` stays as a cache of the active membership. Only the membership service writes it, in the same transaction as the membership row, and tests assert the two never disagree.
 - Migration `0009` backfilled one `provisioned` membership for every existing class student, joined at the account's `created_at` (idempotent).
 - A learner is in at most one class (several classes per learner is a follow-up).

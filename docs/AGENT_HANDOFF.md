@@ -17,12 +17,19 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-04, Asia/Kolkata.
-- **Status: IDLE (yielded by Clau after class join).** Class join is done (audit, Parts 1–3, docs); see below. Workspace
+- **Status: IDLE (yielded by Clau after the class-join follow-ups F1–F7).** See below. Workspace
   `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Gem's paused work stays on
   `wip/gem-paused-2026-12-01` (`315d99d`) until the founder deletes it.
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
+
+## Class join follow-ups F1–F7 (2026-12-04)
+
+- **What:** test switches off in production (`check:no-mock-in-prod`), scrubbing and scoping through the active class, teacher flag on escalation only where a teacher exists, AI-made label and dispute route by context, the class-join E2E through the real UI on the production server, erasure lock order and S16, and cleanups. Commits `4bf4733`, `48c770c`, `da129b5`, `9d089ab`, `471ba45`, `b8e37d9` and the F7 commit; details in [BUILD_LOG](BUILD_LOG.md).
+- **Rules to keep:** every transaction that writes a learner's rows, erasure included, takes the learner lock first (`learnerLockStatement`); erase learners with `eraseLearner`, never a bare `DELETE FROM users`. Test-only switches go through `@gaps/contracts/runtime-switches`. E2E staff sign-ins use `ownAddressHeaders()` / `signInStaffViaUi` (each test its own address); production limits stay as they are.
+- **`staff_added`:** removed from the membership source (migration `0011`), not kept: no code ever wrote it.
+- **Open:** the dev-server reload loop (see BUILD_LOG follow-ups); DEMO7A leftover unit-test students; I8 not started.
 
 ## Class join with a class code (2026-12-04)
 
@@ -30,8 +37,8 @@
 - **Config:** `CLASS_MAX_LEARNERS` (default 60, in `.env.example`). Browser tests only: `GOOGLE_OIDC_MOCK=1` (honoured on the loopback test harness or a dev server with dev tools on).
 - **Endpoints:** `POST /api/v1/classes/{lookup,join,leave,notice/seen}`; `GET /api/v1/me` adds `user.class` and `user.classNotice`; `GET`/`POST /api/v1/teacher/cohorts/{id}/invite`; `POST /api/v1/teacher/cohorts/{id}/students/{studentId}/remove`; `GET /api/v1/admin/cohorts`; `GET`/`POST /api/v1/admin/cohorts/{id}/invite`; `POST /api/v1/admin/cohorts/{id}/students/{studentId}/remove`. Pages: `/join/[code]`, `/console/classes`.
 - **Rules to keep:** only the membership service writes `users.cohort_id`; the teacher scope (`server/classes/teacher-scope.ts`) applies to every teacher surface; self-joined learners need both their own and the class's AI rules.
-- **Open:** counsel to confirm `class_sharing` consent from a self-signed-up minor before 13 May 2027; teacher-assigned worlds; several classes per learner; D-I4 label wording for class learners on explore content; CSV export not built.
-- **E2E note:** new specs sign staff in with session cookies; UI staff sign-ins share a 20-per-15-minutes limit on the production test server.
+- **Open:** counsel to confirm `class_sharing` consent from a self-signed-up minor before 13 May 2027; teacher-assigned worlds; several classes per learner; CSV export not built.
+- **E2E note:** the class-join journey signs staff in at `/staff-login` on the production test server; each test uses its own client address, so the 20-per-15-minutes limit is no longer shared (F5).
 
 ## I7 follow-ups, Prompt A (2026-12-01)
 

@@ -2285,3 +2285,20 @@ describe("F4: AI-made label wording and dispute route by context", () => {
     expect(await disputeFlagCohort(learner, itemId)).toBeNull();
   });
 });
+
+describe("F7: membership sources", () => {
+  it("the database accepts only provisioned and self_join memberships", async () => {
+    const learner = await selfLearner();
+    await expect(
+      db.insert(classMemberships).values({
+        id: id("cmb"),
+        studentId: learner,
+        cohortId: COHORT_A,
+        source: "staff_added",
+      }),
+    ).rejects.toThrow();
+    expect(
+      await db.select().from(classMemberships).where(eq(classMemberships.studentId, learner)),
+    ).toHaveLength(0);
+  });
+});

@@ -139,7 +139,7 @@ export const classMemberships = pgTable(
     cohortId: text("cohort_id")
       .notNull()
       .references(() => cohorts.id, { onDelete: "cascade" }),
-    source: text("source").notNull(), // provisioned | self_join | staff_added
+    source: text("source").notNull(), // provisioned | self_join
     joinedAt: timestamp("joined_at", { withTimezone: true }).defaultNow().notNull(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     endedBy: text("ended_by").references(() => users.id, { onDelete: "set null" }),
@@ -151,10 +151,7 @@ export const classMemberships = pgTable(
       .on(t.studentId)
       .where(sql`ended_at IS NULL`),
     index("class_memberships_cohort_ended_idx").on(t.cohortId, t.endedAt),
-    check(
-      "class_memberships_source_check",
-      sql`${t.source} IN ('provisioned', 'self_join', 'staff_added')`,
-    ),
+    check("class_memberships_source_check", sql`${t.source} IN ('provisioned', 'self_join')`),
     check(
       "class_memberships_end_reason_check",
       sql`${t.endReason} IS NULL OR ${t.endReason} IN ('left', 'removed', 'class_deleted')`,

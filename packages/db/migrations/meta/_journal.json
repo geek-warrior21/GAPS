@@ -78,6 +78,13 @@
       "when": 1796338598316,
       "tag": "0010_needs_teacher_flag_once",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796382973293,
+      "tag": "0011_membership_source_no_staff_added",
+      "breakpoints": true
     }
   ]
 }

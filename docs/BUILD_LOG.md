@@ -2930,3 +2930,42 @@ Commits on `feat/intel` after `ab98ac9`: `97d3522` audit (`docs/CLASS_JOIN_AUDIT
 - D-I4 label "Tell your teacher if something looks wrong" appears on generated (explore) content that teachers no longer see: decide the wording for class learners.
 - Build the SPEC §20 CSV export on `teacher-scope.ts`.
 - Watch the dev-server reload loop seen once in the Part 3 gate.
+
+## 2026-12-04 — Class join follow-ups (F1–F7)
+
+### Built
+
+- **F1 `4bf4733` — test switches off in production.** One rule, `@gaps/contracts/runtime-switches`: in a production build, `LLM_PROVIDER=mock`, `GOOGLE_OIDC_MOCK=1`, `PLAYWRIGHT_TEST=1`, `CONTENT_SERVE_DRAFTS=true` and `DEV_TOOLS_ENABLED=true` are honoured only on the loopback E2E harness (`PLAYWRIGHT_TEST=1` and a loopback `APP_BASE_URL`); anywhere else they are ignored with one `runtime.test_switches_ignored` error log at start-up (chosen over refusing to start: simpler, and the app keeps working with each switch off). Two real gaps closed: the mock model was not locked in production, and `PLAYWRIGHT_TEST=1` alone allowed the demo admin and non-Secure cookies. New `check:no-mock-in-prod` in `pnpm verify` (one failing and one passing fixture, a scan of shipped files, and the production env matrix).
+- **F2 `48c770c` — scrub and scope by class.** `server/classes/school.ts` resolves a learner's class and school through the active membership (`resolveLearnerSchool`, `learnerCohortIdColumn`, `namesToScrubFor`), used by the gateway PII scrubber, topic gate, tutor, safety-flag and dispute routing, metrics, plan lists, teacher roster and the staff guard.
+- **F3 `da129b5` — escalation keeps its promise.** R8 for a class learner on school subjects raises one open `needs_teacher` flag per learner and concept (migration `0010`, partial unique index) with "This one's tricky. Let's try an easier one, and I'll let your teacher know you might like some help."; everyone else gets "This one's tricky. Let's try an easier one first." and no flag. Copy is chosen on the server (`escalationMessage`). Leaving the class closes the flag with "learner left the class".
+- **F4 `9d089ab` — AI-made label by context.** Class learner on school subjects: "Made by Gaps AI and checked by AI. Tell your teacher if something looks wrong." and disputes go to the class queue; elsewhere: "Made by AI and checked by Gaps. Something look off? Tap to tell us." (`screen.aiMadeOther`) and disputes go to staff only. Both variants are listed in `docs/COPY_REVIEW_I7.md`.
+- **F5 `471ba45` — the class-join journey through the real UI on one server.** It runs on the production E2E build (mock model and mock Google honoured there only on the harness). The teacher signs in at `/staff-login`. Each E2E staff sign-in sends its own `X-Forwarded-For` address; production limits are unchanged and tested. Answer controls have stable option ids. Pad bug fixed: the pad kept the previous item's order, match, blank and unit state when two items of a kind came in a row.
+- **F6 `b8e37d9` — erasure lock order; S16.** Erasure (`@gaps/db` `eraseLearner`, used by `deleteStudentHard`) and the plan writers now take the per-learner advisory lock first, and erasure retries a 40P01 up to 3 times. S16's flake was its own `wrongAnswer` helper, not shared state (see the commit).
+- **F7 — cleanups.** The `staff_added` membership source is removed (migration `0011`, contracts, schema, SPEC CJ.1 note); the database now refuses it (test). Bundle: see below.
+
+### Checks + results
+
+- Each commit's gate and any flake rerun are in its commit message. The three consecutive full runs asked for in F6 ran on the final tree and are recorded in the F7 commit message.
+- F6 deadlock cause, from the Postgres log: `DELETE FROM users` held the user row and cascaded into `worlds`, while a `lesson_plans` / `attempts` insert held a key-share lock on that `worlds` row and waited for the user row. Production erasure (S15) used the same bare delete, so it could deadlock with a session or plan job writing for the same learner; fixed by the lock order above (`erasure.test.ts` shows the old delete deadlocking and the new one not).
+- Bundle (`next analyze -o`, Turbopack, first-load client modules; per-module compressed sizes, which sum higher than the whole-file gzip `check:bundle` measures; the nomodule polyfill is excluded as in `check:bundle`):
+
+  | Route      | First load (`check:bundle`)          | Largest modules                                                                                                             |
+  | ---------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+  | `/signup`  | 191.5 KB of 200 KB (8.5 KB headroom) | `react-dom-client` 62.4 KB · `zod/v4/core/schemas` 8.9 KB (zod 35.2 KB in all) · `react-server-dom-turbopack-client` 7.6 KB |
+  | `/welcome` | 192.6 KB of 200 KB (7.4 KB headroom) | `react-dom-client` 62.4 KB · `zod/v4/core/schemas` 8.9 KB (zod 35.2 KB in all) · `react-server-dom-turbopack-client` 7.6 KB |
+
+  Next is 204–208 KB of module bytes on each route, zod 35.2 KB and `@gaps/contracts` 19.0 KB; the class-code field is already lazy on both. Nothing was deferred: the only app-controlled weight is client validation through `@gaps/contracts` and zod, and moving it is not a small change. Headroom logged instead.
+
+### Assumptions
+
+- F1: ignoring a switch with one error log is the policy (not refusing to start).
+- F3/F4: "school subjects" means a world whose course category group is `school`, or (Daily Quest, no world) a school concept.
+- F5: a per-test client address is the fix for the shared staff-login allowance; no reset hook exists in shipped code (`check:no-mock-in-prod` bans `Limiter.reset(` outside tests).
+
+### Follow-ups
+
+- Dev-server reload loop (watch item, still open): during long full runs the dev server (`:3101`) can enter a state where every page load connects to HMR, gets "[Fast Refresh] rebuilding" and reloads, forever ("Execution context was destroyed", repeated navigations to `/signup`). It hit every dev-server spec in 2 of the 4 full runs today and never in a dev-only rerun. Ruled out: the dev log and trace files, writes under `.next-e2e` and `test-results`, and the old `.next-e2e-dev` cache contents (a fresh server on the same cache does not loop). A server that has entered the state stays in it.
+- The seeded class DEMO7A holds about 72 leftover PIN students from unit tests that do not clean up (over `CLASS_MAX_LEARNERS` = 60); the class-join journey now uses its own class. Make those tests clean up.
+- Client validation via zod and `@gaps/contracts` is about 54 KB of module bytes on `/signup` and `/welcome`; split the client schemas if those routes need more room.
+- Two other one-off failures in the final runs, neither reproduced: `class-join.spec.ts:263` (Desktop) saw its PIN sign-in `fetch` fail ("You're offline", a dropped connection to the production test server; 40/40 on repeat), and one run under heavy machine load timed out three unit tests at the 5 s default (`erasure.test.ts`, `first-run-and-ai.routes.test.ts`, `learner-auth.routes.test.ts`), with `intel-author.test.ts` recording no model calls after gateway timeouts (all 30 pass alone). The erasure tests, which wait on purpose, now allow 20 s.
+- Production `X-Forwarded-For` trust: the limiter keys on the first `X-Forwarded-For` value, which is right only if Caddy replaces client-sent values (Caddy's default without `trusted_proxies`). Keep it that way.

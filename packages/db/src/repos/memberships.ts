@@ -9,7 +9,7 @@ import { classMemberships, users } from "../schema";
  * `apps/web/server/classes/membership.ts`; the demo seed calls them directly.
  */
 
-export type MembershipSource = "provisioned" | "self_join" | "staff_added";
+export type MembershipSource = "provisioned" | "self_join";
 export type MembershipEndReason = "left" | "removed" | "class_deleted";
 
 export type ClassMembershipRow = typeof classMemberships.$inferSelect;

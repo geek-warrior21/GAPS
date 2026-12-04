@@ -100,7 +100,9 @@ const sqlCode = (err: unknown): string | undefined => {
   return undefined;
 };
 
-describe("F6: erasure lock order", () => {
+// These tests wait on purpose (pauses that let erasure start, and Postgres's 1 s deadlock
+// detection), so they get more than the default 5 s when the full suite loads the machine.
+describe("F6: erasure lock order", { timeout: 20_000 }, () => {
   it("the old bare delete deadlocks with a session write (the hazard this fixes)", async () => {
     const ids = await learnerWithSession();
     const writer = sessionWrite(db, ids);
