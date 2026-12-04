@@ -183,10 +183,11 @@ export class MockProvider implements LLMProvider {
       candidate = buildMockTopicMapPayload(rawTopic, { fault: authorFault, tagMock });
     } else if (req.purpose === "author") {
       candidate = buildMockAuthorPackPayload(req.input, { fault: authorFault, tagMock });
-    } else if (req.purpose === "solve_check") {
+    } else if (req.purpose === "solve_check" || req.purpose === "solve_check_writer") {
       candidate = buildMockBlindSolverPayload(req.input, {
         fault: authorFault,
         temperature: req.temperature,
+        writer: req.purpose === "solve_check_writer",
       });
     } else if (req.purpose === "critic") {
       candidate = buildMockCriticPayload(req.input, { fault: authorFault });

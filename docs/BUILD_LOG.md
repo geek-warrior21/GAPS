@@ -3000,5 +3000,13 @@ Commits on `feat/intel` after `ab98ac9`: `97d3522` audit (`docs/CLASS_JOIN_AUDIT
 
 - Computed lane, not yet covered (they graduate instead): ordering of numeric values, numeric cloze blanks, numeric multi-select.
 - Reviews scheduled from a demonstration that a retirement later removed stay scheduled (harmless; the live engine cancels them only on a demotion).
-- "Both models" may have meant the author model and the checker model; switching needs a solver-shaped purpose routed to the author model.
+- The live engine does not cancel pending reviews on a demotion: the reducer emits `cancel_reviews` and nothing acts on it (SPEC §9 says it should). The retirement replay now cancels them (E1 follow-ups); the demotion path is unchanged.
 - Several classes per learner (class approval assumes one active class).
+
+### E1 follow-ups (founder answers, 2026-12-04)
+
+- Key re-check: one fresh blind solve from each model in the pair, writer (new purpose `solve_check_writer`, routed to the author model; the mock answers it like the solver, and its `solver_disagrees` fixture makes the writer disagree) and checker (`solve_check`). Both returning the key, unambiguous → back in service, disputes checked; anything else → retired. The graduation re-check is unchanged (one checker solve). When the E2 role map lands, the pair comes from the configured roles.
+- Promoted items: statistics are computed for them, and a pull condition raises one open staff flag (`content_error`, no class, no learner) shown on `/console/packs` (pack list "Staff flags" count, item detail); the item stays promoted. Disputes and reports still run the automatic re-check.
+- Teacher wording per the founder ("Report a problem"; "Mastery from AI-made questions, confirmed by:"; sources "Calculation check", "Learner results", "Gaps team", "You" for the approving teacher and "Class teacher" for anyone else), listed in `docs/COPY_REVIEW_I7.md`.
+- A retirement replay that leaves a concept below demonstrated cancels its pending reviews (one test).
+- "Let's refresh this" for needs_support or developing, and the mock packs, stay as built.

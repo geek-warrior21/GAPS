@@ -506,31 +506,38 @@ export async function getTeacherStudentDetail(
   const aiPackItemIds = Array.from(
     new Set(attemptRows.map((a) => a.packItemId).filter((v): v is string => !!v)),
   );
-  const classApprovedItems = new Set(
+  const approvalRowsForClass =
     aiPackItemIds.length > 0
-      ? (
-          await db
-            .select({ packItemId: classItemApprovals.packItemId })
-            .from(classItemApprovals)
-            .where(
-              and(
-                eq(classItemApprovals.cohortId, cohort.id),
-                inArray(classItemApprovals.packItemId, aiPackItemIds),
-              ),
-            )
-        ).map((r) => r.packItemId)
-      : [],
-  );
-  const trustSourcesBySession = new Map<string, Set<TrustSource>>();
+      ? await db
+          .select({
+            packItemId: classItemApprovals.packItemId,
+            approvedBy: classItemApprovals.approvedBy,
+          })
+          .from(classItemApprovals)
+          .where(
+            and(
+              eq(classItemApprovals.cohortId, cohort.id),
+              inArray(classItemApprovals.packItemId, aiPackItemIds),
+            ),
+          )
+      : [];
+  const approverByItem = new Map(approvalRowsForClass.map((r) => [r.packItemId, r.approvedBy]));
+  type TimelineTrustSource = TrustSource | "class_approved_by_you";
+  const trustSourcesBySession = new Map<string, Set<TimelineTrustSource>>();
   for (const a of attemptRows) {
     if (a.evidenceGrade !== "E1" || !a.packItemId || !a.trustStatus) continue;
     const source = trustSourceFor({
       trustStatus: isTrustStatus(a.trustStatus) ? a.trustStatus : "practice",
-      classApproved: classApprovedItems.has(a.packItemId),
+      classApproved: approverByItem.has(a.packItemId),
     });
     if (!source) continue;
-    const set = trustSourcesBySession.get(a.sessionId) ?? new Set<TrustSource>();
-    set.add(source);
+    const set = trustSourcesBySession.get(a.sessionId) ?? new Set<TimelineTrustSource>();
+    // "You" in the approving teacher's own view; "Class teacher" for anyone else.
+    set.add(
+      source === "class_approved" && approverByItem.get(a.packItemId) === principal.userId
+        ? "class_approved_by_you"
+        : source,
+    );
     trustSourcesBySession.set(a.sessionId, set);
   }
 

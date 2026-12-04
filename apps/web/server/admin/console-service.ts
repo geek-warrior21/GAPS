@@ -28,8 +28,10 @@ import {
   eq,
   events,
   featureFlags,
+  flags,
   getDb,
   inArray,
+  isNull,
   itemInstances,
   jobs,
   learningSessions,
@@ -467,6 +469,26 @@ export async function getAdminPlanDetail(
   };
 }
 
+/** Open staff-only flags on AI-made items (no class): promoted items meeting a pull condition. */
+async function openStaffItemFlags(db: DbClient) {
+  return db
+    .select({
+      id: flags.id,
+      sourceId: flags.sourceId,
+      summary: flags.summary,
+      createdAt: flags.createdAt,
+    })
+    .from(flags)
+    .where(
+      and(
+        eq(flags.kind, "content_error"),
+        eq(flags.sourceType, "pack_item"),
+        eq(flags.status, "open"),
+        isNull(flags.cohortId),
+      ),
+    );
+}
+
 export async function listAdminPacks(
   filters: {
     readonly reviewStatus?: string;
@@ -498,6 +520,7 @@ export async function listAdminPacks(
       .limit(150),
     db
       .select({
+        id: packItems.id,
         packId: packItems.packId,
         status: packItems.status,
         disputesN: packItems.disputesN,
@@ -505,6 +528,12 @@ export async function listAdminPacks(
       .from(packItems),
     db.select({ status: jobs.status }).from(jobs).where(eq(jobs.kind, "regrade")),
   ]);
+  const packOfItem = new Map(allPackItems.map((i) => [i.id, i.packId]));
+  const staffFlagsByPack = new Map<string, number>();
+  for (const f of await openStaffItemFlags(db)) {
+    const packId = packOfItem.get(f.sourceId);
+    if (packId) staffFlagsByPack.set(packId, (staffFlagsByPack.get(packId) ?? 0) + 1);
+  }
 
   const statsByPack = new Map<
     string,
@@ -573,6 +602,7 @@ export async function listAdminPacks(
         reviewedAt: r.pack.reviewedAt ? r.pack.reviewedAt.toISOString() : null,
         reviewNote: r.pack.reviewNote ?? null,
         criticPass,
+        staffFlagsCount: staffFlagsByPack.get(r.pack.id) ?? 0,
         itemsCount: st.total,
         activeCount: st.active,
         quarantinedCount: st.quarantined,
@@ -647,6 +677,14 @@ export async function getAdminPackDetail(
     historyByItem.set(h.packItemId, list);
   }
   const approvalsByItem = new Map(approvalRows.map((a) => [a.packItemId, a.n]));
+  const itemIdSet = new Set(itemIds);
+  const staffFlagsByItem = new Map<string, { id: string; summary: string; createdAt: string }[]>();
+  for (const f of await openStaffItemFlags(db)) {
+    if (!itemIdSet.has(f.sourceId)) continue;
+    const list = staffFlagsByItem.get(f.sourceId) ?? [];
+    list.push({ id: f.id, summary: f.summary, createdAt: f.createdAt.toISOString() });
+    staffFlagsByItem.set(f.sourceId, list);
+  }
   const disputeRows =
     itemIds.length > 0
       ? await db
@@ -685,6 +723,7 @@ export async function getAdminPackDetail(
       reviewedAt: packRow.pack.reviewedAt ? packRow.pack.reviewedAt.toISOString() : null,
       reviewNote: packRow.pack.reviewNote ?? null,
       criticPass: criticObj?.packLevel?.pass !== false,
+      staffFlagsCount: Array.from(staffFlagsByItem.values()).reduce((n, l) => n + l.length, 0),
       itemsCount: itemRows.length,
       activeCount,
       quarantinedCount,
@@ -714,6 +753,7 @@ export async function getAdminPackDetail(
       trustChangedAt: i.trustChangedAt ? i.trustChangedAt.toISOString() : null,
       trustStats: i.trustStats,
       classApprovals: approvalsByItem.get(i.id) ?? 0,
+      staffFlags: staffFlagsByItem.get(i.id) ?? [],
       trustHistory: (historyByItem.get(i.id) ?? []).map((h) => ({
         from: h.fromStatus ?? null,
         to: h.toStatus,

@@ -15,6 +15,7 @@ import {
   sql,
   templates,
   type DbClient,
+  reviewSchedule,
 } from "@gaps/db";
 import {
   buildComebackCard,
@@ -471,6 +472,23 @@ export async function replayStudentConceptsTx(
 
     // Recompute remaining E2 practice_status using the shared replay projector (matches verifyStudentReplay)
     await syncPracticeStatusOnAttemptTx(txDb, { studentId, conceptId });
+
+    // SPEC §9: when the concept falls from demonstrated or retained (a retirement took away its
+    // evidence), cancel its pending reviews, as a demotion does.
+    const heldBefore = existingBeliefRows[0]?.status;
+    const held = (st: string | undefined) => st === "demonstrated" || st === "retained";
+    if (held(heldBefore) && !held(publicBelief.status)) {
+      await tx
+        .update(reviewSchedule)
+        .set({ status: "cancelled" })
+        .where(
+          and(
+            eq(reviewSchedule.studentId, studentId),
+            eq(reviewSchedule.conceptId, conceptId),
+            eq(reviewSchedule.status, "due"),
+          ),
+        );
+    }
 
     const studentTitle = conceptMetaRows[0]?.studentTitle ?? conceptId;
 

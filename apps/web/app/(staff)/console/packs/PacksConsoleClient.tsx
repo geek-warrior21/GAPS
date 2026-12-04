@@ -18,7 +18,15 @@ export function PacksConsoleClient() {
       {data && data.packs.length > 0 ? (
         <DataTable
           caption={C.packsHeading}
-          headers={[C.colPack, C.colConcept, C.colTier, C.colReview, C.colItems, C.colDisputes]}
+          headers={[
+            C.colPack,
+            C.colConcept,
+            C.colTier,
+            C.colReview,
+            C.colItems,
+            C.colDisputes,
+            C.colStaffFlags,
+          ]}
         >
           {data.packs.map((p) => (
             <tr key={p.id} className="border-t border-line" data-testid="pack-row">
@@ -39,6 +47,9 @@ export function PacksConsoleClient() {
                 {p.activeCount} / {p.itemsCount}
               </td>
               <td className="px-3 py-2">{p.disputesCount}</td>
+              <td className="px-3 py-2" data-testid={`pack-staff-flags-${p.id}`}>
+                {p.staffFlagsCount ?? 0}
+              </td>
             </tr>
           ))}
         </DataTable>

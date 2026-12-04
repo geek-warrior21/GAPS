@@ -95,6 +95,8 @@ export const AdminPackSummaryDtoSchema = z.object({
   reviewedAt: z.string().nullable(),
   reviewNote: z.string().nullable(),
   criticPass: z.boolean(),
+  /** Open staff flags on the pack's items (E1 follow-ups: promoted items meeting a pull condition). */
+  staffFlagsCount: z.number().int().optional(),
   itemsCount: z.number().int(),
   activeCount: z.number().int(),
   quarantinedCount: z.number().int(),
@@ -141,6 +143,7 @@ export const AdminPackDetailResponseSchema = z.object({
       trustChangedAt: z.string().nullable(),
       trustStats: z.unknown(),
       classApprovals: z.number().int(),
+      staffFlags: z.array(z.object({ id: z.string(), summary: z.string(), createdAt: z.string() })),
       trustHistory: z.array(
         z.object({
           from: z.string().nullable(),

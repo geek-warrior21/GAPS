@@ -77,8 +77,13 @@ export const TeacherSessionTimelineItemSchema = z.object({
   endedAt: z.string().nullable(),
   attemptsCount: z.number().int().nonnegative(),
   correctCount: z.number().int().nonnegative(),
-  /** E1.5: where this session's E1 evidence on AI-made items got its trust. */
-  trustSources: z.array(z.enum(["computed", "graduated", "promoted", "class_approved"])).optional(),
+  /**
+   * E1.5: where this session's E1 evidence on AI-made items got its trust. A class approval is
+   * `class_approved_by_you` when the viewing teacher approved it, else `class_approved`.
+   */
+  trustSources: z
+    .array(z.enum(["computed", "graduated", "promoted", "class_approved", "class_approved_by_you"]))
+    .optional(),
   plan: z.object({
     planId: z.string().nullable(),
     source: z.string(),

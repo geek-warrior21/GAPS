@@ -12,7 +12,9 @@ import {
   desc,
   disputes,
   eq,
+  flags,
   inArray,
+  isNull,
   itemInstances,
   packItems,
   packItemTrustEvents,
@@ -35,6 +37,7 @@ import {
 import { createModelCaller } from "../ai/gateway";
 import { log } from "../log";
 import { bumpLearnerStateVersion } from "../session/learner-lock";
+import { makeIntelId } from "./ids";
 import { enqueueJob, type JobRow } from "./jobs";
 import { replayStudentConceptsTx } from "./promotion";
 import { changePackItemTrust, recordTrustStats, type TrustChangeReason } from "./trust-store";
@@ -45,7 +48,7 @@ import { changePackItemTrust, recordTrustStats, type TrustChangeReason } from ".
  * - `trust_eval` (debounced: every 10th qualifying answer on an item, and nightly) computes the
  *   item's statistics, applies the automatic pulls, and graduates a practice item that meets rule
  *   trust-1.0 once one fresh blind re-check agrees with its key.
- * - `trust_recheck` re-checks the key of a quarantined item with two fresh blind solves: key
+ * - `trust_recheck` re-checks the key of a quarantined item with one fresh blind solve from each model in the pair (writer and checker): key
  *   right -> back in service (its disputes marked checked); key wrong -> retired (disputes upheld).
  * - Graduation regrades the item's attempts E2 -> E1; retirement regrades them out of E1. Both
  *   replay beliefs; Sparks and Comeback Cards come only through their idempotent keys, and Sparks
@@ -55,8 +58,60 @@ import { changePackItemTrust, recordTrustStats, type TrustChangeReason } from ".
  * and the re-check sees only the item, never learner data (I14).
  */
 
-/** Statuses the statistics apply to. Promoted items are a staff override and are not pulled. */
-const EVALUATED_STATUSES: ReadonlySet<TrustStatus> = new Set(["practice", "computed", "graduated"]);
+/**
+ * Statuses the statistics apply to. Promoted items are a staff override: their statistics never
+ * pull them automatically; a pull condition raises a console flag for staff instead.
+ */
+const EVALUATED_STATUSES: ReadonlySet<TrustStatus> = new Set([
+  "practice",
+  "computed",
+  "graduated",
+  "promoted",
+]);
+
+/** Summary of the staff flag raised when a promoted item meets a pull condition. */
+export function promotedPullFlagSummary(
+  reason: "suspected_wrong_key" | "non_discriminating",
+): string {
+  return reason === "suspected_wrong_key"
+    ? "Promoted item: learners' answers suggest the key may be wrong"
+    : "Promoted item: the question does not separate learners who know the concept";
+}
+
+/** One open staff flag per promoted item and reason (no class, no learner: staff only). */
+async function raiseStaffFlagForPromoted(
+  db: DbClient,
+  packItemId: string,
+  reason: "suspected_wrong_key" | "non_discriminating",
+): Promise<boolean> {
+  const summary = promotedPullFlagSummary(reason);
+  const [open] = await db
+    .select({ id: flags.id })
+    .from(flags)
+    .where(
+      and(
+        eq(flags.kind, "content_error"),
+        eq(flags.sourceType, "pack_item"),
+        eq(flags.sourceId, packItemId),
+        eq(flags.summary, summary),
+        eq(flags.status, "open"),
+        isNull(flags.cohortId),
+      ),
+    )
+    .limit(1);
+  if (open) return false;
+  await db.insert(flags).values({
+    id: makeIntelId("flg"),
+    cohortId: null,
+    studentId: null,
+    kind: "content_error",
+    sourceType: "pack_item",
+    sourceId: packItemId,
+    summary,
+    status: "open",
+  });
+  return true;
+}
 
 /** Attempt modes outside the qualifying set (E1.3): Boss Battles, Quick Check, diagnostics. */
 const NON_QUALIFYING_MODES = ["boss", "quick_check", "diagnostic"] as const;
@@ -318,12 +373,13 @@ async function solveOnce(
   runner: AuthorPipelineRunner,
   item: StoredItem,
   temperature: number,
+  purpose: "solve_check" | "solve_check_writer" = "solve_check",
 ): Promise<SolveVerdict> {
   const input = blindSolverInputFor(item);
   if (!input) return "disagrees";
   const prompt = buildBlindSolverPrompt(input);
   const res = await runner.generate({
-    purpose: "solve_check",
+    purpose,
     system: prompt.system,
     input: prompt.input,
     schema: BlindSolverOutputSchema,
@@ -418,6 +474,11 @@ export type TrustEvaluation =
       readonly reason: TrustChangeReason;
     }
   | {
+      readonly outcome: "flagged";
+      readonly stats: ItemTrustStats;
+      readonly reason: "suspected_wrong_key" | "non_discriminating";
+    }
+  | {
       readonly outcome: "graduated";
       readonly stats: ItemTrustStats;
       readonly attemptsRegraded: number;
@@ -439,6 +500,12 @@ export async function evaluatePackItemTrust(
   const stats = computeItemTrustStats(evidence.answers, evidence.rest);
 
   const pull = automaticPull(stats);
+  if (pull && item.trustStatus === "promoted") {
+    await recordTrustStats(db, item.id, { ...stats, staffFlag: pull.reason });
+    const raised = await raiseStaffFlagForPromoted(db, item.id, pull.reason);
+    log.info("intel.trust.promoted_flagged", { packItemId: item.id, reason: pull.reason, raised });
+    return { outcome: "flagged", stats, reason: pull.reason };
+  }
   if (pull) {
     const reason: TrustChangeReason = pull.reason;
     await db.transaction(async (tx) => {
@@ -526,9 +593,11 @@ export type RecheckOutcome =
     };
 
 /**
- * E1.4: re-checks a quarantined item's key with two fresh blind solves (the same two-solve check
- * the author pipeline uses). Key right only when both return the key with no ambiguity; a model
- * that cannot be reached leaves the item quarantined and the job retries.
+ * E1.4: re-checks a quarantined item's key with one fresh blind solve from each model in the pair:
+ * the checker (`solve_check`) and the writer (`solve_check_writer`). Key right only when both
+ * return the key with no ambiguity; both agreeing on another answer, disagreeing with each other,
+ * or either flagging ambiguity retires it. A model that cannot be reached leaves the item
+ * quarantined and the job retries.
  */
 export async function recheckPackItemKey(
   db: DbClient,
@@ -542,12 +611,18 @@ export async function recheckPackItemKey(
   }
 
   const runner = options.runner ?? defaultRunner(db);
-  const verdicts = [await solveOnce(runner, item, 0.1), await solveOnce(runner, item, 0.5)];
+  const verdicts = [
+    await solveOnce(runner, item, 0.1, "solve_check"),
+    await solveOnce(runner, item, 0.1, "solve_check_writer"),
+  ];
   if (verdicts.includes("unavailable")) {
     throw new Error(`Key re-check for ${packItemId} could not reach the model`);
   }
   const keyRight = verdicts.every((v) => v === "agrees");
-  const stats = { cause: options.cause ?? null, solves: verdicts };
+  const stats = {
+    cause: options.cause ?? null,
+    solves: { checker: verdicts[0], writer: verdicts[1] },
+  };
   const now = new Date();
 
   if (keyRight) {
@@ -640,7 +715,8 @@ export async function runTrustNightly(
       FROM attempts a
       JOIN item_instances ii ON ii.id = a.item_instance_id
       JOIN pack_items pi ON pi.id = ii.pack_item_id
-      WHERE pi.trust_status IN ('practice', 'computed', 'graduated') AND ${qualifyingFilter()}
+      WHERE pi.trust_status IN ('practice', 'computed', 'graduated', 'promoted')
+        AND ${qualifyingFilter()}
       GROUP BY ii.pack_item_id
       HAVING count(DISTINCT a.student_id) >= ${minAnswers}
     `),

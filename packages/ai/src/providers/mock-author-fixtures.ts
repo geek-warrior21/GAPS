@@ -876,7 +876,12 @@ function solveExpressionInPrompt(prompt: string): number | null {
  */
 export function buildMockBlindSolverPayload(
   rawInput: string,
-  options: { readonly fault?: string; readonly temperature?: number } = {},
+  options: {
+    readonly fault?: string;
+    readonly temperature?: number;
+    /** The writer model's half of the key re-check pair (E1.4). */
+    readonly writer?: boolean;
+  } = {},
 ): BlindSolverOutput {
   const itemMatch = /^Question\s*\(([^)]+)\):\s*([\s\S]*?)\n(?:Visual:|Input format:)/m.exec(
     rawInput,
@@ -904,7 +909,8 @@ export function buildMockBlindSolverPayload(
   }
 
   if (options.fault === "solver_disagrees" && itemId === "itm1") {
-    const isSecondTemp = (options.temperature ?? 0.2) > 0.3;
+    // In the pipeline the second temperature disagrees; in the key re-check pair, the writer does.
+    const isSecondTemp = options.writer === true || (options.temperature ?? 0.2) > 0.3;
     return {
       answer: isSecondTemp ? "opt_b" : "opt_a",
       ambiguous: false,

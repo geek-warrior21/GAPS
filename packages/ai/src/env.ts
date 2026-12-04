@@ -52,7 +52,7 @@ export function resolveOpenAiModelForPurpose(
   if (purpose === "plan" || purpose === "plan_repair") {
     return resolveOpenAiModel(env.LLM_MODEL_PLANNER || env.LLM_MODEL_TUTOR);
   }
-  if (purpose === "topic_map" || purpose === "author") {
+  if (purpose === "topic_map" || purpose === "author" || purpose === "solve_check_writer") {
     return resolveOpenAiModel(env.LLM_MODEL_AUTHOR || env.LLM_MODEL_TUTOR);
   }
   if (purpose === "critic") {
@@ -75,7 +75,7 @@ export function resolveGroqModelForPurpose(
   if (purpose === "plan" || purpose === "plan_repair") {
     return resolveGroqModel(env.LLM_MODEL_PLANNER || env.LLM_MODEL_TUTOR || env.GROQ_MODEL);
   }
-  if (purpose === "topic_map" || purpose === "author") {
+  if (purpose === "topic_map" || purpose === "author" || purpose === "solve_check_writer") {
     return resolveGroqModel(env.LLM_MODEL_AUTHOR || env.LLM_MODEL_TUTOR || env.GROQ_MODEL);
   }
   if (purpose === "critic") {

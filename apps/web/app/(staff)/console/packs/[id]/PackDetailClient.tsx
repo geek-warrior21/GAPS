@@ -133,6 +133,16 @@ export function PackDetailClient({ packId }: { readonly packId: string }) {
                     {Array.isArray(item.prompt) ? (
                       <RichTextViewer segments={item.prompt as RichTextDto} />
                     ) : null}
+                    {item.staffFlags.map((f) => (
+                      <p
+                        key={f.id}
+                        role="status"
+                        className="font-body text-[13px] font-semibold text-orange-ink"
+                        data-testid={`item-staff-flag-${item.id}`}
+                      >
+                        {f.summary}
+                      </p>
+                    ))}
                     <JsonBlock label={C.packTrustStats} value={item.trustStats} />
                     <JsonBlock label={C.packTrustHistory} value={item.trustHistory} />
                     {item.trustStatus !== "retired" && item.trustStatus !== "quarantined" ? (

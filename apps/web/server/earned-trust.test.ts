@@ -1004,6 +1004,14 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
     });
 
     it("retirement: a key re-check that fails retires the item, regrades it out of E1, and beliefs equal a replay without those attempts; Sparks stay", async () => {
+      // A pending review from the demonstration (checked by the next test).
+      await db.insert(reviewSchedule).values({
+        id: `rev_e1_${tag()}`,
+        studentId: knowers[0]!,
+        conceptId: c.conceptId,
+        kind: "retention",
+        dueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      });
       await db.transaction((tx) =>
         changePackItemTrust(tx, { packItemId: c.target.id, to: "quarantined", reason: "disputes" }),
       );
@@ -1047,6 +1055,17 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
       expect(knowerBeliefs.every((b) => b.status === "developing")).toBe(true);
       // Sparks are never deducted.
       expect((await sparksRows(learnerIds)).length).toBe(sparksAfterGraduation);
+    });
+
+    it("a retirement replay that leaves a concept below demonstrated cancels its pending reviews (SPEC §9)", async () => {
+      const rows = await db
+        .select({ status: reviewSchedule.status })
+        .from(reviewSchedule)
+        .where(
+          and(eq(reviewSchedule.studentId, knowers[0]!), eq(reviewSchedule.conceptId, c.conceptId)),
+        );
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((r) => r.status === "cancelled")).toBe(true);
     });
 
     it('a learner whose concept fell sees "Let\'s refresh this" on the ConceptMap and My Map', async () => {
@@ -1436,12 +1455,17 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
     await backfillGeneratedEvidenceAndReplay(db, () => undefined);
     expect(await gradesOf([a1!, a2!])).toEqual(["E1", "E1"]);
 
-    // E1.5: the teacher timeline names the source.
-    const teacherA = { userId: classA.teacherId, role: "teacher" } as Parameters<
-      typeof getTeacherStudentDetail
-    >[0];
-    const detail = await getTeacherStudentDetail(teacherA, classA.cohortId, a1!, db);
-    expect(detail.sessions.some((s) => s.trustSources?.includes("class_approved"))).toBe(true);
+    // E1.5: the teacher timeline names the source: "You" for the approving teacher, "Class
+    // teacher" for anyone else.
+    type Viewer = Parameters<typeof getTeacherStudentDetail>[0];
+    const teacherA = { userId: classA.teacherId, role: "teacher", orgId: ORG_ID } as Viewer;
+    const staff = { userId: STAFF_ID, role: "staff_admin", orgId: ORG_ID } as Viewer;
+    const sourcesFor = async (viewer: Viewer) =>
+      (await getTeacherStudentDetail(viewer, classA.cohortId, a1!, db)).sessions.flatMap(
+        (sess) => sess.trustSources ?? [],
+      );
+    expect(await sourcesFor(teacherA)).toEqual(["class_approved_by_you"]);
+    expect(await sourcesFor(staff)).toEqual(["class_approved"]);
   });
 
   it("E1.4 routes: approve-item and report-item are for the class's own teacher; the staff report is staff-only (every role)", async () => {
@@ -1578,5 +1602,125 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
     const practiceRow = detail.items.find((i) => i.itemRefId === "itm1")!;
     expect(practiceRow.trustStatus).toBe("practice");
     expect(practiceRow.trustHistory).toHaveLength(1);
+  });
+
+  /** A runner whose checker and writer return fixed blind-solver answers (E1 follow-ups). */
+  function pairRunner(
+    checker: { answer: string; ambiguous?: boolean },
+    writer: { answer: string; ambiguous?: boolean },
+    calls: string[] = [],
+  ) {
+    return {
+      async moderate() {
+        return { ok: true as const, flagged: false };
+      },
+      async generate<T>(req: { purpose: string }) {
+        calls.push(req.purpose);
+        const out = req.purpose === "solve_check_writer" ? writer : checker;
+        return {
+          ok: true as const,
+          value: { answer: out.answer, ambiguous: out.ambiguous ?? false, issue: null } as T,
+          usage: { inTok: 0, outTok: 0 },
+        };
+      },
+    } as unknown as Parameters<typeof recheckPackItemKey>[2] extends infer O
+      ? O extends { runner?: infer R }
+        ? R
+        : never
+      : never;
+  }
+
+  it("E1 follow-ups: the key re-check asks the writer and the checker once each; only both returning the key, unambiguous, restores the item", async () => {
+    await enableMockAi();
+    const cases: Array<
+      [string, Parameters<typeof pairRunner>[0], Parameters<typeof pairRunner>[1], string]
+    > = [
+      ["both return the key", { answer: "opt_a" }, { answer: "opt_a" }, "key_right"],
+      ["both agree on another answer", { answer: "opt_b" }, { answer: "opt_b" }, "key_wrong"],
+      ["they disagree with each other", { answer: "opt_a" }, { answer: "opt_c" }, "key_wrong"],
+      [
+        "the checker flags ambiguity",
+        { answer: "opt_a", ambiguous: true },
+        { answer: "opt_a" },
+        "key_wrong",
+      ],
+      [
+        "the writer flags ambiguity",
+        { answer: "opt_a" },
+        { answer: "opt_a", ambiguous: true },
+        "key_wrong",
+      ],
+    ];
+    const items = [
+      ...(await authorWithFixture("default")).items,
+      ...(await authorWithFixture("default")).items,
+    ];
+    createdPackItemIds.push(...items.map((i) => i.id));
+    const choiceItems = items.filter((i) => i.itemRefId === "itm1");
+    expect(choiceItems.length).toBeGreaterThanOrEqual(cases.length);
+    for (const [i, [name, checker, writer, expected]] of cases.entries()) {
+      const item = choiceItems[i]!;
+      await db.transaction((tx) =>
+        changePackItemTrust(tx, { packItemId: item.id, to: "quarantined", reason: "disputes" }),
+      );
+      const calls: string[] = [];
+      const res = await recheckPackItemKey(db, item.id, {
+        runner: pairRunner(checker, writer, calls),
+        cause: "disputes",
+      });
+      expect(res.outcome, name).toBe(expected);
+      expect(calls.sort(), name).toEqual(["solve_check", "solve_check_writer"]);
+      const [row] = await db.select().from(packItems).where(eq(packItems.id, item.id));
+      expect(row!.trustStatus, name).toBe(expected === "key_right" ? "practice" : "retired");
+    }
+  });
+
+  it("E1 follow-ups: a promoted item that meets a pull condition stays promoted and raises one staff flag on /console/packs", async () => {
+    await enableMockAi();
+    const c = await conceptWithTarget(await authorWithFixture("default"));
+    await db.transaction((tx) =>
+      changePackItemTrust(tx, {
+        packItemId: c.target.id,
+        to: "promoted",
+        reason: "staff_promoted",
+      }),
+    );
+    // Suspected wrong key at n >= 10: the strongest learners all pick opt_b.
+    await seedLearners(
+      c,
+      Array.from({ length: 12 }, (_, i) =>
+        i < 4
+          ? { others: [true, true, true], target: { response: "opt_b", correct: false } }
+          : { others: [false, false, i % 2 === 0], target: { response: "opt_a", correct: true } },
+      ),
+    );
+    for (let run = 0; run < 2; run += 1) {
+      const res = await evaluatePackItemTrust(db, c.target.id, { runner: new MockProvider() });
+      expect(res.outcome).toBe("flagged");
+    }
+    const [item] = await db.select().from(packItems).where(eq(packItems.id, c.target.id));
+    expect(item!.trustStatus).toBe("promoted");
+    expect(item!.status).toBe("active");
+    const staffFlags = await db
+      .select()
+      .from(flags)
+      .where(and(eq(flags.sourceType, "pack_item"), eq(flags.sourceId, c.target.id)));
+    expect(staffFlags).toHaveLength(1);
+    expect(staffFlags[0]).toMatchObject({
+      kind: "content_error",
+      cohortId: null,
+      studentId: null,
+      status: "open",
+    });
+    expect(
+      await db
+        .select()
+        .from(jobs)
+        .where(eq(jobs.dedupeKey, `trust_recheck:${c.target.id}`)),
+    ).toHaveLength(0);
+    const detail = await getAdminPackDetail(c.target.packId, db);
+    expect(detail.items.find((i) => i.id === c.target.id)!.staffFlags).toHaveLength(1);
+    expect(detail.pack.staffFlagsCount).toBe(1);
+    await db.delete(flags).where(eq(flags.id, staffFlags[0]!.id));
   });
 });

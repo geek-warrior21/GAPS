@@ -58,6 +58,7 @@ export const IntelLlmPurposeSchema = z.enum([
   "topic_map",
   "author",
   "solve_check",
+  "solve_check_writer",
   "critic",
   "rephrase",
 ]);
