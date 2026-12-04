@@ -1,6 +1,7 @@
 import {
   PLANNER_PROMPT_VERSION,
   readAiEnv,
+  readIsoquantEnv,
   readPlannerEnv,
   resolveGroqModelForPurpose,
   resolveOpenAiModelForPurpose,
@@ -130,7 +131,7 @@ function resolveEffectivePlannerProviderModel(
         ? resolveOpenAiModelForPurpose("plan", env)
         : explicitProvider.name === "groq"
           ? resolveGroqModelForPurpose("plan", env)
-          : explicitProvider.name;
+          : (explicitProvider.model ?? explicitProvider.name);
     return { providerName: explicitProvider.name, modelName };
   }
   const aiEnv = readAiEnv(env);
@@ -140,6 +141,8 @@ function resolveEffectivePlannerProviderModel(
   if (aiEnv.provider === "groq") {
     return { providerName: "groq", modelName: resolveGroqModelForPurpose("plan", env) };
   }
+  const iso = aiEnv.provider === "isoquant" ? readIsoquantEnv(env) : null;
+  if (iso) return { providerName: "isoquant", modelName: iso.writer.model };
   return { providerName: aiEnv.provider, modelName: aiEnv.provider };
 }
 

@@ -6,8 +6,10 @@ export {
   getLlmHealthStatus,
   isAiRuntimeEnabled,
   isPlannerAiEnabled,
+  isRealProvider,
   readAiEnv,
   readAuthorEnv,
+  readIsoquantEnv,
   readPlannerEnv,
   resolveGroqBaseUrl,
   resolveGroqModel,
@@ -17,6 +19,8 @@ export {
   resolveOpenAiModelForPurpose,
   type AiEnvConfig,
   type AuthorEnvConfig,
+  type IsoquantEnvConfig,
+  type IsoquantModelConfig,
   type LlmHealthStatus,
   type LlmProviderKind,
   type ModelPurposeEnvConfig,
@@ -45,6 +49,12 @@ export {
 } from "./providers/mock-planner-fixtures";
 
 export { OpenAiProvider, type OpenAiProviderOptions } from "./providers/openai";
+export {
+  IsoquantProvider,
+  parseStrictJsonReply,
+  type IsoquantProviderOptions,
+  type ReasoningControl,
+} from "./providers/isoquant";
 
 export { getLlmProvider } from "./factory";
 

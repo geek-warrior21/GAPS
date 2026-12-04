@@ -563,7 +563,7 @@ export function createModelCaller(options: {
       ? resolveOpenAiModel(env.LLM_MODEL_TUTOR)
       : defaultProvider.name === "groq"
         ? resolveGroqModelForPurpose("tutor", env)
-        : defaultProvider.name;
+        : (defaultProvider.model ?? defaultProvider.name);
 
   return {
     providerName: defaultProvider.name,
@@ -582,7 +582,7 @@ export function createModelCaller(options: {
           ? resolveOpenAiModelForPurpose(req.purpose, env)
           : activeProvider.name === "groq"
             ? resolveGroqModelForPurpose(req.purpose, env)
-            : activeProvider.name;
+            : (activeProvider.model ?? activeProvider.name);
       const started = Date.now();
       const result = await activeProvider.generate(req);
       const outcome = result.ok ? "ok" : result.reason;

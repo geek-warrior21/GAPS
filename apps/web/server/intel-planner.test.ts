@@ -1,5 +1,6 @@
-import { describe, expect, it, afterAll, beforeAll } from "vitest";
-import { MockProvider, type MockFaultMode } from "@gaps/ai";
+import { describe, expect, it, afterAll, beforeAll, vi } from "vitest";
+import { z } from "zod";
+import { IsoquantProvider, MockProvider, type MockFaultMode } from "@gaps/ai";
 import { TEMPLATES } from "@gaps/content";
 import {
   and,
@@ -440,6 +441,68 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
       expect(outboundFetchCalls).toBe(0);
     } finally {
       globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("strips all PII/internal IDs from plan requests sent through the ISOQUANT provider (I5, I16)", async () => {
+    const { studentId, worldId, suffix } = await setupClassStudent({
+      tag: "isoquant",
+      intelMode: "on",
+      grantPersonalization: true,
+    });
+    // A fake ISOQUANT endpoint (never a real call) that answers like the mock planner.
+    const mock = new MockProvider();
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as {
+        messages: Array<{ content: string }>;
+        max_tokens: number;
+      };
+      bodies.push(body as unknown as Record<string, unknown>);
+      const res = await mock.generate({
+        purpose: "plan",
+        system: body.messages[0]!.content,
+        input: body.messages[1]!.content,
+        schema: z.unknown(),
+        maxOutputTokens: body.max_tokens,
+        timeoutMs: 5000,
+      });
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: JSON.stringify(res.ok ? res.value : {}) } }],
+          usage: { prompt_tokens: 10, completion_tokens: 10 },
+        }),
+        { status: 200 },
+      );
+    });
+    try {
+      const provider = new IsoquantProvider({
+        apiKey: "iso-test-key-1234567890",
+        baseUrl: "https://isoquant.invalid/v1",
+        model: "deepseek-v4.1-flash",
+        family: "deepseek",
+        jsonMode: false,
+      });
+      const res = await planForStudentWorld(db, {
+        studentId,
+        worldId,
+        trigger: "plan_ahead",
+        provider,
+        env: { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" },
+      });
+      expect(res.status).toBe("stored");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const body of bodies) {
+      expect(body.model).toBe("deepseek-v4.1-flash");
+      const payloadText = JSON.stringify(body);
+      expect(payloadText).not.toContain(`Secret Learner Name ${suffix}`);
+      expect(payloadText).not.toContain(`user_${suffix}`);
+      expect(payloadText).not.toContain(studentId);
+      expect(payloadText).not.toContain(worldId);
+      expect(payloadText).not.toMatch(/\b(usr|stu|coh|ses|att|evt|dec|wld)_[A-Za-z0-9]+/);
     }
   });
 

@@ -64,7 +64,14 @@ export const IntelLlmPurposeSchema = z.enum([
 ]);
 export type IntelLlmPurpose = z.infer<typeof IntelLlmPurposeSchema>;
 
-export const PlanProviderSchema = z.enum(["disabled", "mock", "openai", "groq", "rules"]);
+export const PlanProviderSchema = z.enum([
+  "disabled",
+  "mock",
+  "openai",
+  "groq",
+  "isoquant",
+  "rules",
+]);
 export type PlanProvider = z.infer<typeof PlanProviderSchema>;
 
 export const ALL_TEACHING_ACTIONS = [

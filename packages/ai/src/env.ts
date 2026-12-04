@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import type { LlmPurpose } from "./types";
 
-const LlmProviderSchema = z.enum(["disabled", "mock", "openai", "groq"]);
+const LlmProviderSchema = z.enum(["disabled", "mock", "openai", "groq", "isoquant"]);
 
 export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
 export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
@@ -115,6 +115,63 @@ export function resolveGroqBaseUrl(raw: string | undefined): string {
 }
 
 export type LlmProviderKind = z.infer<typeof LlmProviderSchema>;
+
+/** Providers that send data off this machine (everything but `mock` and `disabled`). */
+export function isRealProvider(provider: LlmProviderKind): boolean {
+  return provider === "openai" || provider === "groq" || provider === "isoquant";
+}
+
+/** One ISOQUANT-hosted model (E2.1). */
+export interface IsoquantModelConfig {
+  readonly model: string;
+  /** Family label, lower case (for example `deepseek`, `glm`). */
+  readonly family: string;
+  /** Send `response_format: { type: "json_object" }` (ISOQUANT_JSON_MODE_WRITER / _CHECKER). */
+  readonly jsonMode: boolean;
+}
+
+export interface IsoquantEnvConfig {
+  readonly baseUrl: string;
+  readonly apiKey: string;
+  readonly writer: IsoquantModelConfig;
+  readonly checker: IsoquantModelConfig;
+  /** How the host switches reasoning on or off (ISOQUANT_REASONING_CONTROL); `none` = never sent. */
+  readonly reasoningControl: "none" | "chat_template_kwargs" | "reasoning_effort";
+}
+
+/**
+ * Reads the ISOQUANT configuration (server only). Null until the base URL, key and both model ids
+ * are set. Defaults: writer family `deepseek` (DeepSeek V4.1 Flash), checker family `glm`
+ * (GLM-5.3 Flash), JSON mode off, no reasoning control.
+ */
+export function readIsoquantEnv(
+  env: Record<string, string | undefined> = process.env,
+): IsoquantEnvConfig | null {
+  const baseUrl = env.ISOQUANT_BASE_URL?.trim() ?? "";
+  const apiKey = env.ISOQUANT_API_KEY?.trim() ?? "";
+  const writerModel = env.LLM_MODEL_WRITER?.trim() ?? "";
+  const checkerModel = env.LLM_MODEL_CHECKER?.trim() ?? "";
+  if (!baseUrl || !apiKey || !writerModel || !checkerModel) return null;
+  const family = (raw: string | undefined, fallback: string) =>
+    (raw?.trim() || fallback).toLowerCase();
+  const control = env.ISOQUANT_REASONING_CONTROL?.trim();
+  return {
+    baseUrl: baseUrl.replace(/\/+$/, ""),
+    apiKey,
+    writer: {
+      model: writerModel,
+      family: family(env.LLM_MODEL_WRITER_FAMILY, "deepseek"),
+      jsonMode: env.ISOQUANT_JSON_MODE_WRITER === "true",
+    },
+    checker: {
+      model: checkerModel,
+      family: family(env.LLM_MODEL_CHECKER_FAMILY, "glm"),
+      jsonMode: env.ISOQUANT_JSON_MODE_CHECKER === "true",
+    },
+    reasoningControl:
+      control === "chat_template_kwargs" || control === "reasoning_effort" ? control : "none",
+  };
+}
 export type LlmHealthStatus = "ok" | "disabled" | "degraded";
 
 export interface AiEnvConfig {
@@ -146,6 +203,8 @@ export function readAiEnv(env: Record<string, string | undefined> = process.env)
     apiKeyConfigured = Boolean(env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim().length > 0);
   } else if (provider === "groq") {
     apiKeyConfigured = Boolean(env.GROQ_API_KEY && env.GROQ_API_KEY.trim().length > 0);
+  } else if (provider === "isoquant") {
+    apiKeyConfigured = readIsoquantEnv(env) !== null;
   }
 
   return {
@@ -165,7 +224,7 @@ export function getLlmHealthStatus(
   if (cfg.provider === "disabled") {
     return "disabled";
   }
-  if ((cfg.provider === "openai" || cfg.provider === "groq") && !cfg.apiKeyConfigured) {
+  if (isRealProvider(cfg.provider) && !cfg.apiKeyConfigured) {
     return "degraded";
   }
   return "ok";
@@ -179,7 +238,7 @@ export function isAiRuntimeEnabled(env: Record<string, string | undefined> = pro
   const cfg = readAiEnv(env);
   if (cfg.provider === "disabled") return false;
   if (!cfg.zdrConfirmed) return false;
-  if ((cfg.provider === "openai" || cfg.provider === "groq") && !cfg.apiKeyConfigured) return false;
+  if (isRealProvider(cfg.provider) && !cfg.apiKeyConfigured) return false;
   return true;
 }
 
@@ -206,7 +265,7 @@ export function isPlannerAiEnabled(env: Record<string, string | undefined> = pro
   const plannerCfg = readPlannerEnv(env);
   if (cfg.provider === "disabled") return false;
   if (!cfg.zdrConfirmed && !plannerCfg.dpaNoRetention) return false;
-  if ((cfg.provider === "openai" || cfg.provider === "groq") && !cfg.apiKeyConfigured) return false;
+  if (isRealProvider(cfg.provider) && !cfg.apiKeyConfigured) return false;
   return true;
 }
 

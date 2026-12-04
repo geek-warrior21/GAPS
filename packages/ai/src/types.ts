@@ -32,6 +32,8 @@ export interface GenerateRequest<T> {
   maxOutputTokens: number;
   timeoutMs: number;
   temperature?: number;
+  /** Reasoning ("thinking") on or off, where the host supports switching it (E2.2). */
+  reasoning?: boolean;
 }
 
 export interface GenerateUsage {
@@ -69,7 +71,9 @@ export interface ModerationResult {
 }
 
 export interface LLMProvider {
-  readonly name: "openai" | "groq" | "mock" | "disabled";
+  readonly name: "openai" | "groq" | "isoquant" | "mock" | "disabled";
+  /** The model id this provider sends, when it has one. */
+  readonly model?: string;
   generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>>;
   moderate(text: string): Promise<ModerationResult>;
 }

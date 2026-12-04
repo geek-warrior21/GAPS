@@ -1,5 +1,6 @@
 import {
   readAiEnv,
+  readIsoquantEnv,
   resolveGroqBaseUrl,
   resolveGroqModelForPurpose,
   resolveOpenAiBaseUrl,
@@ -7,6 +8,7 @@ import {
 } from "./env";
 import { DisabledProvider } from "./providers/disabled";
 import { GroqProvider } from "./providers/groq";
+import { IsoquantProvider } from "./providers/isoquant";
 import { MockProvider, type MockProviderOptions } from "./providers/mock";
 import { OpenAiProvider } from "./providers/openai";
 import type { LLMProvider, LlmPurpose } from "./types";
@@ -20,6 +22,20 @@ export function getLlmProvider(
 
   if (cfg.provider === "mock") {
     return new MockProvider(mockOptions);
+  }
+
+  if (cfg.provider === "isoquant" && cfg.apiKeyConfigured) {
+    const iso = readIsoquantEnv(env)!;
+    // The checker model checks (blind solve, critic); the writer model does everything else.
+    const model = purpose === "solve_check" || purpose === "critic" ? iso.checker : iso.writer;
+    return new IsoquantProvider({
+      apiKey: iso.apiKey,
+      baseUrl: iso.baseUrl,
+      model: model.model,
+      family: model.family,
+      jsonMode: model.jsonMode,
+      reasoningControl: iso.reasoningControl,
+    });
   }
 
   if (cfg.provider === "groq" && cfg.apiKeyConfigured) {
