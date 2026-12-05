@@ -116,6 +116,8 @@ export const AssignableCourseDtoSchema = z.object({
   courseId: z.string(),
   title: z.string(),
   icon: z.string(),
+  /** Generated from the staff title list: the picker shows the AI-made label (Session 3). */
+  aiMade: z.boolean(),
   concepts: z.array(z.object({ id: z.string(), title: z.string() })),
 });
 export type AssignableCourseDto = z.infer<typeof AssignableCourseDtoSchema>;

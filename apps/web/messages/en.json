@@ -397,6 +397,8 @@
       "intro": "Pick a world for the whole class. Learners who join later get it too.",
       "worldLabel": "World",
       "chooseWorld": "Choose a world",
+      "aiMadeOption": "{title} (AI-made)",
+      "aiMadeNote": "Made by Gaps AI and checked by AI, not yet by a teacher.",
       "focusLabel": "Focus skill (optional)",
       "focusNone": "No focus skill",
       "assignButton": "Assign a world",

@@ -95,11 +95,16 @@ export function AssignWorldsPanel({ basePath }: { readonly basePath: string }) {
               <option value="">{T.chooseWorld}</option>
               {data.data.assignable.map((c) => (
                 <option key={c.courseId} value={c.courseId}>
-                  {c.title}
+                  {c.aiMade ? T.aiMadeOption.replace("{title}", c.title) : c.title}
                 </option>
               ))}
             </select>
           </label>
+          {selected?.aiMade ? (
+            <p className="font-body text-[13px] text-muted" data-testid="assign-ai-made">
+              {T.aiMadeNote}
+            </p>
+          ) : null}
           <label className="flex flex-col gap-1 font-body text-[14px] text-ink">
             {T.focusLabel}
             <select

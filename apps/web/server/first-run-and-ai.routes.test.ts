@@ -665,7 +665,9 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     expect(blockedGenSpy).toHaveBeenCalledTimes(1); // Only topic_gate ran; no generation calls
     blockedGenSpy.mockRestore();
 
-    // d) not_a_topic -> offerSolveWithMe differs for class vs cohort-less
+    // d) not_a_topic -> offerSolveWithMe follows the Solve With Me eligibility table (Session 3
+    // answer 3, which replaced "class learners only"): the class learner and the 15-year-old
+    // without a class who turned on AI help get it; a 15-year-old without that consent does not.
     const hwClass = await runTopicSafetyGate(classLearner.studentId, "solve 3/4 + 1/2", 7, db, {
       provider: new MockProvider(),
     });
@@ -682,9 +684,21 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     expect(hwSolo).toMatchObject({
       kind: "gate",
       outcome: "not_a_topic",
-      offerSolveWithMe: false,
+      offerSolveWithMe: true,
     });
     if (hwSolo.kind === "gate") createdCheckIds.push(hwSolo.checkId);
+
+    const noConsentSolo = await signupViaApi({ birthYear: today.year - 15 });
+    const hwNoConsent = await runTopicSafetyGate(noConsentSolo.userId, "solve 3/4 + 1/2", 7, db, {
+      provider: new MockProvider(),
+      caller: createModelCaller({ db, provider: new MockProvider() }),
+    });
+    expect(hwNoConsent).toMatchObject({
+      kind: "gate",
+      outcome: "not_a_topic",
+      offerSolveWithMe: false,
+    });
+    if (hwNoConsent.kind === "gate") createdCheckIds.push(hwNoConsent.checkId);
 
     // e) safety_concern -> creates flag (null cohortId hidden from teacherRepo, cohortId visible to teacher)
     const soloDistress = "i want to hurt myself secretphrase77";

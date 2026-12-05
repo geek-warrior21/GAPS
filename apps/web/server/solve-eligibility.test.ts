@@ -21,8 +21,8 @@ import { getSolveWithMeAccess } from "./solve/eligibility";
 import { isExplanationStep } from "./step-shape";
 
 /**
- * E4.1 (founder decision B7): who gets Solve With Me — class / no class × under 13 / 13+ ×
- * ai_free_text consent — and under-13 guided mode makes zero model calls.
+ * E4.1 / Session 3 (founder decision B7): who gets Solve With Me — class / no class × under 13 /
+ * 13+ × ai_free_text consent — and under-13 guided mode makes zero model calls.
  */
 
 const db = getDb();
@@ -145,11 +145,12 @@ describe("Solve With Me eligibility (E4.1, B7)", () => {
         a.allowed ? `allowed:${a.mode === "guided" ? "guided" : "any"}` : a.code,
       ]),
     );
-    // Class learners: the class's flag decides, as today (provisioned on; self-joined never).
-    for (const age of [12, 15]) {
-      for (const consent of [false, true]) {
-        expect(view[`provisioned/${age}/${consent}`]).toMatch(/^allowed:/);
-        expect(view[`self_join/${age}/${consent}`]).toBe("CLASS_SOLVE_DISABLED");
+    // Class learners, provisioned or self-joined, any age (Session 3 answer 2): with the class's
+    // Solve on, ai_free_text consent unlocks the chat; without it, guided mode only (S8).
+    for (const cls of ["provisioned", "self_join"]) {
+      for (const age of [12, 15]) {
+        expect(view[`${cls}/${age}/false`]).toBe("allowed:guided");
+        expect(view[`${cls}/${age}/true`]).toMatch(/^allowed:/);
       }
     }
     // No class: under 13 → guided only, with or without consent.
@@ -159,13 +160,15 @@ describe("Solve With Me eligibility (E4.1, B7)", () => {
     expect(view["none/15/false"]).toBe("AI_CONSENT_REQUIRED");
     expect(view["none/15/true"]).toMatch(/^allowed:/);
 
-    // The class flag off closes it for provisioned learners.
+    // The class flag off closes it for every class learner.
     await db.update(cohorts).set({ solveEnabled: false }).where(eq(cohorts.id, SOLVE_COHORT));
-    const provisioned = await learner({ age: 15, consent: true, cls: "provisioned" });
-    expect(await getSolveWithMeAccess(provisioned, db)).toMatchObject({
-      allowed: false,
-      code: "CLASS_SOLVE_DISABLED",
-    });
+    for (const cls of ["provisioned", "self_join"] as const) {
+      const id = await learner({ age: 15, consent: true, cls });
+      expect(await getSolveWithMeAccess(id, db)).toMatchObject({
+        allowed: false,
+        code: "CLASS_SOLVE_DISABLED",
+      });
+    }
     await db.update(cohorts).set({ solveEnabled: true }).where(eq(cohorts.id, SOLVE_COHORT));
   });
 

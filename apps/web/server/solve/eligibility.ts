@@ -13,19 +13,25 @@ import { checkStudentAiPermission } from "../ai/gateway";
 import { getLearnerClassContext, type LearnerClassKind } from "../classes/context";
 
 /**
- * E4.1 (founder decision B7): who gets Solve With Me. The one place this is decided.
+ * E4.1 / E4.2 (founder decision B7; Session 3 answers): who gets Solve With Me. The one place this
+ * is decided.
  *
- * | Learner                                   | Solve With Me                                  |
- * | ----------------------------------------- | ---------------------------------------------- |
- * | Provisioned class learner                 | per the class's `solve_enabled` (as today)     |
- * | Self-joined class learner                 | no (as today; class join CJ.5)                 |
- * | No class, under 13 (or may be)            | guided mode only, no typed text to a model     |
- * | No class, 13+, with `ai_free_text` consent| yes (`chat` when AI is allowed, else guided)   |
- * | No class, 13+, without that consent       | no                                             |
+ * | Learner                                         | Solve With Me                                |
+ * | ----------------------------------------------- | -------------------------------------------- |
+ * | Class learner (provisioned or self-joined),     | the AI chat (`chat`) when every AI gate      |
+ * | class Solve on, `ai_free_text` consent on record| allows it, else guided mode                  |
+ * | (organiser-recorded or their own)               |                                              |
+ * | Class learner, class Solve on, no that consent  | guided mode only (acceptance scenario S8)    |
+ * | Class learner, class Solve off                  | no                                           |
+ * | No class, under 13 (or may be)                  | guided mode only, no typed text to a model   |
+ * | No class, 13+, with `ai_free_text` consent      | the AI chat when every AI gate allows, else  |
+ * |                                                 | guided mode                                  |
+ * | No class, 13+, without that consent             | no                                           |
  *
- * `FEATURE_SOLVE_WITH_ME` and the `solve_enabled_global` flag switch it off for everyone. The AI
- * chat (restate and tutoring turns, SPEC §21) is not built yet: every learner gets guided mode
- * today, and `mode` records who may have the chat when it is.
+ * Under-13s in a class follow the class rules (as decided for E3). `FEATURE_SOLVE_WITH_ME` and the
+ * `solve_enabled_global` flag switch it off for everyone. `chat` is only where the chat may
+ * start: every model call still goes through the gateway, and any refusal there drops the thread
+ * to guided mode.
  */
 
 export type SolveAccess =
@@ -91,7 +97,7 @@ export async function getSolveWithMeAccess(
   if (!student || student.role !== "student") return { ...CLASS_DISABLED, classKind: null };
 
   const classCtx = await getLearnerClassContext(studentId, db);
-  if (classCtx.kind === "provisioned") {
+  if (classCtx.kind !== "none") {
     const [cohort] = classCtx.cohort
       ? await db
           .select({ solveEnabled: cohorts.solveEnabled })
@@ -99,11 +105,15 @@ export async function getSolveWithMeAccess(
           .where(eq(cohorts.id, classCtx.cohort.id))
           .limit(1)
       : [];
-    if (!cohort?.solveEnabled) return { ...CLASS_DISABLED, classKind: "provisioned" };
+    if (!cohort?.solveEnabled) return { ...CLASS_DISABLED, classKind: classCtx.kind };
+    // Session 3 answer 2: the chat needs an ai_free_text consent on record (any method); without
+    // it a class learner keeps guided mode (S8: guided mode, zero model calls).
+    if (!(await hasAiFreeTextConsent(db, studentId))) {
+      return { allowed: true, mode: "guided", classKind: classCtx.kind };
+    }
     const ai = await checkStudentAiPermission(studentId, db, env);
-    return { allowed: true, mode: ai.allowed ? "chat" : "guided", classKind: "provisioned" };
+    return { allowed: true, mode: ai.allowed ? "chat" : "guided", classKind: classCtx.kind };
   }
-  if (classCtx.kind !== "none") return { ...CLASS_DISABLED, classKind: classCtx.kind };
 
   // No class: under-13s (or may be) get guided mode only; nothing they type reaches a model.
   if (
@@ -115,6 +125,19 @@ export async function getSolveWithMeAccess(
   ) {
     return { allowed: true, mode: "guided", classKind: "none" };
   }
+  if (!(await hasAiFreeTextConsent(db, studentId))) {
+    return {
+      allowed: false,
+      code: "AI_CONSENT_REQUIRED",
+      message: "Turn on AI help in Profile to use Solve With Me.",
+      classKind: "none",
+    };
+  }
+  const ai = await checkStudentAiPermission(studentId, db, env);
+  return { allowed: true, mode: ai.allowed ? "chat" : "guided", classKind: "none" };
+}
+
+async function hasAiFreeTextConsent(db: DbClient, studentId: string): Promise<boolean> {
   const [consent] = await db
     .select({ id: consentRecords.id })
     .from(consentRecords)
@@ -126,14 +149,5 @@ export async function getSolveWithMeAccess(
       ),
     )
     .limit(1);
-  if (!consent) {
-    return {
-      allowed: false,
-      code: "AI_CONSENT_REQUIRED",
-      message: "Turn on AI help in Profile to use Solve With Me.",
-      classKind: "none",
-    };
-  }
-  const ai = await checkStudentAiPermission(studentId, db, env);
-  return { allowed: true, mode: ai.allowed ? "chat" : "guided", classKind: "none" };
+  return Boolean(consent);
 }

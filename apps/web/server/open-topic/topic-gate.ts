@@ -68,8 +68,8 @@ export interface TopicGateDeps {
 const SAFETY_CATEGORY_RE = /self[-_]?harm|violence/i;
 
 /**
- * Offered after a homework-like typed topic. Kept to provisioned class learners with Solve on, as
- * before E4.1 (learners without a class reach Solve With Me from its own page).
+ * Offered after a homework-like typed topic to every learner the Solve With Me eligibility table
+ * allows (Session 3 answer 3), with or without a class.
  */
 async function canLearnerUseSolveWithMe(
   studentId: string,
@@ -77,7 +77,7 @@ async function canLearnerUseSolveWithMe(
   env: Record<string, string | undefined>,
 ): Promise<boolean> {
   const access = await getSolveWithMeAccess(studentId, db, env);
-  return access.allowed && access.classKind === "provisioned";
+  return access.allowed;
 }
 
 async function recordTopicCheckRow(

@@ -336,3 +336,5 @@ Teachers assign worlds and focus concepts (I6). Agent-written; none has been rev
 | `teacher.assign.unassign`     | Unassign                                                                    | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
 | `teacher.assign.unassignNote` | Learners keep the world as their own.                                       | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
 | `teacher.assign.actionError`  | That didn't work. Please try again.                                         | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.aiMadeOption` | {title} (AI-made)                                                           | Class Overview → "Assigned worlds" picker, AI-made courses (Session 3) | teacher, staff          |
+| `teacher.assign.aiMadeNote`   | Made by Gaps AI and checked by AI, not yet by a teacher.                    | Class Overview → "Assigned worlds", AI-made course picked (Session 3)  | teacher, staff          |

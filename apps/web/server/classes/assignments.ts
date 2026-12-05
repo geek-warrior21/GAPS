@@ -72,18 +72,28 @@ async function writeAudit(
 
 /** Ready school-subject catalog courses a teacher may assign. */
 export async function listAssignableCourses(db: DbClient): Promise<AssignableCourseDto[]> {
+  // Session 3 answer 4: any ready catalog course in any category — curated, staff-written, or
+  // AI-made from the staff title list (course_topics.created_from = 'catalog') — on the under-18
+  // topic tier. A course made from a learner's own typed topic (created_from = 'student') never
+  // appears.
   const result = await db.execute(sql`
-    SELECT DISTINCT c.id, c.student_title AS title, c.icon
+    SELECT DISTINCT c.id, c.student_title AS title, c.icon, c.kind
     FROM courses c
-    JOIN categories cat ON cat.id = c.category_id
     LEFT JOIN course_topics t ON t.course_id = c.id
     WHERE c.status = 'ready'
-      AND cat."group" = 'school'
       AND (c.kind = 'curated' OR t.created_from = 'catalog')
-      AND coalesce(t.policy_tier, 'under_18') <> 'adult'
+      AND (c.kind = 'curated' OR t.policy_tier = 'under_18')
+      AND NOT EXISTS (
+        SELECT 1 FROM course_topics s WHERE s.course_id = c.id AND s.created_from = 'student'
+      )
     ORDER BY title
   `);
-  const rows = result as unknown as ReadonlyArray<{ id: string; title: string; icon: string }>;
+  const rows = result as unknown as ReadonlyArray<{
+    id: string;
+    title: string;
+    icon: string;
+    kind: string;
+  }>;
   return Promise.all(
     rows.map(async (r) => {
       const graph = await loadCourseGraph(r.id, db);
@@ -91,6 +101,7 @@ export async function listAssignableCourses(db: DbClient): Promise<AssignableCou
         courseId: r.id,
         title: r.title,
         icon: r.icon,
+        aiMade: r.kind === "generated",
         concepts: graph.ownConcepts.map((c) => ({ id: c.id, title: c.studentTitle })),
       };
     }),

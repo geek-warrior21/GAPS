@@ -5,6 +5,8 @@ import {
   closeSqlClients,
   conceptBeliefs,
   consentRecords,
+  courses,
+  courseTopics,
   eq,
   getDb,
   inArray,
@@ -39,6 +41,11 @@ const TEACHER_A = `usr_asg_ta_${tag}`;
 const TEACHER_B = `usr_asg_tb_${tag}`;
 const createdUsers: string[] = [TEACHER_A, TEACHER_B];
 let seq = 0;
+const LIST_COURSES = {
+  catalogAi: `GEN-ASG-CAT-${tag}`,
+  catalogAdult: `GEN-ASG-ADULT-${tag}`,
+  typed: `GEN-ASG-TYPED-${tag}`,
+} as const;
 
 async function cookieFor(userId: string): Promise<string> {
   return `gaps_session=${(await createAuthSession(userId, "personal", db)).token}`;
@@ -153,6 +160,7 @@ describe("teachers assign worlds and focus concepts (E5, I6)", () => {
     await db.delete(users).where(inArray(users.id, [TEACHER_A, TEACHER_B]));
     await db.delete(cohorts).where(inArray(cohorts.id, [COHORT_A, COHORT_B]));
     await db.delete(auditLog).where(inArray(auditLog.targetId, [COHORT_A, COHORT_B]));
+    await db.delete(courses).where(inArray(courses.id, Object.values(LIST_COURSES)));
     await closeSqlClients();
   });
 
@@ -285,5 +293,38 @@ describe("teachers assign worlds and focus concepts (E5, I6)", () => {
       params(COHORT_A),
     );
     expect(asLearner.status).toBe(403);
+  });
+
+  it("the teacher's list: catalog courses in any category on the under-18 tier, AI-made labelled; never a learner's typed topic or an adult-tier topic (Session 3)", async () => {
+    const rows = [
+      { id: LIST_COURSES.catalogAi, createdFrom: "catalog", tier: "under_18" },
+      { id: LIST_COURSES.catalogAdult, createdFrom: "catalog", tier: "adult" },
+      { id: LIST_COURSES.typed, createdFrom: "student", tier: "under_18" },
+    ] as const;
+    for (const r of rows) {
+      await db.insert(courses).values({
+        id: r.id,
+        kind: "generated",
+        categoryId: "space",
+        title: `Assign list ${r.id}`,
+        studentTitle: `Assign list ${r.id}`,
+        description: "Test course",
+        icon: "leaf",
+        status: "ready",
+      });
+      await db.insert(courseTopics).values({
+        courseId: r.id,
+        canonicalTitle: r.id,
+        slug: r.id.toLowerCase(),
+        createdFrom: r.createdFrom,
+        policyTier: r.tier,
+      });
+    }
+    const list = await listAssignableCourses(db);
+    const ids = list.map((c) => c.courseId);
+    expect(list.find((c) => c.courseId === LIST_COURSES.catalogAi)).toMatchObject({ aiMade: true });
+    expect(ids).not.toContain(LIST_COURSES.catalogAdult);
+    expect(ids).not.toContain(LIST_COURSES.typed);
+    expect(list.find((c) => c.courseId === "MATH-FRACTIONS")).toMatchObject({ aiMade: false });
   });
 });
