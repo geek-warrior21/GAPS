@@ -27,6 +27,22 @@
     "aiNoticeV2Yes": "Yes, plan my lessons",
     "aiNoticeV2Later": "Not now"
   },
+  "audience": {
+    "adultLines": {
+      "Your hard work paid off!": "Your practice paid off.",
+      "Quick Check complete! We found your starting point.": "Quick check done. We know where to start.",
+      "Brilliant! You completed today's Daily Quest!": "Today's quest is done.",
+      "You already completed today's Daily Quest!": "You've already finished today's quest.",
+      "Every try today moved your skill forward.": "Good session. Your practice moved this skill forward.",
+      "Good exploring today. Every try builds understanding.": "Good session. Each attempt builds understanding.",
+      "Every step today built your understanding.": "Each step today built your understanding.",
+      "Solid progress on this skill.": "Steady progress on this skill.",
+      "Take your time. Tap Hint whenever you want a clue.": "Take your time. Hint is there if you want it."
+    },
+    "adultHomeGreeting": "Welcome back, {name}",
+    "adultWelcomeGreeting": "Welcome, {name}",
+    "adultWelcomeTopicHeading": "What would you like to learn first?"
+  },
   "worlds": {
     "catalogSearch": {
       "heading": "What do you want to learn?",

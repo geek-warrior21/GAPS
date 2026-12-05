@@ -3,6 +3,7 @@ import { errorResponse } from "@/server/api";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { createStudentRepo, getDb } from "@gaps/db";
 import { auditForeignSessionRequest } from "@/server/auth/access-audit";
+import { getLearnerAudience, toneForAudience } from "@/server/learn/audience";
 
 export async function GET(req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
   try {
@@ -28,21 +29,26 @@ export async function GET(req: Request, { params }: { params: Promise<{ sessionI
 
     const returnedStep = session.currentStep as Record<string, unknown> | null;
 
-    return NextResponse.json({
-      session: {
-        id: session.id,
-        studentId: session.studentId,
-        mode: session.mode,
-        focusConceptId: session.focusConceptId,
-        lessonId,
-        status: session.status,
-        budgetS: session.budgetS,
-        stepSeq: session.stepSeq,
-        startedAt: session.startedAt.toISOString(),
-        endedAt: session.endedAt?.toISOString() ?? null,
-      },
-      step: returnedStep,
-    });
+    return NextResponse.json(
+      toneForAudience(
+        {
+          session: {
+            id: session.id,
+            studentId: session.studentId,
+            mode: session.mode,
+            focusConceptId: session.focusConceptId,
+            lessonId,
+            status: session.status,
+            budgetS: session.budgetS,
+            stepSeq: session.stepSeq,
+            startedAt: session.startedAt.toISOString(),
+            endedAt: session.endedAt?.toISOString() ?? null,
+          },
+          step: returnedStep,
+        },
+        await getLearnerAudience(principal.userId, db),
+      ),
+    );
   } catch (err) {
     return errorResponse(err);
   }

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
+import { getLearnerAudience, toneForAudience } from "@/server/learn/audience";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { advanceLearningSessionStep } from "@/server/session/engine";
 
@@ -41,7 +43,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ session
       undefined,
       reflectBody,
     );
-    return NextResponse.json(result);
+    return NextResponse.json(
+      toneForAudience(result, await getLearnerAudience(principal.userId, getDb())),
+    );
   } catch (err) {
     return errorResponse(err);
   }

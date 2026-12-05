@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConsentScopeSchema, LearnerLevelSchema } from "./auth";
+import { AUDIENCE_BANDS, ConsentScopeSchema, LearnerLevelSchema } from "./auth";
 import {
   AttemptModeSchema,
   AttemptOutcomeSchema,
@@ -636,6 +636,8 @@ export const LearnerSnapshotSchema = z
     gradeBand: SnapshotGradeBandSchema,
     locale: z.string().regex(/^[a-z]{2}-[A-Z]{2}$/, "Locale must match xx-XX"),
     readingLevel: ReadingLevelSchema,
+    /** E3.5: the voice band (child | teen | adult), derived from age; never the age itself. */
+    audience: z.enum(AUDIENCE_BANDS).optional(),
     interests: z.array(InterestIdSchema).max(3),
     accessibility: SnapshotAccessibilitySchema,
     session: SnapshotSessionSchema,

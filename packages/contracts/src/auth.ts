@@ -442,6 +442,22 @@ export function topicTierFor(
 }
 
 /**
+ * E3.5 (founder decision B5): the voice Gaps uses. child = under 13 (or may be), teen = 13–17 (or
+ * may be under 18), adult = 18 or over. A missing birth date gets the youngest band it could be.
+ */
+export const AUDIENCE_BANDS = ["child", "teen", "adult"] as const;
+export type AudienceBand = (typeof AUDIENCE_BANDS)[number];
+
+export function audienceFor(
+  birth: { birthYear: number | null; birthMonth: number | null },
+  today: CalendarDate = todayInKolkata(),
+): AudienceBand {
+  if (mayBeUnderAge(birth, 13, today)) return "child";
+  if (isMinorFromBirthMonthYear(birth, today)) return "teen";
+  return "adult";
+}
+
+/**
  * Founder decision A3: learners under this age (or who may be) whose own rules apply get the
  * reviewed catalog only, with search inside it; none of their typed text reaches a model.
  */

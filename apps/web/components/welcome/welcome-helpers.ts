@@ -32,6 +32,8 @@ export interface WelcomeStudentStatus {
   readonly onboardedAt: string | null;
   readonly cohortGrade: number | null;
   readonly isMinor: boolean;
+  /** E3.5: the voice band for this learner's own screens. */
+  readonly audience?: "child" | "teen" | "adult";
   readonly ai: WelcomeAiStatus;
 }
 

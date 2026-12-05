@@ -9,6 +9,7 @@ import {
   type GuardrailRecommendation,
   type LearnerLevel,
 } from "@gaps/contracts";
+import messages from "@/messages/en.json";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Mascot } from "@/components/ui/Mascot";
@@ -410,7 +411,9 @@ export default function WelcomePage() {
               {WELCOME_COPY.eyebrow}
             </span>
             <p className="font-display font-bold text-base text-ink leading-tight">
-              Hi, {student.displayName}
+              {student.audience === "adult"
+                ? messages.audience.adultWelcomeGreeting.replace("{name}", student.displayName)
+                : `Hi, ${student.displayName}`}
             </p>
           </div>
         </div>
@@ -517,7 +520,9 @@ export default function WelcomePage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1.5">
                   <h1 className="font-display font-bold text-[28px] sm:text-[34px] leading-[1.12] text-ink">
-                    {WELCOME_COPY.topicHeading}
+                    {student.audience === "adult"
+                      ? messages.audience.adultWelcomeTopicHeading
+                      : WELCOME_COPY.topicHeading}
                   </h1>
                   <p className="font-body text-sm sm:text-base text-muted">
                     {aiAllowed ? WELCOME_COPY.topicSubheadingWithAi : WELCOME_COPY.topicSubheading}

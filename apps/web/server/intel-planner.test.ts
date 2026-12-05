@@ -384,6 +384,55 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
       expect(payloadText).not.toMatch(/\b(usr|stu|coh|ses|att|evt|dec|wld)_[A-Za-z0-9]+/);
     }
 
+    // The snapshot is exactly the allowlist (E3.5 adds `audience`, the voice band only).
+    const snapshotOf = (input: string) =>
+      JSON.parse(
+        input.split("<learner_snapshot>\n")[1]!.split("\n</learner_snapshot>")[0]!,
+      ) as Record<string, unknown>;
+    const snap = snapshotOf(repairProvider.recordedCalls[0]!.input);
+    expect(Object.keys(snap).sort()).toEqual(
+      [
+        "schema",
+        "ref",
+        "gradeBand",
+        "locale",
+        "readingLevel",
+        "audience",
+        "interests",
+        "accessibility",
+        "session",
+        "focus",
+        "prerequisites",
+        "dueReviews",
+        "pedagogyEvidence",
+        "selfReport",
+        "cohortPrior",
+        "pace",
+        "content",
+      ].sort(),
+    );
+    // No birth date stored: the youngest band.
+    expect(snap.audience).toBe("child");
+
+    // An adult learner: the band is "adult", and the birth year and month never leave the server.
+    await db.update(users).set({ birthYear: 1987, birthMonth: 11 }).where(eq(users.id, studentId));
+    const adultProvider = new MockProvider({ faultSequence: ["valid_plan"] as MockFaultMode[] });
+    await planForStudentWorld(db, {
+      studentId,
+      worldId,
+      trigger: "plan_refresh",
+      provider: adultProvider,
+      env,
+    });
+    const adultCall = adultProvider.recordedCalls[0]!;
+    expect(snapshotOf(adultCall.input).audience).toBe("adult");
+    expect(`${adultCall.system}\n${adultCall.input}`).not.toContain("1987");
+    expect(JSON.stringify(snapshotOf(adultCall.input))).not.toMatch(/birth/i);
+    await db
+      .update(users)
+      .set({ birthYear: null, birthMonth: null })
+      .where(eq(users.id, studentId));
+
     // 2. Second invalid repair falls back to rules cleanly
     const failingProvider = new MockProvider({
       faultSequence: ["labels_the_child", "labels_the_child"] as MockFaultMode[],

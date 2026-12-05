@@ -120,6 +120,7 @@ import type {
 } from "@gaps/contracts";
 import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gateway";
 import { isCatalogSearchOnlyLearner } from "../explore/tier";
+import { getLearnerAudience } from "../learn/audience";
 import { getStudentOnboardingAndAiStatus } from "../auth/welcome";
 import { bumpLearnerStateVersion, lockLearner, withLearnerLock } from "./learner-lock";
 import { getLearnerClassContext } from "../classes/context";
@@ -4300,6 +4301,7 @@ export async function getWorldsHome(
       id: profile.id,
       displayName: profile.displayName,
       cohortName: cohortRow[0]?.name ?? null,
+      audience: await getLearnerAudience(studentId, db),
       sparksTotal: state.sparksTotal,
       onboardedAt: state.onboardedAt ? state.onboardedAt.toISOString() : null,
       learnerLevel: state.learnerLevel ?? null,

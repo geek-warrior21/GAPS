@@ -366,6 +366,8 @@ export const WorldsHomeResponseSchema = z.object({
     id: z.string(),
     displayName: z.string(),
     cohortName: z.string().nullable().optional(),
+    /** E3.5: the voice band for this learner's own screens (child | teen | adult). */
+    audience: z.enum(["child", "teen", "adult"]).optional(),
     sparksTotal: z.number(),
     onboardedAt: z.string().nullable().optional(),
     learnerLevel: z.string().nullable().optional(),

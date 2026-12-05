@@ -300,7 +300,9 @@ export default function HomePage() {
         {/* Greeting + Week Rhythm */}
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <h1 className="sr-only md:not-sr-only font-display font-bold text-[36px] leading-[1.1] text-ink">
-            Hi {homeData.student.displayName}
+            {homeData.student.audience === "adult"
+              ? messages.audience.adultHomeGreeting.replace("{name}", homeData.student.displayName)
+              : `Hi ${homeData.student.displayName}`}
           </h1>
           <WeekRhythmStrip days={homeData.weekRhythm} />
         </div>

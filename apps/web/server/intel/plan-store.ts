@@ -1,3 +1,4 @@
+import { audienceFor } from "@gaps/contracts";
 import { createHash } from "node:crypto";
 import { PLANNER_PROMPT_VERSION } from "@gaps/ai";
 import { EXPLANATIONS, MISCONCEPTIONS, TEMPLATES } from "@gaps/content";
@@ -216,6 +217,8 @@ export async function buildSessionSnapshot(
       .select({
         settings: users.settings,
         stateVersion: studentState.stateVersion,
+        birthYear: users.birthYear,
+        birthMonth: users.birthMonth,
       })
       .from(users)
       .leftJoin(studentState, eq(studentState.studentId, users.id))
@@ -487,6 +490,11 @@ export async function buildSessionSnapshot(
       gradeBand: normalizeGradeBandForSnapshot(levelStr),
       locale: "en-IN",
       readingLevel,
+      // E3.5: only the band reaches the planner, never the birth year or month.
+      audience: audienceFor({
+        birthYear: stateRow[0]?.birthYear ?? null,
+        birthMonth: stateRow[0]?.birthMonth ?? null,
+      }),
       interests,
       reducedMotion,
       screenReader,

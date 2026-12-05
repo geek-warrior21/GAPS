@@ -34,6 +34,8 @@ export interface SnapshotInput {
   readonly gradeBand: SnapshotGradeBand | string | number;
   readonly locale?: string;
   readonly readingLevel?: ReadingLevel;
+  /** E3.5: the voice band; defaults to the youngest (child). */
+  readonly audience?: "child" | "teen" | "adult";
   readonly interests?: readonly string[];
   readonly reducedMotion?: boolean;
   readonly screenReader?: boolean;
@@ -261,6 +263,7 @@ export function buildSnapshot(input: SnapshotInput, opts: BuildSnapshotOptions):
     gradeBand: normalizeGradeBand(input.gradeBand),
     locale: input.locale ?? "en-IN",
     readingLevel: input.readingLevel ?? "standard",
+    audience: input.audience === "teen" || input.audience === "adult" ? input.audience : "child",
     interests,
     accessibility: {
       reducedMotion: Boolean(input.reducedMotion),
