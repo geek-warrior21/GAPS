@@ -1,5 +1,6 @@
 {
   "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "_note": "Proxy: LearnerSnapshot has no escalation field, so this case stands in for an escalation in the last session with a run of misses today and a high hint rate. A real escalation field in the snapshot (e.g. the last session ended in REQUEST_REVIEW) would make this case exact.",
   "id": "GS11",
   "title": "Escalation in the last session",
   "covers": "GS11 (the snapshot has no escalation field; expressed as a run of misses today and a high hint rate)",

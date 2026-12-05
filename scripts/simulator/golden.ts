@@ -63,6 +63,8 @@ export type Property =
 
 export interface GoldenFixture {
   readonly _draft: string;
+  /** Reviewer notes, e.g. where a case is a proxy (GS11). */
+  readonly _note?: string;
   readonly id: string;
   readonly title: string;
   readonly covers: string;
