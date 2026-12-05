@@ -126,6 +126,7 @@ export default function ProfilePage() {
 
   // Only learners added by their school (PIN card) have AI settings managed by the class.
   const schoolManaged = Boolean(user?.cohortId) && !user?.class?.canLeave;
+  const aiOptInHidden = user?.ai?.aiOptInHidden === true;
 
   if (isLoading) {
     return (
@@ -242,12 +243,13 @@ export default function ProfilePage() {
                             ? WELCOME_COPY.profileAiPausedStatus
                             : WELCOME_COPY.profileAiOffStatus}
                       </p>
-                      {(user.ai.consentMethod === "self_online" || user.ai.canOptIn) && (
-                        <p className="text-sm text-muted leading-relaxed">
-                          {WELCOME_COPY.aiStepWhatSent}{" "}
-                          {formatAiDailyLimitLine(user.ai.dailyCallsLimit)}
-                        </p>
-                      )}
+                      {!aiOptInHidden &&
+                        (user.ai.consentMethod === "self_online" || user.ai.canOptIn) && (
+                          <p className="text-sm text-muted leading-relaxed">
+                            {WELCOME_COPY.aiStepWhatSent}{" "}
+                            {formatAiDailyLimitLine(user.ai.dailyCallsLimit)}
+                          </p>
+                        )}
                       {user.ai.personalizationEligible && (
                         <p
                           className="text-sm text-muted leading-relaxed"
@@ -256,10 +258,20 @@ export default function ProfilePage() {
                           {WELCOME_COPY.aiStepPlanning}
                         </p>
                       )}
-                      {!user.ai.canOptIn && user.ai.consentMethod !== "self_online" && (
-                        <p className="text-sm text-muted leading-relaxed">
-                          {describeProfileAiUnavailable(user.ai.denialReason)}
+                      {aiOptInHidden ? (
+                        <p
+                          className="text-sm text-muted leading-relaxed"
+                          data-testid="profile-ai-under13"
+                        >
+                          {WELCOME_COPY.profileAiUnavailableUnder13}
                         </p>
+                      ) : (
+                        !user.ai.canOptIn &&
+                        user.ai.consentMethod !== "self_online" && (
+                          <p className="text-sm text-muted leading-relaxed">
+                            {describeProfileAiUnavailable(user.ai.denialReason)}
+                          </p>
+                        )
                       )}
                     </>
                   )}
@@ -272,6 +284,7 @@ export default function ProfilePage() {
                 )}
 
                 {!schoolManaged &&
+                  !aiOptInHidden &&
                   (user.ai.consentMethod === "self_online" || user.ai.canOptIn) && (
                     <div className="flex flex-wrap items-center gap-3">
                       {user.ai.consentMethod === "self_online" ? (

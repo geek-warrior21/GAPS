@@ -16,6 +16,11 @@ export async function getLearnerAudience(studentId: string, db: DbClient): Promi
   return audienceFor({ birthYear: row?.birthYear ?? null, birthMonth: row?.birthMonth ?? null });
 }
 
+/** The kind line for a restricted typed topic, by audience band (E3 follow-up, founder copy). */
+export function restrictedTopicLine(band: AudienceBand): string {
+  return messages.audience.restrictedTopicLine[band];
+}
+
 const ADULT_LINES: Readonly<Record<string, string>> = messages.audience.adultLines;
 
 /** The adult version of a learner-facing line: a reviewed variant, else no exclamation marks. */

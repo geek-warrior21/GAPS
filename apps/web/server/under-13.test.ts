@@ -198,7 +198,9 @@ describe("D-I3: under-13s get no AI lesson planning (I7 rev 2 Part 0.9)", () => 
     const id = await learner(12, false, false);
 
     const before = await getStudentOnboardingAndAiStatus(id, db, openEnv);
-    expect(before.ai.canOptIn).toBe(true);
+    // E3 follow-up (founder, A3): the opt-in is hidden for under-13s without a class.
+    expect(before.ai.canOptIn).toBe(false);
+    expect(before.ai.aiOptInHidden).toBe(true);
     expect(before.ai.personalizationEligible).toBe(false);
 
     // "Yes" on the notice (and the Profile toggle, which calls the same writer).

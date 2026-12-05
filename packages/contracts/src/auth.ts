@@ -353,6 +353,8 @@ export const UserProfileDtoSchema = z.object({
       denialReason: z.string().nullable().optional(),
       canOptIn: z.boolean(),
       catalogSearchOnly: z.boolean().optional(),
+      /** E3 follow-up: no AI-help opt-in for learners without a class who are, or may be, under 13. */
+      aiOptInHidden: z.boolean().optional(),
       consentMethod: ConsentRecordMethodSchema.nullable().optional(),
       dailyCallsLimit: z.number().int().nonnegative(),
       agePolicy: SignupAgePolicySchema,

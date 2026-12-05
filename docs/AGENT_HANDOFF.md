@@ -32,6 +32,9 @@
 - **What:** commits `978cd1b`, `63ed885` (E2 follow-ups, ISOQUANT settings), `4baa1ca`, `c8a483f`, `ba460d9`, `3fc7226`, `c953fdd`, `9e33816` and the closing log commit. Migrations `0017`–`0020` (`0019` needs `pg_trgm`).
 - **Rules to keep:** provider terms (`PROVIDER_TERMS_*`) gate every provider, mock included; a learner without a class who may be under 13 never reaches a model (gateway `under_13`, spy test); adult-tier topics are never shown to under-18s; changing the gate prompt version re-gates live topics (`topic_regate`); the snapshot carries only the audience band, never the birth date.
 - **Open:** founder review of new copy (COPY_REVIEW_I7.md) and the E3 assumptions in BUILD_LOG.
+- **E2E cache (E3 follow-up):** `apps/web` `test:e2e` now deletes `apps/web/.next-e2e-dev` before every
+  run, so the dev-server journeys never run on a stale Turbopack cache (the cause of the E3 `/signup`
+  reload loop). Deployment notes live in `docs/RUNBOOK.md` (production needs `pg_trgm`).
 
 ## E1 — AI-made content earns trust automatically (2026-12-04)
 

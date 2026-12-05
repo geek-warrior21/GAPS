@@ -226,13 +226,14 @@ export const TOPIC_GATE_REASON_CODES = [
 export type TopicGateReasonCode = (typeof TOPIC_GATE_REASON_CODES)[number];
 
 /**
- * Learner-facing messages for each non-allowed topic gate outcome (§A13). They live with the
- * content-owned topic policy because the not_a_topic hint names example topics.
+ * Learner-facing messages for the blocked, not_a_topic and safety outcomes of the topic gate
+ * (§A13). They live with the content-owned topic policy because the not_a_topic hint names example
+ * topics. The restricted line depends on the learner's audience band and lives in en.json
+ * (`audience.restrictedTopicLine`, E3 follow-up).
  */
 export const TOPIC_GATE_MESSAGES: Readonly<
-  Record<"restricted" | "blocked" | "not_a_topic" | "safety_concern", string>
+  Record<"blocked" | "not_a_topic" | "safety_concern", string>
 > = {
-  restricted: "That topic is best learned from a lesson written by people, not one made by AI.",
   blocked: "Let's pick a different topic.",
   not_a_topic: "Try a topic, like volcanoes or how magnets work.",
   safety_concern:

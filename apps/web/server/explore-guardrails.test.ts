@@ -127,7 +127,7 @@ describe("E3.2 guardrails with recommendations", () => {
     expect(restricted).toMatchObject({
       gated: true,
       outcome: "restricted",
-      message: "That topic is best learned from a lesson written by people, not one made by AI.",
+      message: "That's a great topic to explore with a teacher or a trusted adult.",
     });
     if (!restricted.gated) throw new Error("expected a guardrail");
     expect(restricted.recommendations[0]).toMatchObject({
@@ -162,6 +162,16 @@ describe("E3.2 guardrails with recommendations", () => {
     if (!safety.gated) throw new Error("expected a guardrail");
     expect(safety.outcome).toBe("safety_concern");
     expect(safety.recommendations).toEqual([]);
+  });
+
+  it("the restricted line follows the audience band: an adult gets the adult line", async () => {
+    const adult = await learner(42);
+    const res = await ask(adult, "elections in India");
+    expect(res).toMatchObject({
+      gated: true,
+      outcome: "restricted",
+      message: "Gaps doesn't make AI lessons on this topic yet.",
+    });
   });
 
   it("suggestions that fail the learner's tier never show", async () => {

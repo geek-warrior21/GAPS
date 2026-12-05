@@ -5,6 +5,8 @@ export interface WelcomeAiStatus {
   readonly denialReason?: string | null;
   readonly canOptIn: boolean;
   readonly catalogSearchOnly?: boolean;
+  /** E3 follow-up: no AI-help opt-in for learners without a class who are, or may be, under 13. */
+  readonly aiOptInHidden?: boolean;
   readonly consentMethod?: "school_paper" | "school_digital" | "self_online" | null;
   readonly dailyCallsLimit: number;
   readonly agePolicy: SignupAgePolicy;

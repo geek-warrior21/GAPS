@@ -28,6 +28,7 @@ import { getLearnerClassContext } from "../classes/context";
 import { namesToScrubFor, resolveLearnerSchool } from "../classes/school";
 import { buildGuardrailRecommendations } from "../explore/recommendations";
 import { getLearnerTopicTier } from "../explore/tier";
+import { getLearnerAudience, restrictedTopicLine } from "../learn/audience";
 
 /** Scrubs personal data from typed topic text and bounds its length before gating (§A13, I5). */
 function sanitizeTopic(raw: string): string {
@@ -313,7 +314,10 @@ export async function runTopicSafetyGate(
     outcome,
     tier,
     canonicalTitle: null,
-    message: TOPIC_GATE_MESSAGES[outcome],
+    message:
+      outcome === "restricted"
+        ? restrictedTopicLine(await getLearnerAudience(studentId, db))
+        : TOPIC_GATE_MESSAGES[outcome],
     offerSolveWithMe,
     recommendations,
   };

@@ -46,6 +46,8 @@ export interface StudentAiAndOnboardingStatus {
     readonly allowed: boolean;
     readonly denialReason: AiDenialReason | null;
     readonly canOptIn: boolean;
+    /** E3 follow-up: true for learners without a class who are, or may be, under 13. */
+    readonly aiOptInHidden: boolean;
     readonly catalogSearchOnly: boolean;
     readonly consentMethod: "school_paper" | "school_digital" | "self_online" | null;
     readonly dailyCallsLimit: number;
@@ -158,17 +160,21 @@ export async function getStudentOnboardingAndAiStatus(
 
   const permission = await checkStudentAiPermission(studentId, db, env);
   // A3 (E3.3): own-rules learners who are, or may be, under 13 never get a model call (the gateway
-  // refuses `under_13`); their topic box searches the catalog. The opt-in itself is unchanged (D-I3).
+  // refuses `under_13`); their topic box searches the catalog.
   // E3.4: a class set to catalog_only searches the catalog too.
-  const catalogSearchOnly =
-    Boolean(classCtx.cohort?.catalogOnly) ||
-    (classCtx.kind === "none" &&
-      isCatalogOnlyAge({
-        birthYear: user?.birthYear ?? null,
-        birthMonth: user?.birthMonth ?? null,
-      }));
+  const underAgeWithoutClass =
+    classCtx.kind === "none" &&
+    isCatalogOnlyAge({
+      birthYear: user?.birthYear ?? null,
+      birthMonth: user?.birthMonth ?? null,
+    });
+  const catalogSearchOnly = Boolean(classCtx.cohort?.catalogOnly) || underAgeWithoutClass;
+  // E3 follow-up (founder): learners without a class who are, or may be, under 13 never see the
+  // AI-help opt-in, in /welcome or in Profile.
+  const aiOptInHidden = underAgeWithoutClass;
   const canOptIn =
     !schoolManaged &&
+    !aiOptInHidden &&
     runtimeEnabled &&
     !killSwitchOn &&
     individualEnabled &&
@@ -212,6 +218,7 @@ export async function getStudentOnboardingAndAiStatus(
       denialReason: permission.allowed ? null : permission.reason,
       canOptIn,
       catalogSearchOnly,
+      aiOptInHidden,
       consentMethod:
         (aiConsent?.method as "school_paper" | "school_digital" | "self_online" | undefined) ??
         null,

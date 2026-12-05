@@ -28,6 +28,11 @@
     "aiNoticeV2Later": "Not now"
   },
   "audience": {
+    "restrictedTopicLine": {
+      "child": "That's a great topic to explore with a teacher or a trusted adult.",
+      "teen": "That's a great topic to explore with a teacher or a trusted adult.",
+      "adult": "Gaps doesn't make AI lessons on this topic yet."
+    },
     "adultLines": {
       "Your hard work paid off!": "Your practice paid off.",
       "Quick Check complete! We found your starting point.": "Quick check done. We know where to start.",
