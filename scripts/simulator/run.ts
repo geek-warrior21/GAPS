@@ -10,7 +10,6 @@ import {
   and,
   not,
   solveThreads,
-  sql,
   verifyStudentReplay,
   type DbClient,
 } from "../../packages/db/src/index";
@@ -108,7 +107,6 @@ export interface ArmOutcomes {
   solveGuided: number;
   readonly unexpectedErrors: Record<string, number>;
   /** Replay mismatches fully explained by a first-try miss left open (see collectStoredState). */
-  replayOpenRetry: number;
   /** Sessions that ended right after a first-try miss, with the retry still open. */
   readonly leftMidItem: Record<string, number>;
   readonly faultFixtures: Record<string, FixtureTally>;
@@ -138,7 +136,6 @@ export function emptyOutcomes(): ArmOutcomes {
     solveGuided: 0,
     unexpectedErrors: {},
     leftMidItem: {},
-    replayOpenRetry: 0,
     faultFixtures: {},
   };
 }
@@ -826,46 +823,6 @@ export async function runSpecs(
   await Promise.all(Array.from({ length: concurrency }, (_, w) => worker(w)));
 }
 
-class Rollback extends Error {}
-
-/**
- * True when every belief and practice mismatch disappears once the learner's trailing open first
- * tries are set aside. Pedagogy lines are not judged after the deletion: pedagogy stats pair a move
- * with the attempt after it, so removing an attempt shifts them by construction. A pedagogy
- * mismatch before the deletion is never explained away.
- */
-async function replayMatchesWithoutOpenRetries(
-  db: DbClient,
-  studentId: string,
-  before: readonly string[],
-): Promise<boolean> {
-  if (before.some((m) => m.startsWith("Pedagogy"))) return false;
-  let ok = false;
-  try {
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`
-        DELETE FROM attempts a
-        WHERE a.student_id = ${studentId}
-          AND a.try_no = 1
-          AND a.outcome <> 'correct'
-          -- A first-try miss after the last resolved attempt on the concept is still open; earlier
-          -- ones were folded in when a later item resolved.
-          AND a.created_at > coalesce((
-            SELECT max(r.created_at) FROM attempts r
-            WHERE r.student_id = a.student_id
-              AND r.concept_id = a.concept_id
-              AND (r.outcome = 'correct' OR r.try_no = 2)
-          ), '-infinity'::timestamptz)`);
-      const after = await verifyStudentReplay(studentId, tx as unknown as DbClient);
-      ok = after.mismatches.every((m) => m.startsWith("Pedagogy"));
-      throw new Rollback();
-    });
-  } catch (err) {
-    if (!(err instanceof Rollback)) throw err;
-  }
-  return ok;
-}
-
 /** End-of-run reads: stored plans, E1-only replays. */
 export async function collectStoredState(
   run: RunState,
@@ -909,30 +866,15 @@ export async function collectStoredState(
 }
 
 async function replayOne(run: RunState, db: DbClient, id: string): Promise<void> {
-  {
-    try {
-      const res = await verifyStudentReplay(id, db);
-      if (res.ok) {
-        run.obs.replays.push({ studentId: id, ok: true });
-        return;
-      }
-      // The engine folds attempts into the belief when an item resolves. A learner who left right
-      // after a first-try miss has an E1 attempt the belief has not taken in yet. Recheck without
-      // those open first tries (in a transaction that is rolled back): if the replay then matches,
-      // the mismatch is that, not non-E1 evidence.
-      const explained = await replayMatchesWithoutOpenRetries(db, id, res.mismatches);
-      if (explained) {
-        run.out.replayOpenRetry += 1;
-        run.obs.replays.push({ studentId: id, ok: true });
-      } else {
-        run.obs.replays.push({
-          studentId: id,
-          ok: false,
-          ...(res.mismatches[0] ? { detail: res.mismatches[0].slice(0, 160) } : {}),
-        });
-      }
-    } catch (err) {
-      noteError(run, "replay", err);
-    }
+  try {
+    // Every checked answer is evidence, resolved or not (replay parity): any mismatch counts.
+    const res = await verifyStudentReplay(id, db);
+    run.obs.replays.push({
+      studentId: id,
+      ok: res.ok,
+      ...(!res.ok && res.mismatches[0] ? { detail: res.mismatches[0].slice(0, 160) } : {}),
+    });
+  } catch (err) {
+    noteError(run, "replay", err);
   }
 }

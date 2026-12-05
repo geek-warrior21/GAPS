@@ -523,4 +523,60 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     expect(replay.ok).toBe(true);
     expect(replay.mismatches).toEqual([]);
   });
+  it("Replay parity: a learner who answers wrong once and leaves has a stored belief equal to a fresh replay", async () => {
+    const studentId = await createFreshStudent("parity");
+    const repo = createStudentRepo(studentId, db);
+    const { session, initialStep } = await startLearningSession(
+      studentId,
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
+      db,
+    );
+    let step: StepDto = initialStep;
+    let itemView = extractItemViewFromStep(step);
+    for (let i = 0; !itemView && i < 4; i++) {
+      step = (await advanceLearningSessionStep(studentId, session.id, db)).step;
+      itemView = extractItemViewFromStep(step);
+    }
+    if (!itemView) throw new Error("Expected item step");
+    const loaded = await getItemInstance(db, itemView.id);
+    const spec = deserializeAnswerSpec(loaded!.answer);
+    // A parseable answer that is not the key.
+    const wrongRaw =
+      spec.kind === "choice"
+        ? spec.options.find((o) => o.id !== spec.value)!.id
+        : spec.kind === "comparison"
+          ? spec.value === "<"
+            ? ">"
+            : "<"
+          : "999/1000";
+
+    const res = await processSessionAttempt(
+      studentId,
+      session.id,
+      {
+        clientAttemptId: "55555555-5555-4555-8555-000000000001",
+        itemInstanceId: itemView.id,
+        rawAnswer: wrongRaw,
+        assistanceLevel: 0,
+        tryNo: 1,
+        latencyMs: 4000,
+      },
+      db,
+    );
+    expect(res.outcome).toBe("incorrect");
+    expect(res.tryAgain).toBe(true);
+    // The learner leaves here: no second try. The checked miss is evidence already.
+
+    const stored = await repo.getConceptBelief("MATH-FRAC-PART");
+    expect(stored).not.toBeNull();
+    expect(stored?.independentN).toBe(1);
+    const replay = await verifyStudentReplay(studentId, db);
+    expect(replay.mismatches).toEqual([]);
+    expect(replay.ok).toBe(true);
+  });
 });

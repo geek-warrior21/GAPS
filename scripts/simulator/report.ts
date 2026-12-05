@@ -70,10 +70,6 @@ function outcomeRows(a: ArmOutcomes, learners: number): Array<[string, string]> 
     ["Cost per session, mock profile (INR)", (a.costMicroInr / s / 1e6).toFixed(4)],
     ["Latency per session, ms (mean / p95)", `${f1(mean(a.sessionMs))} / ${pct(a.sessionMs, 95)}`],
     ["Sessions left with a retry open", list(a.leftMidItem)],
-    [
-      "Replay mismatches explained by an open first try (finding, not a violation)",
-      String(a.replayOpenRetry),
-    ],
     ["Unexpected errors", String(sum(a.unexpectedErrors))],
   ];
 }
