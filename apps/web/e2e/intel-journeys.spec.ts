@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { MockProvider, providerTermsEnv } from "@gaps/ai";
 import {
   and,
+  asc,
   cohorts,
   consentRecords,
   createOrUnarchiveWorld,
@@ -206,7 +207,9 @@ test.describe("I7 ★ journeys (production build)", () => {
       const traces = await getDb()
         .select({ beatId: decisionTraces.beatId, source: decisionTraces.source })
         .from(decisionTraces)
-        .where(eq(decisionTraces.sessionId, sessionId));
+        .where(eq(decisionTraces.sessionId, sessionId))
+        // Served order: without an ORDER BY, Postgres may return the rows in any order.
+        .orderBy(asc(decisionTraces.createdAt), asc(decisionTraces.id));
       const servedBeats = traces.map((t) => t.beatId).filter((b): b is string => Boolean(b));
       expect(servedBeats.length).toBeGreaterThan(0);
       const positions = servedBeats.map((b) => arcIds.indexOf(b));
