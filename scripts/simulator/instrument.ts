@@ -26,6 +26,13 @@ export interface CallContext {
 
 export const callContext = new AsyncLocalStorage<CallContext>();
 
+/** Per-learner fault stream: fault draws do not depend on how workers interleave. */
+const faultRngContext = new AsyncLocalStorage<Rng>();
+
+export function withFaultRng<T>(rng: Rng, fn: () => Promise<T>): Promise<T> {
+  return faultRngContext.run(rng, fn);
+}
+
 export function inContext<T>(
   ctx: Omit<CallContext, "faults"> & { faults?: string[] },
   fn: () => Promise<T>,
@@ -96,8 +103,9 @@ export function installInstrumentation(opts: {
     const ctx = callContext.getStore();
     let fault: MockFaultMode | null = null;
     const pool = faultsFor(req.purpose);
-    if (state && pool.length > 0 && state.faultRate > 0 && state.rng.next() < state.faultRate) {
-      fault = state.rng.pick(pool);
+    const frng = faultRngContext.getStore() ?? state?.rng;
+    if (state && frng && pool.length > 0 && state.faultRate > 0 && frng.next() < state.faultRate) {
+      fault = frng.pick(pool);
     }
     const target = fault ? new MockProvider({ fault }) : this;
     const started = Date.now();
@@ -129,7 +137,12 @@ export function installInstrumentation(opts: {
   ): Promise<ModerationResult> {
     const state = installed;
     const ctx = callContext.getStore();
-    const flag = state !== null && state.faultRate > 0 && state.rng.next() < state.faultRate / 4;
+    const frng = faultRngContext.getStore() ?? state?.rng;
+    const flag =
+      state !== null &&
+      frng !== undefined &&
+      state.faultRate > 0 &&
+      frng.next() < state.faultRate / 4;
     const target = flag ? new MockProvider({ fault: "moderation_flagged" }) : this;
     const result = await originalModerate.call(target, text);
     if (state) {

@@ -32,9 +32,10 @@ import { planForStudentWorld } from "../../apps/web/server/intel/planner";
 import { getComponentSpec } from "../../packages/registry/src/index";
 import type { ComponentId } from "../../packages/contracts/src/intel";
 import { revealSolve, solveTurn, SolveChatError } from "../../apps/web/server/solve/chat";
+import { withItemSeedSource } from "../../apps/web/server/session/item-rng";
 import { getCatalogSuggestions } from "../../apps/web/server/worlds/catalog";
 import { formatCorrectAnswer, formatWrongAnswer } from "./answers";
-import { inContext, type Recorder } from "./instrument";
+import { inContext, withFaultRng, type Recorder } from "./instrument";
 import { createLearner, type SimClasses, type SimLearner } from "./learners";
 import { decide, wantsToExit, PERSONA_IDS, type PersonaId, type PersonaState } from "./personas";
 import { emptyObservations, type LearnerKind } from "./violations";
@@ -638,7 +639,29 @@ async function planAhead(
   }
 }
 
+/**
+ * One learner, reproducibly: the persona, the engine's item selection (session item seeds) and the
+ * fault mix each draw from a stream seeded by (--seed, learner number), so a run does not depend on
+ * which worker picked the learner up or how workers interleave.
+ */
 export async function runLearner(
+  run: RunState,
+  db: DbClient,
+  spec: LearnerPlanSpec,
+  params: Parameters<typeof runLearnerSeeded>[3],
+): Promise<void> {
+  const base = (params.seed * 1_000_003 + spec.seq) >>> 0;
+  const itemSeeds = createRng((base ^ 0x5eed17e5) >>> 0);
+  const faults = createRng((base ^ 0x0fa017ed) >>> 0);
+  return withFaultRng(faults, () =>
+    withItemSeedSource(
+      () => itemSeeds.int(1, 2 ** 31 - 2),
+      () => runLearnerSeeded(run, db, spec, params),
+    ),
+  );
+}
+
+async function runLearnerSeeded(
   run: RunState,
   db: DbClient,
   spec: LearnerPlanSpec,
