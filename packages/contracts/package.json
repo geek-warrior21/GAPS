@@ -16,6 +16,10 @@
       "types": "./src/intel.ts",
       "default": "./src/intel.ts"
     },
+    "./plan-ratings": {
+      "types": "./src/plan-ratings.ts",
+      "default": "./src/plan-ratings.ts"
+    },
     "./plan-schema-exporter": {
       "types": "./src/plan-schema-exporter.ts",
       "default": "./src/plan-schema-exporter.ts"

@@ -2,12 +2,13 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import type { AdminPlanSampleResponse, AdminPlansListResponse } from "@gaps/contracts";
+import type { AdminPlansListResponse } from "@gaps/contracts";
+import type { AdminPlanSampleResponse } from "@gaps/contracts/plan-ratings";
 import { ConsoleFrame, DataTable, useApi } from "@/components/console/ConsoleUi";
 import { Button } from "@/components/ui/Button";
-import messages from "@/messages/en.json";
+import consoleMessages from "@/messages/en.console.json";
 
-const C = messages.console;
+const C = consoleMessages.console;
 const STATUSES = ["ready", "active", "shadow", "fallback", "superseded", "failed"] as const;
 
 const selectClass =

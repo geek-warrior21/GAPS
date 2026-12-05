@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { AdminPlanRatingRequestSchema } from "@gaps/contracts";
+import { AdminPlanRatingRequestSchema } from "@gaps/contracts/plan-ratings";
 import { getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
 import { requireStaffConsole } from "@/server/auth/guard";

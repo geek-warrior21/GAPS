@@ -1,11 +1,11 @@
+import type { AdminPlanRatingDto } from "@gaps/contracts";
 import {
   PLAN_RUBRIC_VERSION,
   PlanRubricScoresSchema,
-  type AdminPlanRatingDto,
   type AdminPlanRatingRequest,
   type AdminPlanSampleRequest,
   type AdminPlanSampleResponse,
-} from "@gaps/contracts";
+} from "@gaps/contracts/plan-ratings";
 import {
   and,
   asc,

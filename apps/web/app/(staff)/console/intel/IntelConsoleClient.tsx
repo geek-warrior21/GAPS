@@ -9,9 +9,9 @@ import type {
 } from "@gaps/contracts";
 import { ConsoleFrame, DataTable, JsonBlock, useApi } from "@/components/console/ConsoleUi";
 import { Button } from "@/components/ui/Button";
-import messages from "@/messages/en.json";
+import consoleMessages from "@/messages/en.console.json";
 
-const C = messages.console;
+const C = consoleMessages.console;
 const MODES = ["off", "shadow", "on"] as const;
 type Mode = (typeof MODES)[number];
 

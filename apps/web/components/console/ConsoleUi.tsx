@@ -2,9 +2,9 @@
 
 import React from "react";
 import Link from "next/link";
-import messages from "@/messages/en.json";
+import consoleMessages from "@/messages/en.console.json";
 
-const C = messages.console;
+const C = consoleMessages.console;
 
 /** Shared frame for Pilot Console pages: title, section navigation and content. */
 export function ConsoleFrame({

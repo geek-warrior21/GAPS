@@ -7,8 +7,9 @@ import { InvitePanel } from "@/components/teacher/InvitePanel";
 import { RemoveStudentButton } from "@/components/teacher/RemoveStudentButton";
 import { Button } from "@/components/ui/Button";
 import messages from "@/messages/en.json";
+import consoleMessages from "@/messages/en.console.json";
 
-const C = messages.console;
+const C = consoleMessages.console;
 const T = messages.teacher;
 
 function ClassMembers({ cohortId, onChanged }: { cohortId: string; onChanged: () => void }) {

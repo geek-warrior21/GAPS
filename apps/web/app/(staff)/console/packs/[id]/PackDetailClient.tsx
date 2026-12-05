@@ -5,9 +5,9 @@ import type { AdminPackDetailResponse, RichTextDto } from "@gaps/contracts";
 import { ConsoleFrame, DataTable, JsonBlock, useApi } from "@/components/console/ConsoleUi";
 import { RichTextViewer } from "@/components/math/RichTextViewer";
 import { Button } from "@/components/ui/Button";
-import messages from "@/messages/en.json";
+import consoleMessages from "@/messages/en.console.json";
 
-const C = messages.console;
+const C = consoleMessages.console;
 
 export function PackDetailClient({ packId }: { readonly packId: string }) {
   const { data, error, reload } = useApi<AdminPackDetailResponse>(

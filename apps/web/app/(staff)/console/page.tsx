@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ConsoleFrame } from "@/components/console/ConsoleUi";
-import messages from "@/messages/en.json";
+import consoleMessages from "@/messages/en.console.json";
 import { requirePageRole } from "@/server/auth/page-gate";
 
 export const dynamic = "force-dynamic";
 
-const C = messages.console;
+const C = consoleMessages.console;
 
 /** Pilot Console home (staff only): where staff land after signing in. */
 export default async function ConsoleHomePage() {

@@ -1,19 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  PLAN_RUBRIC_CRITERIA,
-  type AdminPlanDetailResponse,
-  type AdminPlanRatingDto,
-  type PlanRubricCriterion,
-  type ResolvedScreenDto,
+import type {
+  AdminPlanDetailResponse,
+  AdminPlanRatingDto,
+  ResolvedScreenDto,
 } from "@gaps/contracts";
+import { PLAN_RUBRIC_CRITERIA, type PlanRubricCriterion } from "@gaps/contracts/plan-ratings";
 import { ConsoleFrame, DataTable, JsonBlock, useApi } from "@/components/console/ConsoleUi";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/Button";
-import messages from "@/messages/en.json";
+import consoleMessages from "@/messages/en.console.json";
 
-const C = messages.console;
+const C = consoleMessages.console;
 
 type Scores = Partial<Record<PlanRubricCriterion, number>>;
 

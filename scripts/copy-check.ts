@@ -4,6 +4,8 @@ import { checkMessages, checkUiSource, type CopyViolation } from "./guards/copy"
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const MESSAGES_PATH = path.join(ROOT, "apps/web/messages/en.json");
+// Staff-only Pilot Console copy lives beside it so student routes do not bundle it (check:bundle).
+const CONSOLE_MESSAGES_PATH = path.join(ROOT, "apps/web/messages/en.console.json");
 
 // Student pages and components scanned for forbidden negative copy in string literals.
 const STUDENT_PAGE_PATHS = [
@@ -41,7 +43,10 @@ function collectTsx(absPath: string, out: string[]): void {
   }
 }
 
-const messages = JSON.parse(fs.readFileSync(MESSAGES_PATH, "utf8")) as Record<string, unknown>;
+const messages = {
+  ...(JSON.parse(fs.readFileSync(MESSAGES_PATH, "utf8")) as Record<string, unknown>),
+  ...(JSON.parse(fs.readFileSync(CONSOLE_MESSAGES_PATH, "utf8")) as Record<string, unknown>),
+};
 const errors: CopyViolation[] = [...checkMessages(messages)];
 
 const tsxFiles: string[] = [];
@@ -58,5 +63,5 @@ if (errors.length > 0) {
 }
 
 process.stdout.write(
-  `copy:check passed across en.json and ${tsxFiles.length} Worlds UI source files.\n`,
+  `copy:check passed across en.json, en.console.json and ${tsxFiles.length} Worlds UI source files.\n`,
 );
