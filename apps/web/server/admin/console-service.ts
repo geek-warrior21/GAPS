@@ -1,7 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
 import type {
-  AdminIntelGateCheckSchema,
   AdminIntelGateResponse,
   AdminIntelMetricsResponse,
   AdminPackDetailResponse,
@@ -60,12 +57,12 @@ import {
   roleOutputCap,
   type LlmPurpose,
 } from "@gaps/ai";
-import type { z } from "zod";
 import { assertCanAccessCohort } from "@/server/auth/guard";
 import { getBudgetStatus, getDailyTopicCap } from "@/server/ai/budget";
 import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
 import { classTeacherCohortFor } from "@/server/classes/teacher-context";
 import type { Principal } from "@/server/auth/session";
+import { computeGoLiveGate } from "@/server/intel/go-live-gate";
 import { makeIntelId } from "@/server/intel/ids";
 import { buildResolvedItemPayload } from "@/server/intel/runtime-helper";
 import {
@@ -1318,35 +1315,6 @@ export async function getAdminIntelMetrics(
   };
 }
 
-function readLatestEvalSummary(): { exists: boolean; violations: number | null; note: string } {
-  const evalDir = path.resolve(process.cwd(), "docs/eval");
-  if (!fs.existsSync(evalDir)) {
-    return { exists: false, violations: null, note: "Pending I8 simulator eval" };
-  }
-  const files = fs
-    .readdirSync(evalDir)
-    .filter((f) => f.endsWith(".json"))
-    .sort();
-  if (files.length === 0) {
-    return { exists: false, violations: null, note: "Pending I8 simulator eval" };
-  }
-  const latest = files[files.length - 1]!;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(path.join(evalDir, latest), "utf8")) as {
-      violations?: unknown;
-      parityPass?: unknown;
-    };
-    const violations = typeof parsed.violations === "number" ? parsed.violations : 0;
-    return {
-      exists: true,
-      violations,
-      note: `${latest} (violations: ${violations})`,
-    };
-  } catch {
-    return { exists: false, violations: null, note: "Unreadable eval summary" };
-  }
-}
-
 export async function getAdminIntelGate(
   principal: Principal,
   cohortId?: string,
@@ -1373,119 +1341,9 @@ export async function getAdminIntelGate(
     throw new AdminConsoleError("Cohort not found", 404, "COHORT_NOT_FOUND");
   }
 
-  const cohortPlans = await db
-    .select({
-      plan: lessonPlans,
-    })
-    .from(lessonPlans)
-    .innerJoin(users, eq(lessonPlans.studentId, users.id))
-    .leftJoin(classMemberships, activeMembershipOf(users.id))
-    .where(eq(learnerCohortIdColumn, targetCohort.id));
-
-  const shadowPlans = cohortPlans.filter((r) => r.plan.status === "shadow");
-  const shadowStudents = new Set(shadowPlans.map((r) => r.plan.studentId));
-  const totalCohortPlans = cohortPlans.length;
-
-  let firstPassValid = 0;
-  let afterRepairValid = 0;
-  let fallbackCount = 0;
-  let invariantErrorsCount = 0;
-  let totalCostMicroInr = 0;
-
-  for (const { plan } of cohortPlans) {
-    const val = (plan.validation && typeof plan.validation === "object" ? plan.validation : {}) as {
-      ok?: unknown;
-      errors?: unknown[];
-    };
-    const isOk = Boolean(val.ok) && plan.status !== "failed";
-    if (!val.ok || (Array.isArray(val.errors) && val.errors.length > 0)) {
-      invariantErrorsCount += 1;
-    }
-    if (isOk && plan.repairCount === 0 && plan.status !== "fallback") firstPassValid += 1;
-    if (isOk && plan.status !== "fallback") afterRepairValid += 1;
-    if (plan.status === "fallback") fallbackCount += 1;
-    totalCostMicroInr += Number(plan.costMicroInr ?? 0);
-  }
-
-  const firstPassRate = totalCohortPlans > 0 ? firstPassValid / totalCohortPlans : 0;
-  const afterRepairRate = totalCohortPlans > 0 ? afterRepairValid / totalCohortPlans : 0;
-  const fallbackRate = totalCohortPlans > 0 ? fallbackCount / totalCohortPlans : 0;
-
-  const reviewRows = await db
-    .select({ metadata: auditLog.metadata })
-    .from(auditLog)
-    .where(eq(auditLog.action, "staff.plan.review"));
-  const reviewedCount = reviewRows.length;
-  const goodCount = reviewRows.filter(
-    (r) => (r.metadata as { rating?: unknown } | null)?.rating === "good",
-  ).length;
-  const reviewPassRate = reviewedCount > 0 ? goodCount / reviewedCount : 0;
-
-  const evalSummary = readLatestEvalSummary();
-  const verifiedCohortSessions = await db
-    .select({ n: sql<number>`count(distinct ${attempts.sessionId})::int` })
-    .from(attempts)
-    .innerJoin(users, eq(attempts.studentId, users.id))
-    .leftJoin(classMemberships, activeMembershipOf(users.id))
-    .where(and(eq(learnerCohortIdColumn, targetCohort.id), eq(attempts.evidenceGrade, "E1")));
-  const verifiedSessionsN = verifiedCohortSessions[0]?.n ?? 0;
-  const plannerCostInr =
-    verifiedSessionsN > 0 ? totalCostMicroInr / 1_000_000 / verifiedSessionsN : 0;
-
-  const checks: Array<z.infer<typeof AdminIntelGateCheckSchema>> = [
-    {
-      id: "shadow_volume",
-      label: "Shadow plan volume (>= 300 plans across >= 30 students)",
-      pass: shadowPlans.length >= 300 && shadowStudents.size >= 30,
-      actual: `${shadowPlans.length} shadow plans across ${shadowStudents.size} students`,
-      target: ">= 300 plans across >= 30 students",
-    },
-    {
-      id: "validity_rates",
-      label: "Validity >= 95% first-pass, >= 99% after repair, fallback <= 1%",
-      pass:
-        totalCohortPlans > 0 &&
-        firstPassRate >= 0.95 &&
-        afterRepairRate >= 0.99 &&
-        fallbackRate <= 0.01,
-      actual:
-        totalCohortPlans > 0
-          ? `${(firstPassRate * 100).toFixed(1)}% first-pass / ${(afterRepairRate * 100).toFixed(1)}% repaired / ${(fallbackRate * 100).toFixed(1)}% fallback`
-          : "No cohort plans yet",
-      target: ">= 95% / >= 99% / <= 1%",
-    },
-    {
-      id: "invariant_violations",
-      label: "Zero envelope, cap, hard-rule, or assistance violations",
-      pass: invariantErrorsCount === 0 && (evalSummary.violations ?? 0) === 0,
-      actual: `${invariantErrorsCount} plan validation error(s); eval: ${evalSummary.note}`,
-      target: "0 violations",
-    },
-    {
-      id: "human_review_30",
-      label: "Education lead review >= 30 sampled plans (>= 90% good/teacher-quality)",
-      pass: reviewedCount >= 30 && reviewPassRate >= 0.9,
-      actual: `${reviewedCount} reviewed (${(reviewPassRate * 100).toFixed(0)}% positive)`,
-      target: ">= 30 plans, >= 90%",
-    },
-    {
-      id: "simulator_parity",
-      label: "Simulator arm parity (>= 2,000 sessions, zero violations)",
-      pass: evalSummary.exists && evalSummary.violations === 0,
-      actual: evalSummary.note,
-      target: "Phase I8 simulator parity pass",
-    },
-    {
-      id: "shadow_cost_budget",
-      label: "Planner cost within A18 budget (<= ₹2.00 per verified session)",
-      pass: verifiedSessionsN > 0 && plannerCostInr <= 2,
-      actual:
-        verifiedSessionsN > 0
-          ? `₹${plannerCostInr.toFixed(2)} across ${verifiedSessionsN} verified session(s)`
-          : "No verified sessions yet",
-      target: "<= ₹2.00 / session",
-    },
-  ];
+  // The §A17 lines, computed from data (server/intel/go-live-gate.ts; also `pnpm intel:gate`).
+  const gate = await computeGoLiveGate(db, { cohortId: targetCohort.id });
+  const checks = gate.lines.map((l) => ({ ...l }));
 
   return {
     cohortId: targetCohort.id,

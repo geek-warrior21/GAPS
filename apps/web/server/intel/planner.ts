@@ -320,7 +320,7 @@ export async function planForStudentWorld(
       },
       repairCount: result.repairCount,
       latencyMs,
-      costMicroInr: "0",
+      costMicroInr: String(Math.round(caller.spentMicroInr?.() ?? 0)),
       createdAt: now,
     });
   });

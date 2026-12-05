@@ -610,6 +610,8 @@ export interface ModelCaller {
   isFlagged(text: string): Promise<boolean>;
   /** Full moderation result including flagged categories. */
   moderate(text: string): Promise<ModerationResult>;
+  /** What this caller's calls cost so far, as settled (micro-INR); the planner stores it on the plan. */
+  spentMicroInr?(): number;
 }
 
 /**
@@ -635,9 +637,11 @@ export function createModelCaller(options: {
         ? resolveGroqModelForPurpose("tutor", env)
         : (defaultProvider.model ?? defaultProvider.name);
 
+  let spent = 0;
   return {
     providerName: defaultProvider.name,
     model: defaultModel,
+    spentMicroInr: () => spent,
     moderate(text: string): Promise<ModerationResult> {
       return defaultProvider.moderate(text);
     },
@@ -701,20 +705,22 @@ export function createModelCaller(options: {
           ...(result.providerErrorParam ? { providerErrorParam: result.providerErrorParam } : {}),
         });
       }
+      // A timed-out call may still have been billed: keep its worst-case reservation.
+      const costMicroInr = result.ok
+        ? callCostMicroInr(
+            result.usage.inTok,
+            result.usage.outTok,
+            priceForPurpose(req.purpose, env),
+          )
+        : result.reason === "timeout"
+          ? reserveMicroInr
+          : 0;
+      spent += costMicroInr;
       try {
         await settleModelCall(options.db, reservation, {
           inputTokens: result.ok ? result.usage.inTok : 0,
           outputTokens: result.ok ? result.usage.outTok : 0,
-          // A timed-out call may still have been billed: keep its worst-case reservation.
-          costMicroInr: result.ok
-            ? callCostMicroInr(
-                result.usage.inTok,
-                result.usage.outTok,
-                priceForPurpose(req.purpose, env),
-              )
-            : result.reason === "timeout"
-              ? reserveMicroInr
-              : 0,
+          costMicroInr,
           latencyMs: Date.now() - started,
           outcome,
           ...(result.finishReason ? { finishReason: result.finishReason } : {}),

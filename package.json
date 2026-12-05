@@ -34,6 +34,8 @@
     "test:e2e": "pnpm --filter @gaps/web test:e2e",
     "intel:schema": "tsx scripts/export-plan-schema.ts",
     "intel:eval": "tsx --tsconfig apps/web/tsconfig.json scripts/intel-eval.ts",
+    "intel:gate": "tsx --tsconfig apps/web/tsconfig.json scripts/intel-gate.ts",
+    "intel:load": "tsx --tsconfig apps/web/tsconfig.json scripts/intel-load.ts",
     "verify:intel": "pnpm intel:eval --arm both --sessions 2000 --provider mock --fault-rate 0.1 --golden --concurrency 12",
     "ai:ping": "tsx scripts/ai-ping.ts",
     "check:node": "node scripts/check-node.mjs"

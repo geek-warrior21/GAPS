@@ -363,6 +363,56 @@ async function maybeSwitchIntelPlanAtBeatBoundary(
   };
 }
 
+/**
+ * I9 kill switches: when the learner's effective intel mode is no longer `on` (intel_kill_switch,
+ * llm_kill_switch, the monthly AI budget spent, or the class rolled back to off or shadow), a
+ * session running a model plan continues on the rules plan from its next step. Returns null when
+ * nothing changes.
+ */
+async function rulesPlanIfNoLongerOn(
+  db: DbClient,
+  params: {
+    readonly intelMode: "off" | "shadow" | "on";
+    readonly planSource: "plan" | "rules";
+    readonly studentId: string;
+    readonly worldId: string | null | undefined;
+    readonly conceptId: ConceptId;
+    readonly mode: PlannerMode;
+    readonly contentVersion: number;
+    readonly snapshot: LearnerSnapshot;
+    readonly allowBetaComponents: boolean;
+    readonly sessionId: string;
+    readonly runtimeState: IntelRuntimeState;
+  },
+): Promise<{
+  readonly plan: LessonPlan;
+  readonly planId: string;
+  readonly basis: PlanBasis;
+  readonly state: IntelRuntimeState;
+} | null> {
+  if (params.planSource !== "plan" || params.intelMode === "on" || !params.worldId) return null;
+  const rules = await getOrCompileSessionPlan(db, {
+    studentId: params.studentId,
+    worldId: params.worldId,
+    conceptId: params.conceptId,
+    mode: params.mode,
+    contentVersion: params.contentVersion,
+    snapshot: params.snapshot,
+    beliefIndependentN: 0,
+    allowBetaComponents: params.allowBetaComponents,
+    intelMode: "off",
+    sessionId: params.sessionId,
+    enqueueRefreshOnMiss: false,
+  });
+  log.info("intel.rules_forced", { intelMode: params.intelMode });
+  return {
+    plan: rules.plan,
+    planId: rules.planId,
+    basis: rules.basis,
+    state: buildSwitchedRuntimeState(params.runtimeState, rules.plan, params.runtimeState.stepSeq),
+  };
+}
+
 /** Handles all 4 §A10 mid-session replan triggers, capped at 2 replans per session. */
 async function triggerIntelReplansIfNeeded(
   db: DbClient,
@@ -3001,8 +3051,29 @@ export async function processSessionAttempt(
         let activeIntelBasis = intelBasis as PlanBasis;
         let activePlanSource: "rules" | "plan" =
           currentCounters.intelPlanSource === "plan" ? "plan" : "rules";
+        let decisionState = runtimeState;
+        const forcedRules = await rulesPlanIfNoLongerOn(db, {
+          intelMode: intelCtx.intelMode,
+          planSource: activePlanSource,
+          studentId,
+          worldId: attemptWorldId,
+          conceptId: (session.focusConceptId as ConceptId) ?? conceptId,
+          mode: isIntelRuntimeMode(session.mode) ? session.mode : "learn",
+          contentVersion,
+          snapshot: intelSnapshot,
+          allowBetaComponents: intelCtx.allowBetaComponents,
+          sessionId,
+          runtimeState,
+        });
+        if (forcedRules) {
+          activeIntelPlan = forcedRules.plan;
+          activeIntelPlanId = forcedRules.planId;
+          activeIntelBasis = forcedRules.basis;
+          activePlanSource = "rules";
+          decisionState = forcedRules.state;
+        }
 
-        let rawDecision = evaluateIntelNextStep(activeIntelPlan, runtimeState, intelEvent, {
+        let rawDecision = evaluateIntelNextStep(activeIntelPlan, decisionState, intelEvent, {
           snapshot: intelSnapshot,
           basis: activeIntelBasis,
           cohortAllowBeta: intelCtx.allowBetaComponents,
@@ -4571,10 +4642,31 @@ export async function advanceLearningSessionStep(
         let activeIntelPlanId = intelPlanId;
         let activeIntelBasis = intelBasis as PlanBasis;
         let activePlanSource = intelPlanSource;
+        let decisionState: IntelRuntimeState = runtimeState;
+        const forcedRules = await rulesPlanIfNoLongerOn(db, {
+          intelMode: intelCtx.intelMode,
+          planSource: activePlanSource,
+          studentId,
+          worldId: session.worldId,
+          conceptId: (session.focusConceptId as ConceptId) ?? conceptId,
+          mode: session.mode,
+          contentVersion,
+          snapshot: intelSnapshot,
+          allowBetaComponents: intelCtx.allowBetaComponents,
+          sessionId,
+          runtimeState,
+        });
+        if (forcedRules) {
+          activeIntelPlan = forcedRules.plan;
+          activeIntelPlanId = forcedRules.planId;
+          activeIntelBasis = forcedRules.basis;
+          activePlanSource = "rules";
+          decisionState = forcedRules.state;
+        }
 
         let decision = evaluateIntelNextStep(
           activeIntelPlan,
-          runtimeState,
+          decisionState,
           { type: "continue" },
           {
             snapshot: intelSnapshot,

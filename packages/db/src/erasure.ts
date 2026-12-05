@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, lte, sql } from "drizzle-orm";
 import type { DbClient } from "./client";
 import { users } from "./schema";
 
@@ -35,16 +35,33 @@ function isDeadlock(err: unknown): boolean {
 export async function eraseLearner(
   db: DbClient,
   studentId: string,
-  options: { readonly backoffMs?: number } = {},
+  options: {
+    readonly backoffMs?: number;
+    /**
+     * Erase only if, under the learner lock, the account is still waiting for deletion and due by
+     * this time (the cool-down sweep, I9): a restore that committed after the sweep listed the
+     * learner wins, and nothing is erased.
+     */
+    readonly onlyIfDeletionDueBy?: Date;
+  } = {},
 ): Promise<boolean> {
   const backoffMs = options.backoffMs ?? 100;
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await db.transaction(async (tx) => {
         await tx.execute(learnerLockStatement(studentId));
+        const dueBy = options.onlyIfDeletionDueBy;
         const deleted = await tx
           .delete(users)
-          .where(and(eq(users.id, studentId), eq(users.role, "student")))
+          .where(
+            and(
+              eq(users.id, studentId),
+              eq(users.role, "student"),
+              ...(dueBy
+                ? [eq(users.status, "deletion_pending"), lte(users.deletionScheduledFor, dueBy)]
+                : []),
+            ),
+          )
           .returning({ id: users.id });
         return deleted.length > 0;
       });

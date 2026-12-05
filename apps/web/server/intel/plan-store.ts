@@ -1,6 +1,6 @@
 import { audienceFor } from "@gaps/contracts";
 import { createHash } from "node:crypto";
-import { PLANNER_PROMPT_VERSION } from "@gaps/ai";
+import { PLANNER_PROMPT_VERSION, readMonthlyBudgetInr } from "@gaps/ai";
 import { EXPLANATIONS, MISCONCEPTIONS, TEMPLATES } from "@gaps/content";
 import type {
   AttemptOutcome,
@@ -26,6 +26,7 @@ type SnapshotVisualType =
   | "flow"
   | "media";
 import {
+  aiBudgetMonths,
   and,
   attempts,
   cohortPriors,
@@ -64,11 +65,14 @@ import type { LoadedCourseGraph } from "../worlds/course-graph";
 import { deriveStudentLevel, isTemplateServable } from "../worlds/course-graph";
 import { withLearnerLock } from "../session/learner-lock";
 import { makeIntelId } from "./ids";
+import { log } from "../log";
 import { enqueueJob } from "./jobs";
 
 export const INTEL_POLICY_VERSION = "intel-1.0a";
 export const RULES_POLICY_VERSION = "rules-1.0";
 export const PLAN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/** How far in the future a plan's created_at may be (clock skew between processes) and still be used. */
+export const PLAN_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 export type IntelModeSetting = "off" | "shadow" | "on";
 
@@ -76,7 +80,31 @@ export interface StudentIntelContext {
   readonly intelMode: IntelModeSetting;
   readonly allowBetaComponents: boolean;
   readonly cohortId: string | null;
+  /** Rules mode forced: intel_kill_switch, llm_kill_switch or the monthly AI budget reached. */
   readonly killed: boolean;
+}
+
+/**
+ * True when this IST month's AI spend has reached the cap in force (the staff-raised cap flag, else
+ * AI_MONTHLY_BUDGET_INR). Reads the month's counter row (ai_budget_months, kept in step with
+ * llm_calls by the gateway): one primary-key read, cheap enough for the answer path.
+ */
+async function monthlyBudgetReached(
+  db: DbClient,
+  capFlagValue: unknown,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const monthKey = new Date(now.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 7);
+  const [row] = await db
+    .select({ spent: aiBudgetMonths.spentMicroInr })
+    .from(aiBudgetMonths)
+    .where(eq(aiBudgetMonths.month, monthKey))
+    .limit(1);
+  const raised = (capFlagValue as { inr?: unknown } | null | undefined)?.inr;
+  const envCap = readMonthlyBudgetInr(process.env);
+  const capInr =
+    typeof raised === "number" && Number.isFinite(raised) && raised > envCap ? raised : envCap;
+  return Number(row?.spent ?? "0") >= Math.round(capInr * 1_000_000);
 }
 
 function parseIntelMode(raw: unknown): IntelModeSetting {
@@ -106,7 +134,7 @@ function formatParsedScalarForSnapshot(raw: unknown): string | null {
 
 /**
  * Resolves effective intelligence mode for a learner per §A15 / §A16 / §A20.4:
- * - Kill switch forces `"off"`.
+ * - intel_kill_switch, llm_kill_switch or a spent monthly AI budget force `"off"` (rules mode).
  * - Provisioned class learners inherit `cohorts.intel_mode` & `allow_beta_components`.
  * - Learners without a class read `feature_flags.individual_intel_mode`.
  * - Self-joined class learners (class join amendment) get the stricter of the two, and no beta
@@ -120,13 +148,29 @@ export async function resolveStudentIntelContext(
     db
       .select({ key: featureFlags.key, value: featureFlags.value })
       .from(featureFlags)
-      .where(inArray(featureFlags.key, ["intel_kill_switch", "individual_intel_mode"])),
+      .where(
+        inArray(featureFlags.key, [
+          "intel_kill_switch",
+          "llm_kill_switch",
+          "individual_intel_mode",
+          "ai_monthly_budget_inr",
+        ]),
+      ),
     getLearnerClassContext(studentId, db),
   ]);
 
-  const killFlag = flagRows.find((f) => f.key === "intel_kill_switch");
+  const flagOn = (key: string) =>
+    Boolean((flagRows.find((f) => f.key === key)?.value as { enabled?: boolean } | null)?.enabled);
   const indivFlag = flagRows.find((f) => f.key === "individual_intel_mode");
-  const killed = Boolean((killFlag?.value as { enabled?: boolean } | null)?.enabled);
+  // I9: each of the three forces rules mode on the next step for every active session (§A16:
+  // "the V0.1 llm_kill_switch does the same"; a spent budget leaves no plan budget, §A15).
+  const killed =
+    flagOn("intel_kill_switch") ||
+    flagOn("llm_kill_switch") ||
+    (await monthlyBudgetReached(
+      db,
+      flagRows.find((f) => f.key === "ai_monthly_budget_inr")?.value,
+    ));
   const individualMode = parseIntelMode((indivFlag?.value as { mode?: unknown } | null)?.mode);
 
   if (classCtx.kind === "provisioned" && classCtx.cohort) {
@@ -666,7 +710,10 @@ export function isStoredPlanBasisValid(
   },
 ): boolean {
   const nowMs = (expected.now ?? new Date()).getTime();
-  if (nowMs - row.createdAt.getTime() > PLAN_MAX_AGE_MS) {
+  const ageMs = nowMs - row.createdAt.getTime();
+  // Clock skew (I9): a plan stamped more than PLAN_CLOCK_SKEW_MS in the future came from a clock
+  // that is ahead; its age cannot be trusted, so it is not used (rules now, a fresh plan next).
+  if (ageMs > PLAN_MAX_AGE_MS || ageMs < -PLAN_CLOCK_SKEW_MS) {
     return false;
   }
 
@@ -816,23 +863,44 @@ export async function findAndActivateReadyModelPlan(
       continue;
     }
 
-    // Supersede any existing active plan for this (student, world, mode) and activate this plan.
-    await db
-      .update(lessonPlans)
-      .set({ status: "superseded" })
-      .where(
-        and(
-          eq(lessonPlans.studentId, params.studentId),
-          eq(lessonPlans.worldId, params.worldId),
-          eq(lessonPlans.mode, params.mode),
-          eq(lessonPlans.status, "active"),
-        ),
-      );
-
-    await db
-      .update(lessonPlans)
-      .set({ status: "active", activatedAt: now })
-      .where(eq(lessonPlans.id, row.id));
+    // Supersede any existing active plan for this (student, world, mode) and activate this plan,
+    // atomically (I9): in a transaction, or a savepoint when called inside the attempt's
+    // transaction, so a failure rolls back both writes and the step is served on rules instead
+    // of failing the attempt. Only a plan still `ready` is activated, so two plan jobs for one
+    // session never leave two active plans.
+    let activated = false;
+    try {
+      activated = await db.transaction(async (tx) => {
+        const [stillReady] = await tx
+          .select({ id: lessonPlans.id })
+          .from(lessonPlans)
+          .where(and(eq(lessonPlans.id, row.id), eq(lessonPlans.status, "ready")))
+          .for("update");
+        if (!stillReady) return false;
+        await tx
+          .update(lessonPlans)
+          .set({ status: "superseded" })
+          .where(
+            and(
+              eq(lessonPlans.studentId, params.studentId),
+              eq(lessonPlans.worldId, params.worldId),
+              eq(lessonPlans.mode, params.mode),
+              eq(lessonPlans.status, "active"),
+            ),
+          );
+        await tx
+          .update(lessonPlans)
+          .set({ status: "active", activatedAt: now })
+          .where(eq(lessonPlans.id, row.id));
+        return true;
+      });
+    } catch (err) {
+      log.warn("intel.plan_activation_failed", {
+        errorName: err instanceof Error ? err.name : "unknown",
+      });
+      return null;
+    }
+    if (!activated) continue;
 
     const basis = row.basis as PlanBasis;
     const validationMeta = row.validation as { basisHash?: string } | null;

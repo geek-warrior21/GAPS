@@ -260,7 +260,8 @@ export async function eraseDueAccounts(
     );
   let erased = 0;
   for (const { id } of due) {
-    if (!(await eraseLearner(db, id))) continue;
+    // Re-checked under the learner lock: a restore that committed since the list was read wins.
+    if (!(await eraseLearner(db, id, { onlyIfDeletionDueBy: now }))) continue;
     erased += 1;
     const completed = await db
       .update(deletionRequests)
