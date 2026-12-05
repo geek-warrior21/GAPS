@@ -305,3 +305,34 @@ Self-serve account deletion (G3). Agent-written in plain words for a 12-year-old
 | `account.restore.classNote`   | If you were in a class, you'll need the class code to join it again.                                                               | /account/restore, after signing in during the 72-hour cool-down (E4.3)              | learner: self-signed-up (email or Google), any age |
 | `account.restore.signOut`     | No, sign me out                                                                                                                    | /account/restore, after signing in during the 72-hour cool-down (E4.3)              | learner: self-signed-up (email or Google), any age |
 | `account.restore.failed`      | That didn't work. Please try again.                                                                                                | /account/restore, after signing in during the 72-hour cool-down (E4.3)              | learner: self-signed-up (email or Google), any age |
+
+## E5 (2026-12-05) — **for founder review**
+
+Teachers assign worlds and focus concepts (I6). Agent-written; none has been reviewed.
+
+| Key                           | Text                                                                        | Where it is shown                                                      | Audience                |
+| ----------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------- |
+| `worlds.fromTeacher`          | From your teacher                                                           | Chip on world cards (Home, /worlds) and the world header (E5)          | learner: class learners |
+| `worlds.assignedStays`        | This world is from your teacher, so it stays. You can take a break from it. | World header, in place of "Put away", while the world is assigned (E5) | learner: class learners |
+| `teacher.assign.heading`      | Assigned worlds                                                             | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.intro`        | Pick a world for the whole class. Learners who join later get it too.       | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.worldLabel`   | World                                                                       | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.chooseWorld`  | Choose a world                                                              | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.focusLabel`   | Focus skill (optional)                                                      | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.focusNone`    | No focus skill                                                              | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.assignButton` | Assign a world                                                              | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.assigning`    | Assigning…                                                                  | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.none`         | No worlds assigned yet.                                                     | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.focusLine`    | Focus skill: {title}                                                        | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.colLearner`   | Learner                                                                     | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.colSkills`    | Skills shown                                                                | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.colFocus`     | Focus skill                                                                 | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.colOpened`    | Last opened                                                                 | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.skillsLine`   | {done} of {total}                                                           | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.focusShown`   | Shown                                                                       | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.focusNotYet`  | Not yet                                                                     | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.noFocus`      | —                                                                           | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.neverOpened`  | Not opened yet                                                              | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.unassign`     | Unassign                                                                    | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.unassignNote` | Learners keep the world as their own.                                       | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |
+| `teacher.assign.actionError`  | That didn't work. Please try again.                                         | Class Overview → "Assigned worlds" panel (E5)                          | teacher, staff          |

@@ -149,6 +149,7 @@ import {
   toDomainConcepts,
   type LoadedCourseGraph,
 } from "../worlds/course-graph";
+import { assignedFocusFor, questAssignedWorldsFirst } from "../worlds/assigned-focus";
 import { buildWorldSummaryDto, markWorldOpened } from "../worlds/service";
 import {
   syncPracticeStatusOnAttemptTx,
@@ -1330,6 +1331,7 @@ export async function getDailyQuest(
   ]);
 
   const beliefMap = dbBeliefsToDomainMap(beliefRows);
+  const assignedFirst = questAssignedWorldsFirst();
   const graphs = await Promise.all(
     activeReadyWorlds.map(
       async (w) => [w.world.id, await loadCourseGraph(w.course.id, db)] as const,
@@ -1356,6 +1358,14 @@ export async function getDailyQuest(
         lastOpenedAtMs: w.world.lastOpenedAt ? w.world.lastOpenedAt.getTime() : null,
         createdAtMs: w.world.createdAt.getTime(),
         concepts: toDomainConcepts(graph),
+        // E5: assigned worlds come first (config) and keep the teacher's focus until demonstrated.
+        priority: assignedFirst && w.world.assignmentId !== null ? 1 : 0,
+        focusConceptId:
+          (assignedFocusFor(
+            w.world,
+            (id) => beliefMap[id as ConceptId]?.status,
+            new Set(graph.ownConcepts.map((c) => c.id)),
+          ) as ConceptId | null) ?? undefined,
       };
     })
     .filter((w): w is NonNullable<typeof w> => w !== null);
@@ -2040,11 +2050,19 @@ async function startLearningSessionUnlocked(
   } else {
     const domainConcepts = toDomainConcepts(graph);
     const beliefMap = dbBeliefsToDomainMap(beliefRows);
-    const computed = focusConcept(
-      { level: studentLevel, startConceptId: worldRow.world.startConceptId },
-      beliefMap,
-      domainConcepts,
+    // E5: a teacher's focus concept leads until the learner demonstrates it.
+    const assignedFocus = assignedFocusFor(
+      worldRow.world,
+      (id) => beliefMap[id as ConceptId]?.status,
+      new Set(graph.ownConcepts.map((c) => c.id)),
     );
+    const computed =
+      (assignedFocus as ConceptId | null) ??
+      focusConcept(
+        { level: studentLevel, startConceptId: worldRow.world.startConceptId },
+        beliefMap,
+        domainConcepts,
+      );
     focusConceptId = computed === "COURSE_COMPLETE" ? graph.ownConcepts[0]!.id : computed;
   }
 

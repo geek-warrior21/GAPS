@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import type { TeacherCohortOverviewResponse, TeacherFlagsResponse } from "@gaps/contracts";
 import { DataTable, useApi } from "@/components/console/ConsoleUi";
+import { AssignWorldsPanel } from "@/components/teacher/AssignWorldsPanel";
 import { InvitePanel } from "@/components/teacher/InvitePanel";
 import { RemoveStudentButton } from "@/components/teacher/RemoveStudentButton";
 import { Button } from "@/components/ui/Button";
@@ -46,6 +47,7 @@ export function TeacherCohortClient({ cohortId }: { readonly cohortId: string })
         {overview.data?.cohort.name ?? T.overviewHeading}
       </h1>
       <InvitePanel basePath={`/api/v1/teacher/cohorts/${id}`} onChanged={overview.reload} />
+      <AssignWorldsPanel basePath={`/api/v1/teacher/cohorts/${id}`} />
       {overview.error ? <p role="alert">{T.loadError}</p> : null}
       {!overview.data && !overview.error ? <p role="status">{T.loading}</p> : null}
       {overview.data ? (

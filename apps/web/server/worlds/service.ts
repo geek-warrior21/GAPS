@@ -1,4 +1,6 @@
 import enMessages from "@/messages/en.json" with { type: "json" };
+import messages from "../../messages/en.json" with { type: "json" };
+import { assignedFocusFor } from "./assigned-focus";
 import { TOPIC_GATE_PROMPT_VERSION, type LLMProvider } from "@gaps/ai";
 import { CATEGORIES, CATEGORIES_BY_ID, resolveCategorySlugFromGate } from "@gaps/content";
 import {
@@ -33,7 +35,13 @@ import {
   type WorldWithCourse,
 } from "@gaps/db";
 import { refreshConceptIds } from "./refresh";
-import { computeWorldProgress, entryConcept, focusConcept, makeId } from "@gaps/domain";
+import {
+  computeWorldProgress,
+  entryConcept,
+  focusConcept,
+  makeId,
+  type ConceptId,
+} from "@gaps/domain";
 import {
   checkExploreRequestPermissionAndBudget,
   createModelCaller,
@@ -107,11 +115,19 @@ export function buildWorldSummaryDto(
 
   let next: WorldSummaryDto["next"] = null;
   if (row.course.status === "ready" && graph.ownConcepts.length > 0) {
-    const focusId = focusConcept(
-      { level: studentLevel, startConceptId: row.world.startConceptId },
-      beliefMap,
-      domainConcepts,
+    // E5: a teacher's focus concept leads until the learner demonstrates it.
+    const assignedFocus = assignedFocusFor(
+      row.world,
+      (id) => beliefMap[id as ConceptId]?.status,
+      new Set(graph.ownConcepts.map((c) => c.id)),
     );
+    const focusId =
+      (assignedFocus as ConceptId | null) ??
+      focusConcept(
+        { level: studentLevel, startConceptId: row.world.startConceptId },
+        beliefMap,
+        domainConcepts,
+      );
     if (focusId !== "COURSE_COMPLETE") {
       const meta = graph.ownConcepts.find((c) => c.id === focusId);
       next = {
@@ -152,6 +168,7 @@ export function buildWorldSummaryDto(
     reviewsDue,
     quickCheckDoneAt: row.world.quickCheckDoneAt ? row.world.quickCheckDoneAt.toISOString() : null,
     lastOpenedAt: row.world.lastOpenedAt ? row.world.lastOpenedAt.toISOString() : null,
+    assigned: row.world.assignmentId !== null,
   };
 }
 
@@ -308,6 +325,10 @@ export async function patchWorld(
   const existing = await getStudentWorld(db, studentId, worldId);
   if (!existing) {
     throw new WorldServiceError("World not found", 404, "WORLD_NOT_FOUND");
+  }
+  // E5: while a world is assigned the learner can take a break from it but not put it away.
+  if (input.status === "archived" && existing.world.assignmentId !== null) {
+    throw new WorldServiceError(messages.worlds.assignedStays, 409, "WORLD_ASSIGNED");
   }
 
   const updated = await updateStudentWorld(db, studentId, worldId, {

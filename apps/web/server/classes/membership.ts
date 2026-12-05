@@ -36,6 +36,7 @@ import { assertCanAccessCohort } from "@/server/auth/guard";
 import { cryptoRng } from "@/server/auth/learner";
 import type { Principal } from "@/server/auth/session";
 import { getAppBaseUrl } from "@/server/env";
+import { applyClassAssignmentsOnJoin, releaseClassAssignmentsOnLeave } from "./assignments";
 import { withLearnerLock } from "@/server/session/learner-lock";
 import { getLearnerClassContext } from "./context";
 
@@ -185,6 +186,8 @@ export async function joinClass(
       source: "self_join",
       joinedAt: now,
     });
+    // E5: a learner who joins later gets the class's assigned worlds.
+    await applyClassAssignmentsOnJoin(tx, studentId, cohort.id, now);
 
     // A left-over active class_sharing grant (none is expected) is replaced, never duplicated.
     await tx
@@ -242,6 +245,8 @@ async function endWithEffects(
 ): Promise<void> {
   const { membershipId, studentId, cohortId, actorId, reason, now } = params;
   await endMembership(tx, { membershipId, studentId, endedBy: actorId, reason, endedAt: now });
+  // E5: the class's assigned worlds stay with the learner as their own.
+  await releaseClassAssignmentsOnLeave(tx, studentId, cohortId);
 
   await tx
     .update(consentRecords)
@@ -406,6 +411,7 @@ export async function provisionMembership(
     source: "provisioned",
     joinedAt: now,
   });
+  await applyClassAssignmentsOnJoin(tx, params.studentId, params.cohortId, now);
   await writeAudit(tx, now, {
     actorId: params.actorId,
     action: "class_member_provisioned",

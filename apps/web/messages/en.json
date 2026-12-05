@@ -74,6 +74,8 @@
     "adultWelcomeTopicHeading": "What would you like to learn first?"
   },
   "worlds": {
+    "fromTeacher": "From your teacher",
+    "assignedStays": "This world is from your teacher, so it stays. You can take a break from it.",
     "catalogSearch": {
       "heading": "What do you want to learn?",
       "subheading": "Search the lessons in Gaps. Each one is written by the Gaps team.",
@@ -390,6 +392,30 @@
     "membersHeading": "Members"
   },
   "teacher": {
+    "assign": {
+      "heading": "Assigned worlds",
+      "intro": "Pick a world for the whole class. Learners who join later get it too.",
+      "worldLabel": "World",
+      "chooseWorld": "Choose a world",
+      "focusLabel": "Focus skill (optional)",
+      "focusNone": "No focus skill",
+      "assignButton": "Assign a world",
+      "assigning": "Assigning…",
+      "none": "No worlds assigned yet.",
+      "focusLine": "Focus skill: {title}",
+      "colLearner": "Learner",
+      "colSkills": "Skills shown",
+      "colFocus": "Focus skill",
+      "colOpened": "Last opened",
+      "skillsLine": "{done} of {total}",
+      "focusShown": "Shown",
+      "focusNotYet": "Not yet",
+      "noFocus": "—",
+      "neverOpened": "Not opened yet",
+      "unassign": "Unassign",
+      "unassignNote": "Learners keep the world as their own.",
+      "actionError": "That didn't work. Please try again."
+    },
     "title": "My classes",
     "loading": "Loading…",
     "loadError": "Could not load this page. Please try again.",

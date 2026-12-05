@@ -107,3 +107,48 @@ export const CLASS_JOIN_ERROR_CODES = [
   "RATE_LIMITED",
 ] as const;
 export type ClassJoinErrorCode = (typeof CLASS_JOIN_ERROR_CODES)[number];
+
+// ---------------------------------------------------------------------------------------------
+// E5 (founder decision I6): teachers assign worlds and focus concepts to their class.
+// ---------------------------------------------------------------------------------------------
+
+export const AssignableCourseDtoSchema = z.object({
+  courseId: z.string(),
+  title: z.string(),
+  icon: z.string(),
+  concepts: z.array(z.object({ id: z.string(), title: z.string() })),
+});
+export type AssignableCourseDto = z.infer<typeof AssignableCourseDtoSchema>;
+
+export const ClassAssignmentLearnerDtoSchema = z.object({
+  studentId: z.string(),
+  displayName: z.string(),
+  demonstrated: z.number().int().nonnegative(),
+  /** null when the assignment has no focus concept. */
+  focusDemonstrated: z.boolean().nullable(),
+  lastOpenedAt: z.string().nullable(),
+});
+
+export const ClassAssignmentDtoSchema = z.object({
+  id: z.string(),
+  courseId: z.string(),
+  title: z.string(),
+  icon: z.string(),
+  focusConcept: z.object({ id: z.string(), title: z.string() }).nullable(),
+  assignedAt: z.string(),
+  totalConcepts: z.number().int().nonnegative(),
+  learners: z.array(ClassAssignmentLearnerDtoSchema),
+});
+export type ClassAssignmentDto = z.infer<typeof ClassAssignmentDtoSchema>;
+
+export const ClassAssignmentsResponseSchema = z.object({
+  assignments: z.array(ClassAssignmentDtoSchema),
+  assignable: z.array(AssignableCourseDtoSchema),
+});
+export type ClassAssignmentsResponse = z.infer<typeof ClassAssignmentsResponseSchema>;
+
+export const AssignWorldRequestSchema = z.object({
+  courseId: z.string().trim().min(1).max(100),
+  focusConceptId: z.string().trim().min(1).max(100).nullable().optional(),
+});
+export type AssignWorldRequest = z.infer<typeof AssignWorldRequestSchema>;

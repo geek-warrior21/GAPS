@@ -285,6 +285,10 @@ export interface WorldQuestSource {
   readonly lastOpenedAtMs: number | null;
   readonly createdAtMs: number;
   readonly concepts: readonly ConceptNode[];
+  /** Higher first (E5: a class-assigned world, when configured); default 0. */
+  readonly priority?: number;
+  /** E5: a teacher's focus concept, used instead of the computed focus while set. */
+  readonly focusConceptId?: ConceptId;
 }
 
 export interface MultiWorldDueReviewInput {
@@ -297,6 +301,8 @@ export interface MultiWorldDueReviewInput {
  * - Ignores paused/archived worlds and worlds without concepts.
  * - Up to 2 due reviews across all active worlds, oldest due first (E1 only).
  * - Focus items from the 2 most recently opened active worlds: 1 each (2 if only 1 world).
+ *   Worlds with a higher `priority` come first (E5: class-assigned worlds), and a world's
+ *   `focusConceptId`, when set to one of its own concepts, replaces the computed focus.
  * - 1 stretch item from the most recently opened world (or another focus from the 2nd world).
  * - Result: 3-5 items tagged with worldId; empty if 0 active worlds.
  */
@@ -310,6 +316,9 @@ export function composeMultiWorldDailyQuest(input: {
   const activeWorlds = input.worlds
     .filter((w) => w.status === "active" && courseOwnConcepts(w.concepts).length > 0)
     .sort((a, b) => {
+      const aPriority = a.priority ?? 0;
+      const bPriority = b.priority ?? 0;
+      if (aPriority !== bPriority) return bPriority - aPriority;
       const aOpened = a.lastOpenedAtMs ?? -Infinity;
       const bOpened = b.lastOpenedAtMs ?? -Infinity;
       if (aOpened !== bOpened) return bOpened - aOpened;
@@ -357,15 +366,20 @@ export function composeMultiWorldDailyQuest(input: {
     reviewsAdded++;
   }
 
+  const focusFor = (w: WorldQuestSource, own: readonly ConceptNode[]): ConceptId =>
+    w.focusConceptId && own.some((c) => c.id === w.focusConceptId)
+      ? w.focusConceptId
+      : resolveWorldFocusId(
+          { level: w.level, startConceptId: w.startConceptId },
+          input.beliefs,
+          own,
+        )!;
+
   // 2. Focus items from the 2 most recently opened active worlds.
   const w1 = activeWorlds[0]!;
   const w2 = activeWorlds[1];
   const own1 = courseOwnConcepts(w1.concepts);
-  const focus1 = resolveWorldFocusId(
-    { level: w1.level, startConceptId: w1.startConceptId },
-    input.beliefs,
-    own1,
-  )!;
+  const focus1 = focusFor(w1, own1);
 
   if (!w2) {
     pushSlot(w1.worldId, "focus", focus1);
@@ -374,11 +388,7 @@ export function composeMultiWorldDailyQuest(input: {
     pushSlot(w1.worldId, "stretch", stretch1);
   } else {
     const own2 = courseOwnConcepts(w2.concepts);
-    const focus2 = resolveWorldFocusId(
-      { level: w2.level, startConceptId: w2.startConceptId },
-      input.beliefs,
-      own2,
-    )!;
+    const focus2 = focusFor(w2, own2);
     pushSlot(w1.worldId, "focus", focus1);
     pushSlot(w2.worldId, "focus", focus2);
     const stretch1 = findStretchConcept(focus1, input.beliefs, own1);

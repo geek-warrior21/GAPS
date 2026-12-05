@@ -108,7 +108,8 @@ export async function createOrUnarchiveWorld(
     readonly id: string;
     readonly studentId: string;
     readonly courseId: string;
-    readonly origin: "suggested" | "typed" | "browsed" | "first_run" | "migrated" | "seeded";
+    readonly origin:
+      "suggested" | "typed" | "browsed" | "first_run" | "migrated" | "seeded" | "class_assigned";
     readonly focusConceptId?: string | null;
     readonly startConceptId?: string | null;
     readonly quickCheckDoneAt?: Date | null;

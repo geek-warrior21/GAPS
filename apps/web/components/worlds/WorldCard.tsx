@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import type { WorldSummaryDto } from "@gaps/contracts";
+import messages from "@/messages/en.json";
 import { ProgressRing } from "./ProgressRing";
 import { WorldIcon } from "./WorldIcon";
 import { resolveCategoryTone } from "./world-tokens";
@@ -63,6 +64,14 @@ export function WorldCard({ world, actionLabel, onAction, className = "" }: Worl
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {world.assigned && (
+            <span
+              data-testid="world-from-teacher"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] bg-primary-soft border border-line px-2 py-0.5 font-body text-[12px] font-bold text-primary-deep"
+            >
+              {messages.worlds.fromTeacher}
+            </span>
+          )}
           {world.pinned && !isArchived && (
             <span className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] bg-honey-soft border border-honey-lip px-2 py-0.5 font-body text-[12px] font-bold text-honey-ink">
               Pinned

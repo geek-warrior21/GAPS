@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import type { WorldDetailResponse } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import messages from "@/messages/en.json";
 import { ProgressRing } from "./ProgressRing";
 import { WorldIcon } from "./WorldIcon";
 import { resolveCategoryTone, resolveWorldFocusSubtitle } from "./world-tokens";
@@ -62,6 +63,14 @@ export function WorldHeader({
                 >
                   {world.category.title}
                 </span>
+                {world.assigned && (
+                  <span
+                    data-testid="world-from-teacher"
+                    className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] bg-primary-soft border border-line px-2 py-0.5 font-body text-[12px] font-bold text-primary-deep"
+                  >
+                    {messages.worlds.fromTeacher}
+                  </span>
+                )}
                 {world.pinned && !isArchived && (
                   <span className="inline-flex items-center rounded-[var(--radius-xs)] bg-honey-soft border border-honey-lip px-2 py-0.5 font-body text-[12px] font-bold text-honey-ink">
                     Pinned
@@ -182,15 +191,24 @@ export function WorldHeader({
                   >
                     {isPaused ? "Resume world" : "Take a break from this world"}
                   </Button>
-                  <Button
-                    variant="text"
-                    size="md"
-                    disabled={busyAction}
-                    onClick={() => setConfirmArchive((prev) => !prev)}
-                    data-testid="world-put-away-btn"
-                  >
-                    Put away
-                  </Button>
+                  {world.assigned ? (
+                    <p
+                      className="font-body text-[13px] text-muted"
+                      data-testid="world-assigned-stays"
+                    >
+                      {messages.worlds.assignedStays}
+                    </p>
+                  ) : (
+                    <Button
+                      variant="text"
+                      size="md"
+                      disabled={busyAction}
+                      onClick={() => setConfirmArchive((prev) => !prev)}
+                      data-testid="world-put-away-btn"
+                    >
+                      Put away
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

@@ -13,6 +13,7 @@ export const WorldOriginSchema = z.enum([
   "first_run",
   "migrated",
   "seeded",
+  "class_assigned",
 ]);
 export type WorldOrigin = z.infer<typeof WorldOriginSchema>;
 
@@ -129,6 +130,8 @@ export const WorldSummaryDtoSchema = z.object({
   reviewsDue: z.number(),
   quickCheckDoneAt: z.string().nullable(),
   lastOpenedAt: z.string().nullable(),
+  /** E5 (I6): the learner's class has this world assigned ("From your teacher"; can't be put away). */
+  assigned: z.boolean().optional(),
 });
 export type WorldSummaryDto = z.infer<typeof WorldSummaryDtoSchema>;
 
@@ -137,14 +140,17 @@ export const WorldsResponseSchema = z.object({
 });
 export type WorldsResponse = z.infer<typeof WorldsResponseSchema>;
 
+/** Origins a learner may claim; class_assigned is set only by a teacher's assignment (E5). */
+const LearnerWorldOriginSchema = WorldOriginSchema.exclude(["class_assigned"]);
+
 export const CreateWorldRequestSchema = z.union([
   z.object({
     courseId: z.string().trim().min(1),
-    origin: WorldOriginSchema.default("browsed"),
+    origin: LearnerWorldOriginSchema.default("browsed"),
   }),
   z.object({
     topicText: z.string().trim().min(2).max(160),
-    origin: WorldOriginSchema.default("typed"),
+    origin: LearnerWorldOriginSchema.default("typed"),
   }),
 ]);
 export type CreateWorldRequest = z.infer<typeof CreateWorldRequestSchema>;

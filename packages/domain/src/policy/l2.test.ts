@@ -262,6 +262,25 @@ describe("L2 session composition", () => {
     expect(fourWorlds.slots[1]?.worldId).toBe("w_top2");
     expect(fourWorlds.slots[2]?.kind).toBe("stretch");
     expect(fourWorlds.slots[2]?.worldId).toBe("w_top1");
+
+    // E5: an assigned (higher-priority) world comes first even when opened least recently, and its
+    // teacher focus concept replaces the computed focus.
+    const assigned = composeMultiWorldDailyQuest({
+      studentId: "stu_1",
+      istDate: "2026-11-30",
+      worlds: [
+        w("w_recent", "active", 9000),
+        { ...w("w_assigned", "active", 100), priority: 1, focusConceptId: "CON-w_assigned-2" },
+      ],
+      beliefs: {},
+      dueReviews: [],
+    });
+    expect(assigned.slots[0]).toMatchObject({
+      worldId: "w_assigned",
+      kind: "focus",
+      conceptId: "CON-w_assigned-2",
+    });
+    expect(assigned.slots[1]?.worldId).toBe("w_recent");
   });
 
   it("handles Boss Battle unlock (>= ceil(n/2)), 8-item weighted spread, daily gate, and >= 6/8 win", () => {

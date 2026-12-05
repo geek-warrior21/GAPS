@@ -278,6 +278,34 @@ export const concepts = pgTable("concepts", {
 });
 
 // Worlds (Student-owned instances of a course)
+/**
+ * I6 (E5): a teacher assigns a ready catalog course to their class. Every class learner gets the
+ * world (origin class_assigned) or has their existing world marked assigned; later joiners too.
+ * An optional focus concept stays the world's focus until the learner demonstrates it.
+ */
+export const classWorldAssignments = pgTable(
+  "class_world_assignments",
+  {
+    id: text("id").primaryKey(), // cwa_ ULID
+    cohortId: text("cohort_id")
+      .notNull()
+      .references(() => cohorts.id, { onDelete: "cascade" }),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => courses.id),
+    focusConceptId: text("focus_concept_id").references(() => concepts.id),
+    assignedBy: text("assigned_by").notNull(),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }).defaultNow().notNull(),
+    unassignedAt: timestamp("unassigned_at", { withTimezone: true }),
+    unassignedBy: text("unassigned_by"),
+  },
+  (t) => [
+    uniqueIndex("class_world_assignments_active_idx")
+      .on(t.cohortId, t.courseId)
+      .where(sql`unassigned_at IS NULL`),
+  ],
+);
+
 export const worlds = pgTable(
   "worlds",
   {
@@ -289,8 +317,14 @@ export const worlds = pgTable(
       .notNull()
       .references(() => courses.id),
     status: text("status").default("active").notNull(), // active | paused | archived
-    origin: text("origin").notNull(), // suggested | typed | browsed | first_run | migrated | seeded
+    origin: text("origin").notNull(), // suggested | typed | browsed | first_run | migrated | seeded | class_assigned
     pinned: boolean("pinned").default(false).notNull(),
+    /** E5: set while the learner's class has this world assigned; cleared on unassign or leaving. */
+    assignmentId: text("assignment_id").references(() => classWorldAssignments.id, {
+      onDelete: "set null",
+    }),
+    /** E5: the teacher's focus concept, copied from the assignment; applies until demonstrated. */
+    assignedFocusConceptId: text("assigned_focus_concept_id").references(() => concepts.id),
     focusConceptId: text("focus_concept_id").references(() => concepts.id),
     startConceptId: text("start_concept_id").references(() => concepts.id),
     quickCheckDoneAt: timestamp("quick_check_done_at", { withTimezone: true }),
