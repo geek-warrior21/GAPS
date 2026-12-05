@@ -447,49 +447,68 @@ export async function verifyStudentReplay(
     templateCountByConcept.set(t.conceptId, (templateCountByConcept.get(t.conceptId) ?? 0) + 1);
   }
 
-  for (const conceptId of conceptIds) {
+  // A belief is the replay of its evidence as of its last recompute. The live engine recomputes
+  // when an item resolves, so trailing pending tries are not yet in it; a regrade recomputes from
+  // all evidence, so they are. Those two replays are the only legitimate states: the stored row
+  // must equal one of them (the live one first, for the message). Anything else is a mismatch.
+  const pendingByConcept = new Set(
+    checkedAttempts.filter((a) => !resolvedAttempts.includes(a)).map((a) => String(a.conceptId)),
+  );
+  const beliefMismatches = (conceptId: string, from: readonly CheckedAttempt[]): string[] => {
+    const out: string[] = [];
     const templatesForConcept = templateCountByConcept.get(conceptId) ?? 3;
-    const finalState = replayBeliefs(conceptId as ConceptId, resolvedAttempts, {
-      templatesForConcept,
-    });
+    const finalState = replayBeliefs(conceptId as ConceptId, from, { templatesForConcept });
     const publicBelief = toPublicBelief(finalState);
     const stored = storedBeliefMap.get(conceptId);
-
     if (!stored) {
       if (publicBelief.status !== "not_assessed") {
-        mismatches.push(
+        out.push(
           `Concept ${conceptId} not found in concept_beliefs table, but replay calculated status "${publicBelief.status}"`,
         );
       }
-      continue;
+      return out;
     }
-
     if (stored.status !== publicBelief.status) {
-      mismatches.push(
+      out.push(
         `Concept ${conceptId} status mismatch: stored="${stored.status}", replayed="${publicBelief.status}"`,
       );
     }
-
     const replayedIndCount = finalState.history.filter((a) => a.assistance === 0).length;
     if (stored.independentN !== replayedIndCount) {
-      mismatches.push(
+      out.push(
         `Concept ${conceptId} independentN mismatch: stored=${stored.independentN}, replayed=${replayedIndCount}`,
       );
     }
+    return out;
+  };
+
+  for (const conceptId of conceptIds) {
+    const live = beliefMismatches(conceptId, resolvedAttempts);
+    if (live.length === 0) continue;
+    if (
+      pendingByConcept.has(conceptId) &&
+      beliefMismatches(conceptId, checkedAttempts).length === 0
+    ) {
+      continue;
+    }
+    mismatches.push(...live);
   }
 
   // 4. Verify E2 practice_status projection
-  const e2Attempts: PracticeAttempt[] = resolvedAttempts
-    .filter((a) => a.evidenceGrade === "E2")
-    .map((a) => ({
-      attemptId: a.attemptId,
-      conceptId: a.conceptId,
-      itemInstanceId: a.itemInstanceId,
-      outcome: a.outcome,
-      assistance: a.assistance,
-      evidenceGrade: "E2",
-      at: a.at,
-    }));
+  const toPractice = (from: readonly CheckedAttempt[]): PracticeAttempt[] =>
+    from
+      .filter((a) => a.evidenceGrade === "E2")
+      .map((a) => ({
+        attemptId: a.attemptId,
+        conceptId: a.conceptId,
+        itemInstanceId: a.itemInstanceId,
+        outcome: a.outcome,
+        assistance: a.assistance,
+        evidenceGrade: "E2",
+        at: a.at,
+      }));
+  const e2Attempts = toPractice(resolvedAttempts);
+  const e2AllAttempts = toPractice(checkedAttempts);
 
   const storedPractice = await db
     .select()
@@ -515,6 +534,15 @@ export async function verifyStudentReplay(
       continue;
     }
     if (stored.status !== replayedPractice.status || stored.version !== replayedPractice.version) {
+      // As for beliefs: a regrade may have folded pending tries in.
+      const folded = replayPracticeStatus(conceptId, e2AllAttempts, { distinctItemsInPack: 3 });
+      if (
+        pendingByConcept.has(conceptId) &&
+        stored.status === folded.status &&
+        stored.version === folded.version
+      ) {
+        continue;
+      }
       mismatches.push(
         `Practice status ${conceptId} mismatch: stored="${stored.status}" v${stored.version}, replayed="${replayedPractice.status}" v${replayedPractice.version}`,
       );
