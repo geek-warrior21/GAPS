@@ -14,7 +14,7 @@ import {
   topicPolicyForTier,
 } from "@gaps/content";
 import type { GuardrailRecommendation, TopicGateOutcome, TopicTier } from "@gaps/contracts";
-import { cohorts, eq, featureFlags, flags, topicChecks, type DbClient } from "@gaps/db";
+import { flags, topicChecks, type DbClient } from "@gaps/db";
 import { makeId, makeUlid } from "@gaps/domain";
 import {
   checkStudentAiPermission,
@@ -24,9 +24,9 @@ import {
 } from "../ai/gateway";
 import { cryptoRng } from "../auth/learner";
 import { log } from "../log";
-import { getLearnerClassContext } from "../classes/context";
 import { namesToScrubFor, resolveLearnerSchool } from "../classes/school";
 import { buildGuardrailRecommendations } from "../explore/recommendations";
+import { getSolveWithMeAccess } from "../solve/eligibility";
 import { getLearnerTopicTier } from "../explore/tier";
 import { getLearnerAudience, restrictedTopicLine } from "../learn/audience";
 
@@ -67,43 +67,17 @@ export interface TopicGateDeps {
 
 const SAFETY_CATEGORY_RE = /self[-_]?harm|violence/i;
 
-function isSolveEnabledFlagValue(value: unknown): boolean {
-  if (value === false) return false;
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { enabled?: unknown }).enabled === false
-  ) {
-    return false;
-  }
-  return true;
-}
-
+/**
+ * Offered after a homework-like typed topic. Kept to provisioned class learners with Solve on, as
+ * before E4.1 (learners without a class reach Solve With Me from its own page).
+ */
 async function canLearnerUseSolveWithMe(
   studentId: string,
-  cohortId: string | null,
   db: DbClient,
   env: Record<string, string | undefined>,
 ): Promise<boolean> {
-  if (!cohortId) return false;
-  // Provisioned class learners only (class join amendment: self-joined learners' own rules have none).
-  if ((await getLearnerClassContext(studentId, db)).kind !== "provisioned") return false;
-  const envFlag = env.FEATURE_SOLVE_WITH_ME?.trim().toLowerCase();
-  if (envFlag === "false" || envFlag === "0") return false;
-
-  const [globalFlag] = await db
-    .select({ value: featureFlags.value })
-    .from(featureFlags)
-    .where(eq(featureFlags.key, "solve_enabled_global"))
-    .limit(1);
-  if (globalFlag && !isSolveEnabledFlagValue(globalFlag.value)) return false;
-
-  const [cohort] = await db
-    .select({ solveEnabled: cohorts.solveEnabled })
-    .from(cohorts)
-    .where(eq(cohorts.id, cohortId))
-    .limit(1);
-  return Boolean(cohort?.solveEnabled);
+  const access = await getSolveWithMeAccess(studentId, db, env);
+  return access.allowed && access.classKind === "provisioned";
 }
 
 async function recordTopicCheckRow(
@@ -291,9 +265,7 @@ export async function runTopicSafetyGate(
   }
 
   const offerSolveWithMe =
-    outcome === "not_a_topic"
-      ? await canLearnerUseSolveWithMe(studentId, school.cohortId, db, env)
-      : false;
+    outcome === "not_a_topic" ? await canLearnerUseSolveWithMe(studentId, db, env) : false;
 
   // E3.2: a kind line plus recommendations; the model's suggestions are scrubbed and then screened
   // against the learner's tier before any is shown.

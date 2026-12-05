@@ -116,7 +116,7 @@ describe("Solve With Me reveal policy reachability (SPEC §21, I6, I7 Part 0.4)"
     expect(offenders).toEqual([]);
   });
 
-  it("for every role and flag combination, Solve With Me never calls a model and only class learners with every flag on reach guided mode", async () => {
+  it("for every role and flag combination, Solve With Me never calls a model and only eligible learners reach guided mode (E4.1)", async () => {
     const generateSpy = vi.spyOn(MockProvider.prototype, "generate");
     const envValues = [undefined, "true", "false"] as const;
     const globalValues = [true, false] as const;
@@ -144,7 +144,13 @@ describe("Solve With Me reveal policy reachability (SPEC §21, I6, I7 Part 0.4)"
             );
             const allOn = envFlag !== "false" && globalOn && cohortOn;
             const label = `${role} env=${String(envFlag)} global=${globalOn} cohort=${cohortOn}`;
-            if (role === "classStudent" && allOn) {
+            // E4.1 (founder decision B7): a learner without a class who is, or may be, under 13
+            // (this one has no birth date) gets guided mode whenever Solve is on globally.
+            const eligible =
+              role === "classStudent"
+                ? allOn
+                : role === "noClassStudent" && envFlag !== "false" && globalOn;
+            if (eligible) {
               expect(res.status, label).toBe(201);
               const body = SolveInitResponseSchema.parse(await res.json());
               expect(isExplanationStep(body.initialStep), label).toBe(true);
@@ -157,7 +163,9 @@ describe("Solve With Me reveal policy reachability (SPEC §21, I6, I7 Part 0.4)"
       }
     }
 
-    expect(guidedCount).toBe(2); // env unset or "true", with global and cohort flags on
+    // Class learner: env unset or "true", with global and cohort flags on (2). Learner without a
+    // class: env unset or "true" with the global flag on, whatever the cohort flag (4).
+    expect(guidedCount).toBe(6);
     expect(generateSpy).not.toHaveBeenCalled();
   });
 

@@ -15,7 +15,6 @@ import {
   consentRecords,
   createStudentRepo,
   eq,
-  featureFlags,
   getDb,
   getStudentWorld,
   inArray,
@@ -34,6 +33,7 @@ import { isCatalogOnlyAge } from "../explore/tier";
 import { getLearnerAgePolicy } from "./age-policy";
 import { cryptoRng } from "./learner";
 import { AuthError } from "./service";
+import { getSolveWithMeAccess } from "../solve/eligibility";
 import { getLearnerClassContext } from "../classes/context";
 import { resolveLearnerSchool } from "../classes/school";
 
@@ -59,18 +59,6 @@ export interface StudentAiAndOnboardingStatus {
     readonly noticeVersionAccepted: "v1" | "v2" | null;
     readonly aiNoticeUpgradePending: boolean;
   };
-}
-
-function isSolveFlagEnabled(value: unknown): boolean {
-  if (value === false) return false;
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { enabled?: unknown }).enabled === false
-  ) {
-    return false;
-  }
-  return true;
 }
 
 /**
@@ -107,7 +95,7 @@ export async function getStudentOnboardingAndAiStatus(
   const cohort = cohortId
     ? (
         await db
-          .select({ grade: cohorts.grade, solveEnabled: cohorts.solveEnabled })
+          .select({ grade: cohorts.grade })
           .from(cohorts)
           .where(eq(cohorts.id, cohortId))
           .limit(1)
@@ -135,17 +123,8 @@ export async function getStudentOnboardingAndAiStatus(
   const aiConsent = activeAiRows.find((r) => r.scope === "ai_free_text");
   const aiPersonalizationConsent = activeAiRows.find((r) => r.scope === "ai_personalization");
 
-  const [solveGlobal] = await db
-    .select({ value: featureFlags.value })
-    .from(featureFlags)
-    .where(eq(featureFlags.key, "solve_enabled_global"))
-    .limit(1);
-
-  const envSolveRaw = env.FEATURE_SOLVE_WITH_ME?.trim().toLowerCase();
-  const solveGlobalOn =
-    envSolveRaw !== "false" &&
-    envSolveRaw !== "0" &&
-    (!solveGlobal || isSolveFlagEnabled(solveGlobal.value));
+  // E4.1: the one Solve With Me eligibility rule.
+  const solveAccess = await getSolveWithMeAccess(studentId, db, env);
 
   const runtimeEnabled = isAiRuntimeEnabled(env);
   const killSwitchOn = await isKillSwitchEnabled(db);
@@ -224,7 +203,7 @@ export async function getStudentOnboardingAndAiStatus(
         null,
       dailyCallsLimit: readAiEnv(env).dailyCallsPerStudent,
       agePolicy,
-      solveEnabled: Boolean(schoolManaged && cohort?.solveEnabled && solveGlobalOn),
+      solveEnabled: solveAccess.allowed,
       personalizationAllowed:
         personalizationEligible && permission.allowed && Boolean(aiPersonalizationConsent),
       personalizationEligible,

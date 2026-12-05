@@ -66,7 +66,6 @@ import {
   desc,
   eq,
   inArray,
-  featureFlags,
   findOrCreateItemInstance,
   getDb,
   getItemInstance,
@@ -82,7 +81,6 @@ import {
   quests,
   sparksLedger,
   sql,
-  users,
   type DbClient,
 } from "@gaps/db";
 import type { LearnerSnapshot, LessonPlan, PlanBasis, PlannerMode } from "@gaps/contracts/intel";
@@ -123,7 +121,6 @@ import { isCatalogSearchOnlyLearner } from "../explore/tier";
 import { getLearnerAudience } from "../learn/audience";
 import { getStudentOnboardingAndAiStatus } from "../auth/welcome";
 import { bumpLearnerStateVersion, lockLearner, withLearnerLock } from "./learner-lock";
-import { getLearnerClassContext } from "../classes/context";
 import { classTeacherCohortFor } from "../classes/teacher-context";
 import { ESCALATE_WITHOUT_TEACHER, escalateLearner } from "./escalation";
 import { awardSpecSparks } from "./sparks";
@@ -150,6 +147,7 @@ import {
   type LoadedCourseGraph,
 } from "../worlds/course-graph";
 import { assignedFocusFor, questAssignedWorldsFirst } from "../worlds/assigned-focus";
+import { getSolveWithMeAccess } from "../solve/eligibility";
 import { buildWorldSummaryDto, markWorldOpened } from "../worlds/service";
 import {
   syncPracticeStatusOnAttemptTx,
@@ -1668,57 +1666,11 @@ export async function initSolveWithMe(
   db: DbClient = getDb(),
   env: Record<string, string | undefined> = process.env,
 ): Promise<SolveInitResponse> {
-  // 1. Environment-level feature flag
-  const envFlag = env.FEATURE_SOLVE_WITH_ME?.trim().toLowerCase();
-  if (envFlag === "false" || envFlag === "0") {
-    throw new EngineError("Solve With Me is currently disabled.", 403, "FEATURE_DISABLED");
-  }
-
-  // 2. Global database feature flag
-  const [globalFlag] = await db
-    .select()
-    .from(featureFlags)
-    .where(eq(featureFlags.key, "solve_enabled_global"))
-    .limit(1);
-  if (globalFlag) {
-    const val = globalFlag.value as { enabled?: unknown } | boolean | null;
-    if (val === false || (typeof val === "object" && val !== null && val.enabled === false)) {
-      throw new EngineError("Solve With Me is currently disabled.", 403, "FEATURE_DISABLED");
-    }
-  }
-
-  // 3. Class-level flag. Solve With Me is a class feature with no rule for learners' own accounts,
-  // so a self-joined learner (both rule sets must allow) does not get it (class join amendment).
-  const [studentRow] = await db
-    .select({ role: users.role })
-    .from(users)
-    .where(eq(users.id, studentId))
-    .limit(1);
-  const solveClassCtx = await getLearnerClassContext(studentId, db);
-  const solveCohortId = solveClassCtx.cohort?.id ?? null;
-  if (
-    !studentRow ||
-    studentRow.role !== "student" ||
-    !solveCohortId ||
-    solveClassCtx.kind !== "provisioned"
-  ) {
-    throw new EngineError(
-      "Solve With Me is not enabled for your class.",
-      403,
-      "CLASS_SOLVE_DISABLED",
-    );
-  }
-  const [cohortRow] = await db
-    .select({ solveEnabled: cohorts.solveEnabled })
-    .from(cohorts)
-    .where(eq(cohorts.id, solveCohortId))
-    .limit(1);
-  if (!cohortRow || !cohortRow.solveEnabled) {
-    throw new EngineError(
-      "Solve With Me is not enabled for your class.",
-      403,
-      "CLASS_SOLVE_DISABLED",
-    );
+  // E4.1: one eligibility rule (server/solve/eligibility.ts). Every learner gets guided mode
+  // today: an authored explanation, no model call and no typed text to a model.
+  const access = await getSolveWithMeAccess(studentId, db, env);
+  if (!access.allowed) {
+    throw new EngineError(access.message, 403, access.code);
   }
 
   const allConcepts = await db
