@@ -709,6 +709,10 @@ export const topicChecks = pgTable("topic_checks", {
   id: text("id").primaryKey(),
   outcome: text("outcome").notNull(), // allowed | restricted | blocked | not_a_topic | safety_concern
   canonicalTitle: text("canonical_title"), // allowed only; null otherwise
+  // E3.1 (B1): the learner's topic tier (under_18 | adult) and the gate prompt version; aggregate
+  // counts by tier and day feed the console monitoring tile. Never per learner.
+  tier: text("tier").default("under_18").notNull(),
+  promptVersion: text("prompt_version").default("gate-1.0").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -867,6 +871,9 @@ export const courseTopics = pgTable(
     gradeBand: text("grade_band").default("other").notNull(), // "6".."12" | "college" | "other"
     locale: text("locale").default("en-IN").notNull(),
     createdFrom: text("created_from").default("student").notNull(), // "catalog" | "student"
+    // E3.1 (B1): the strictest tier whose gate allowed this topic. Adult-tier topics are never shown
+    // to, reused by or opened by under-18 learners.
+    policyTier: text("policy_tier").default("under_18").notNull(),
     authorPromptVersion: text("author_prompt_version").default("author-1.0").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

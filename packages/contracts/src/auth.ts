@@ -424,3 +424,24 @@ export type CohortRosterMember = z.infer<typeof CohortRosterMemberSchema>;
 function booleanSchema() {
   return z.boolean();
 }
+
+/**
+ * Two topic tiers (founder decision B1): `under_18` (every learner whose derived age is under 18,
+ * including under-13s and anyone whose birth month or missing birth date leaves it ambiguous) and
+ * `adult` (18+). Derived from the stored birth year and month, never stored itself.
+ */
+export const TOPIC_TIERS = ["under_18", "adult"] as const;
+export type TopicTier = (typeof TOPIC_TIERS)[number];
+
+export function topicTierFor(
+  birth: { birthYear: number | null; birthMonth: number | null },
+  today: CalendarDate = todayInKolkata(),
+): TopicTier {
+  return isMinorFromBirthMonthYear(birth, today) ? "under_18" : "adult";
+}
+
+/**
+ * Founder decision A3: learners under this age (or who may be) whose own rules apply get the
+ * reviewed catalog only, with search inside it; none of their typed text reaches a model.
+ */
+export const CATALOG_ONLY_UNDER_AGE = 13;

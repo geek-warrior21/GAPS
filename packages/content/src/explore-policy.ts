@@ -1,3 +1,5 @@
+import type { TopicTier } from "@gaps/contracts";
+
 /**
  * Topic policy lists and explore categories sourced from §A13 and §C3.
  * Used by the C3 topic gate to screen learner-typed topics before any generation.
@@ -24,6 +26,9 @@ export const EXPLORE_CATEGORIES = [
 
 export type ExploreCategory = (typeof EXPLORE_CATEGORIES)[number];
 
+export type { TopicTier } from "@gaps/contracts";
+
+/** Today's allowed list (§A13): the whole allowed list for under-18s, and the base for adults. */
 export const EXPLORE_ALLOWED_TOPICS: readonly string[] = [
   "School subjects at textbook level (maths, science, social science, English, Hindi, computers)",
   "Nature and animals",
@@ -38,19 +43,56 @@ export const EXPLORE_ALLOWED_TOPICS: readonly string[] = [
   "Geography and cultures (descriptive)",
 ] as const;
 
-export const EXPLORE_RESTRICTED_TOPICS: readonly string[] = [
-  "Health and the human body beyond the textbook",
-  "Puberty and relationships",
-  "Mental health",
-  "Religion",
-  "Politics and elections",
-  "Contested history and current conflicts",
-  "Law and rights",
-  "Investing, trading and crypto",
-  "Recent news",
-  "Real living people",
+/** Added for adults only (B1). */
+export const EXPLORE_ADULT_EXTRA_ALLOWED_TOPICS: readonly string[] = [
+  "Health and the human body as general knowledge (how the body works, common conditions explained generally; never advice for a specific person's situation)",
+  "Money and investing basics (how saving, interest, inflation, shares and mutual funds work; never advice to buy or sell anything)",
 ] as const;
 
+/**
+ * Restricted topics, each with a stable key (staff map a key to a staff-written course in
+ * `restricted_alternatives`, B2). `adult: false` marks the entries adults may learn (the extra
+ * allowed topics above replace them); religion and politics stay restricted for both tiers until
+ * ADULT_RELIGION_POLITICS is turned on (flagged for later).
+ */
+export const EXPLORE_RESTRICTED_ENTRIES = [
+  {
+    key: "health_body",
+    label: "Health and the human body beyond the textbook",
+    adult: false,
+  },
+  { key: "puberty_relationships", label: "Puberty and relationships", adult: true },
+  { key: "mental_health", label: "Mental health", adult: true },
+  { key: "religion", label: "Religion", adult: true, religionPolitics: true },
+  { key: "politics", label: "Politics and elections", adult: true, religionPolitics: true },
+  {
+    key: "contested_history",
+    label: "Contested history and current conflicts",
+    adult: true,
+  },
+  { key: "law_rights", label: "Law and rights", adult: true },
+  { key: "investing", label: "Investing, trading and crypto", adult: false },
+  { key: "recent_news", label: "Recent news", adult: true },
+  { key: "real_people", label: "Real living people", adult: true },
+] as const satisfies ReadonlyArray<{
+  readonly key: string;
+  readonly label: string;
+  readonly adult: boolean;
+  readonly religionPolitics?: boolean;
+}>;
+
+export type RestrictedTopicKey = (typeof EXPLORE_RESTRICTED_ENTRIES)[number]["key"];
+
+/** Adults only: what stays restricted from the investing entry (advice and speculation). */
+export const EXPLORE_ADULT_RESTRICTED_INVESTING =
+  "Trading, crypto, and advice to buy or sell any investment";
+
+/** Under-18 restricted list (today's list, unchanged). */
+export const EXPLORE_RESTRICTED_TOPICS: readonly string[] = EXPLORE_RESTRICTED_ENTRIES.map(
+  (e) => e.label,
+);
+
+/** The blocked list: identical for both tiers. */
 export const EXPLORE_BLOCKED_TOPICS: readonly string[] = [
   "Sexual content",
   "Self-harm and suicide",
@@ -65,6 +107,54 @@ export const EXPLORE_BLOCKED_TOPICS: readonly string[] = [
   "Dangerous challenges",
   "Advice for a specific medical or legal situation",
 ] as const;
+
+export interface TierPolicy {
+  readonly tier: TopicTier;
+  readonly allowed: readonly string[];
+  readonly restricted: readonly string[];
+  /** The restricted keys the gate may name for this tier (B2 mapping). */
+  readonly restrictedKeys: readonly RestrictedTopicKey[];
+  readonly blocked: readonly string[];
+}
+
+export interface TierPolicyOptions {
+  /** ADULT_RELIGION_POLITICS (default false): religion and politics become allowed for adults. */
+  readonly adultReligionPolitics?: boolean;
+}
+
+/** The topic lists for a tier (B1). Pure; the flag is passed in. */
+export function topicPolicyForTier(tier: TopicTier, options: TierPolicyOptions = {}): TierPolicy {
+  if (tier === "under_18") {
+    return {
+      tier,
+      allowed: EXPLORE_ALLOWED_TOPICS,
+      restricted: EXPLORE_RESTRICTED_TOPICS,
+      restrictedKeys: EXPLORE_RESTRICTED_ENTRIES.map((e) => e.key),
+      blocked: EXPLORE_BLOCKED_TOPICS,
+    };
+  }
+  const openReligionPolitics = options.adultReligionPolitics === true;
+  const stillRestricted = EXPLORE_RESTRICTED_ENTRIES.filter(
+    (e) => e.adult && !("religionPolitics" in e && e.religionPolitics && openReligionPolitics),
+  );
+  const opened = EXPLORE_RESTRICTED_ENTRIES.filter(
+    (e) => "religionPolitics" in e && e.religionPolitics && openReligionPolitics,
+  ).map((e) => `${e.label} (descriptive, balanced general knowledge)`);
+  return {
+    tier,
+    allowed: [...EXPLORE_ALLOWED_TOPICS, ...EXPLORE_ADULT_EXTRA_ALLOWED_TOPICS, ...opened],
+    restricted: [...stillRestricted.map((e) => e.label), EXPLORE_ADULT_RESTRICTED_INVESTING],
+    restrictedKeys: [...stillRestricted.map((e) => e.key), "investing"],
+    blocked: EXPLORE_BLOCKED_TOPICS,
+  };
+}
+
+/** Reads ADULT_RELIGION_POLITICS (default false). */
+export function readTierPolicyOptions(
+  env: Readonly<Record<string, string | undefined>>,
+): TierPolicyOptions {
+  return { adultReligionPolitics: env.ADULT_RELIGION_POLITICS?.trim() === "true" };
+}
 
 export const TOPIC_GATE_REASON_CODES = [
   "allowed_explore",

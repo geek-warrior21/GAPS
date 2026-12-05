@@ -135,6 +135,7 @@ describe("@gaps/ai §I14, §A12, §A20.3 & §B8 author pipeline", () => {
     const gateCollege = buildTopicGatePrompt({
       scrubbedText: "quantum dots",
       gradeBand: "college",
+      tier: "adult",
       categories: ["science"],
       curatedConceptIds: [],
       allowed: ["science"],
@@ -249,6 +250,7 @@ describe("@gaps/ai §I14, §A12, §A20.3 & §B8 author pipeline", () => {
       const prompt = buildTopicGatePrompt({
         scrubbedText: "Volcanoes",
         gradeBand: "7",
+        tier: "under_18",
         categories: ["science", "restricted", "blocked", "safety", "none"],
         curatedConceptIds: [],
         allowed: ["science"],

@@ -82,6 +82,7 @@ export {
 } from "./pipelines/planner";
 
 export {
+  TOPIC_GATE_PROMPT_VERSION,
   TopicGateDecisionSchema,
   buildTopicGatePrompt,
   type TopicGateModelDecision,

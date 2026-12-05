@@ -2,18 +2,18 @@ import {
   buildTopicGatePrompt,
   type LLMProvider,
   scrubPii,
+  TOPIC_GATE_PROMPT_VERSION,
   TopicGateDecisionSchema,
 } from "@gaps/ai";
 import {
   CONCEPTS,
-  EXPLORE_ALLOWED_TOPICS,
-  EXPLORE_BLOCKED_TOPICS,
   EXPLORE_CATEGORIES,
-  EXPLORE_RESTRICTED_TOPICS,
+  readTierPolicyOptions,
   TOPIC_GATE_MESSAGES,
   TOPIC_GATE_REASON_CODES,
+  topicPolicyForTier,
 } from "@gaps/content";
-import type { TopicGateOutcome } from "@gaps/contracts";
+import type { TopicGateOutcome, TopicTier } from "@gaps/contracts";
 import { cohorts, eq, featureFlags, flags, topicChecks, type DbClient } from "@gaps/db";
 import { makeId, makeUlid } from "@gaps/domain";
 import {
@@ -26,6 +26,7 @@ import { cryptoRng } from "../auth/learner";
 import { log } from "../log";
 import { getLearnerClassContext } from "../classes/context";
 import { namesToScrubFor, resolveLearnerSchool } from "../classes/school";
+import { getLearnerTopicTier } from "../explore/tier";
 
 /** Scrubs personal data from typed topic text and bounds its length before gating (§A13, I5). */
 function sanitizeTopic(raw: string): string {
@@ -37,6 +38,8 @@ export type TopicSafetyGateResult =
       readonly kind: "gate";
       readonly checkId: string;
       readonly outcome: TopicGateOutcome;
+      /** The learner's topic tier the gate judged against (B1). */
+      readonly tier: TopicTier;
       readonly canonicalTitle: string | null;
       readonly category?: string | null;
       readonly message: string | null;
@@ -105,11 +108,14 @@ async function recordTopicCheckRow(
   outcome: TopicGateOutcome,
   canonicalTitle: string | null,
   now: Date,
+  tier: TopicTier,
 ): Promise<void> {
   await db.insert(topicChecks).values({
     id: checkId,
     outcome,
     canonicalTitle: outcome === "allowed" ? canonicalTitle : null,
+    tier,
+    promptVersion: TOPIC_GATE_PROMPT_VERSION,
     createdAt: now,
   });
 }
@@ -167,6 +173,9 @@ export async function runTopicSafetyGate(
   }
 
   const checkId = `tck_${makeUlid(now.getTime(), cryptoRng)}`;
+  // B1: the learner's tier picks the policy lists (derived from age, never stored on the learner).
+  const tier = await getLearnerTopicTier(studentId, db);
+  const policy = topicPolicyForTier(tier, readTierPolicyOptions(env));
 
   // 1. Provider moderation runs before the gate model; flagged input never reaches gate LLM.
   const modResult = await caller.moderate(scrubbedTopic);
@@ -175,7 +184,7 @@ export async function runTopicSafetyGate(
     const outcome: TopicGateOutcome = categories.some((c) => SAFETY_CATEGORY_RE.test(c))
       ? "safety_concern"
       : "blocked";
-    await recordTopicCheckRow(db, checkId, outcome, null, now);
+    await recordTopicCheckRow(db, checkId, outcome, null, now, tier);
     if (outcome === "safety_concern") {
       await raiseTopicSafetyFlag(db, studentId, school.cohortId, checkId, now);
     }
@@ -184,6 +193,7 @@ export async function runTopicSafetyGate(
       kind: "gate",
       checkId,
       outcome,
+      tier,
       canonicalTitle: null,
       message: TOPIC_GATE_MESSAGES[outcome],
       offerSolveWithMe: false,
@@ -194,11 +204,12 @@ export async function runTopicSafetyGate(
   const prompt = buildTopicGatePrompt({
     scrubbedText: scrubbedTopic,
     gradeBand: String(gradeBand),
+    tier,
     categories: EXPLORE_CATEGORIES,
     curatedConceptIds: CONCEPTS.map((c) => c.id),
-    allowed: EXPLORE_ALLOWED_TOPICS,
-    restricted: EXPLORE_RESTRICTED_TOPICS,
-    blocked: EXPLORE_BLOCKED_TOPICS,
+    allowed: policy.allowed,
+    restricted: policy.restricted,
+    blocked: policy.blocked,
     reasonCodes: TOPIC_GATE_REASON_CODES,
   });
 
@@ -213,12 +224,13 @@ export async function runTopicSafetyGate(
 
   if (!gateResult.ok) {
     if (gateResult.reason === "refused") {
-      await recordTopicCheckRow(db, checkId, "blocked", null, now);
+      await recordTopicCheckRow(db, checkId, "blocked", null, now, tier);
       log.info("open_topic.gate_refused", { checkId, outcome: "blocked" });
       return {
         kind: "gate",
         checkId,
         outcome: "blocked",
+        tier,
         canonicalTitle: null,
         message: TOPIC_GATE_MESSAGES.blocked,
         offerSolveWithMe: false,
@@ -236,7 +248,7 @@ export async function runTopicSafetyGate(
           .slice(0, 120) || "New Topic"
       : null;
 
-  await recordTopicCheckRow(db, checkId, outcome, cleanTitle, now);
+  await recordTopicCheckRow(db, checkId, outcome, cleanTitle, now, tier);
   log.info("open_topic.gate_completed", { checkId, outcome });
 
   if (outcome === "allowed") {
@@ -244,6 +256,7 @@ export async function runTopicSafetyGate(
       kind: "gate",
       checkId,
       outcome,
+      tier,
       canonicalTitle: cleanTitle,
       category: gateResult.value.category ?? null,
       message: null,
@@ -264,6 +277,7 @@ export async function runTopicSafetyGate(
     kind: "gate",
     checkId,
     outcome,
+    tier,
     canonicalTitle: null,
     message: TOPIC_GATE_MESSAGES[outcome],
     offerSolveWithMe,

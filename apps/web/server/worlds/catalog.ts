@@ -9,10 +9,12 @@ import type {
   CatalogSuggestionsResponse,
   CategoriesResponse,
   CoursesResponse,
+  TopicTier,
 } from "@gaps/contracts";
 import {
   asc,
   categories,
+  courseTopics,
   chapters,
   concepts,
   courses,
@@ -78,13 +80,30 @@ export async function getCatalogCourses(
     readonly categoryId?: string;
     readonly q?: string;
     readonly level?: string;
+    /**
+     * B1: the viewer's topic tier; adult-tier generated topics are listed only for `adult`
+     * viewers (learners 18+ and staff). Defaults to the stricter `under_18`.
+     */
+    readonly viewerTier?: TopicTier;
   } = {},
   db: DbClient = getDb(),
 ): Promise<CoursesResponse> {
-  const courseRows = await listCourses(db, {
+  const allRows = await listCourses(db, {
     status: "ready",
     categoryId: filters.categoryId || undefined,
   });
+  const adultOnly =
+    filters.viewerTier === "adult"
+      ? new Set<string>()
+      : new Set(
+          (
+            await db
+              .select({ courseId: courseTopics.courseId })
+              .from(courseTopics)
+              .where(eq(courseTopics.policyTier, "adult"))
+          ).map((r) => r.courseId),
+        );
+  const courseRows = allRows.filter((c) => !adultOnly.has(c.id));
   const catRows = await listCategories(db);
   const catMap = new Map(catRows.map((c) => [c.id, c]));
 

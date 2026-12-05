@@ -48,6 +48,7 @@ import {
 } from "../intel/author";
 import { enqueueJob } from "../intel/jobs";
 import { runTopicSafetyGate } from "../open-topic/topic-gate";
+import { courseAllowedForTier, getLearnerTopicTier } from "../explore/tier";
 import { resolveLearnerSchool } from "../classes/school";
 import { slugifyTopicRef } from "./catalog";
 import {
@@ -518,7 +519,11 @@ export async function createWorldForStudent(
 
   if ("courseId" in input) {
     const course = await getCourseById(db, input.courseId);
-    if (!course) {
+    // B1: an adult-tier generated topic does not exist for an under-18 learner.
+    if (
+      !course ||
+      !(await courseAllowedForTier(course.id, await getLearnerTopicTier(studentId, db), db))
+    ) {
       throw new WorldServiceError("Course not found", 404, "COURSE_NOT_FOUND");
     }
     if (course.status === "unavailable") {
@@ -627,6 +632,14 @@ export async function createWorldForStudent(
   });
 
   if (existingCourse) {
+    // B1: the gate just allowed this topic at the learner's tier; an adult-tier topic allowed for an
+    // under-18 learner becomes under-18 (the strictest tier that allowed it).
+    if (gateRes.tier === "under_18") {
+      await db
+        .update(courseTopics)
+        .set({ policyTier: "under_18" })
+        .where(eq(courseTopics.courseId, existingCourse.id));
+    }
     const graph = await loadCourseGraph(existingCourse.id, db);
     const domainConcepts = toDomainConcepts(graph);
     const initialFocus =
@@ -731,6 +744,7 @@ export async function createWorldForStudent(
       locale,
       createdFrom: "student",
       authorPromptVersion: AUTHOR_PROMPT_VERSION,
+      policyTier: gateRes.tier,
     });
   });
 
