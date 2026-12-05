@@ -334,6 +334,41 @@ export async function loadStudentPedagogyTraceItems(
   return tagged.map((t, index) => ({ ...t.item, seq: index }));
 }
 
+/**
+ * The attempts the live engine has folded into stored beliefs. The engine recomputes a concept's
+ * belief (and E2 practice status) from all its stored evidence when an item resolves, so a
+ * first-try miss whose item has no later attempt is pending: it is counted only once a later
+ * attempt on the same concept resolves an item. Pending tries after a concept's last resolving
+ * attempt are left out (I8 F2; the R19 browser test pins the live side). Input in time order.
+ */
+export function withoutPendingTries<
+  T extends {
+    readonly attemptId: string;
+    readonly itemInstanceId: string;
+    readonly conceptId: string;
+    readonly outcome: string;
+    readonly tryNo: number;
+  },
+>(ordered: readonly T[]): T[] {
+  const laterOnItem = new Set<string>();
+  const pending = new Set<string>();
+  for (let i = ordered.length - 1; i >= 0; i -= 1) {
+    const a = ordered[i]!;
+    if (a.outcome === "incorrect" && a.tryNo === 1 && !laterOnItem.has(a.itemInstanceId)) {
+      pending.add(a.attemptId);
+    }
+    laterOnItem.add(a.itemInstanceId);
+  }
+  const resolvedAfter = new Set<string>();
+  const drop = new Set<string>();
+  for (let i = ordered.length - 1; i >= 0; i -= 1) {
+    const a = ordered[i]!;
+    if (!pending.has(a.attemptId)) resolvedAfter.add(a.conceptId);
+    else if (!resolvedAfter.has(a.conceptId)) drop.add(a.attemptId);
+  }
+  return ordered.filter((a) => !drop.has(a.attemptId));
+}
+
 export async function verifyStudentReplay(
   studentId: string,
   db: DbClient = getDb(),
@@ -387,6 +422,8 @@ export async function verifyStudentReplay(
     at: row.at.toISOString(),
   }));
 
+  const resolvedAttempts = withoutPendingTries(checkedAttempts);
+
   // 2. Fetch all stored concept beliefs for this student
   const storedBeliefs = await db
     .select()
@@ -412,7 +449,7 @@ export async function verifyStudentReplay(
 
   for (const conceptId of conceptIds) {
     const templatesForConcept = templateCountByConcept.get(conceptId) ?? 3;
-    const finalState = replayBeliefs(conceptId as ConceptId, checkedAttempts, {
+    const finalState = replayBeliefs(conceptId as ConceptId, resolvedAttempts, {
       templatesForConcept,
     });
     const publicBelief = toPublicBelief(finalState);
@@ -442,7 +479,7 @@ export async function verifyStudentReplay(
   }
 
   // 4. Verify E2 practice_status projection
-  const e2Attempts: PracticeAttempt[] = checkedAttempts
+  const e2Attempts: PracticeAttempt[] = resolvedAttempts
     .filter((a) => a.evidenceGrade === "E2")
     .map((a) => ({
       attemptId: a.attemptId,

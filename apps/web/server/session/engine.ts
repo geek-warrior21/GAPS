@@ -2642,10 +2642,10 @@ export async function processSessionAttempt(
       let justBecameDemonstrated = false;
       let justBecameRetained = false;
 
-      // Every checked answer is evidence, resolved or not (SPEC §9, §19.4): a first-try miss counts
-      // even if the learner leaves before the second try, exactly as a replay counts it. Only format
-      // retries (unparseable, not simplified) are not checked answers.
-      if (!isFormatRetry && !isDiagnostic && !isBoss) {
+      // Beliefs are recomputed from stored evidence when an item resolves. A first-try miss with a
+      // retry open is pending until then (R19: it changes no belief); the replay treats it the
+      // same way (@gaps/db replay.ts, withoutPendingTries).
+      if (isResolved && !isDiagnostic && !isBoss) {
         if (evidenceGrade === "E2") {
           await syncPracticeStatusOnAttemptTx(db, { studentId, conceptId });
           if (outcome === "correct" && effectiveAssistance === 0) {

@@ -523,7 +523,7 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     expect(replay.ok).toBe(true);
     expect(replay.mismatches).toEqual([]);
   });
-  it("Replay parity: a learner who answers wrong once and leaves has a stored belief equal to a fresh replay", async () => {
+  it("Replay parity: a learner who answers wrong once and leaves has a stored belief equal to a fresh replay (the open try is pending on both sides)", async () => {
     const studentId = await createFreshStudent("parity");
     const repo = createStudentRepo(studentId, db);
     const { session, initialStep } = await startLearningSession(
@@ -570,11 +570,11 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     );
     expect(res.outcome).toBe("incorrect");
     expect(res.tryAgain).toBe(true);
-    // The learner leaves here: no second try. The checked miss is evidence already.
+    // The learner leaves here: no second try. The miss is pending (its item never resolved), so
+    // it changes no stored belief (R19), and the replay leaves it out the same way.
 
     const stored = await repo.getConceptBelief("MATH-FRAC-PART");
-    expect(stored).not.toBeNull();
-    expect(stored?.independentN).toBe(1);
+    expect(stored).toBeNull();
     const replay = await verifyStudentReplay(studentId, db);
     expect(replay.mismatches).toEqual([]);
     expect(replay.ok).toBe(true);
