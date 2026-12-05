@@ -319,7 +319,7 @@
     "rateSaved": "Rating saved.",
     "rateError": "Could not save the rating. Check every line has a score.",
     "rateMine": "You rated this plan on {date}.",
-    "rateCount": "Ratings from staff: {count}",
+    "rateCount": "Ratings from staff: {count}.",
     "sampleHeading": "Sample plans to rate",
     "samplePopulation": "Population",
     "sampleIndividuals": "Learners without a class",

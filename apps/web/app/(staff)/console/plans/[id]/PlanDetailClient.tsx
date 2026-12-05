@@ -164,7 +164,7 @@ export function PlanDetailClient({ planId }: { readonly planId: string }) {
             </p>
           </section>
           <PlanRatingForm
-            key={data.myRating?.ratedAt ?? "unrated"}
+            key={planId}
             planId={planId}
             myRating={data.myRating}
             ratingsCount={data.ratingsCount}
