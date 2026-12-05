@@ -1,6 +1,10 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres, { type Sql } from "postgres";
-import { resolveDbTimeouts, timeoutConnectionParams } from "./db-timeouts";
+import {
+  resolveDbTimeouts,
+  resolvePoolAcquireTimeoutMs,
+  timeoutConnectionParams,
+} from "./db-timeouts";
 import { loadRootEnv } from "./env";
 import * as schema from "./schema";
 
@@ -28,6 +32,8 @@ export function getSqlClient(databaseUrl?: string): Sql {
     max: 5,
     connect_timeout: 2,
     idle_timeout: 20,
+    // Wait at most DB_POOL_ACQUIRE_TIMEOUT_MS for a free connection (QUEUE_TIMEOUT -> 503).
+    queue_timeout: resolvePoolAcquireTimeoutMs() / 1000,
     // lock_timeout + statement_timeout on every connection (db-timeouts.ts).
     connection: timeoutConnectionParams(resolveDbTimeouts()),
   });

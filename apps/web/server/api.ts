@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { dbTimeoutKind } from "@gaps/db";
+import { acquiringStackFrames, dbTimeoutKind, isPoolAcquireTimeout } from "@gaps/db";
 import { ZodError } from "zod";
 import { AuthError } from "./auth/service";
 import { log } from "./log";
@@ -115,6 +115,19 @@ export function errorResponse(err: unknown): NextResponse {
     return NextResponse.json(
       { error: { code: "VALIDATION_ERROR", message: message || "Invalid input" } },
       { status: 400 },
+    );
+  }
+
+  // The pool had no free connection within DB_POOL_ACQUIRE_TIMEOUT_MS (db-timeouts.ts): fail
+  // fast with the waiting code's stack frames (never the message: it carries SQL values).
+  if (isPoolAcquireTimeout(err)) {
+    log.error("db.pool_timeout", {
+      ...sanitizeErrorForLog(err),
+      acquiringStack: acquiringStackFrames(err),
+    });
+    return NextResponse.json(
+      { error: { code: "DB_POOL_TIMEOUT", message: "The server is busy. Please try again." } },
+      { status: 503, headers: { "Retry-After": "1" } },
     );
   }
 

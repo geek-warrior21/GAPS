@@ -42,6 +42,49 @@ export function timeoutConnectionParams(timeouts: DbTimeouts): Record<string, st
   };
 }
 
+/**
+ * Connection-acquire limit (2026-12-06, E2E freeze finding): how long a query may wait for a free
+ * pooled connection. postgres.js queues pool waits with no limit, so a request that waits for a
+ * connection from inside its own transaction (or a saturated pool) used to hang the whole server.
+ * Config: DB_POOL_ACQUIRE_TIMEOUT_MS (default 5000; 0 disables). Fires as QUEUE_TIMEOUT.
+ */
+export const DEFAULT_DB_POOL_ACQUIRE_TIMEOUT_MS = 5_000;
+
+export function resolvePoolAcquireTimeoutMs(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  return readMs(env, "DB_POOL_ACQUIRE_TIMEOUT_MS", DEFAULT_DB_POOL_ACQUIRE_TIMEOUT_MS);
+}
+
+/** True when the driver gave up waiting for a pooled connection (also when wrapped as a cause). */
+export function isPoolAcquireTimeout(err: unknown): boolean {
+  for (let e: unknown = err, depth = 0; e && typeof e === "object" && depth < 4; depth += 1) {
+    if ((e as { code?: unknown }).code === "QUEUE_TIMEOUT") return true;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/**
+ * The stack frames of the code that was waiting for the connection, without the message (a
+ * Drizzle error message carries the SQL and its parameter values). Drizzle builds its error in the
+ * awaiting async chain, so its frames show who asked for the connection.
+ */
+export function acquiringStackFrames(err: unknown, max = 25): string[] {
+  const frames: string[] = [];
+  for (let e: unknown = err, depth = 0; e && typeof e === "object" && depth < 4; depth += 1) {
+    const stack = (e as { stack?: unknown }).stack;
+    if (typeof stack === "string") {
+      for (const line of stack.split("\n")) {
+        const t = line.trim();
+        if (t.startsWith("at ") && !frames.includes(t)) frames.push(t);
+      }
+    }
+    e = (e as { cause?: unknown }).cause;
+  }
+  return frames.slice(0, max);
+}
+
 export type DbTimeoutKind = "lock_timeout" | "statement_timeout";
 
 function pgErrorOf(err: unknown): { code?: unknown; message?: unknown } | null {
