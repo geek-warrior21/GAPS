@@ -7,7 +7,7 @@ import messages from "@/messages/en.json";
 const T = messages.solve.chat;
 
 interface ChatLine {
-  readonly role: "learner" | "tutor" | "notice";
+  readonly role: "learner" | "tutor" | "notice" | "reveal";
   readonly text: string;
 }
 
@@ -85,7 +85,7 @@ export function SolveChat(props: {
       const res = await post("reveal");
       if (!res.ok) throw new Error("reveal");
       const data = (await res.json()) as SolveRevealResponse;
-      setLines((prev) => [...prev, { role: "tutor", text: data.message }]);
+      setLines((prev) => [...prev, { role: "reveal", text: data.message }]);
       setClosed(true);
     } catch {
       setError(T.error);
@@ -131,6 +131,7 @@ export function SolveChat(props: {
             {lines.map((line, i) => (
               <li
                 key={i}
+                data-testid={line.role === "reveal" ? "solve-revealed" : undefined}
                 className={
                   line.role === "learner"
                     ? "ml-8 p-3 rounded-[var(--radius-md)] bg-surface-2 border border-line"
@@ -177,20 +178,21 @@ export function SolveChat(props: {
                   {T.send}
                 </button>
               </div>
-              <div className="space-y-1">
+              {canReveal ? (
                 <button
                   type="button"
                   onClick={() => void reveal()}
-                  disabled={busy || !canReveal}
+                  disabled={busy}
                   className="min-h-[44px] px-4 py-2 border border-line bg-surface font-body font-bold text-[14px] text-ink rounded-[var(--radius-md)] cursor-pointer ui-focus-ring disabled:opacity-50"
                   data-testid="solve-show-answer"
                 >
                   {T.showAnswer}
                 </button>
-                {!canReveal ? (
-                  <p className="font-body text-[13px] text-muted">{T.showAnswerHint}</p>
-                ) : null}
-              </div>
+              ) : (
+                <p className="font-body text-[13px] text-muted" data-testid="solve-answer-later">
+                  {T.showAnswerHint}
+                </p>
+              )}
             </div>
           ) : null}
         </>

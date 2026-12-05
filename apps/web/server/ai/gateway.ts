@@ -10,6 +10,7 @@ import {
   and,
   eq,
   gte,
+  inArray,
   isNull,
   sql,
 } from "@gaps/db";
@@ -332,6 +333,24 @@ export async function checkStaffAiPermission(
  * consent, a class switched off, individual flag changes, or the kill switch
  * takes effect immediately, including in the middle of a lesson.
  */
+/** An active ai_free_text consent recorded for the learner by someone else (school methods). */
+async function hasOrganiserAiConsent(db: DbClient, studentId: string): Promise<boolean> {
+  const [consent] = await db
+    .select({ id: consentRecords.id })
+    .from(consentRecords)
+    .where(
+      and(
+        eq(consentRecords.studentId, studentId),
+        eq(consentRecords.scope, "ai_free_text"),
+        inArray(consentRecords.method, ["school_paper", "school_digital"]),
+        sql`${consentRecords.recordedBy} <> ${studentId}`,
+        isNull(consentRecords.revokedAt),
+      ),
+    )
+    .limit(1);
+  return Boolean(consent);
+}
+
 export async function checkStudentAiPermission(
   studentId: string,
   db: DbClient,
@@ -376,6 +395,10 @@ export async function checkStudentAiPermission(
       )
       .limit(1);
     if (!consent) return { allowed: false, reason: "no_consent" };
+  } else if (classCtx.kind === "self_join" && (await hasOrganiserAiConsent(db, studentId))) {
+    // Session 4 answer 2: an ai_free_text consent the class organiser recorded for a self-joined
+    // learner (with the organiser's reference) counts exactly as a school-recorded consent does;
+    // the class's AI switch was checked above. The learner can still revoke it in Profile.
   } else {
     if (!(await isIndividualAiEnabled(db))) {
       return { allowed: false, reason: "individual_not_enabled" };

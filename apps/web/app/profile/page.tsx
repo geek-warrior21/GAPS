@@ -256,17 +256,16 @@ export default function ProfilePage() {
                       <p className="text-sm font-semibold text-ink" data-testid="profile-ai-status">
                         {user.ai.allowed
                           ? WELCOME_COPY.profileAiOnStatus
-                          : user.ai.consentMethod === "self_online"
+                          : user.ai.consentMethod !== null
                             ? WELCOME_COPY.profileAiPausedStatus
                             : WELCOME_COPY.profileAiOffStatus}
                       </p>
-                      {!aiOptInHidden &&
-                        (user.ai.consentMethod === "self_online" || user.ai.canOptIn) && (
-                          <p className="text-sm text-muted leading-relaxed">
-                            {WELCOME_COPY.aiStepWhatSent}{" "}
-                            {formatAiDailyLimitLine(user.ai.dailyCallsLimit)}
-                          </p>
-                        )}
+                      {!aiOptInHidden && (user.ai.consentMethod !== null || user.ai.canOptIn) && (
+                        <p className="text-sm text-muted leading-relaxed">
+                          {WELCOME_COPY.aiStepWhatSent}{" "}
+                          {formatAiDailyLimitLine(user.ai.dailyCallsLimit)}
+                        </p>
+                      )}
                       {user.ai.personalizationEligible && (
                         <p
                           className="text-sm text-muted leading-relaxed"
@@ -284,7 +283,7 @@ export default function ProfilePage() {
                         </p>
                       ) : (
                         !user.ai.canOptIn &&
-                        user.ai.consentMethod !== "self_online" && (
+                        user.ai.consentMethod === null && (
                           <p className="text-sm text-muted leading-relaxed">
                             {describeProfileAiUnavailable(user.ai.denialReason)}
                           </p>
@@ -302,9 +301,9 @@ export default function ProfilePage() {
 
                 {!schoolManaged &&
                   !aiOptInHidden &&
-                  (user.ai.consentMethod === "self_online" || user.ai.canOptIn) && (
+                  (user.ai.consentMethod !== null || user.ai.canOptIn) && (
                     <div className="flex flex-wrap items-center gap-3">
-                      {user.ai.consentMethod === "self_online" ? (
+                      {user.ai.consentMethod !== null ? (
                         <Button
                           variant="secondary"
                           size="md"

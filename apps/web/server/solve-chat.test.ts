@@ -11,6 +11,7 @@ import {
   inArray,
   seedDatabase,
   solveThreads,
+  startMembership,
   studentState,
   teacherCohorts,
   users,
@@ -20,6 +21,7 @@ import { POST as turnHandler } from "@/app/api/v1/solve/[threadId]/turn/route";
 import { POST as revealHandler } from "@/app/api/v1/solve/[threadId]/reveal/route";
 import messages from "../messages/en.json" with { type: "json" };
 import { createAuthSession } from "./auth/session";
+import { setSelfLearnerAiConsent } from "./auth/welcome";
 import { provisionMembership } from "./classes/membership";
 import { initSolveWithMe } from "./session/engine";
 import { revealSolve, solveTurn } from "./solve/chat";
@@ -78,6 +80,56 @@ async function classLearner(): Promise<string> {
       grantedAt: new Date(),
     });
   }
+  return id;
+}
+
+/** A 15-year-old who joined the class with its code; the organiser recorded AI-help consent. */
+async function selfJoinedWithOrganiserConsent(): Promise<string> {
+  seq += 1;
+  const id = `stu_chat_${tag}_${seq}`;
+  created.push(id);
+  const today = todayInKolkata();
+  await db.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as typeof db;
+    await tx.insert(users).values({
+      id,
+      role: "student",
+      displayName: `Joined Learner ${seq}`,
+      email: `chat-${tag}-${seq}@example.test`,
+      passwordHash: "scrypt$test",
+      status: "active",
+      birthYear: today.year - 15,
+      birthMonth: 1,
+    });
+    await startMembership(tx, {
+      id: `cmb_chat_${tag}_${seq}`,
+      studentId: id,
+      cohortId: COHORT,
+      source: "self_join",
+      joinedAt: new Date(),
+    });
+  });
+  await db.insert(studentState).values({ studentId: id, stateVersion: 0, sparksTotal: 0 });
+  await db.insert(consentRecords).values([
+    {
+      id: `con_chat_${tag}_${seq}_core`,
+      studentId: id,
+      scope: "core_learning",
+      method: "self_online",
+      evidenceRef: "SOLVE-CHAT",
+      recordedBy: id,
+      grantedAt: new Date(),
+    },
+    {
+      id: `con_chat_${tag}_${seq}_ai`,
+      studentId: id,
+      scope: "ai_free_text",
+      method: "school_digital",
+      evidenceRef: "ORGANISER-REF-001",
+      recordedBy: TEACHER_ID,
+      grantedAt: new Date(),
+    },
+  ]);
   return id;
 }
 
@@ -310,5 +362,23 @@ describe("Solve With Me recall-first chat (E4.2, B7)", () => {
     }
     const [row] = await db.select().from(solveThreads).where(eq(solveThreads.id, init.threadId));
     expect(row!.status).toBe("awaiting_confirm");
+  });
+
+  it("a self-joined learner with organiser-recorded consent reaches the chat; after turning AI help off in Profile, guided mode with zero model calls (Session 4)", async () => {
+    const id = await selfJoinedWithOrganiserConsent();
+    await start(id, "what is 2/7 + 3/7");
+
+    await setSelfLearnerAiConsent(id, false, db, ENV);
+    const provider = new MockProvider();
+    const after = await initSolveWithMe(
+      id,
+      { text: "what is 2/7 + 3/7", problemType: "arithmetic" },
+      db,
+      ENV,
+      { provider },
+    );
+    expect(after.mode).toBe("guided");
+    expect(provider.recordedCalls).toHaveLength(0);
+    expect(provider.recordedModerations).toHaveLength(0);
   });
 });
