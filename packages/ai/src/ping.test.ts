@@ -62,6 +62,9 @@ describe("ai:ping (E2.5)", () => {
         ok: true,
         latencyMs: 100,
         jsonMode: true,
+        usageReported: true,
+        reasoningTokens: null,
+        finishReason: null,
         costInr: 0.0014,
         detail: "OK",
       },
@@ -72,15 +75,52 @@ describe("ai:ping (E2.5)", () => {
         ok: true,
         latencyMs: 100,
         jsonMode: true,
+        usageReported: true,
+        reasoningTokens: null,
+        finishReason: null,
         costInr: 0.0007,
         detail: "OK",
       },
     ]);
     const lines = formatPingRows(out.rows);
     expect(lines[0]).toContain(
-      "deepseek-v4.1-flash (deepseek): OK · 100 ms · JSON mode yes · ₹0.001400",
+      "deepseek-v4.1-flash (deepseek): OK · 100 ms · JSON mode yes · usage reported · reasoning tokens not reported · finish_reason none · ₹0.001400",
     );
     expect(lines.join("\n")).not.toContain("iso-test-key-1234567890");
+  });
+
+  it("sends the ZDR header and the role's reasoning effort, and reports usage, reasoning tokens and finish_reason", async () => {
+    const seen: Array<{ headers: Record<string, string>; body: Record<string, unknown> }> = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      seen.push({
+        headers: init.headers as Record<string, string>,
+        body: JSON.parse(String(init.body)) as Record<string, unknown>,
+      });
+      return new Response(
+        JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: '{"reply":"OK"}' } }],
+          usage: {
+            prompt_tokens: 50,
+            completion_tokens: 40,
+            completion_tokens_details: { reasoning_tokens: 35 },
+          },
+        }),
+        { status: 200 },
+      );
+    });
+    const out = await runAiPing(ENV);
+    expect(seen.every((c) => c.headers["Isoquant-ZDR"] === "required")).toBe(true);
+    expect(seen.map((c) => [c.body.reasoning_effort, c.body.max_tokens])).toEqual([
+      ["low", 20 + 2048],
+      ["low", 20 + 2048],
+    ]);
+    expect(
+      out.status === "done" &&
+        out.rows.map((r) => [r.usageReported, r.reasoningTokens, r.finishReason]),
+    ).toEqual([
+      [true, 35, "stop"],
+      [true, 35, "stop"],
+    ]);
   });
 
   it("detects a model without JSON mode (400 on response_format) and retries without it", async () => {

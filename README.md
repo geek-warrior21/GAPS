@@ -180,8 +180,10 @@ Student model calls also require the applicable consent, class setting, budget
 and kill-switch checks.
 
 **`pnpm ai:ping` (founder only, on key day).** With the ISOQUANT keys in `.env`, it makes one
-harmless "Reply with OK" call per model and prints the model id, latency, whether JSON mode works,
-and the cost. It sends no learner data, refuses in CI and without keys, and is never run by agents
+harmless "Reply with OK" call per model, sent like a real call (the `Isoquant-ZDR: required`
+header, the role's reasoning effort and allowance), and prints the model id, latency, whether
+`response_format` json_object is accepted, whether usage (and any reasoning-token count) is
+reported, the `finish_reason`, and the cost. It sends no learner data, refuses in CI and without keys, and is never run by agents
 or tests. Set `ISOQUANT_JSON_MODE_WRITER` / `ISOQUANT_JSON_MODE_CHECKER` from its JSON mode column. Models are called only by background jobs (planning and
 authoring) through the AI gateway, never while handling an answer or a help request.
 

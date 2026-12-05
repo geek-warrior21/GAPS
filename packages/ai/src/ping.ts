@@ -2,10 +2,14 @@ import { z } from "zod";
 import { callCostMicroInr, readModelPrices } from "./cost";
 import { readIsoquantEnv } from "./env";
 import { IsoquantProvider } from "./providers/isoquant";
+import { roleReasoningAllowance, roleReasoningEffort } from "./roles";
 
 /**
- * `pnpm ai:ping` (task E2.5): one harmless call per ISOQUANT model ("Reply with OK"), printing the
- * model id, latency, whether JSON mode works, and the call's cost. It sends no learner data and is
+ * `pnpm ai:ping` (task E2.5, ISOQUANT settings): one harmless call per ISOQUANT model ("Reply with
+ * OK"), sent exactly like a real call (the Isoquant-ZDR header, the role's reasoning effort and
+ * allowance), printing the model id, latency, whether response_format json_object is accepted,
+ * whether token usage is reported (and any reasoning-token count), the finish_reason, and the
+ * call's cost. It sends no learner data and is
  * run only by the founder, by hand, with the keys set: it refuses in CI and without the keys, and
  * agents never run it.
  */
@@ -18,6 +22,12 @@ export interface PingRow {
   readonly latencyMs: number;
   /** Whether `response_format: json_object` was accepted; null when the call failed outright. */
   readonly jsonMode: boolean | null;
+  /** Whether the reply carried a usage block (prompt and completion tokens). */
+  readonly usageReported: boolean;
+  /** Reasoning tokens the host reported separately, or null when it reported none. */
+  readonly reasoningTokens: number | null;
+  /** The reply's finish_reason, or null when none came back. */
+  readonly finishReason: string | null;
   readonly costInr: number;
   readonly detail: string;
 }
@@ -56,16 +66,25 @@ export async function runAiPing(
         model: model.model,
         family: model.family,
         jsonMode,
+        reasoningControl: iso.reasoningControl,
       });
+      const purpose = role === "writer" ? "tutor" : "solve_check";
+      // Sent like a real call: the role's reasoning effort, and its allowance on top of max_tokens.
+      const reasoningEffort = roleReasoningEffort(purpose, env);
+      const allowance =
+        iso.reasoningControl !== "none" && reasoningEffort !== "none"
+          ? roleReasoningAllowance(purpose, env)
+          : 0;
       const started = clock();
       const res = await provider.generate({
-        purpose: role === "writer" ? "tutor" : "solve_check",
+        purpose,
         system: PING_SYSTEM,
         input: PING_INPUT,
         schema: PING_SCHEMA,
-        maxOutputTokens: 20,
+        maxOutputTokens: 20 + allowance,
         timeoutMs: 30_000,
         temperature: 0,
+        reasoningEffort,
       });
       return { res, latencyMs: clock() - started };
     };
@@ -88,6 +107,9 @@ export async function runAiPing(
       ok: res.ok,
       latencyMs,
       jsonMode: res.ok ? jsonMode : jsonMode === false ? false : null,
+      usageReported: res.ok ? res.usage.reported === true : false,
+      reasoningTokens: res.ok ? (res.usage.reasoningTok ?? null) : null,
+      finishReason: res.finishReason ?? null,
       costInr: Number(cost.toFixed(6)),
       detail: res.ok ? "OK" : `${res.reason}${res.httpStatus ? ` (HTTP ${res.httpStatus})` : ""}`,
     });
@@ -101,6 +123,8 @@ export function formatPingRows(rows: readonly PingRow[]): string[] {
     (r) =>
       `${r.role.padEnd(7)} ${r.model} (${r.family}): ${r.ok ? "OK" : "FAILED"} · ${r.latencyMs} ms · JSON mode ${
         r.jsonMode === null ? "unknown" : r.jsonMode ? "yes" : "no"
-      } · ₹${r.costInr.toFixed(6)} · ${r.detail}`,
+      } · usage ${r.usageReported ? "reported" : "not reported"} · reasoning tokens ${
+        r.reasoningTokens === null ? "not reported" : r.reasoningTokens
+      } · finish_reason ${r.finishReason ?? "none"} · ₹${r.costInr.toFixed(6)} · ${r.detail}`,
   );
 }
