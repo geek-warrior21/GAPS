@@ -1,0 +1,49 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS01",
+  "title": "Cold focus, no prerequisite evidence",
+  "covers": "GS01",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "focus": {
+      "belief": {
+        "status": "not_assessed",
+        "estimateBand": null,
+        "reliability": "missing",
+        "independentN": 0
+      },
+      "activeMisconceptions": [],
+      "recentAttempts": []
+    },
+    "prerequisites": [
+      {
+        "conceptId": "MATH-FRAC-EQUIV",
+        "status": "not_assessed",
+        "reliability": "missing"
+      },
+      {
+        "conceptId": "MATH-FRAC-ADDLIKE",
+        "status": "not_assessed",
+        "reliability": "missing"
+      }
+    ],
+    "dueReviews": []
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "firstFocusItemBeatAction": "DIAGNOSE"
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    },
+    {
+      "arcHasAction": "CHALLENGE"
+    }
+  ]
+}

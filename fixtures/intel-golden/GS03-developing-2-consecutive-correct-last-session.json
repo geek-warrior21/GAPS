@@ -1,0 +1,57 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS03",
+  "title": "developing, 2 consecutive correct last session",
+  "covers": "GS03",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "focus": {
+      "belief": {
+        "status": "developing",
+        "estimateBand": "mid",
+        "reliability": "supported",
+        "independentN": 5
+      },
+      "activeMisconceptions": [],
+      "recentAttempts": [
+        {
+          "ago": "1d",
+          "outcome": "correct",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        },
+        {
+          "ago": "1d",
+          "outcome": "correct",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        }
+      ]
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    },
+    {
+      "arcOrder": {
+        "first": {
+          "action": "WORKED_EXAMPLE"
+        },
+        "then": {
+          "action": "INDEPENDENT_PRACTICE"
+        }
+      }
+    }
+  ]
+}

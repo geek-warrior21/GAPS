@@ -1,0 +1,35 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS12",
+  "title": "P1 Adds across: knows EQUIV, MC-ADD-ACROSS in 3 of the last 4",
+  "covers": "P1",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "focus": {
+      "activeMisconceptions": [
+        {
+          "id": "MC-ADD-ACROSS",
+          "title": "Adds numerators and denominators",
+          "inLast4": 3
+        }
+      ]
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "move": {
+        "situation": "first_miss_misconception",
+        "misconceptionId": "MC-ADD-ACROSS"
+      }
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

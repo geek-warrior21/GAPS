@@ -1,0 +1,54 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS16",
+  "title": "P5 Fragile: three misses in a row today",
+  "covers": "P5",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "focus": {
+      "recentAttempts": [
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        },
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        },
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        }
+      ]
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "field": {
+        "path": "pacing.breakAfterMisses",
+        "equals": 3
+      }
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

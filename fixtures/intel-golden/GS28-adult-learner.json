@@ -1,0 +1,22 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS28",
+  "title": "Adult learner",
+  "covers": "adult audience, learner without a class",
+  "kind": "learner",
+  "learner": {
+    "kind": "adult"
+  },
+  "must": [
+    {
+      "plannerCallsAtLeast": 1
+    },
+    {
+      "storedPlanValid": true
+    },
+    {
+      "snapshotAudience": "adult"
+    }
+  ],
+  "mustNot": []
+}

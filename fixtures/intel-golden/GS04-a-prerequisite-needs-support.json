@@ -1,0 +1,42 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS04",
+  "title": "A prerequisite needs_support",
+  "covers": "GS04",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "prerequisites": [
+      {
+        "conceptId": "MATH-FRAC-EQUIV",
+        "status": "demonstrated",
+        "reliability": "supported"
+      },
+      {
+        "conceptId": "MATH-FRAC-ADDLIKE",
+        "status": "needs_support",
+        "reliability": "supported"
+      }
+    ]
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "arcOrder": {
+        "first": {
+          "actions": ["REVIEW_PREREQUISITE", "DIAGNOSE"]
+        },
+        "then": {
+          "actions": ["EXPLAIN", "WORKED_EXAMPLE", "GUIDED_PRACTICE", "INDEPENDENT_PRACTICE"]
+        }
+      }
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

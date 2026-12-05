@@ -1,0 +1,32 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS19",
+  "title": "P8 Forgetter: a retention review is due",
+  "covers": "P8",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "dueReviews": [
+      {
+        "conceptId": "MATH-FRAC-ADDLIKE",
+        "kind": "retention"
+      }
+    ]
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "withinFirstBeats": {
+        "action": "RETRIEVAL_REVIEW",
+        "n": 3
+      }
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS17",
+  "title": "P6 Help seeker: high hint rate",
+  "covers": "P6",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "pace": {
+      "hintRequestRate": "high"
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "arcOrder": {
+        "first": {
+          "action": "GUIDED_PRACTICE"
+        },
+        "then": {
+          "action": "INDEPENDENT_PRACTICE"
+        }
+      }
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "_source": "docs/INTELLIGENCE.md §A17, rubric for human review and the optional offline judge. Never used in CI gates or at runtime.",
+  "version": "rubric-1.0",
+  "scale": {
+    "min": 1,
+    "max": 4,
+    "labels": { "1": "No", "2": "Partly", "3": "Mostly", "4": "Yes" }
+  },
+  "criteria": [
+    { "id": "starts_where_student_is", "question": "Does the plan start where the student is?" },
+    {
+      "id": "confronts_misconceptions",
+      "question": "Does it confront active misconceptions directly?"
+    },
+    { "id": "fades_help", "question": "Does it fade help appropriately?" },
+    { "id": "uses_evidence", "question": "Does it use this student's evidence sensibly?" },
+    { "id": "fits_budget", "question": "Does it fit the time budget?" },
+    { "id": "warm_language", "question": "Is the language warm, with no labels or pressure?" },
+    { "id": "good_teacher", "question": "Would a good teacher do this?" }
+  ]
+}

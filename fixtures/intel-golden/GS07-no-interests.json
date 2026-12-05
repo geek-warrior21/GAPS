@@ -1,0 +1,24 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS07",
+  "title": "No interests",
+  "covers": "GS07",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "interests": []
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "themeNull": true
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS23",
+  "title": "Review session",
+  "covers": "review mode",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "session": {
+      "mode": "review",
+      "entry": "review"
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "arcHasAction": "RETRIEVAL_REVIEW"
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS15",
+  "title": "P4 Guesser: fast misses with no misconception pattern",
+  "covers": "P4",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "focus": {
+      "belief": {
+        "status": "needs_support",
+        "estimateBand": "low",
+        "reliability": "conflicting",
+        "independentN": 4
+      },
+      "activeMisconceptions": [],
+      "recentAttempts": [
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "<30"
+        },
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "<30"
+        },
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "<30"
+        },
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "<30"
+        }
+      ]
+    },
+    "pace": {
+      "secondsPerItemBand": "<30"
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    },
+    {
+      "arcHasAction": "CHALLENGE"
+    }
+  ]
+}

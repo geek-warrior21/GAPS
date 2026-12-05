@@ -65,8 +65,10 @@ This plan executes Phases `I1–I9` of [docs/INTELLIGENCE.md](INTELLIGENCE.md) (
 
 - ISOQUANT (task E2): set `LLM_PROVIDER=isoquant`, `ISOQUANT_BASE_URL`, `ISOQUANT_API_KEY`, `LLM_MODEL_WRITER` and `LLM_MODEL_CHECKER` (families differ) and the per-model prices, then run `pnpm ai:ping` yourself (never in CI, never by an agent). Set `ISOQUANT_JSON_MODE_WRITER` / `_CHECKER` from its JSON-mode column and check the costs it prints against the price sheet. Check its usage and reasoning-token columns: if reasoning tokens are reported outside `completion_tokens` (they do not count toward `max_tokens`), lower `LLM_REASONING_ALLOWANCE_TOKENS`; a `finish_reason` of `length` means the allowance or the cap is too small. Every request carries `Isoquant-ZDR: required`; a ZDR refusal in the detail column means ISOQUANT will not serve that model under ZDR. Learner data reaches the models only after `PROVIDER_TERMS_*` record the written no-retention terms (H6).
 - Set the provider and key; set `AI_ZDR_CONFIRMED=true` only for local testing with your own test accounts, never for real children's data, until a written zero-data-retention or equivalent agreement exists.
-- `pnpm intel:eval --arm both --sessions 200 --provider <real>` and the golden-snapshot run; compare with the mock baseline.
-- Open `/console/plans` and read ten real plans end to end.
+- `pnpm intel:eval --arm both --sessions 200 --provider <real>` and the golden-snapshot run (`--golden`); compare with the mock baseline in `docs/eval/` (I8). Every violation count must be 0. The harness accepts only `--provider mock` today: the real-provider wiring is part of this key-day run, done by the founders, never by an agent.
+- Run the offline judge (`scripts/simulator/judge.ts`, rubric `fixtures/intel-judge/rubric.json`) with a real model on 50 sampled plans. Never in CI gates or at runtime.
+- The founders read ten plans end to end in `/console/plans`.
+- Review the 30 golden snapshots in `fixtures/intel-golden/` with the education lead; they are drafts until then.
 - Generate three catalog topics in `/console/packs` and read every item, solver report and critic report.
 - Fix what you find with the tune-a-runtime-prompt prompt (`docs/INTELLIGENCE.md §B16`), one prompt version at a time.
 - Move one test cohort (or `individual_intel_mode` for test accounts) from `shadow` to `on` only after `pnpm intel:gate` passes. Both switches are in `/console/intel` (I7). Learners under 13 without a class stay on rules plans whatever the mode (D-I3).

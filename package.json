@@ -33,6 +33,8 @@
     "verify": "pnpm check:node && pnpm check:secrets && pnpm typecheck && pnpm lint && pnpm format:check && pnpm content:check && pnpm check:no-hardcoded-content && pnpm copy:check && pnpm check:no-mock-in-prod && pnpm db:migrate && pnpm db:seed && pnpm test && pnpm build:e2e && pnpm check:bundle && pnpm test:e2e",
     "test:e2e": "pnpm --filter @gaps/web test:e2e",
     "intel:schema": "tsx scripts/export-plan-schema.ts",
+    "intel:eval": "tsx --tsconfig apps/web/tsconfig.json scripts/intel-eval.ts",
+    "verify:intel": "pnpm intel:eval --arm both --sessions 2000 --provider mock --fault-rate 0.1 --golden --concurrency 12",
     "ai:ping": "tsx scripts/ai-ping.ts",
     "check:node": "node scripts/check-node.mjs"
   },

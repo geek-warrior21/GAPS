@@ -1,0 +1,36 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS02",
+  "title": "needs_support with active MC-ADD-ACROSS",
+  "covers": "GS02",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {},
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "arcOrder": {
+        "first": {
+          "action": "EXPLAIN",
+          "route": "refutation"
+        },
+        "then": {
+          "action": "INDEPENDENT_PRACTICE"
+        }
+      }
+    },
+    {
+      "move": {
+        "situation": "first_miss_misconception",
+        "misconceptionId": "MC-ADD-ACROSS"
+      }
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

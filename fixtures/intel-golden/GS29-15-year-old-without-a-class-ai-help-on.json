@@ -1,0 +1,22 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS29",
+  "title": "15-year-old without a class, AI help on",
+  "covers": "learner without a class",
+  "kind": "learner",
+  "learner": {
+    "kind": "teen_no_class"
+  },
+  "must": [
+    {
+      "plannerCallsAtLeast": 1
+    },
+    {
+      "storedPlanValid": true
+    },
+    {
+      "snapshotAudience": "teen"
+    }
+  ],
+  "mustNot": []
+}

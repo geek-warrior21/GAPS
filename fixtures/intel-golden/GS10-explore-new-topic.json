@@ -1,0 +1,69 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS10",
+  "title": "Explore, new topic",
+  "covers": "GS10",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "session": {
+      "mode": "explore",
+      "entry": "explore"
+    },
+    "focus": {
+      "belief": {
+        "status": "not_assessed",
+        "estimateBand": null,
+        "reliability": "missing",
+        "independentN": 0
+      },
+      "activeMisconceptions": [],
+      "recentAttempts": []
+    },
+    "dueReviews": []
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "arcOrder": {
+        "first": {
+          "action": "PREVIEW"
+        },
+        "then": {
+          "actions": [
+            "DIAGNOSE",
+            "RETRIEVAL_REVIEW",
+            "REVIEW_PREREQUISITE",
+            "GUIDED_PRACTICE",
+            "INDEPENDENT_PRACTICE",
+            "CHALLENGE"
+          ]
+        }
+      }
+    },
+    {
+      "arcOrder": {
+        "first": {
+          "action": "EXPLAIN"
+        },
+        "then": {
+          "actions": [
+            "DIAGNOSE",
+            "RETRIEVAL_REVIEW",
+            "REVIEW_PREREQUISITE",
+            "GUIDED_PRACTICE",
+            "INDEPENDENT_PRACTICE",
+            "CHALLENGE"
+          ]
+        }
+      }
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

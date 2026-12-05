@@ -1,0 +1,70 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS20",
+  "title": "Generated-world practice: a mock-authored concept, cold",
+  "covers": "generated world",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "focus": {
+      "conceptId": "GEN-TILES/sharing-evenly",
+      "studentTitle": "Sharing tiles evenly",
+      "verifiability": "exact",
+      "belief": {
+        "status": "not_assessed",
+        "estimateBand": null,
+        "reliability": "missing",
+        "independentN": 0
+      },
+      "practice": null,
+      "activeMisconceptions": [],
+      "recentAttempts": []
+    },
+    "prerequisites": [],
+    "dueReviews": [],
+    "cohortPrior": [],
+    "pedagogyEvidence": [],
+    "selfReport": {
+      "helpedMost": {}
+    },
+    "content": {
+      "templates": "$delete",
+      "packSummary": {
+        "countsByDifficulty": {
+          "1": 3,
+          "2": 3,
+          "3": 2
+        },
+        "countsByKind": {
+          "choice": 6,
+          "number": 2
+        },
+        "visualTypes": ["area_model"]
+      },
+      "explanationRoutes": ["picture", "steps"],
+      "misconceptionRecords": [
+        {
+          "id": "GMC-1",
+          "title": "Counts tiles instead of equal groups"
+        }
+      ],
+      "aiRephraseAllowed": false
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "firstFocusItemBeatAction": "DIAGNOSE"
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    },
+    {
+      "arcHasAction": "CHALLENGE"
+    }
+  ]
+}

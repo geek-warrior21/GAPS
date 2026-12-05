@@ -1,0 +1,60 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS14",
+  "title": "P3 Strong cold start: prerequisites demonstrated, focus unassessed",
+  "covers": "P3",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "focus": {
+      "belief": {
+        "status": "not_assessed",
+        "estimateBand": null,
+        "reliability": "missing",
+        "independentN": 0
+      },
+      "activeMisconceptions": [],
+      "recentAttempts": []
+    },
+    "prerequisites": [
+      {
+        "conceptId": "MATH-FRAC-EQUIV",
+        "status": "demonstrated",
+        "reliability": "supported"
+      },
+      {
+        "conceptId": "MATH-FRAC-ADDLIKE",
+        "status": "demonstrated",
+        "reliability": "supported"
+      },
+      {
+        "conceptId": "MATH-NUM-LCM",
+        "status": "demonstrated",
+        "reliability": "supported"
+      }
+    ]
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "firstFocusItemBeatAction": "DIAGNOSE"
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    },
+    {
+      "arcOrder": {
+        "first": {
+          "action": "WORKED_EXAMPLE"
+        },
+        "then": {
+          "action": "INDEPENDENT_PRACTICE"
+        }
+      }
+    }
+  ]
+}

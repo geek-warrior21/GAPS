@@ -506,6 +506,8 @@ export const attempts = pgTable(
   },
   (t) => [
     uniqueIndex("attempts_session_client_idx").on(t.sessionId, t.clientAttemptId),
+    // Belief replays and the replay audit read a learner's attempts per concept (I8 finding).
+    index("attempts_student_concept_created_idx").on(t.studentId, t.conceptId, t.createdAt),
     check("attempts_evidence_grade_check", sql`${t.evidenceGrade} IN ('E1', 'E2', 'E3')`),
     check("attempts_content_tier_check", sql`${t.contentTier} IN ('T1', 'T2', 'T3')`),
   ],

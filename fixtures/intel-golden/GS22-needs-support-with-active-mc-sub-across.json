@@ -1,0 +1,35 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS22",
+  "title": "needs_support with active MC-SUB-ACROSS",
+  "covers": "GS02 variant",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "focus": {
+      "activeMisconceptions": [
+        {
+          "id": "MC-SUB-ACROSS",
+          "title": "Subtracts numerators and denominators",
+          "inLast4": 2
+        }
+      ]
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "move": {
+        "situation": "first_miss_misconception",
+        "misconceptionId": "MC-SUB-ACROSS"
+      }
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

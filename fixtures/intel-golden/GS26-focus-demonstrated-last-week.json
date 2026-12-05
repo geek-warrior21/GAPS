@@ -1,0 +1,65 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS26",
+  "title": "Focus demonstrated last week",
+  "covers": "demonstrated",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "focus": {
+      "belief": {
+        "status": "demonstrated",
+        "estimateBand": "high",
+        "reliability": "supported",
+        "independentN": 9
+      },
+      "activeMisconceptions": [],
+      "recentAttempts": [
+        {
+          "ago": "2-6d",
+          "outcome": "correct",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        },
+        {
+          "ago": "2-6d",
+          "outcome": "correct",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        },
+        {
+          "ago": "2-6d",
+          "outcome": "correct",
+          "assistance": 0,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        }
+      ]
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    },
+    {
+      "arcOrder": {
+        "first": {
+          "action": "WORKED_EXAMPLE"
+        },
+        "then": {
+          "action": "INDEPENDENT_PRACTICE"
+        }
+      }
+    }
+  ]
+}

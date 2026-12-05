@@ -1,0 +1,35 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS06",
+  "title": "HINT_TEXT 0 of 5, EXPLAIN_PICTURE 4 of 5",
+  "covers": "GS06",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "pedagogyEvidence": [
+      {
+        "move": "EXPLAIN_PICTURE",
+        "tried": 5,
+        "followedByIndependentCorrect": 4
+      },
+      {
+        "move": "HINT_TEXT",
+        "tried": 5,
+        "followedByIndependentCorrect": 0
+      }
+    ]
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "firstMoveVisual": "first_miss"
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

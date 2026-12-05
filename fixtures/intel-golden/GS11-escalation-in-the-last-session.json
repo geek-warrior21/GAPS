@@ -1,0 +1,77 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS11",
+  "title": "Escalation in the last session",
+  "covers": "GS11 (the snapshot has no escalation field; expressed as a run of misses today and a high hint rate)",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "focus": {
+      "recentAttempts": [
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 0,
+          "misconceptionId": "MC-ADD-ACROSS",
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        },
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 1,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        },
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 2,
+          "misconceptionId": null,
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        },
+        {
+          "ago": "today",
+          "outcome": "incorrect",
+          "assistance": 2,
+          "misconceptionId": "MC-ADD-ACROSS",
+          "templateId": "MATH-FRAC-ADDUNLIKE/add-two",
+          "secondsBand": "30-60"
+        }
+      ]
+    },
+    "pace": {
+      "hintRequestRate": "high"
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "field": {
+        "path": "voice.mood",
+        "equals": "calm"
+      }
+    },
+    {
+      "field": {
+        "path": "itemPolicy.difficultyStart",
+        "equals": 1
+      }
+    },
+    {
+      "field": {
+        "path": "pacing.breakAfterMisses",
+        "equals": 3
+      }
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

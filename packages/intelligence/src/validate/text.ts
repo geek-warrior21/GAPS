@@ -20,7 +20,7 @@ const AI_SELF_REF_RE =
 /** I12: plans carry no markup, styles or code (HTML tags, code fences, inline styles, script URLs, templates). */
 const MARKUP_OR_CODE_RE = /<\/?[a-z!][^>]*>|```|\bstyle\s*=|\bjavascript:|\{\{|\}\}/i;
 const BANNED_COPY_RE = /\b(wrong|failed|incorrect|hurry|quick|quickly|fast|easy|easily)\b/i;
-const TRAIT_LEXICON_RE =
+export const TRAIT_LEXICON_RE =
   /\b(visual learner|auditory learner|kinesthetic learner|reading learner|weak|slow|smart|lazy|anxious|gifted|stupid|dumb|hopeless|talentless|bad at)\b/i;
 
 const NUMERAL_RE = /\b\d+(?:\.\d+)?\b/g;

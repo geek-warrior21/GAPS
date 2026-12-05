@@ -1,0 +1,26 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS25",
+  "title": "Budget 600 s",
+  "covers": "GS09 variant",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "session": {
+      "budgetSeconds": 600
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    },
+    {
+      "arcSecondsLte": 720
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    }
+  ]
+}

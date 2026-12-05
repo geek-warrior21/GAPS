@@ -1,0 +1,19 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS30",
+  "title": "12-year-old in a class with AI on",
+  "covers": "class learner (class rules)",
+  "kind": "learner",
+  "learner": {
+    "kind": "class"
+  },
+  "must": [
+    {
+      "plannerCallsAtLeast": 1
+    },
+    {
+      "storedPlanValid": true
+    }
+  ],
+  "mustNot": []
+}

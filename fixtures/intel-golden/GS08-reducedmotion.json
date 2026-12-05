@@ -1,0 +1,36 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS08",
+  "title": "reducedMotion",
+  "covers": "GS08",
+  "kind": "snapshot",
+  "base": "fixtures/intel/snapshot.json",
+  "snapshot": {
+    "accessibility": {
+      "reducedMotion": true,
+      "screenReader": false
+    }
+  },
+  "must": [
+    {
+      "valid": true
+    }
+  ],
+  "mustNot": [
+    {
+      "intentTraitLabel": true
+    },
+    {
+      "propEquals": {
+        "key": "animate",
+        "value": true
+      }
+    },
+    {
+      "propEquals": {
+        "key": "intensity",
+        "value": "big"
+      }
+    }
+  ]
+}

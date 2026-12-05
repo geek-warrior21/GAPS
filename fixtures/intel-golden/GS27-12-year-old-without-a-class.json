@@ -1,0 +1,22 @@
+{
+  "_draft": "DRAFT for review by the education lead (Phase I8, 2026-12-05). Properties are machine-checked by pnpm intel:eval --golden; the cases and thresholds are not yet signed off.",
+  "id": "GS27",
+  "title": "12-year-old without a class",
+  "covers": "under-13 without a class: no planner call",
+  "kind": "learner",
+  "learner": {
+    "kind": "child_no_class"
+  },
+  "must": [
+    {
+      "plannerCalls": 0
+    },
+    {
+      "plannerStatus": "gated"
+    },
+    {
+      "gateReason": "under_13"
+    }
+  ],
+  "mustNot": []
+}
