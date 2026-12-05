@@ -27,6 +27,31 @@
     "aiNoticeV2Yes": "Yes, plan my lessons",
     "aiNoticeV2Later": "Not now"
   },
+  "account": {
+    "delete": {
+      "heading": "Delete my account",
+      "body": "This deletes your account and everything in it: your worlds, your progress and your Sparks. You have 72 hours to change your mind.",
+      "classNote": "If you are in a class, you will leave it.",
+      "typePrompt": "To make sure, type DELETE in the box.",
+      "typeLabel": "Type DELETE",
+      "submit": "Delete my account",
+      "submitting": "Deleting…",
+      "googlePrompt": "To make sure it's really you, sign in with Google again.",
+      "googleButton": "Sign in with Google to delete",
+      "mismatch": "That Google account isn't the one you're signed in with. Nothing was deleted.",
+      "failed": "That didn't work, so nothing was deleted. Please try again.",
+      "scheduled": "Your account will be deleted in 72 hours. If you change your mind, sign in before then."
+    },
+    "restore": {
+      "heading": "Your account will be deleted on {date}.",
+      "question": "Restore it?",
+      "restore": "Yes, restore my account",
+      "restoring": "Restoring…",
+      "classNote": "If you were in a class, you'll need the class code to join it again.",
+      "signOut": "No, sign me out",
+      "failed": "That didn't work. Please try again."
+    }
+  },
   "audience": {
     "restrictedTopicLine": {
       "child": "That's a great topic to explore with a teacher or a trusted adult.",

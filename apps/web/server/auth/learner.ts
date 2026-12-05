@@ -286,7 +286,9 @@ export async function loginLearner(
   // A lock that has run out starts the count again.
   const lockExpired = user.status === "locked" || user.lockedUntil !== null;
   const priorFailures = lockExpired ? 0 : user.failedLogins;
-  const recoveredStatus = user.status === "locked" ? "active" : user.status;
+  // G3: a lock that ends during the deletion cool-down returns to deletion_pending, not active.
+  const unlockedStatus = user.deletionScheduledFor ? "deletion_pending" : "active";
+  const recoveredStatus = user.status === "locked" ? unlockedStatus : user.status;
 
   if (!(await verifyPasswordHash(req.password, user.passwordHash))) {
     const failedLogins = priorFailures + 1;

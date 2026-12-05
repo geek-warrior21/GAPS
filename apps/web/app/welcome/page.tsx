@@ -66,6 +66,14 @@ export default function WelcomePage() {
           router.replace("/login");
           return;
         }
+        if (res.status === 403) {
+          const err = (await res.json().catch(() => ({}))) as { error?: { code?: string } };
+          if (err.error?.code === "ACCOUNT_DELETION_PENDING") {
+            redirecting = true;
+            router.replace("/account/restore");
+            return;
+          }
+        }
         if (!res.ok) {
           throw new Error(WELCOME_COPY.genericError);
         }

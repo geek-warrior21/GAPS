@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import messages from "@/messages/en.json";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -99,6 +100,10 @@ export default function StudentLoginPage() {
         if (googleNotice) {
           setFeedback(googleNotice);
         }
+      }
+      // G3 (E4.3): after asking for deletion the learner is signed out and lands here.
+      if (url.searchParams.get("account") === "deletion_scheduled") {
+        setFeedback({ kind: "google_notice", message: messages.account.delete.scheduled });
       }
     });
 
@@ -201,9 +206,11 @@ export default function StudentLoginPage() {
         const meRes = await fetch("/api/v1/me");
         if (meRes.ok) {
           const meData = (await meRes.json()) as {
-            user?: { role?: string; onboardedAt?: string | null };
+            user?: { role?: string; onboardedAt?: string | null; status?: string };
           };
-          if (meData.user?.role === "student" && meData.user.onboardedAt === null) {
+          if (meData.user?.status === "deletion_pending") {
+            nextPath = "/account/restore";
+          } else if (meData.user?.role === "student" && meData.user.onboardedAt === null) {
             nextPath = "/welcome";
           }
         }

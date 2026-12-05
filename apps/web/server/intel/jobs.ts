@@ -12,6 +12,7 @@ export const INTEL_JOB_KINDS = [
   "trust_recheck",
   "trust_nightly",
   "topic_regate",
+  "account_erasure",
 ] as const;
 
 export type IntelJobKind = (typeof INTEL_JOB_KINDS)[number];
@@ -148,6 +149,10 @@ const DEFAULT_STUB_HANDLERS: Readonly<Record<IntelJobKind, IntelJobHandler>> = {
   async topic_regate({ db }) {
     const { handleTopicRegateJob } = await import("../explore/regate");
     await handleTopicRegateJob(db);
+  },
+  async account_erasure({ db }) {
+    const { eraseDueAccounts } = await import("../account/deletion");
+    await eraseDueAccounts(db);
   },
 };
 

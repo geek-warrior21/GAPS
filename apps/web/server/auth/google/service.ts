@@ -29,7 +29,8 @@ import {
   isUniqueViolation,
   issueSessionCookieForUser,
 } from "../learner";
-import { AuthError } from "../service";
+import { requestSelfDeletion } from "../../account/deletion";
+import { AuthError, buildClearCookie } from "../service";
 import {
   getGoogleConfig,
   GOOGLE_AUTHORIZATION_ENDPOINT,
@@ -113,22 +114,64 @@ export function startGoogleAuth(
     issuedAt: now.getTime(),
   };
 
+  return buildGoogleAuthRedirect(payload, codeChallenge, config, "select_account");
+}
+
+function buildGoogleAuthRedirect(
+  payload: OAuthStatePayload,
+  codeChallenge: string,
+  config: GoogleConfig,
+  prompt: "select_account" | "login",
+): GoogleStartServiceResult {
   const sealed = sealOAuthState(payload, config.sessionSecret);
   const authUrl = new URL(GOOGLE_AUTHORIZATION_ENDPOINT);
   authUrl.searchParams.set("client_id", config.clientId);
   authUrl.searchParams.set("redirect_uri", config.redirectUri);
   authUrl.searchParams.set("response_type", "code");
   authUrl.searchParams.set("scope", GOOGLE_SCOPES);
-  authUrl.searchParams.set("state", state);
-  authUrl.searchParams.set("nonce", nonce);
+  authUrl.searchParams.set("state", payload.state);
+  authUrl.searchParams.set("nonce", payload.nonce);
   authUrl.searchParams.set("code_challenge", codeChallenge);
   authUrl.searchParams.set("code_challenge_method", "S256");
-  authUrl.searchParams.set("prompt", "select_account");
+  authUrl.searchParams.set("prompt", prompt);
+  if (prompt === "login") authUrl.searchParams.set("max_age", "0");
 
   return {
     url: authUrl.toString(),
     setCookies: [buildOAuthStateCookie(sealed)],
   };
+}
+
+/**
+ * G3 (E4.3): a Google-only learner confirms account deletion by signing in with Google again.
+ * The state carries the signed-in learner; Google is asked for a fresh sign-in (prompt=login,
+ * max_age=0), and the callback deletes only when the Google identity is that same learner's.
+ */
+export function startGoogleDeleteConfirmation(
+  userId: string,
+  deps: Pick<GoogleServiceDeps, "now" | "config"> = {},
+): GoogleStartServiceResult {
+  const config = deps.config !== undefined ? deps.config : getGoogleConfig();
+  if (!config) {
+    throw new AuthError("Not found", 404, "NOT_FOUND");
+  }
+  const now = (deps.now ?? (() => new Date()))();
+  const { state, codeVerifier, nonce, codeChallenge } = generateOAuthSecrets();
+  return buildGoogleAuthRedirect(
+    {
+      v: 1,
+      state,
+      codeVerifier,
+      nonce,
+      intent: "confirm_delete",
+      userId,
+      deviceKind: "personal",
+      issuedAt: now.getTime(),
+    },
+    codeChallenge,
+    config,
+    "login",
+  );
 }
 
 async function runWithUniqueRetry<T>(fn: () => Promise<T>): Promise<T> {
@@ -355,6 +398,9 @@ export async function completeGoogleAuth(
   }
 
   const db = deps.db ?? getDb();
+  if (payload.intent === "confirm_delete") {
+    return confirmDeletionWithGoogle(db, claims, payload, now, clearOAuth);
+  }
   const policy = deps.policy ?? getLearnerAgePolicy();
   try {
     const settled = await runWithUniqueRetry(() =>
@@ -377,4 +423,40 @@ export async function completeGoogleAuth(
     log.error("auth.google.callback_failed", { reason: "DB_ERROR" });
     return { redirectTo: "/login?google=failed", setCookies: [clearOAuth] };
   }
+}
+
+/** The confirm_delete callback: the Google identity must belong to the learner who asked. */
+async function confirmDeletionWithGoogle(
+  db: DbClient,
+  claims: GoogleVerifiedClaims,
+  payload: OAuthStatePayload,
+  now: Date,
+  clearOAuth: string,
+): Promise<GoogleCallbackServiceResult> {
+  const [identity] = await db
+    .select({ userId: userIdentities.userId })
+    .from(userIdentities)
+    .where(
+      and(
+        eq(userIdentities.provider, GOOGLE_PROVIDER),
+        eq(userIdentities.providerSubject, claims.sub),
+      ),
+    )
+    .limit(1);
+  if (!identity || identity.userId !== payload.userId) {
+    log.warn("auth.google.delete_confirm_rejected", { reason: "IDENTITY_MISMATCH" });
+    return { redirectTo: "/profile?delete=mismatch", setCookies: [clearOAuth] };
+  }
+  try {
+    await requestSelfDeletion(identity.userId, { kind: "google_reauth" }, db, now);
+  } catch (err) {
+    log.warn("auth.google.delete_confirm_rejected", {
+      reason: err instanceof AuthError ? err.code : "ERROR",
+    });
+    return { redirectTo: "/profile?delete=failed", setCookies: [clearOAuth] };
+  }
+  return {
+    redirectTo: "/login?account=deletion_scheduled",
+    setCookies: [clearOAuth, buildClearCookie()],
+  };
 }

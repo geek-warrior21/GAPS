@@ -78,7 +78,7 @@ export const users = pgTable(
     totpSecretEnc: text("totp_secret_enc"),
     /** Last accepted TOTP step (30-second counter); a code for this step or earlier is refused. */
     totpLastStep: integer("totp_last_step"),
-    status: text("status").notNull(), // pending_consent | active | locked | deleted
+    status: text("status").notNull(), // pending_consent | active | locked | deleted | deletion_pending
     failedLogins: integer("failed_logins").default(0).notNull(),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
     avatar: jsonb("avatar").default({}).notNull(),
@@ -88,6 +88,8 @@ export const users = pgTable(
     birthMonth: smallint("birth_month"),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    /** G3 self-serve deletion: when the 72-hour cool-down ends and the account is erased. */
+    deletionScheduledFor: timestamp("deletion_scheduled_for", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -779,7 +781,7 @@ export const deletionRequests = pgTable("deletion_requests", {
   id: text("id").primaryKey(),
   studentId: text("student_id").notNull(),
   requestedBy: text("requested_by").notNull(),
-  status: text("status").default("pending").notNull(),
+  status: text("status").default("pending").notNull(), // pending | cancelled | completed
   completedAt: timestamp("completed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -854,7 +856,7 @@ export const jobs = pgTable(
   "jobs",
   {
     id: text("id").primaryKey(),
-    kind: text("kind").notNull(), // plan_ahead | plan_refresh | author_topic | regrade | priors_rollup | trust_eval | trust_nightly | trust_recheck | topic_regate
+    kind: text("kind").notNull(), // plan_ahead | plan_refresh | author_topic | regrade | priors_rollup | trust_eval | trust_nightly | trust_recheck | topic_regate | account_erasure
     dedupeKey: text("dedupe_key"),
     payload: jsonb("payload").default({}).notNull(),
     runAfter: timestamp("run_after", { withTimezone: true }).defaultNow().notNull(),

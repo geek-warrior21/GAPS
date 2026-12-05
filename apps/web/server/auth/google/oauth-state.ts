@@ -22,13 +22,18 @@ export const OAuthStatePayloadSchema = z
     state: z.string().min(1),
     codeVerifier: z.string().min(1),
     nonce: z.string().min(1),
-    intent: z.enum(["signin", "signup"]),
+    intent: z.enum(["signin", "signup", "confirm_delete"]),
     birth: BirthSchema.optional(),
+    /** G3 (E4.3): the signed-in learner who asked to delete their account (confirm_delete only). */
+    userId: z.string().min(1).optional(),
     deviceKind: z.enum(["personal", "shared"]),
     issuedAt: z.number().int(),
   })
   .refine((p) => p.intent !== "signup" || p.birth !== undefined, {
     message: "Signup OAuth state must carry birth date",
+  })
+  .refine((p) => p.intent !== "confirm_delete" || p.userId !== undefined, {
+    message: "A deletion confirmation must carry the signed-in learner",
   });
 
 export type OAuthStatePayload = z.infer<typeof OAuthStatePayloadSchema>;

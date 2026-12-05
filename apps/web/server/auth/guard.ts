@@ -38,11 +38,17 @@ export async function getPrincipal(req: Request): Promise<Principal | null> {
 export async function requirePrincipal(
   req: Request,
   allowedRoles?: readonly UserRole[],
+  options: { readonly allowDeletionPending?: boolean } = {},
 ): Promise<Principal> {
   const principal = await getPrincipal(req);
 
   if (!principal) {
     throw new AuthError("Authentication required", 401, "UNAUTHORIZED");
+  }
+
+  // G3 (E4.3): during the 72-hour cool-down an account can only read /me, restore or sign out.
+  if (principal.status === "deletion_pending" && !options.allowDeletionPending) {
+    throw new AuthError("This account is waiting to be deleted.", 403, "ACCOUNT_DELETION_PENDING");
   }
 
   if (allowedRoles && !allowedRoles.includes(principal.role)) {

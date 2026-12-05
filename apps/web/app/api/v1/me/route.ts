@@ -3,18 +3,20 @@ import { errorResponse } from "@/server/api";
 import { requirePrincipal } from "@/server/auth/guard";
 import { getStudentOnboardingAndAiStatus } from "@/server/auth/welcome";
 import { getClassRemovedNotice, getMeClass } from "@/server/classes/membership";
+import { getAccountDeletionStatus } from "@/server/account/deletion";
 
 export async function GET(req: Request) {
   try {
-    const principal = await requirePrincipal(req);
+    const principal = await requirePrincipal(req, undefined, { allowDeletionPending: true });
     const isStudent = principal.role === "student";
-    const [studentMeta, meClass, classNotice] = isStudent
+    const [studentMeta, meClass, classNotice, deletion] = isStudent
       ? await Promise.all([
           getStudentOnboardingAndAiStatus(principal.userId),
           getMeClass(principal.userId),
           getClassRemovedNotice(principal.userId),
+          getAccountDeletionStatus(principal.userId),
         ])
-      : [null, null, null];
+      : [null, null, null, null];
     return NextResponse.json({
       user: {
         id: principal.userId,
@@ -34,6 +36,7 @@ export async function GET(req: Request) {
               ai: studentMeta.ai,
               ...(meClass ? { class: meClass } : {}),
               ...(classNotice ? { classNotice: { className: classNotice.className } } : {}),
+              ...(deletion ? { deletion } : {}),
             }
           : {}),
         status: principal.status,

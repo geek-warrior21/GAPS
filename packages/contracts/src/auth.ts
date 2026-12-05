@@ -4,7 +4,13 @@ import { GOOGLE_AUTH_RESULTS } from "./auth-codes";
 export const UserRoleSchema = z.enum(["student", "teacher", "staff_admin"]);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
-export const UserStatusSchema = z.enum(["pending_consent", "active", "locked", "deleted"]);
+export const UserStatusSchema = z.enum([
+  "pending_consent",
+  "active",
+  "locked",
+  "deleted",
+  "deletion_pending",
+]);
 export type UserStatus = z.infer<typeof UserStatusSchema>;
 
 export const ConsentScopeSchema = z.enum([
@@ -331,6 +337,21 @@ export type GoogleStatusResponse = z.infer<typeof GoogleStatusResponseSchema>;
 export const GoogleAuthResultSchema = z.enum(GOOGLE_AUTH_RESULTS);
 export type GoogleAuthResult = z.infer<typeof GoogleAuthResultSchema>;
 
+/** G3 (E4.3): self-serve deletion state for the signed-in learner. */
+export const AccountDeletionStatusDtoSchema = z.object({
+  /** Set while the account is in the 72-hour cool-down: when it will be erased. */
+  scheduledFor: z.string().nullable(),
+  /** Self-signed-up learners only; school-provisioned accounts are deleted by staff. */
+  canSelfDelete: z.boolean(),
+  confirmMethod: z.enum(["type_delete", "google_reauth"]).nullable(),
+});
+export type AccountDeletionStatusDto = z.infer<typeof AccountDeletionStatusDtoSchema>;
+
+export const AccountDeleteRequestSchema = z.object({
+  confirmText: z.string().max(40),
+});
+export type AccountDeleteRequest = z.infer<typeof AccountDeleteRequestSchema>;
+
 export const UserProfileDtoSchema = z.object({
   id: z.string(),
   role: UserRoleSchema,
@@ -366,6 +387,7 @@ export const UserProfileDtoSchema = z.object({
       aiNoticeUpgradePending: z.boolean().optional(),
     })
     .optional(),
+  deletion: AccountDeletionStatusDtoSchema.optional(),
 });
 export type UserProfileDto = z.infer<typeof UserProfileDtoSchema>;
 

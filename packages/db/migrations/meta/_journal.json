@@ -148,6 +148,13 @@
       "when": 1796458216785,
       "tag": "0020_cohort_catalog_only",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796481299771,
+      "tag": "0021_self_serve_deletion",
+      "breakpoints": true
     }
   ]
 }

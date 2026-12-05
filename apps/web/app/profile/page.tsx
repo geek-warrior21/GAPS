@@ -3,13 +3,15 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { WorldsHomeResponse } from "@gaps/contracts";
+import type { AccountDeletionStatusDto, WorldsHomeResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { LearningPrefsCard } from "@/components/profile/LearningPrefsCard";
 import { MyClassCard, type MyClassInfo } from "@/components/classes/MyClassCard";
+import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
+import messages from "@/messages/en.json";
 import { SparksStar } from "@/components/ui/SparksStar";
 import {
   WELCOME_COPY,
@@ -34,6 +36,7 @@ interface MeUser {
   isMinor?: boolean;
   ai?: WelcomeAiStatus;
   class?: MyClassInfo;
+  deletion?: AccountDeletionStatusDto;
   status: string;
 }
 
@@ -46,6 +49,7 @@ export default function ProfilePage() {
   const [isUpdatingAi, setIsUpdatingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadProfile() {
@@ -61,7 +65,20 @@ export default function ProfilePage() {
           throw new Error("Could not load your profile.");
         }
         const meJson = (await meRes.json()) as { user: MeUser };
+        if (meJson.user.status === "deletion_pending") {
+          router.replace("/account/restore");
+          return;
+        }
         setUser(meJson.user);
+        // G3: a failed or mismatched Google confirmation comes back with ?delete=…
+        const deleteParam = new URL(window.location.href).searchParams.get("delete");
+        if (deleteParam) {
+          setDeleteError(
+            deleteParam === "mismatch"
+              ? messages.account.delete.mismatch
+              : messages.account.delete.failed,
+          );
+        }
 
         // Best-effort dashboard summary for Sparks count (may return 403 when consent is pending).
         const homeRes = await fetch("/api/v1/home");
@@ -345,6 +362,10 @@ export default function ProfilePage() {
                 </Button>
               </div>
             </Card>
+
+            {user.deletion && (
+              <DeleteAccountCard deletion={user.deletion} initialError={deleteError} />
+            )}
           </>
         )}
       </main>

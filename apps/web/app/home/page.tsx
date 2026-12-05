@@ -77,6 +77,11 @@ export default function HomePage() {
             setIsConsentPending(true);
             return;
           }
+          if (errData.error?.code === "ACCOUNT_DELETION_PENDING") {
+            redirecting = true;
+            router.replace("/account/restore");
+            return;
+          }
         }
         if (!res.ok) {
           throw new Error("Could not load your home page.");
