@@ -61,6 +61,8 @@ describe("Model-call accounting stores metadata only (I5, SPEC §21 step 7)", ()
       [
         "costMicroInr",
         "createdAt",
+        // E2 follow-ups: the provider's finish_reason ("stop", "length", …), never text.
+        "finishReason",
         "id",
         "inputTokens",
         "latencyMs",
@@ -71,6 +73,10 @@ describe("Model-call accounting stores metadata only (I5, SPEC §21 step 7)", ()
         "purpose",
       ].sort(),
     );
+    // finish_reason is a short provider code, never model text.
+    expect(
+      added.every((row) => row.finishReason === null || /^[a-z_]{1,32}$/.test(row.finishReason)),
+    ).toBe(true);
     const callEvents = await db
       .select()
       .from(events)

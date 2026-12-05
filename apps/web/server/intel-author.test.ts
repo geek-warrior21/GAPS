@@ -281,6 +281,9 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
       passwordHash: opts.cohortId ? null : "unused",
       pinHash: opts.cohortId ? "hash" : null,
       status: "active",
+      // An adult (A3: a learner without a class who may be under 13 gets no model call).
+      birthYear: 1990,
+      birthMonth: 1,
       avatar: { color: "teal", icon: "star" },
       settings: {},
     });
