@@ -210,7 +210,15 @@ export function renderMarkdown(r: EvalReport): string {
 export function writeReport(r: EvalReport, rootDir: string): { md: string; json: string } {
   const dir = resolve(rootDir, "docs/eval");
   mkdirSync(dir, { recursive: true });
-  const base = `${r.date}-${r.armArg}${r.golden && r.arms.length === 0 ? "-golden" : ""}`;
+  // A fault-free run (fault rate 0) is the validity baseline for the go-live gate's line 2; it keeps
+  // its own file so it never replaces the faulted run that carries the safety counters.
+  const suffix =
+    r.golden && r.arms.length === 0
+      ? "-golden"
+      : r.faultRate === 0 && r.arms.length > 0
+        ? "-clean"
+        : "";
+  const base = `${r.date}-${r.armArg}${suffix}`;
   const md = resolve(dir, `${base}.md`);
   const json = resolve(dir, `${base}.json`);
   writeFileSync(md, renderMarkdown(r) + "\n");

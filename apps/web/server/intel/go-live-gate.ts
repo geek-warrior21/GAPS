@@ -24,8 +24,8 @@ export type { GatePopulation };
  * gate line, for a cohort or for learners without a class (`individual_intel_mode`):
  *
  * 1. volume      ≥ 300 model plans from ≥ 30 learners, or before the pilot ≥ 2,000 simulator sessions;
- * 2. validity    first pass ≥ 95%, after repair ≥ 99%, fallback ≤ 1% (stored model plans; before the
- *                pilot, the simulator's plan arm);
+ * 2. validity    first pass ≥ 95%, after repair ≥ 99%, fallback ≤ 1% (stored model plans; below the
+ *                volume line, the plan arm of the fault-free simulator run, never the faulted run);
  * 3. violations  0 in the latest simulator run (both arms and the shared phases) and 0 stored model
  *                plans served with a failed validation; property tests run in `pnpm verify:intel`;
  * 4. review      ≥ 30 rated plans, ≥ 90% of ratings "a teacher would do this or better", none harmful;
@@ -70,6 +70,8 @@ export interface EvalSummary {
   readonly file: string;
   readonly arms: readonly EvalArm[];
   readonly sharedViolations: number;
+  /** The latest fault-free run's plan arm (docs/eval/<date>-<arm>-clean.json): gate line 2. */
+  readonly clean: { readonly file: string; readonly plannerRuns: Record<string, number> } | null;
 }
 
 function findEvalDir(start: string): string | null {
@@ -103,7 +105,36 @@ export function readLatestEvalSummary(start: string): EvalSummary | null {
       };
       const arms = r.arms ?? [];
       if (!arms.some((a) => a.arm === "rules") || !arms.some((a) => a.arm === "plan")) continue;
-      return { file, arms, sharedViolations: r.shared?.violations?.total ?? 0 };
+      return {
+        file,
+        arms,
+        sharedViolations: r.shared?.violations?.total ?? 0,
+        clean: readLatestCleanPlanArm(dir),
+      };
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+/** The plan arm of the latest fault-free run (fault rate 0), or null. Never a faulted run. */
+function readLatestCleanPlanArm(dir: string): EvalSummary["clean"] {
+  const files = fs
+    .readdirSync(/*turbopackIgnore: true*/ dir)
+    .filter((f) => /^\d{4}-\d{2}-\d{2}-(both|plan)-clean\.json$/.test(f))
+    .sort();
+  for (const file of files.reverse()) {
+    try {
+      const r = JSON.parse(
+        fs.readFileSync(
+          /*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, file),
+          "utf8",
+        ),
+      ) as { faultRate?: number; arms?: EvalArm[] };
+      const plan = (r.arms ?? []).find((a) => a.arm === "plan");
+      if (r.faultRate !== 0 || !plan) continue;
+      return { file, plannerRuns: plan.outcomes.plannerRuns };
     } catch {
       continue;
     }
@@ -176,19 +207,23 @@ export async function computeGoLiveGate(
   let ar = afterRepair;
   let fb = fallback;
   let validitySource = "stored model plans";
-  if (prePilot && planArm) {
-    const runs = planArm.outcomes.plannerRuns;
-    fp = runs.model ?? 0;
-    ar = fp + (runs.repaired ?? 0);
-    fb = runs.rules_fallback ?? 0;
+  if (prePilot) {
+    // Below the volume line, validity comes from the fault-free simulator run only: the faulted run
+    // injects bad output on purpose and is read for the safety counters (line 3), never here.
+    const runs = evalSummary?.clean?.plannerRuns;
+    fp = runs?.model ?? 0;
+    ar = fp + (runs?.repaired ?? 0);
+    fb = runs?.rules_fallback ?? 0;
     total = ar + fb;
-    validitySource = `${evalNote}, plan arm (stored model plans below the volume line)`;
+    validitySource = evalSummary?.clean
+      ? `fault-free simulator ${evalSummary.clean.file}, plan arm (stored model plans below the volume line)`
+      : "no fault-free simulator run (pnpm verify:intel)";
   }
   const validityPass = total > 0 && fp / total >= 0.95 && ar / total >= 0.99 && fb / total <= 0.01;
   const validityActual =
     total > 0
       ? `${pct(fp / total)} first pass / ${pct(ar / total)} after repair / ${pct(fb / total)} fallback, of ${total} (${validitySource})`
-      : "no plans";
+      : `no plans: ${validitySource}`;
 
   // 3. Violations.
   const simViolations = evalSummary
