@@ -3173,3 +3173,50 @@ Fast build mode (founder instruction); per-commit checks in each commit message;
 - Earned-trust attempts are written at the store layer (as `earned-trust.test.ts` does) because the mock pack has 3 choice items per concept; wrong keys go into choice items only.
 - The budget phase removes its own `llm_calls` rows and gives their cost back to the month counter; a staff-raised cap flag is set aside and restored.
 - Golden fixtures are drafts (`_draft` header) until the education lead reviews them.
+
+## 2026-12-06 — Session 5: I8 follow-ups (F1–F4, pool safety) and Phase I9 (hardening, go-live gate)
+
+Fast build mode (founder instruction); per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end.
+
+### Built
+
+- **`3c81469` intel: on-screen answer guard (F1).** Before a screen is sent, every plan-written text (goal banner, text frames, toasts, summary lines) is checked against that screen's item key and misconception answers (numerals, number words such as "three quarters", key phrases); a leaking line becomes neutral copy and a `leak_blocked` event (/console/intel `plans.leaksBlocked`). V11 now rejects any digit (planner prompt `plan-1.2`). The simulator counts the leak on the text the client receives.
+- **`f62a71d` → `a20ca0a` → `ec04491` intel: replay parity (F2).** First fix made the live write recompute after every checked attempt; the shared-server E2E run showed the browser test R19 pins the opposite (a first-try miss with a retry open changes no belief), so `a20ca0a` reverted it and corrected the replay instead (`withoutPendingTries`). `earned-trust.test.ts` then showed a regrade recomputes from all evidence, pending tries included. `ec04491`: the audit compares each concept with the live replay and, only when that differs and the concept has pending tries, also accepts the regrade's replay; anything else is still a mismatch. Wrong side: the replay. Dev-DB learners affected: 0.
+- **`e6eabf4` sim: seeded item selection (F4).** Template, template seed, bank and pack item draws use an injected `@gaps/domain` Rng: each session has an item seed (crypto in production, stored in `counters.itemSeed`); attempt, help and advance run in its scope. The simulator injects one seed stream and one fault stream per learner (per learner, not per worker: learners move between workers), so `--seed` reproduces a run.
+- **`d860060` GS11** keeps its proxy, with a note that a real escalation field would make it exact.
+- **`c80588f` db: connection acquire timeout.** `DB_POOL_ACQUIRE_TIMEOUT_MS` (default 5000; postgres.js `queue_timeout`) → 503 `DB_POOL_TIMEOUT`, logging the waiting code's stack frames (never the message, which carries SQL values).
+- **`266ff9a` intel I9: hardening and go-live gate.**
+  - Kill switches: `intel_kill_switch`, `llm_kill_switch` and the monthly budget cap reached each force rules mode on the next step for every active session (`resolveStudentIntelContext`; the attempt and advance paths drop a model plan for the rules plan when the learner is no longer `on`, which also makes a per-cohort rollback take effect mid-session).
+  - Fault fixes: plan activation is atomic (transaction or savepoint, row-locked `ready` check), so a rollback serves rules instead of failing the attempt and two plan jobs leave one active plan; a plan stamped more than 5 min in the future (clock skew) is not used; the erasure sweep re-checks `deletion_pending` and due under the learner lock, so a restore that commits after the sweep listed the learner wins.
+  - Plans now record their planner cost (`ModelCaller.spentMicroInr`); it was always stored as 0.
+  - `pnpm intel:gate --cohort <id> | --individuals` and the admin gate endpoint share `server/intel/go-live-gate.ts`: the six §A17 lines from data. The old endpoint read a `violations` field the eval report does not have (always 0), counted fallbacks by statuses the planner never writes, ignored the arm comparison and the "none harmful" rule, and did not scope reviews to the cohort.
+  - `pnpm intel:load`: 50 learners, mock planner 6–12 s, the trust run and regrades back to back; worker in or out of process.
+  - `docs/THREAT_MODEL.md` (the six §A15 threats plus H6 terms, wrong-key graduation, on-screen plan-text leaks, budget exhaustion as DoS, topic-tier bypass) and `docs/RUNBOOK.md` (deploy on Hostinger India, shadow→on, rollback, quarantine, promotion, bad-plan investigation, ISOQUANT key rotation, 50%/80% budget actions, load test).
+- **Fixes found by the final verify:** `ca00f76` (format the refreshed eval report), `3591f27` (the I7 planned-screens journey read decision traces with no ORDER BY; it failed once on Mobile Chrome with beats [1, 0] and passed 32/32 on repeat; the query is now ordered, the assertion unchanged), `c772016` (`check:no-hardcoded-content` skips every `.next-*` build directory), `ec8f5d5` (Turbopack traced the whole project because of the gate's docs/eval walk, so the standalone E2E build carried every source and test file and Vitest collected 65 of them; the fs calls now carry `turbopackIgnore`).
+
+### Checks + results
+
+- Final `pnpm verify`: green. 126 Vitest files, 1053 tests; check:bundle 16 student routes within 200 KB; E2E 133/133.
+- Final `pnpm verify:intel` (`docs/eval/2026-12-05-both.md`): 0 violations in both arms and the shared phases; golden rules 17/26, plan 21/26, system 4/4. Attempt counts equal the earlier seed-1 run exactly (11891 / 11865).
+- Load (`pnpm intel:load`, 50 learners, 90 s, mock planner 6–12 s, trust run and regrades back to back): answer→next step p50 62 ms, p95 111 ms, max 183 ms (1755 attempts) with the worker in process; p95 110 ms out of process. Target 800 ms. No `pnpm worker` entry added.
+- Fault and kill-switch tests: `intel-i9.test.ts` 12/12; each fault ended in rules mode or a clean retry, with attempts kept.
+- Class-join specs once in the shared server (Desktop + Mobile projects, one production server): all class-join tests passed; 0 `DB_POOL_TIMEOUT`; that run's only failures were R19 on both viewports, caused by `f62a71d` and fixed by `a20ca0a`.
+- `pnpm intel:gate` on a fresh migrated and seeded database (cohort 7A and --individuals): PASS 1 (2000-session simulator volume), FAIL 2 (simulator validity 89.7% / 95.9% / 4.1% fallback, under a deliberate 10% fault rate), PASS 3 (0 violations), FAIL 4 (no reviews), PASS 5 (plan 3.40 vs rules 3.60 steps; 0.050 vs 0.052 frustration exits per session), FAIL 6 (no shadow sessions). Overall FAIL, as expected before shadow data.
+- Mock only; no real model call; `pnpm ai:ping` never run.
+
+### Assumptions
+
+- Seed streams are per learner, not per worker: learners are handed to workers dynamically, so per-worker streams would not reproduce a run.
+- The gate's validity line reads the simulator's plan arm until stored model plans reach the volume line; the simulator injects faults on purpose, so this line fails before shadow data.
+- Gate cost line: planner spend on the population's model plans over their verified (E1) sessions since the first model plan.
+- Reviews for line 4 are audit rows `staff.plan.review` `{ planId, rating }`; no Console control writes them yet.
+
+### Unrelated failures
+
+- None in the final runs. Pre-existing lint warnings: `STAFF_ID` (earned-trust.test.ts), `txDb` (promotion.ts).
+
+### Open questions
+
+- The replay audit now accepts two states for a trailing pending first try (left out live, folded in by a regrade). The alternative is to make regrades skip pending tries, which needs `earned-trust.test.ts` changed. Founder's call.
+- Line 4 needs a way for the education lead to record plan ratings in the Console.
+- Should `verify:intel` also run a 0-fault arm for the gate's validity line?

@@ -16,16 +16,30 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-12-05, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 4 (Solve follow-ups, E2E stabilisation, Phase I8
-  simulator and evaluation harness) on 2026-12-05 and stopped for the founder's review (STOP
-  report).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed.
-  `pnpm ai:ping` is founder-only and was never run. Details in BUILD_LOG (2026-12-05 Session 4
-  entry). Open: finding F1 (plan text vs the on-screen item key) needs a founder decision.
+- Updated: 2026-12-06, Asia/Kolkata.
+- **Status: AVAILABLE — Clau finished Session 5 (I8 follow-ups F1–F4, DB pool safety, Phase I9
+  hardening and go-live gate) on 2026-12-06 and stopped for the founder's review (STOP report).**
+  Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed. `pnpm ai:ping`
+  is founder-only and was never run. Final `pnpm verify` and `pnpm verify:intel` green. Details in
+  BUILD_LOG (2026-12-06 Session 5 entry).
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
 - **AI provider (E2.3, H6):** ISOQUANT hosts both models; written no-retention terms pending; until confirmed, real learners' data never reaches a model. (`PROVIDER_TERMS_*` in `.env.example`; `/api/v1/health` `aiProviderTerms` and `/console/intel` show the state.)
+
+## Phase I9 — hardening and go-live gate (2026-12-06)
+
+- **What:** kill switches (`intel_kill_switch`, `llm_kill_switch`, monthly budget reached) force
+  rules mode on the next step for every active session; atomic plan activation; clock-skew guard
+  (plans > 5 min in the future unused); erasure re-checks under the learner lock; DB pool acquire
+  timeout (`DB_POOL_ACQUIRE_TIMEOUT_MS`, 503 `DB_POOL_TIMEOUT`); `pnpm intel:gate --cohort <id> |
+--individuals` (shared with `/api/v1/admin/intel/gate`, `server/intel/go-live-gate.ts`);
+  `pnpm intel:load`; `docs/THREAT_MODEL.md`; `docs/RUNBOOK.md`.
+- **Rules to keep:** fs reads in server code that Next bundles must stay statically scoped or carry
+  `/*turbopackIgnore: true*/` (else the standalone build copies the whole app, tests included);
+  the gate is computed from data only; plan reviews are audit rows `staff.plan.review`
+  `{ planId, rating: better|good|not_good|harmful }` (no UI writes them yet).
+- **Open:** see the Session 5 questions in BUILD_LOG.
 
 ## Phase I8 — simulator and evaluation harness (2026-12-05)
 
@@ -41,8 +55,8 @@
 - **Options:** `--keep` leaves a run's rows for inspection; `--purge` removes every simulator row
   (`stu_sim_*`, `org_sim_*`, `GEN-SIM-*`) left by `--keep` or an interrupted run. `--provider`
   accepts `mock` only: the real-provider run is a key-day item for the founders (INTEL_PLAN §4).
-- **Open:** finding F1 (BUILD_LOG Session 4): `verify:intel` sometimes counts one
-  `answer_or_key_in_plan_text` until a render-time guard lands.
+- **F1–F4 closed in Session 5:** on-screen answer guard; replay audit accepts exactly the live
+  and the regrade replay of a pending first try; seeded item selection (`--seed` reproduces a run).
 - **Rules to keep:** the report's first line is mandated and the results are never cited as a
   learning outcome; a new violation kind needs an injection test in `violations.test.ts`.
 
