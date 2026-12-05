@@ -200,6 +200,8 @@ export const UpdateCohortIntelSettingsRequestSchema = z
     exploreRequestsEnabled: z.boolean(),
     allowBetaComponents: z.boolean(),
     aiEnabled: z.boolean().optional(),
+    /** E3.4: the class searches the catalog instead of typing topics. Omitted = unchanged. */
+    catalogOnly: z.boolean().optional(),
   })
   .strict();
 export type UpdateCohortIntelSettingsRequest = z.infer<
@@ -215,6 +217,7 @@ export const CohortIntelSettingsDtoSchema = z.object({
   exploreEnabled: z.boolean(),
   exploreRequestsEnabled: z.boolean(),
   allowBetaComponents: z.boolean(),
+  catalogOnly: z.boolean().default(false),
 });
 export type CohortIntelSettingsDto = z.infer<typeof CohortIntelSettingsDtoSchema>;
 

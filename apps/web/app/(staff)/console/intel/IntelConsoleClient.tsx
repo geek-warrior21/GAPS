@@ -44,6 +44,7 @@ function CohortRow({ cohort, onSaved }: { cohort: CohortIntelSettingsDto; onSave
         exploreEnabled: draft.exploreEnabled,
         exploreRequestsEnabled: draft.exploreRequestsEnabled,
         allowBetaComponents: draft.allowBetaComponents,
+        catalogOnly: draft.catalogOnly,
       },
     );
     setSaved(ok);
@@ -70,7 +71,9 @@ function CohortRow({ cohort, onSaved }: { cohort: CohortIntelSettingsDto; onSave
           ))}
         </select>
       </td>
-      {(["exploreEnabled", "exploreRequestsEnabled", "allowBetaComponents"] as const).map((key) => (
+      {(
+        ["exploreEnabled", "exploreRequestsEnabled", "allowBetaComponents", "catalogOnly"] as const
+      ).map((key) => (
         <td key={key} className="px-3 py-2">
           <input
             type="checkbox"
@@ -416,6 +419,7 @@ export function IntelConsoleClient() {
                 C.colExplore,
                 C.colExploreRequests,
                 C.colBeta,
+                C.colCatalogOnly,
                 "",
               ]}
             >

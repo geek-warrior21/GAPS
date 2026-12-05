@@ -159,9 +159,14 @@ export async function getStudentOnboardingAndAiStatus(
   const permission = await checkStudentAiPermission(studentId, db, env);
   // A3 (E3.3): own-rules learners who are, or may be, under 13 never get a model call (the gateway
   // refuses `under_13`); their topic box searches the catalog. The opt-in itself is unchanged (D-I3).
+  // E3.4: a class set to catalog_only searches the catalog too.
   const catalogSearchOnly =
-    classCtx.kind === "none" &&
-    isCatalogOnlyAge({ birthYear: user?.birthYear ?? null, birthMonth: user?.birthMonth ?? null });
+    Boolean(classCtx.cohort?.catalogOnly) ||
+    (classCtx.kind === "none" &&
+      isCatalogOnlyAge({
+        birthYear: user?.birthYear ?? null,
+        birthMonth: user?.birthMonth ?? null,
+      }));
   const canOptIn =
     !schoolManaged &&
     runtimeEnabled &&

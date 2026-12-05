@@ -37,6 +37,7 @@ export interface LearnerClassCohort {
   readonly intelMode: "off" | "shadow" | "on";
   readonly exploreEnabled: boolean;
   readonly exploreRequestsEnabled: boolean;
+  readonly catalogOnly: boolean;
   readonly allowBetaComponents: boolean;
 }
 
@@ -94,6 +95,7 @@ export async function getLearnerClassContext(
       exploreEnabled: cohorts.exploreEnabled,
       exploreRequestsEnabled: cohorts.exploreRequestsEnabled,
       allowBetaComponents: cohorts.allowBetaComponents,
+      catalogOnly: cohorts.catalogOnly,
     })
     .from(cohorts)
     .innerJoin(organizations, eq(organizations.id, cohorts.orgId))

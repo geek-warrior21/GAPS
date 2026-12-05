@@ -287,11 +287,13 @@ export async function checkExploreRequestPermissionAndBudget(
       .select({
         exploreEnabled: cohorts.exploreEnabled,
         exploreRequestsEnabled: cohorts.exploreRequestsEnabled,
+        catalogOnly: cohorts.catalogOnly,
       })
       .from(cohorts)
       .where(eq(cohorts.id, studentRow.cohortId))
       .limit(1);
-    if (!coh?.exploreEnabled || !coh?.exploreRequestsEnabled) {
+    // E3.4: a catalog-only class searches the catalog instead of typing topics.
+    if (!coh?.exploreEnabled || !coh?.exploreRequestsEnabled || coh.catalogOnly) {
       return { allowed: false, reason: "explore_requests_disabled" };
     }
   }

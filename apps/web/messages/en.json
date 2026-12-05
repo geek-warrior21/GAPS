@@ -315,6 +315,7 @@
     "colExplore": "Explore catalog",
     "colExploreRequests": "Topic requests",
     "colBeta": "Beta components",
+    "colCatalogOnly": "Catalog only (no typed topics)",
     "save": "Save",
     "gateCheck": "Go-live gate",
     "gatePass": "Pass",

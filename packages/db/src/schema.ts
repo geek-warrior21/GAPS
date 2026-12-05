@@ -42,6 +42,8 @@ export const cohorts = pgTable(
     intelMode: text("intel_mode").default("off").notNull(), // off | shadow | on
     exploreEnabled: boolean("explore_enabled").default(false).notNull(),
     exploreRequestsEnabled: boolean("explore_requests_enabled").default(false).notNull(),
+    // E3.4: the class's learners search the catalog instead of typing topics (default off).
+    catalogOnly: boolean("catalog_only").default(false).notNull(),
     allowBetaComponents: boolean("allow_beta_components").default(false).notNull(),
     // Class join: the code self-signed-up learners join with. Separate from join_code (PIN sign-in).
     inviteCode: text("invite_code"),

@@ -62,6 +62,8 @@ export async function isCatalogSearchOnlyLearner(
   today: CalendarDate = todayInKolkata(),
 ): Promise<boolean> {
   const classCtx = await getLearnerClassContext(studentId, db);
+  // E3.4: a class set to catalog_only searches the catalog, whatever the learner's age.
+  if (classCtx.cohort?.catalogOnly) return true;
   if (classCtx.kind !== "none") return false;
   const [row] = await db
     .select({ birthYear: users.birthYear, birthMonth: users.birthMonth })

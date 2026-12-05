@@ -6,6 +6,7 @@ import {
   and,
   auditLog,
   categories,
+  cohorts,
   consentRecords,
   courseTopics,
   courses,
@@ -28,6 +29,8 @@ import { createModelCaller, type ModelCaller } from "./ai/gateway";
 import { createAuthSession } from "./auth/session";
 import { runTopicRegateBatch } from "./explore/regate";
 import { createWorldForStudent } from "./worlds/service";
+import { checkExploreRequestPermissionAndBudget } from "./ai/gateway";
+import { isCatalogSearchOnlyLearner } from "./explore/tier";
 
 /** E3.2 (founder decisions B1, B2): a guardrail line plus recommendations, never a bare refusal. */
 
@@ -304,6 +307,25 @@ describe("E3.2 guardrails with recommendations", () => {
       expect(mon.flaggedCount).toBe(1);
     } finally {
       await db.delete(topicChecks).where(inArray(topicChecks.id, ids));
+    }
+  });
+
+  it("E3.4: a class set to catalog_only searches the catalog and cannot type topics (default off)", async () => {
+    const SEED_COHORT = "coh_01J00000000000000000000001";
+    const SEED_LEARNER = "stu_01J00000000000000000000001";
+    const [before] = await db
+      .select({ catalogOnly: cohorts.catalogOnly })
+      .from(cohorts)
+      .where(eq(cohorts.id, SEED_COHORT));
+    expect(before?.catalogOnly).toBe(false);
+    expect(await isCatalogSearchOnlyLearner(SEED_LEARNER, db)).toBe(false);
+    try {
+      await db.update(cohorts).set({ catalogOnly: true }).where(eq(cohorts.id, SEED_COHORT));
+      expect(await isCatalogSearchOnlyLearner(SEED_LEARNER, db)).toBe(true);
+      const check = await checkExploreRequestPermissionAndBudget(SEED_LEARNER, db, env);
+      expect(check.allowed).toBe(false);
+    } finally {
+      await db.update(cohorts).set({ catalogOnly: false }).where(eq(cohorts.id, SEED_COHORT));
     }
   });
 });

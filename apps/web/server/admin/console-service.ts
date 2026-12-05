@@ -824,6 +824,7 @@ export async function getCohortIntelSettings(
     exploreEnabled: cohort.exploreEnabled,
     exploreRequestsEnabled: cohort.exploreRequestsEnabled,
     allowBetaComponents: cohort.allowBetaComponents,
+    catalogOnly: cohort.catalogOnly,
   };
 }
 
@@ -847,6 +848,7 @@ export async function updateCohortIntelSettings(
       exploreRequestsEnabled: req.exploreRequestsEnabled,
       allowBetaComponents: req.allowBetaComponents,
       ...(req.aiEnabled !== undefined ? { aiEnabled: req.aiEnabled } : {}),
+      ...(req.catalogOnly !== undefined ? { catalogOnly: req.catalogOnly } : {}),
     })
     .where(eq(cohorts.id, cohortId))
     .returning();
@@ -870,6 +872,7 @@ export async function updateCohortIntelSettings(
     exploreEnabled: target.exploreEnabled,
     exploreRequestsEnabled: target.exploreRequestsEnabled,
     allowBetaComponents: target.allowBetaComponents,
+    catalogOnly: target.catalogOnly,
   };
 }
 
@@ -1305,6 +1308,7 @@ export async function getAdminIntelMetrics(
       exploreEnabled: c.exploreEnabled,
       exploreRequestsEnabled: c.exploreRequestsEnabled,
       allowBetaComponents: c.allowBetaComponents,
+      catalogOnly: c.catalogOnly,
     })),
     individualIntelMode,
     models: { ...describeModelPair(), cutOffs: await describeCutOffs(db) },
