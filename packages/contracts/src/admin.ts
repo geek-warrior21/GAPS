@@ -273,6 +273,22 @@ export const AdminIntelMetricsResponseSchema = z.object({
       }),
     })
     .optional(),
+  /** E3.2: topic gate outcomes per IST day by tier (last 7 days), flagged above 3× the 7-day average. */
+  gateMonitoring: z
+    .object({
+      days: z.array(
+        z.object({
+          day: z.string(),
+          tier: z.enum(["under_18", "adult"]),
+          outcome: z.enum(["allowed", "restricted", "blocked", "not_a_topic", "safety_concern"]),
+          count: z.number().int(),
+          sevenDayAverage: z.number(),
+          flagged: z.boolean(),
+        }),
+      ),
+      flaggedCount: z.number().int(),
+    })
+    .optional(),
   /** E2.2: the configured model pair and whether it breaks the different-families rule. */
   models: z
     .object({
@@ -335,3 +351,22 @@ export const UpdateIndividualIntelModeRequestSchema = z.object({ mode: IntelMode
 export type UpdateIndividualIntelModeRequest = z.infer<
   typeof UpdateIndividualIntelModeRequestSchema
 >;
+
+/** E3.2 (B2): staff-written alternatives for restricted topics, managed on /console/intel. */
+export const RestrictedAlternativesResponseSchema = z.object({
+  entries: z.array(
+    z.object({
+      restrictedKey: z.string(),
+      label: z.string(),
+      course: z.object({ id: z.string(), title: z.string(), status: z.string() }).nullable(),
+    }),
+  ),
+});
+export type RestrictedAlternativesResponse = z.infer<typeof RestrictedAlternativesResponseSchema>;
+
+export const SetRestrictedAlternativeRequestSchema = z.object({
+  restrictedKey: z.string().trim().min(1).max(40),
+  /** null removes the mapping. */
+  courseId: z.string().trim().min(1).max(120).nullable(),
+});
+export type SetRestrictedAlternativeRequest = z.infer<typeof SetRestrictedAlternativeRequestSchema>;

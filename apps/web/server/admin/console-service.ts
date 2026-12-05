@@ -924,6 +924,78 @@ export async function describeCutOffs(
     .sort((a, b) => b.count - a.count || a.purpose.localeCompare(b.purpose));
 }
 
+const GATE_OUTCOMES = [
+  "allowed",
+  "restricted",
+  "blocked",
+  "not_a_topic",
+  "safety_concern",
+] as const;
+const IST_MS = 5.5 * 60 * 60 * 1000;
+
+function istDay(d: Date): string {
+  return new Date(d.getTime() + IST_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * E3.2 constant monitoring: topic gate outcomes per IST day by tier for the last 7 days, each
+ * count flagged when it is above 3× its average over the 7 days before it (and at least 3).
+ * Aggregate counts only; never per learner.
+ */
+export async function describeGateMonitoring(
+  db: DbClient,
+  now: Date = new Date(),
+): Promise<NonNullable<AdminIntelMetricsResponse["gateMonitoring"]>> {
+  const today = istDay(now);
+  const dayStart = (offset: number) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) - IST_MS - offset * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .select({
+      day: sql<string>`to_char(${topicChecks.createdAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
+      tier: topicChecks.tier,
+      outcome: topicChecks.outcome,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(topicChecks)
+    .where(sql`${topicChecks.createdAt} >= ${dayStart(13).toISOString()}`)
+    .groupBy(
+      sql`to_char(${topicChecks.createdAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
+      topicChecks.tier,
+      topicChecks.outcome,
+    );
+  const counts = new Map(rows.map((r) => [`${r.day}|${r.tier}|${r.outcome}`, Number(r.count)]));
+  const dayKey = (offset: number) => istDay(new Date(dayStart(offset).getTime() + IST_MS));
+  const days: Array<{
+    day: string;
+    tier: "under_18" | "adult";
+    outcome: (typeof GATE_OUTCOMES)[number];
+    count: number;
+    sevenDayAverage: number;
+    flagged: boolean;
+  }> = [];
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    for (const tier of ["under_18", "adult"] as const) {
+      for (const outcome of GATE_OUTCOMES) {
+        const count = counts.get(`${dayKey(offset)}|${tier}|${outcome}`) ?? 0;
+        let prior = 0;
+        for (let back = 1; back <= 7; back += 1) {
+          prior += counts.get(`${dayKey(offset + back)}|${tier}|${outcome}`) ?? 0;
+        }
+        const avg = prior / 7;
+        days.push({
+          day: dayKey(offset),
+          tier,
+          outcome,
+          count,
+          sevenDayAverage: Number(avg.toFixed(2)),
+          flagged: count >= 3 && count > 3 * avg,
+        });
+      }
+    }
+  }
+  return { days, flaggedCount: days.filter((d) => d.flagged).length };
+}
+
 /** E2.4: month-to-date spend against the cap, and the B4 daily topic cap, for the console. */
 export async function describeBudget(
   db: DbClient,
@@ -1237,6 +1309,7 @@ export async function getAdminIntelMetrics(
     individualIntelMode,
     models: { ...describeModelPair(), cutOffs: await describeCutOffs(db) },
     budget: await describeBudget(db),
+    gateMonitoring: await describeGateMonitoring(db),
   };
 }
 

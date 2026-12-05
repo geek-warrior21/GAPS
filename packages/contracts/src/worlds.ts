@@ -147,6 +147,27 @@ export const CreateWorldRequestSchema = z.union([
 ]);
 export type CreateWorldRequest = z.infer<typeof CreateWorldRequestSchema>;
 
+/**
+ * E3.2 (B1, B2): a recommendation shown after a guardrail line. `course`: a ready catalog course
+ * (a staff-written alternative or a catalog search hit), opened by id. `topic`: a safe nearby title
+ * from the gate, screened for the learner's tier; tapping it sends it through the gate again.
+ */
+export const GuardrailRecommendationSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("course"),
+    courseId: z.string(),
+    title: z.string(),
+    icon: z.string(),
+    source: z.enum(["staff", "catalog"]),
+  }),
+  z.object({
+    kind: z.literal("topic"),
+    title: z.string().max(80),
+    source: z.literal("suggestion"),
+  }),
+]);
+export type GuardrailRecommendation = z.infer<typeof GuardrailRecommendationSchema>;
+
 export const CreateWorldResponseSchema = z.discriminatedUnion("gated", [
   z.object({
     gated: z.literal(false),
@@ -159,6 +180,8 @@ export const CreateWorldResponseSchema = z.discriminatedUnion("gated", [
     outcome: z.enum(["restricted", "blocked", "not_a_topic", "safety_concern"]),
     message: z.string(),
     offerSolveWithMe: z.boolean(),
+    /** E3.2: up to 3; always empty for safety_concern. */
+    recommendations: z.array(GuardrailRecommendationSchema).max(3).default([]),
   }),
 ]);
 export type CreateWorldResponse = z.infer<typeof CreateWorldResponseSchema>;

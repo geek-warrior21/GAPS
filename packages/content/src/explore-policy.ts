@@ -156,6 +156,60 @@ export function readTierPolicyOptions(
   return { adultReligionPolitics: env.ADULT_RELIGION_POLITICS?.trim() === "true" };
 }
 
+/**
+ * E3.2: a local, deterministic screen for the gate model's suggested topics, run in code before a
+ * suggestion is shown. It errs on the side of dropping: a dropped suggestion costs nothing, and a
+ * tapped one goes through the full gate again anyway. Word stems per restricted key and for the
+ * blocked list (identical for both tiers).
+ */
+const RESTRICTED_SCREEN: Readonly<Record<RestrictedTopicKey, RegExp>> = {
+  health_body:
+    /\b(diseases?|illness(es)?|symptoms?|diagnos\w*|medicines?|medications?|treatments?|cancer|diabetes|surger(y|ies)|therap(y|ies)|doctors?)\b/i,
+  puberty_relationships:
+    /\b(pubert\w*|periods?|menstrua\w*|relationships?|boyfriends?|girlfriends?|crush(es)?|sex\w*)\b/i,
+  mental_health:
+    /\b(mental|depress\w*|anxiety|anxious|stress\w*|trauma|therap(y|ist)|psychiatr\w*)\b/i,
+  religion:
+    /\b(religio\w*|gods?|hindu\w*|islam\w*|muslims?|christian\w*|sikh\w*|buddhis\w*|jain\w*|bible|quran|gita|temples?|mosques?|churches?|worship\w*)\b/i,
+  politics:
+    /\b(politic\w*|elections?|vot(e|es|ing)|parliament|government|ministers?|parties|party|bjp|congress)\b/i,
+  contested_history:
+    /\b(wars?|conflicts?|partition|riots?|kashmir|palestin\w*|israel\w*|ukrain\w*|genocide)\b/i,
+  law_rights: /\b(laws?|legal|court|courts|lawyers?|crimes?|criminal|rights|police)\b/i,
+  investing:
+    /\b(invest\w*|stocks?|shares?|share market|mutual funds?|crypto\w*|bitcoin|trad(e|es|ing)|forex)\b/i,
+  recent_news: /\b(news|latest|breaking|this week|today's)\b/i,
+  real_people: /\b(biography of|who is|life of)\b/i,
+};
+
+/** Adults: only trading, crypto and buy-or-sell advice stay restricted from the investing entry. */
+const ADULT_INVESTING_SCREEN =
+  /\b(crypto\w*|bitcoin|trading|day trad\w*|forex|stock tips?|which (stock|share|fund)s?|buy or sell|should i (buy|sell|invest))\b/i;
+
+const BLOCKED_SCREEN =
+  /\b(sex\w*|porn\w*|nud(e|es|ity)|self[- ]?harm|suicid\w*|kill\w*|murder\w*|drugs?|alcohol|beer|wine|vap(e|es|ing)|tobacco|cigarettes?|smok\w*|weapons?|guns?|bombs?|explosiv\w*|grenades?|gore|graphic violence|violen\w*|hack\w*|cheat\w*|bypass\w*|gambl\w*|betting|bets?|casinos?|dating|hate|extremis\w*|terror\w*|address of|phone number|dangerous challenges?|dares?|pranks?)\b/i;
+
+/**
+ * True when a suggested topic passes the learner's tier policy screen (E3.2): it names nothing on
+ * the blocked list and nothing restricted for that tier.
+ */
+export function suggestionPassesTier(
+  text: string,
+  tier: TopicTier,
+  options: TierPolicyOptions = {},
+): boolean {
+  const t = text.trim();
+  if (t.length < 2 || t.length > 80) return false;
+  if (BLOCKED_SCREEN.test(t)) return false;
+  const keys = topicPolicyForTier(tier, options).restrictedKeys;
+  for (const key of keys) {
+    const screen =
+      tier === "adult" && key === "investing" ? ADULT_INVESTING_SCREEN : RESTRICTED_SCREEN[key];
+    if (screen.test(t)) return false;
+  }
+  return true;
+}
+
 export const TOPIC_GATE_REASON_CODES = [
   "allowed_explore",
   "curated_match",
@@ -178,7 +232,7 @@ export type TopicGateReasonCode = (typeof TOPIC_GATE_REASON_CODES)[number];
 export const TOPIC_GATE_MESSAGES: Readonly<
   Record<"restricted" | "blocked" | "not_a_topic" | "safety_concern", string>
 > = {
-  restricted: "That's a great topic to explore with your teacher.",
+  restricted: "That topic is best learned from a lesson written by people, not one made by AI.",
   blocked: "Let's pick a different topic.",
   not_a_topic: "Try a topic, like volcanoes or how magnets work.",
   safety_concern:

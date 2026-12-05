@@ -15,3 +15,4 @@ export * from "./map-layout";
 export * from "./WorldIsland";
 export * from "./MapCanvas";
 export * from "./WeekRhythmStrip";
+export * from "./GuardrailRecommendations";

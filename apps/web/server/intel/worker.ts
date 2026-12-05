@@ -3,6 +3,7 @@ import { closeSqlClients, getDb, loadRootEnv } from "@gaps/db";
 import { log } from "../log";
 import { getWorkerConcurrency, runWorkerBatch } from "./jobs";
 import { ensureTrustNightlyScheduled } from "./trust-eval";
+import { ensureTopicRegateScheduled } from "../explore/regate";
 
 /** Standalone intel job worker entrypoint respecting `INTEL_WORKER_CONCURRENCY`. */
 export async function runIntelWorkerOnce(): Promise<number> {
@@ -11,6 +12,8 @@ export async function runIntelWorkerOnce(): Promise<number> {
   const concurrency = getWorkerConcurrency();
   // The nightly trust run (E1.3) re-queues itself; this seeds it if the queue has none.
   await ensureTrustNightlyScheduled(db);
+  // E3.2: a changed topic gate prompt re-gates every live generated topic (idempotent per day).
+  await ensureTopicRegateScheduled(db);
   const res = await runWorkerBatch(db, { concurrency });
   log.info("intel.worker.batch_done", {
     concurrency,

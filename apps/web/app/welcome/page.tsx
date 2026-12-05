@@ -6,12 +6,14 @@ import {
   LEARNER_LEVEL_OPTIONS,
   type CatalogSuggestionItem,
   type CreateWorldResponse,
+  type GuardrailRecommendation,
   type LearnerLevel,
 } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Mascot } from "@/components/ui/Mascot";
 import { ClassCodeEntryLazy } from "@/components/classes/ClassCodeEntryLazy";
+import { GuardrailRecommendations } from "@/components/worlds/GuardrailRecommendations";
 import {
   CLASS_JOIN_COPY,
   fillTemplate,
@@ -45,6 +47,7 @@ export default function WelcomePage() {
     text: string;
     retryable: boolean;
     offerSolveWithMe?: boolean;
+    recommendations?: readonly GuardrailRecommendation[];
   } | null>(null);
 
   useEffect(() => {
@@ -206,7 +209,11 @@ export default function WelcomePage() {
     router.refresh();
   };
 
-  const handleSuggestionPick = async (item: CatalogSuggestionItem) => {
+  const handleSuggestionPick = async (
+    item:
+      | Pick<Extract<CatalogSuggestionItem, { kind: "course" }>, "kind" | "courseId">
+      | { readonly kind: "explore_topic"; readonly topicText: string },
+  ) => {
     if (isBusy) return;
     setIsBusy(true);
     setTopicMessage(null);
@@ -238,6 +245,7 @@ export default function WelcomePage() {
           text: created.message,
           retryable: false,
           offerSolveWithMe: created.offerSolveWithMe,
+          recommendations: created.recommendations ?? [],
         });
         return;
       }
@@ -283,6 +291,7 @@ export default function WelcomePage() {
           text: result.message,
           retryable: false,
           offerSolveWithMe: result.offerSolveWithMe,
+          recommendations: result.recommendations ?? [],
         });
         return;
       }
@@ -568,6 +577,21 @@ export default function WelcomePage() {
                   className="p-4 bg-feedback-bg border border-feedback-line text-orange-ink rounded-2xl text-sm font-bold flex flex-wrap items-center justify-between gap-3"
                 >
                   <span>{topicMessage.text}</span>
+                  {topicMessage.recommendations && topicMessage.recommendations.length > 0 ? (
+                    <div className="w-full">
+                      <GuardrailRecommendations
+                        recommendations={topicMessage.recommendations}
+                        disabled={isBusy}
+                        onPick={(rec) =>
+                          void handleSuggestionPick(
+                            rec.kind === "course"
+                              ? { kind: "course", courseId: rec.courseId }
+                              : { kind: "explore_topic", topicText: rec.title },
+                          )
+                        }
+                      />
+                    </div>
+                  ) : null}
                   <div className="flex flex-wrap items-center gap-2">
                     {topicMessage.offerSolveWithMe && (
                       <Button

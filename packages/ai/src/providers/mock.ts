@@ -1,6 +1,7 @@
 import type { GenerateRequest, GenerateResult, LLMProvider, ModerationResult } from "../types";
 import {
   AUTHOR_FIXTURE_SET,
+  type GateExtraFixtureName,
   type AuthorFaultFixtureName,
   type AuthorTrustFixtureName,
   buildMockAuthorPackPayload,
@@ -30,7 +31,8 @@ export type MockFaultMode =
   | "valid_author"
   | PlannerFaultFixtureName
   | AuthorFaultFixtureName
-  | AuthorTrustFixtureName;
+  | AuthorTrustFixtureName
+  | GateExtraFixtureName;
 
 export interface MockProviderOptions {
   readonly fault?: MockFaultMode;
@@ -172,7 +174,7 @@ export class MockProvider implements LLMProvider {
       this.options.tagMock ?? (process.env.NODE_ENV !== "test" && !process.env.VITEST);
     const authorFault =
       fault && AUTHOR_FIXTURE_SET.has(fault)
-        ? (fault as AuthorFaultFixtureName | AuthorTrustFixtureName)
+        ? (fault as AuthorFaultFixtureName | AuthorTrustFixtureName | GateExtraFixtureName)
         : undefined;
     let candidate: unknown;
     if (req.purpose === "topic_gate") {

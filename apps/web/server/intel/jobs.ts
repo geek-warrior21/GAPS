@@ -11,6 +11,7 @@ export const INTEL_JOB_KINDS = [
   "trust_eval",
   "trust_recheck",
   "trust_nightly",
+  "topic_regate",
 ] as const;
 
 export type IntelJobKind = (typeof INTEL_JOB_KINDS)[number];
@@ -143,6 +144,10 @@ const DEFAULT_STUB_HANDLERS: Readonly<Record<IntelJobKind, IntelJobHandler>> = {
   async trust_nightly({ db }) {
     const { handleTrustNightlyJob } = await import("./trust-eval");
     await handleTrustNightlyJob(db);
+  },
+  async topic_regate({ db }) {
+    const { handleTopicRegateJob } = await import("../explore/regate");
+    await handleTopicRegateJob(db);
   },
 };
 

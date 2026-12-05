@@ -716,6 +716,18 @@ export const topicChecks = pgTable("topic_checks", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+// E3.2 (founder decision B2): a staff-written course offered in place of a restricted topic.
+// Keyed by the restricted entry's key in packages/content explore-policy.ts; staff manage it on
+// /console/intel.
+export const restrictedAlternatives = pgTable("restricted_alternatives", {
+  restrictedKey: text("restricted_key").primaryKey(),
+  courseId: text("course_id")
+    .notNull()
+    .references(() => courses.id, { onDelete: "cascade" }),
+  updatedBy: text("updated_by").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 // LLM Calls
 export const llmCalls = pgTable(
   "llm_calls",
@@ -840,7 +852,7 @@ export const jobs = pgTable(
   "jobs",
   {
     id: text("id").primaryKey(),
-    kind: text("kind").notNull(), // plan_ahead | plan_refresh | author_topic | regrade | priors_rollup | trust_eval | trust_nightly | trust_recheck
+    kind: text("kind").notNull(), // plan_ahead | plan_refresh | author_topic | regrade | priors_rollup | trust_eval | trust_nightly | trust_recheck | topic_regate
     dedupeKey: text("dedupe_key"),
     payload: jsonb("payload").default({}).notNull(),
     runAfter: timestamp("run_after", { withTimezone: true }).defaultNow().notNull(),
@@ -874,6 +886,9 @@ export const courseTopics = pgTable(
     // E3.1 (B1): the strictest tier whose gate allowed this topic. Adult-tier topics are never shown
     // to, reused by or opened by under-18 learners.
     policyTier: text("policy_tier").default("under_18").notNull(),
+    // E3.2: the topic gate prompt version this topic last passed. When the gate prompt changes, the
+    // regate job re-gates every live generated topic and quarantines any that now fail.
+    gatedPromptVersion: text("gated_prompt_version").default("gate-1.0").notNull(),
     authorPromptVersion: text("author_prompt_version").default("author-1.0").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

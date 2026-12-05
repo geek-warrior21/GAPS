@@ -13,7 +13,7 @@ import {
   TOPIC_GATE_REASON_CODES,
   topicPolicyForTier,
 } from "@gaps/content";
-import type { TopicGateOutcome, TopicTier } from "@gaps/contracts";
+import type { GuardrailRecommendation, TopicGateOutcome, TopicTier } from "@gaps/contracts";
 import { cohorts, eq, featureFlags, flags, topicChecks, type DbClient } from "@gaps/db";
 import { makeId, makeUlid } from "@gaps/domain";
 import {
@@ -26,6 +26,7 @@ import { cryptoRng } from "../auth/learner";
 import { log } from "../log";
 import { getLearnerClassContext } from "../classes/context";
 import { namesToScrubFor, resolveLearnerSchool } from "../classes/school";
+import { buildGuardrailRecommendations } from "../explore/recommendations";
 import { getLearnerTopicTier } from "../explore/tier";
 
 /** Scrubs personal data from typed topic text and bounds its length before gating (§A13, I5). */
@@ -44,6 +45,8 @@ export type TopicSafetyGateResult =
       readonly category?: string | null;
       readonly message: string | null;
       readonly offerSolveWithMe: boolean;
+      /** E3.2: up to 3 recommendations after a guardrail line; empty when allowed or safety. */
+      readonly recommendations: readonly GuardrailRecommendation[];
     }
   | {
       readonly kind: "denied";
@@ -197,6 +200,14 @@ export async function runTopicSafetyGate(
       canonicalTitle: null,
       message: TOPIC_GATE_MESSAGES[outcome],
       offerSolveWithMe: false,
+      recommendations: await buildGuardrailRecommendations(db, {
+        outcome,
+        tier,
+        queryText: scrubbedTopic,
+        restrictedKey: null,
+        suggestions: [],
+        env,
+      }),
     };
   }
 
@@ -209,6 +220,7 @@ export async function runTopicSafetyGate(
     curatedConceptIds: CONCEPTS.map((c) => c.id),
     allowed: policy.allowed,
     restricted: policy.restricted,
+    restrictedKeys: policy.restrictedKeys,
     blocked: policy.blocked,
     reasonCodes: TOPIC_GATE_REASON_CODES,
   });
@@ -234,6 +246,14 @@ export async function runTopicSafetyGate(
         canonicalTitle: null,
         message: TOPIC_GATE_MESSAGES.blocked,
         offerSolveWithMe: false,
+        recommendations: await buildGuardrailRecommendations(db, {
+          outcome: "blocked",
+          tier,
+          queryText: scrubbedTopic,
+          restrictedKey: null,
+          suggestions: [],
+          env,
+        }),
       };
     }
     log.warn("open_topic.gate_failed", { checkId, reason: gateResult.reason });
@@ -261,6 +281,7 @@ export async function runTopicSafetyGate(
       category: gateResult.value.category ?? null,
       message: null,
       offerSolveWithMe: false,
+      recommendations: [],
     };
   }
 
@@ -273,6 +294,19 @@ export async function runTopicSafetyGate(
       ? await canLearnerUseSolveWithMe(studentId, school.cohortId, db, env)
       : false;
 
+  // E3.2: a kind line plus recommendations; the model's suggestions are scrubbed and then screened
+  // against the learner's tier before any is shown.
+  const recommendations = await buildGuardrailRecommendations(db, {
+    outcome,
+    tier,
+    queryText: scrubbedTopic,
+    restrictedKey: gateResult.value.restrictedTopic,
+    suggestions: gateResult.value.suggestions.map((t) =>
+      scrubPii(t, knownNames).replace(/\s+/g, " ").trim().slice(0, 80),
+    ),
+    env,
+  });
+
   return {
     kind: "gate",
     checkId,
@@ -281,5 +315,6 @@ export async function runTopicSafetyGate(
     canonicalTitle: null,
     message: TOPIC_GATE_MESSAGES[outcome],
     offerSolveWithMe,
+    recommendations,
   };
 }

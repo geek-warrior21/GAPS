@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type {
+  GuardrailRecommendation,
   CategoriesResponse,
   CategoryDto,
   CatalogSuggestionItem,
@@ -17,7 +18,12 @@ import type {
 import { StudentShell } from "@/components/common/StudentShell";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { CategoryTile, CourseRow, SuggestionRow } from "@/components/worlds";
+import {
+  CategoryTile,
+  CourseRow,
+  GuardrailRecommendations,
+  SuggestionRow,
+} from "@/components/worlds";
 
 function formatSuggestionLevelLabel(level?: string | null): string {
   switch (level) {
@@ -51,6 +57,7 @@ export default function NewWorldPage() {
   const [gatedNotice, setGatedNotice] = useState<{
     message: string;
     offerSolveWithMe: boolean;
+    recommendations: readonly GuardrailRecommendation[];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -165,6 +172,7 @@ export default function NewWorldPage() {
         setGatedNotice({
           message: json.message,
           offerSolveWithMe: json.offerSolveWithMe,
+          recommendations: json.recommendations ?? [],
         });
         return;
       }
@@ -270,6 +278,17 @@ export default function NewWorldPage() {
                   className="rounded-[var(--radius-md)] bg-surface border border-feedback-line p-3.5 space-y-1.5"
                 >
                   <p className="font-body text-[14px] text-ink">{gatedNotice.message}</p>
+                  <GuardrailRecommendations
+                    recommendations={gatedNotice.recommendations}
+                    disabled={busyAction}
+                    onPick={(rec) =>
+                      void createWorld(
+                        rec.kind === "course"
+                          ? { courseId: rec.courseId, origin: "suggested" }
+                          : { topicText: rec.title, origin: "suggested" },
+                      )
+                    }
+                  />
                   {gatedNotice.offerSolveWithMe && (
                     <Link
                       href="/solve"

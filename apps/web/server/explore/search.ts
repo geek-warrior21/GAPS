@@ -1,0 +1,100 @@
+import type { TopicTier } from "@gaps/contracts";
+import { sql, type DbClient } from "@gaps/db";
+
+/**
+ * The catalog search that runs inside Gaps (E3.3, founder decision A3; also E3.2 recommendations):
+ * PostgreSQL full text (any of the query's words, ranked) plus trigram similarity (typos, plurals)
+ * over ready catalog course titles, descriptions and concept titles. No model is called and the query is never stored or logged.
+ *
+ * "Catalog" here is the reviewed catalog: curated courses and topics staff generated for the
+ * catalog (`course_topics.created_from = 'catalog'`), never topics other learners typed. Adult-tier
+ * topics are left out for under-18 learners.
+ */
+export interface CatalogSearchHit {
+  readonly courseId: string;
+  readonly title: string;
+  readonly description: string;
+  readonly icon: string;
+  readonly categoryId: string;
+}
+
+/** Trigram word-similarity threshold for a near match (typos, plurals). */
+const WORD_SIMILARITY_MIN = 0.45;
+
+export async function searchCatalog(
+  db: DbClient,
+  params: {
+    readonly query: string;
+    readonly tier: TopicTier;
+    readonly limit?: number;
+    readonly excludeCourseIds?: readonly string[];
+  },
+): Promise<CatalogSearchHit[]> {
+  const q = params.query.replace(/\s+/g, " ").trim().slice(0, 120);
+  if (q.length < 2) return [];
+  const limit = Math.max(1, Math.min(params.limit ?? 10, 25));
+  const exclude = params.excludeCourseIds ?? [];
+  const result = await db.execute(sql`
+    WITH docs AS (
+      SELECT
+        c.id,
+        c.student_title AS title,
+        c.description,
+        c.icon,
+        c.category_id,
+        to_tsvector(
+          'english',
+          c.title || ' ' || c.student_title || ' ' || c.description || ' ' ||
+            coalesce(string_agg(k.title || ' ' || k.student_title, ' '), '')
+        ) AS doc,
+        lower(
+          c.title || ' ' || c.student_title || ' ' || coalesce(string_agg(k.title, ' '), '')
+        ) AS words
+      FROM courses c
+      LEFT JOIN course_topics t ON t.course_id = c.id
+      LEFT JOIN chapters ch ON ch.course_id = c.id
+      LEFT JOIN concepts k ON k.chapter_id = ch.id
+      WHERE c.status = 'ready'
+        AND (c.kind = 'curated' OR t.created_from = 'catalog')
+        AND (${params.tier} = 'adult' OR coalesce(t.policy_tier, 'under_18') <> 'adult')
+      GROUP BY c.id
+    )
+    SELECT
+      id,
+      title,
+      description,
+      icon,
+      category_id,
+      ts_rank(doc, nullif(replace(plainto_tsquery('english', ${q})::text, '&', '|'), '')::tsquery) AS rank,
+      word_similarity(lower(${q}), words) AS sim
+    FROM docs
+    WHERE (doc @@ nullif(replace(plainto_tsquery('english', ${q})::text, '&', '|'), '')::tsquery
+        OR word_similarity(lower(${q}), words) >= ${WORD_SIMILARITY_MIN})
+      ${
+        exclude.length > 0
+          ? sql`AND id NOT IN (${sql.join(
+              exclude.map((id) => sql`${id}`),
+              sql`, `,
+            )})`
+          : sql``
+      }
+    ORDER BY rank DESC, sim DESC, title ASC
+    LIMIT ${limit}
+  `);
+  const rows = (
+    Array.isArray(result) ? result : ((result as { rows?: unknown[] }).rows ?? [])
+  ) as Array<{
+    id: string;
+    title: string;
+    description: string;
+    icon: string;
+    category_id: string;
+  }>;
+  return rows.map((r) => ({
+    courseId: r.id,
+    title: r.title,
+    description: r.description,
+    icon: r.icon,
+    categoryId: r.category_id,
+  }));
+}

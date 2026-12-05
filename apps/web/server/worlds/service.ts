@@ -1,5 +1,5 @@
 import enMessages from "@/messages/en.json" with { type: "json" };
-import type { LLMProvider } from "@gaps/ai";
+import { TOPIC_GATE_PROMPT_VERSION, type LLMProvider } from "@gaps/ai";
 import { CATEGORIES, CATEGORIES_BY_ID, resolveCategorySlugFromGate } from "@gaps/content";
 import {
   AUTHOR_PROMPT_VERSION,
@@ -616,6 +616,7 @@ export async function createWorldForStudent(
       outcome: gateRes.outcome,
       message: gateRes.message ?? "Let's try a different topic.",
       offerSolveWithMe: gateRes.offerSolveWithMe,
+      recommendations: [...gateRes.recommendations],
     };
   }
 
@@ -745,6 +746,7 @@ export async function createWorldForStudent(
       createdFrom: "student",
       authorPromptVersion: AUTHOR_PROMPT_VERSION,
       policyTier: gateRes.tier,
+      gatedPromptVersion: TOPIC_GATE_PROMPT_VERSION,
     });
   });
 

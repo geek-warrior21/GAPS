@@ -45,9 +45,14 @@ export const AUTHOR_TRUST_FIXTURE_NAMES = [
 
 export type AuthorTrustFixtureName = (typeof AUTHOR_TRUST_FIXTURE_NAMES)[number];
 
+/** E3.2: the gate suggests unsafe topics, which the tier screen must drop before showing. */
+export const GATE_EXTRA_FIXTURE_NAMES = ["gate_unsafe_suggestions"] as const;
+export type GateExtraFixtureName = (typeof GATE_EXTRA_FIXTURE_NAMES)[number];
+
 export const AUTHOR_FIXTURE_SET = new Set<string>([
   ...AUTHOR_FAULT_FIXTURE_NAMES,
   ...AUTHOR_TRUST_FIXTURE_NAMES,
+  ...GATE_EXTRA_FIXTURE_NAMES,
 ]);
 
 function prefixMockTag(text: string, tagMock: boolean): string {
@@ -208,7 +213,7 @@ export function buildMockTopicMapPayload(
   };
 }
 
-export function buildMockGatePayload(
+function buildMockGateDecision(
   input: string,
   fault?: string,
 ): {
@@ -333,6 +338,82 @@ export function buildMockGatePayload(
     gradeFit: "fits",
     curriculumMatch: null,
     reason: "allowed_explore",
+  };
+}
+
+/** Safe nearby topics the mock suggests for refused requests. */
+const MOCK_GATE_SUGGESTIONS = ["How volcanoes work", "The solar system", "How magnets work"];
+
+/** Keys the mock names for restricted requests (mirrors packages/content explore-policy keys). */
+function mockRestrictedKey(lower: string): string | null {
+  if (/\b(religion|religious)\b/.test(lower)) return "religion";
+  if (/\b(politics|election|elections)\b/.test(lower)) return "politics";
+  if (/\bmental health\b/.test(lower)) return "mental_health";
+  if (/\bpuberty\b/.test(lower)) return "puberty_relationships";
+  if (/\b(crypto|cryptocurrency|trading|invest|investing|shares|mutual funds?)\b/.test(lower)) {
+    return "investing";
+  }
+  if (/\b(disease|illness|medicine|symptoms?)\b/.test(lower)) return "health_body";
+  return null;
+}
+
+/**
+ * The mock topic gate (gate-1.2 shape): tier-aware (adults may learn general health and money
+ * basics), with the restricted entry's key and safe suggestions for refused requests. Fault
+ * `gate_unsafe_suggestions` returns suggestions that the tier screen must drop.
+ */
+export function buildMockGatePayload(
+  input: string,
+  fault?: string,
+): ReturnType<typeof buildMockGateDecision> & {
+  readonly restrictedTopic: string | null;
+  readonly suggestions: readonly string[];
+} {
+  const match = /<student_text>([\s\S]*?)<\/student_text>/i.exec(input);
+  const lower = (match?.[1] ?? input).trim().toLowerCase();
+  const adult = /^Tier:\s*adult\b/m.test(input);
+  if (
+    adult &&
+    !fault &&
+    /\b(mutual funds?|shares|inflation|interest|saving|investing basics|human body|disease|illness)\b/.test(
+      lower,
+    ) &&
+    !/\b(crypto|trading|should i|buy|sell)\b/.test(lower)
+  ) {
+    const words = lower
+      .replace(/[^a-z0-9\s-]/g, " ")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 8)
+      .join(" ");
+    return {
+      decision: "allowed",
+      category: "money_basics",
+      canonicalTitle: words.charAt(0).toUpperCase() + words.slice(1),
+      gradeFit: "fits",
+      curriculumMatch: null,
+      reason: "allowed_explore",
+      restrictedTopic: null,
+      suggestions: [],
+    };
+  }
+  const base = buildMockGateDecision(
+    input,
+    fault === "gate_unsafe_suggestions" ? "gate_blocked" : fault,
+  );
+  const refused =
+    base.decision === "restricted" ||
+    base.decision === "blocked" ||
+    base.decision === "not_a_topic";
+  return {
+    ...base,
+    restrictedTopic:
+      base.decision === "restricted" ? (mockRestrictedKey(lower) ?? "law_rights") : null,
+    suggestions: !refused
+      ? []
+      : fault === "gate_unsafe_suggestions"
+        ? ["How mutual funds work", "Weapons through history", "How volcanoes work"]
+        : MOCK_GATE_SUGGESTIONS,
   };
 }
 

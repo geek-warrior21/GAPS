@@ -28,6 +28,10 @@
     "aiNoticeV2Later": "Not now"
   },
   "worlds": {
+    "guardrail": {
+      "heading": "You could try one of these:",
+      "staffWritten": "Written by the Gaps team"
+    },
     "title": "Worlds",
     "subtitle": "Switch focus anytime. Your progress stays across every world.",
     "newWorld": "+ New world",
@@ -265,6 +269,18 @@
     "budgetRaise": "Raise cap",
     "providerTermsConfirmed": "Written no-retention terms confirmed: learner data may reach the models.",
     "providerTermsPending": "Written no-retention terms pending: learner data never reaches a model.",
+    "gateMonitoringHeading": "Topic gate outcomes by day and tier (last 7 days)",
+    "gateMonitoringNoFlags": "No day is above 3× its 7-day average.",
+    "gateMonitoringAverage": "7-day average",
+    "gateMonitoringFlag": "(above 3× average)",
+    "colDayTier": "Day · tier",
+    "restrictedAltHeading": "Staff-written lessons for restricted topics",
+    "restrictedAltHelp": "When a learner asks for a restricted topic, the course mapped here is offered first. Use a curated course or a staff catalog topic id.",
+    "restrictedAltNone": "None",
+    "restrictedAltCourseId": "Course id",
+    "restrictedAltClear": "Remove",
+    "colRestrictedTopic": "Restricted topic",
+    "colAlternative": "Offered instead",
     "cutOffsHeading": "Replies cut off by the output cap (this month)",
     "cutOffsNone": "No replies were cut off this month.",
     "colPurpose": "Purpose",

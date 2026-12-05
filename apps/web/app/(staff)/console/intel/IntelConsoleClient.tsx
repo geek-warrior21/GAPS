@@ -5,6 +5,7 @@ import type {
   AdminIntelGateResponse,
   AdminIntelMetricsResponse,
   CohortIntelSettingsDto,
+  RestrictedAlternativesResponse,
 } from "@gaps/contracts";
 import { ConsoleFrame, DataTable, JsonBlock, useApi } from "@/components/console/ConsoleUi";
 import { Button } from "@/components/ui/Button";
@@ -177,6 +178,149 @@ function BudgetTile({
   );
 }
 
+const GATE_OUTCOME_COLUMNS = [
+  "allowed",
+  "restricted",
+  "blocked",
+  "not_a_topic",
+  "safety_concern",
+] as const;
+
+/** E3.2: topic gate outcomes per day by tier, flagged above 3× the 7-day average. */
+function GateMonitoringTile({
+  monitoring,
+}: {
+  readonly monitoring: NonNullable<AdminIntelMetricsResponse["gateMonitoring"]>;
+}) {
+  const rows = new Map<string, Map<string, { count: number; flagged: boolean }>>();
+  for (const d of monitoring.days) {
+    const key = `${d.day} · ${d.tier}`;
+    const row = rows.get(key) ?? new Map<string, { count: number; flagged: boolean }>();
+    row.set(d.outcome, { count: d.count, flagged: d.flagged });
+    rows.set(key, row);
+  }
+  const flagged = monitoring.days.filter((d) => d.flagged);
+  return (
+    <section className="space-y-2" data-testid="gate-monitoring">
+      <h2 className="font-body text-[15px] font-bold text-ink">{C.gateMonitoringHeading}</h2>
+      {flagged.length > 0 ? (
+        <ul
+          role="alert"
+          className="space-y-1 font-body text-[14px] font-bold text-orange-ink"
+          data-testid="gate-monitoring-flags"
+        >
+          {flagged.map((d) => (
+            <li key={`${d.day}-${d.tier}-${d.outcome}`}>
+              {d.day} · {d.tier} · {d.outcome}: {d.count} ({C.gateMonitoringAverage}{" "}
+              {d.sevenDayAverage})
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="font-body text-[14px] text-ink">{C.gateMonitoringNoFlags}</p>
+      )}
+      <DataTable
+        caption={C.gateMonitoringHeading}
+        headers={[C.colDayTier, ...GATE_OUTCOME_COLUMNS]}
+      >
+        {[...rows.entries()].map(([key, row]) => (
+          <tr key={key} className="border-t border-line align-top">
+            <td className="px-3 py-2">{key}</td>
+            {GATE_OUTCOME_COLUMNS.map((o) => {
+              const cell = row.get(o);
+              return (
+                <td
+                  key={o}
+                  className={`px-3 py-2 ${cell?.flagged ? "font-bold text-orange-ink" : ""}`}
+                >
+                  {cell?.count ?? 0}
+                  {cell?.flagged ? ` ${C.gateMonitoringFlag}` : ""}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </DataTable>
+    </section>
+  );
+}
+
+/** E3.2 (B2): map a restricted topic to a staff-written course, offered first to learners. */
+function RestrictedAlternativesPanel() {
+  const { data, error, reload } = useApi<RestrictedAlternativesResponse>(
+    "/api/v1/admin/intel/restricted-alternatives",
+  );
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [state, setState] = useState<"idle" | "saved" | "error">("idle");
+  const save = async (restrictedKey: string, courseId: string | null) => {
+    const ok = await sendJson("/api/v1/admin/intel/restricted-alternatives", "PUT", {
+      restrictedKey,
+      courseId,
+    });
+    setState(ok ? "saved" : "error");
+    if (ok) reload();
+  };
+  return (
+    <section className="space-y-2" data-testid="restricted-alternatives">
+      <h2 className="font-body text-[15px] font-bold text-ink">{C.restrictedAltHeading}</h2>
+      <p className="font-body text-[14px] text-ink">{C.restrictedAltHelp}</p>
+      {error ? <p role="alert">{C.loadError}</p> : null}
+      {data ? (
+        <DataTable
+          caption={C.restrictedAltHeading}
+          headers={[C.colRestrictedTopic, C.colAlternative, ""]}
+        >
+          {data.entries.map((e) => (
+            <tr key={e.restrictedKey} className="border-t border-line align-top">
+              <td className="px-3 py-2">{e.label}</td>
+              <td className="px-3 py-2">
+                {e.course ? `${e.course.title} (${e.course.id})` : C.restrictedAltNone}
+              </td>
+              <td className="px-3 py-2">
+                <div className="flex flex-wrap gap-2">
+                  <label className="sr-only" htmlFor={`alt-${e.restrictedKey}`}>
+                    {C.restrictedAltCourseId}
+                  </label>
+                  <input
+                    id={`alt-${e.restrictedKey}`}
+                    value={drafts[e.restrictedKey] ?? ""}
+                    onChange={(ev) =>
+                      setDrafts((d) => ({ ...d, [e.restrictedKey]: ev.target.value }))
+                    }
+                    placeholder={C.restrictedAltCourseId}
+                    className={controlClass}
+                  />
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => {
+                      const id = (drafts[e.restrictedKey] ?? "").trim();
+                      if (id) void save(e.restrictedKey, id);
+                    }}
+                  >
+                    {C.save}
+                  </Button>
+                  {e.course ? (
+                    <Button
+                      variant="text"
+                      size="md"
+                      onClick={() => void save(e.restrictedKey, null)}
+                    >
+                      {C.restrictedAltClear}
+                    </Button>
+                  ) : null}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+      ) : null}
+      {state === "saved" ? <p role="status">{C.actionDone}</p> : null}
+      {state === "error" ? <p role="alert">{C.actionError}</p> : null}
+    </section>
+  );
+}
+
 export function IntelConsoleClient() {
   const { data, error, reload } = useApi<AdminIntelMetricsResponse>("/api/v1/admin/intel/metrics");
   const [individual, setIndividual] = useState<Mode | null>(null);
@@ -208,6 +352,8 @@ export function IntelConsoleClient() {
       {data ? (
         <div className="space-y-6">
           {data.budget ? <BudgetTile budget={data.budget} onRaised={reload} /> : null}
+          {data.gateMonitoring ? <GateMonitoringTile monitoring={data.gateMonitoring} /> : null}
+          <RestrictedAlternativesPanel />
           {data.models?.sameFamily ? (
             <p
               role="alert"

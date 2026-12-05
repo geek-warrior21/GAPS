@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   MockProvider,
+  TOPIC_GATE_PROMPT_VERSION,
   providerTermsEnv,
   type GenerateRequest,
   type GenerateResult,
@@ -140,8 +141,8 @@ describe("E3.1 two topic tiers", () => {
       .from(topicChecks)
       .where(inArray(topicChecks.id, checks));
     expect(rows.map((r) => [r.tier, r.v]).sort()).toEqual([
-      ["adult", "gate-1.1"],
-      ["under_18", "gate-1.1"],
+      ["adult", TOPIC_GATE_PROMPT_VERSION],
+      ["under_18", TOPIC_GATE_PROMPT_VERSION],
     ]);
   });
 
