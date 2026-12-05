@@ -36,8 +36,15 @@ export interface ContentViolation {
   readonly match: string;
 }
 
+/** Dependencies and build output, never source: `.next`, `.next-e2e`, `.next-e2e-dev`, … */
 export function isIgnoredDir(name: string): boolean {
-  return name === "node_modules" || name === ".next" || name === "dist" || name === "coverage";
+  return (
+    name === "node_modules" ||
+    name === ".next" ||
+    name.startsWith(".next-") ||
+    name === "dist" ||
+    name === "coverage"
+  );
 }
 
 export function isTestFile(relPath: string): boolean {
