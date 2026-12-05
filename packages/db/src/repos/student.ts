@@ -43,7 +43,8 @@ export interface StudentRepo {
     sessionId: string,
     updates: Partial<typeof learningSessions.$inferInsert>,
   ): Promise<typeof learningSessions.$inferSelect | null>;
-  abandonActiveSessions(options?: { excludeModes?: readonly string[] }): Promise<number>;
+  /** Ends the learner's active sessions; returns their ids (settle their pending tries next). */
+  abandonActiveSessions(options?: { excludeModes?: readonly string[] }): Promise<string[]>;
   recordAttempt(
     data: Omit<typeof attempts.$inferInsert, "studentId">,
   ): Promise<typeof attempts.$inferSelect>;
@@ -268,8 +269,8 @@ export function createStudentRepo(studentId: string, db: DbClient): StudentRepo 
         .update(learningSessions)
         .set({ status: "abandoned", endedAt: new Date() })
         .where(and(...conditions))
-        .returning();
-      return updated.length;
+        .returning({ id: learningSessions.id });
+      return updated.map((r) => r.id);
     },
 
     async recordAttempt(data) {

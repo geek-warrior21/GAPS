@@ -26,6 +26,7 @@ import {
   decisionTraces,
   events,
   itemInstances,
+  learningSessions,
   pedagogyStats,
   practiceStatus,
   templates,
@@ -335,38 +336,60 @@ export async function loadStudentPedagogyTraceItems(
 }
 
 /**
- * The attempts the live engine has folded into stored beliefs. The engine recomputes a concept's
- * belief (and E2 practice status) from all its stored evidence when an item resolves, so a
- * first-try miss whose item has no later attempt is pending: it is counted only once a later
- * attempt on the same concept resolves an item. Pending tries after a concept's last resolving
- * attempt are left out (I8 F2; the R19 browser test pins the live side). Input in time order.
+ * The one pending-try rule (I9 answers, Session 6), applied by the live write, the regrade and this
+ * replay alike. A pending try is a first-try miss whose item has no later attempt (R19: a retry is
+ * still open). It counts as evidence once its item resolves (a later attempt on the item), or once
+ * its session is no longer live (completed, or abandoned, which covers the idle timeout), whichever
+ * comes first. While its session is live it is left out, so a belief never changes mid-item.
+ * Diagnostic, boss and quick-check items take one answer, so a miss there resolves at once and is
+ * never pending. `liveSessionIds` are the learner's sessions with status `active`. Input in time
+ * order.
  */
-export function withoutPendingTries<
+export const ONE_TRY_MODES: ReadonlySet<string> = new Set(["diagnostic", "boss", "quick_check"]);
+
+/** A first-try miss whose item has no later attempt, in a mode that offers a retry. */
+export function isPendingTry(
+  a: { readonly outcome: string; readonly tryNo: number; readonly mode: string },
+  itemHasLaterAttempt: boolean,
+): boolean {
+  return (
+    a.outcome === "incorrect" && a.tryNo === 1 && !itemHasLaterAttempt && !ONE_TRY_MODES.has(a.mode)
+  );
+}
+
+export function withoutLivePendingTries<
   T extends {
     readonly attemptId: string;
+    readonly mode: string;
     readonly itemInstanceId: string;
-    readonly conceptId: string;
+    readonly sessionId: string;
     readonly outcome: string;
     readonly tryNo: number;
   },
->(ordered: readonly T[]): T[] {
+>(ordered: readonly T[], liveSessionIds: ReadonlySet<string>): T[] {
+  if (liveSessionIds.size === 0) return [...ordered];
   const laterOnItem = new Set<string>();
-  const pending = new Set<string>();
-  for (let i = ordered.length - 1; i >= 0; i -= 1) {
-    const a = ordered[i]!;
-    if (a.outcome === "incorrect" && a.tryNo === 1 && !laterOnItem.has(a.itemInstanceId)) {
-      pending.add(a.attemptId);
-    }
-    laterOnItem.add(a.itemInstanceId);
-  }
-  const resolvedAfter = new Set<string>();
   const drop = new Set<string>();
   for (let i = ordered.length - 1; i >= 0; i -= 1) {
     const a = ordered[i]!;
-    if (!pending.has(a.attemptId)) resolvedAfter.add(a.conceptId);
-    else if (!resolvedAfter.has(a.conceptId)) drop.add(a.attemptId);
+    if (liveSessionIds.has(a.sessionId) && isPendingTry(a, laterOnItem.has(a.itemInstanceId))) {
+      drop.add(a.attemptId);
+    }
+    laterOnItem.add(a.itemInstanceId);
   }
   return ordered.filter((a) => !drop.has(a.attemptId));
+}
+
+/** The learner's live sessions (status `active`), for withoutLivePendingTries. */
+export async function loadLiveSessionIds(
+  db: DbClient,
+  studentId: string,
+): Promise<ReadonlySet<string>> {
+  const rows = await db
+    .select({ id: learningSessions.id })
+    .from(learningSessions)
+    .where(and(eq(learningSessions.studentId, studentId), eq(learningSessions.status, "active")));
+  return new Set(rows.map((r) => r.id));
 }
 
 export async function verifyStudentReplay(
@@ -422,7 +445,10 @@ export async function verifyStudentReplay(
     at: row.at.toISOString(),
   }));
 
-  const resolvedAttempts = withoutPendingTries(checkedAttempts);
+  const resolvedAttempts = withoutLivePendingTries(
+    checkedAttempts,
+    await loadLiveSessionIds(db, studentId),
+  );
 
   // 2. Fetch all stored concept beliefs for this student
   const storedBeliefs = await db
@@ -447,13 +473,7 @@ export async function verifyStudentReplay(
     templateCountByConcept.set(t.conceptId, (templateCountByConcept.get(t.conceptId) ?? 0) + 1);
   }
 
-  // A belief is the replay of its evidence as of its last recompute. The live engine recomputes
-  // when an item resolves, so trailing pending tries are not yet in it; a regrade recomputes from
-  // all evidence, so they are. Those two replays are the only legitimate states: the stored row
-  // must equal one of them (the live one first, for the message). Anything else is a mismatch.
-  const pendingByConcept = new Set(
-    checkedAttempts.filter((a) => !resolvedAttempts.includes(a)).map((a) => String(a.conceptId)),
-  );
+  // A belief is the replay of its evidence under the pending-try rule; it must match exactly.
   const beliefMismatches = (conceptId: string, from: readonly CheckedAttempt[]): string[] => {
     const out: string[] = [];
     const templatesForConcept = templateCountByConcept.get(conceptId) ?? 3;
@@ -483,15 +503,7 @@ export async function verifyStudentReplay(
   };
 
   for (const conceptId of conceptIds) {
-    const live = beliefMismatches(conceptId, resolvedAttempts);
-    if (live.length === 0) continue;
-    if (
-      pendingByConcept.has(conceptId) &&
-      beliefMismatches(conceptId, checkedAttempts).length === 0
-    ) {
-      continue;
-    }
-    mismatches.push(...live);
+    mismatches.push(...beliefMismatches(conceptId, resolvedAttempts));
   }
 
   // 4. Verify E2 practice_status projection
@@ -508,7 +520,6 @@ export async function verifyStudentReplay(
         at: a.at,
       }));
   const e2Attempts = toPractice(resolvedAttempts);
-  const e2AllAttempts = toPractice(checkedAttempts);
 
   const storedPractice = await db
     .select()
@@ -534,15 +545,6 @@ export async function verifyStudentReplay(
       continue;
     }
     if (stored.status !== replayedPractice.status || stored.version !== replayedPractice.version) {
-      // As for beliefs: a regrade may have folded pending tries in.
-      const folded = replayPracticeStatus(conceptId, e2AllAttempts, { distinctItemsInPack: 3 });
-      if (
-        pendingByConcept.has(conceptId) &&
-        stored.status === folded.status &&
-        stored.version === folded.version
-      ) {
-        continue;
-      }
       mismatches.push(
         `Practice status ${conceptId} mismatch: stored="${stored.status}" v${stored.version}, replayed="${replayedPractice.status}" v${replayedPractice.version}`,
       );

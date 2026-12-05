@@ -9,6 +9,7 @@ import {
   findOrCreateItemInstance,
   getDb,
   getItemInstance,
+  learningSessions,
   seedDatabase,
   studentState,
   syncContent,
@@ -28,6 +29,8 @@ import {
 } from "./session/engine";
 import type { StepDto } from "@gaps/contracts";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
+import { replayStudentConceptsTx } from "./intel/promotion";
+import { abandonIdleSessions, SESSION_IDLE_TIMEOUT_MS } from "./session/pending-tries";
 
 function formatCorrectAnswer(answerSpec: AnswerSpec): string {
   switch (answerSpec.kind) {
@@ -578,5 +581,112 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
     const replay = await verifyStudentReplay(studentId, db);
     expect(replay.mismatches).toEqual([]);
     expect(replay.ok).toBe(true);
+  });
+  // Session 6, the one pending-try rule: a pending try counts once its session ends.
+  async function answerWrongOnceAndLeave(label: string, clientAttemptId: string) {
+    const studentId = await createFreshStudent(label);
+    const { session, initialStep } = await startLearningSession(
+      studentId,
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
+      db,
+    );
+    let step: StepDto = initialStep;
+    let itemView = extractItemViewFromStep(step);
+    for (let i = 0; !itemView && i < 4; i++) {
+      step = (await advanceLearningSessionStep(studentId, session.id, db)).step;
+      itemView = extractItemViewFromStep(step);
+    }
+    if (!itemView) throw new Error("Expected item step");
+    const loaded = await getItemInstance(db, itemView.id);
+    const spec = deserializeAnswerSpec(loaded!.answer);
+    const wrongRaw =
+      spec.kind === "choice"
+        ? spec.options.find((o) => o.id !== spec.value)!.id
+        : spec.kind === "comparison"
+          ? spec.value === "<"
+            ? ">"
+            : "<"
+          : "999/1000";
+    const res = await processSessionAttempt(
+      studentId,
+      session.id,
+      {
+        clientAttemptId,
+        itemInstanceId: itemView.id,
+        rawAnswer: wrongRaw,
+        assistanceLevel: 0,
+        tryNo: 1,
+        latencyMs: 4000,
+      },
+      db,
+    );
+    expect(res.outcome).toBe("incorrect");
+    expect(res.tryAgain).toBe(true);
+    // While the session is live, R19 holds: no belief change mid-item.
+    expect(await createStudentRepo(studentId, db).getConceptBelief("MATH-FRAC-PART")).toBeNull();
+    expect((await verifyStudentReplay(studentId, db)).mismatches).toEqual([]);
+    return { studentId, sessionId: session.id };
+  }
+
+  async function expectMissCountedAndStable(studentId: string) {
+    const repo = createStudentRepo(studentId, db);
+    const stored = await repo.getConceptBelief("MATH-FRAC-PART");
+    // The miss is evidence now: one independent attempt, none correct.
+    expect(stored).not.toBeNull();
+    expect(stored!.independentN).toBe(1);
+    expect(stored!.independentCorrectN).toBe(0);
+    const replay = await verifyStudentReplay(studentId, db);
+    expect(replay.mismatches).toEqual([]);
+    expect(replay.ok).toBe(true);
+
+    // A regrade gives the same result.
+    await db.transaction(async (tx) => {
+      await replayStudentConceptsTx(tx, [{ studentId, conceptId: "MATH-FRAC-PART" }]);
+    });
+    const regraded = await repo.getConceptBelief("MATH-FRAC-PART");
+    expect(regraded!.status).toBe(stored!.status);
+    expect(regraded!.estimate).toBe(stored!.estimate);
+    expect(regraded!.independentN).toBe(stored!.independentN);
+    expect(regraded!.independentCorrectN).toBe(stored!.independentCorrectN);
+    expect((await verifyStudentReplay(studentId, db)).mismatches).toEqual([]);
+  }
+
+  it("Pending tries resolve at session end: a miss left open counts once the session is abandoned, and a regrade agrees", async () => {
+    const { studentId } = await answerWrongOnceAndLeave(
+      "pending-abandon",
+      "55555555-5555-4555-8555-000000000002",
+    );
+    // Starting another session abandons the first one.
+    await startLearningSession(
+      studentId,
+      {
+        mode: "learn",
+        worldId: worldByStudent.get(studentId)!,
+        focusConceptId: "MATH-FRAC-PART",
+        budgetS: 900,
+      },
+      db,
+    );
+    await expectMissCountedAndStable(studentId);
+  });
+
+  it("Pending tries resolve at session end: the idle timeout ends the session and the miss counts", async () => {
+    const { studentId, sessionId } = await answerWrongOnceAndLeave(
+      "pending-timeout",
+      "55555555-5555-4555-8555-000000000003",
+    );
+    const later = new Date(Date.now() + SESSION_IDLE_TIMEOUT_MS + 60_000);
+    expect(await abandonIdleSessions(db, later, SESSION_IDLE_TIMEOUT_MS, { studentId })).toBe(1);
+    const [row] = await db
+      .select({ status: learningSessions.status })
+      .from(learningSessions)
+      .where(eq(learningSessions.id, sessionId));
+    expect(row!.status).toBe("abandoned");
+    await expectMissCountedAndStable(studentId);
   });
 });

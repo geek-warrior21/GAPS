@@ -11,6 +11,8 @@ import {
   practiceStatus,
   sql,
   type DbClient,
+  loadLiveSessionIds,
+  withoutLivePendingTries,
 } from "@gaps/db";
 import { replayPracticeStatus, type PracticeAttempt } from "@gaps/intelligence";
 
@@ -165,6 +167,9 @@ export async function syncPracticeStatusOnAttemptTx(
       attemptId: attempts.id,
       conceptId: attempts.conceptId,
       itemInstanceId: attempts.itemInstanceId,
+      sessionId: attempts.sessionId,
+      tryNo: attempts.tryNo,
+      mode: attempts.mode,
       outcome: attempts.outcome,
       assistance: attempts.assistanceLevel,
       evidenceGrade: attempts.evidenceGrade,
@@ -180,7 +185,12 @@ export async function syncPracticeStatusOnAttemptTx(
     )
     .orderBy(asc(attempts.createdAt), asc(attempts.id));
 
-  const e2Attempts: PracticeAttempt[] = e2Rows.map((row) => ({
+  // The one pending-try rule (@gaps/db withoutLivePendingTries), as for beliefs.
+  const settledRows = withoutLivePendingTries(
+    e2Rows,
+    await loadLiveSessionIds(tx, params.studentId),
+  );
+  const e2Attempts: PracticeAttempt[] = settledRows.map((row) => ({
     attemptId: row.attemptId,
     conceptId: row.conceptId,
     itemInstanceId: row.itemInstanceId,

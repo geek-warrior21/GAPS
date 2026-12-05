@@ -4,6 +4,7 @@ import { log } from "../log";
 import { getWorkerConcurrency, runWorkerBatch } from "./jobs";
 import { ensureTrustNightlyScheduled } from "./trust-eval";
 import { ensureTopicRegateScheduled } from "../explore/regate";
+import { abandonIdleSessions } from "../session/pending-tries";
 
 /** Standalone intel job worker entrypoint respecting `INTEL_WORKER_CONCURRENCY`. */
 export async function runIntelWorkerOnce(): Promise<number> {
@@ -14,6 +15,8 @@ export async function runIntelWorkerOnce(): Promise<number> {
   await ensureTrustNightlyScheduled(db);
   // E3.2: a changed topic gate prompt re-gates every live generated topic (idempotent per day).
   await ensureTopicRegateScheduled(db);
+  // The session timeout: idle sessions end, and their pending tries count (pending-tries.ts).
+  await abandonIdleSessions(db);
   const res = await runWorkerBatch(db, { concurrency });
   log.info("intel.worker.batch_done", {
     concurrency,

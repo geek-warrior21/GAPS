@@ -38,7 +38,8 @@
     "intel:load": "tsx --tsconfig apps/web/tsconfig.json scripts/intel-load.ts",
     "verify:intel": "pnpm intel:eval --arm both --sessions 2000 --provider mock --fault-rate 0.1 --golden --concurrency 12",
     "ai:ping": "tsx scripts/ai-ping.ts",
-    "check:node": "node scripts/check-node.mjs"
+    "check:node": "node scripts/check-node.mjs",
+    "settle:pending": "tsx --tsconfig apps/web/tsconfig.json scripts/settle-pending-tries.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

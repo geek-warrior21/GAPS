@@ -16,6 +16,8 @@ import {
   templates,
   type DbClient,
   reviewSchedule,
+  loadLiveSessionIds,
+  withoutLivePendingTries,
 } from "@gaps/db";
 import {
   buildComebackCard,
@@ -422,8 +424,13 @@ export async function replayStudentConceptsTx(
       at: row.at.toISOString(),
     }));
 
+    // The one pending-try rule (@gaps/db withoutLivePendingTries), as the live write applies it.
+    const beliefAttempts = withoutLivePendingTries(
+      checkedAttempts,
+      await loadLiveSessionIds(txDb, studentId),
+    );
     const tplCount = templateRows.length > 0 ? templateRows.length : 3;
-    const transitionHistory = replayTransitions(conceptId as ConceptId, checkedAttempts, {
+    const transitionHistory = replayTransitions(conceptId as ConceptId, beliefAttempts, {
       templatesForConcept: tplCount,
     });
     const newState = transitionHistory.state;

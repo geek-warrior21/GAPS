@@ -83,6 +83,8 @@ import {
   sparksLedger,
   sql,
   type DbClient,
+  loadLiveSessionIds,
+  withoutLivePendingTries,
 } from "@gaps/db";
 import type { LearnerSnapshot, LessonPlan, PlanBasis, PlannerMode } from "@gaps/contracts/intel";
 import {
@@ -128,6 +130,7 @@ import { awardSpecSparks } from "./sparks";
 import { aiMadeLabel, SCREEN_COPY } from "../copy";
 import { renderComebackMessage } from "../comeback";
 import { log } from "../log";
+import { settlePendingTries } from "./pending-tries";
 import {
   currentSessionItemSeed,
   newSessionItemSeed,
@@ -1309,7 +1312,7 @@ async function startUnitBossBattleUnlocked(
   }
 
   const studentRepo = createStudentRepo(studentId, db);
-  await studentRepo.abandonActiveSessions();
+  await settlePendingTries(db, studentId, await studentRepo.abandonActiveSessions());
   await markWorldOpened(studentId, worldId, db);
 
   const firstConcept = eligibleConcepts[0]!;
@@ -1606,7 +1609,7 @@ async function startDailyQuestSessionUnlocked(
     };
   }
 
-  await studentRepo.abandonActiveSessions();
+  await settlePendingTries(db, studentId, await studentRepo.abandonActiveSessions());
   const firstSlot = quest.slots.find((s) => !s.completed) ?? quest.slots[0]!;
   if (!firstSlot.conceptId) {
     throw new EngineError("Quest slot is missing conceptId", 500, "QUEST_INVALID_SLOT");
@@ -1703,7 +1706,7 @@ async function startWorldQuickCheckUnlocked(
   }
 
   const studentRepo = createStudentRepo(studentId, db);
-  await studentRepo.abandonActiveSessions();
+  await settlePendingTries(db, studentId, await studentRepo.abandonActiveSessions());
   await markWorldOpened(studentId, worldId, db);
 
   const studentLevel = await deriveStudentLevel(db, studentId);
@@ -1967,7 +1970,7 @@ async function startLearningSessionUnlocked(
   }
 
   const studentRepo = createStudentRepo(studentId, db);
-  await studentRepo.abandonActiveSessions();
+  await settlePendingTries(db, studentId, await studentRepo.abandonActiveSessions());
 
   if (options.mode === "diagnostic") {
     const studentWorlds = await listStudentWorlds(db, studentId);
@@ -2693,8 +2696,9 @@ export async function processSessionAttempt(
       let justBecameRetained = false;
 
       // Beliefs are recomputed from stored evidence when an item resolves. A first-try miss with a
-      // retry open is pending until then (R19: it changes no belief); the replay treats it the
-      // same way (@gaps/db replay.ts, withoutPendingTries).
+      // retry open is pending (R19: it changes no belief) until its item resolves or its session
+      // ends (settlePendingTries); the live write, the regrade and the replay all apply this one
+      // rule (@gaps/db replay.ts, withoutLivePendingTries).
       if (isResolved && !isDiagnostic && !isBoss) {
         if (evidenceGrade === "E2") {
           await syncPracticeStatusOnAttemptTx(db, { studentId, conceptId });
@@ -2743,6 +2747,7 @@ export async function processSessionAttempt(
             .where(and(eq(attempts.studentId, studentId), eq(attempts.conceptId, conceptId)))
             .orderBy(asc(attempts.createdAt), asc(attempts.id));
 
+          const liveSessionIds = await loadLiveSessionIds(db, studentId);
           const updatedAttempts: CheckedAttempt[] = storedConceptAttempts.map((row) => ({
             attemptId: row.attemptId,
             studentId: row.studentId,
@@ -2765,9 +2770,10 @@ export async function processSessionAttempt(
             verifierVersion: (row.verifierVersion as "verify-1.0") || "verify-1.0",
             at: row.at.toISOString(),
           }));
+          const beliefAttempts = withoutLivePendingTries(updatedAttempts, liveSessionIds);
 
           const staticCount = TEMPLATES.filter((t) => t.conceptId === conceptId).length;
-          const transitionHistory = replayTransitions(conceptId, updatedAttempts, {
+          const transitionHistory = replayTransitions(conceptId, beliefAttempts, {
             templatesForConcept: staticCount > 0 ? Math.min(3, staticCount) : 3,
           });
           const newState = transitionHistory.state;
@@ -3466,6 +3472,7 @@ export async function processSessionAttempt(
               correctN,
             },
           });
+          await settlePendingTries(db, studentId, [sessionId]);
         } else {
           const nextSeq = session.stepSeq + 1;
           const nextConcept =
@@ -3564,6 +3571,7 @@ export async function processSessionAttempt(
               missedConceptIds,
             },
           });
+          await settlePendingTries(db, studentId, [sessionId]);
         } else {
           const nextSeq = session.stepSeq + 1;
           const nextConcept = bossConceptIds[totalCount % bossConceptIds.length]!;
@@ -3648,6 +3656,7 @@ export async function processSessionAttempt(
               slots: questSlots,
             },
           });
+          await settlePendingTries(db, studentId, [sessionId]);
         } else {
           const nextSeq = session.stepSeq + 1;
           const nextSlot = questSlots[nextSlotIndex]!;
@@ -3759,6 +3768,7 @@ export async function processSessionAttempt(
               correctN,
             },
           });
+          await settlePendingTries(db, studentId, [sessionId]);
         }
       } else {
         // Adaptive Question Selection inside this world (including bridge prerequisites for R7)
@@ -3878,6 +3888,7 @@ export async function processSessionAttempt(
               prereqRouteTaken,
             },
           });
+          await settlePendingTries(db, studentId, [sessionId]);
         } else if (adaptiveDecision.action === "EXPLAIN") {
           teachingAction = "EXPLAIN";
           remediationCount += 1;
