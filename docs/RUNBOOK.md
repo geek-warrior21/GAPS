@@ -50,8 +50,11 @@ founder or whoever deploys.
    2. validity ≥ 95% first pass, ≥ 99% after repair, fallback ≤ 1%;
    3. zero violations (latest `pnpm intel:eval` report and stored plans; property tests run in
       `pnpm verify:intel`);
-   4. the education lead's review of ≥ 30 sampled plans: ≥ 90% "good" or "better", none "harmful"
-      (audit rows `staff.plan.review` with `{ planId, rating }`);
+   4. staff ratings of ≥ 30 sampled plans: ≥ 90% "a teacher would do this or better", none harmful.
+      In /console/plans pick the cohort (or "Learners without a class"), press "Sample 30 plans",
+      open each plan and fill in "Rate this plan" (a 1–4 score per rubric line, the overall yes/no,
+      the harmful flag, an optional note). Ratings are audit rows `staff.plan.review`; a staff
+      member's latest rating of a plan replaces their earlier one;
    5. simulator plan arm not worse than the rules arm (steps to demonstrated, frustration exits);
    6. planner cost per verified session ≤ ₹2 (§A18).
 3. Only if every line passes: set the cohort's intel mode to `on` in the Pilot Console. The

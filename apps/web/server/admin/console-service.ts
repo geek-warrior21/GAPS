@@ -64,6 +64,7 @@ import { classTeacherCohortFor } from "@/server/classes/teacher-context";
 import type { Principal } from "@/server/auth/session";
 import { computeGoLiveGate, readLatestEvalSummary } from "@/server/intel/go-live-gate";
 import { makeIntelId } from "@/server/intel/ids";
+import { planRatingSummary } from "@/server/intel/plan-ratings";
 import { buildResolvedItemPayload } from "@/server/intel/runtime-helper";
 import {
   resolveScreenStep,
@@ -428,7 +429,10 @@ export async function getAdminPlanDetail(
       ? (row.plan.plan as Record<string, unknown>)
       : {};
 
+  const ratingSummary = await planRatingSummary(db, principal.userId, planId);
+
   return {
+    ...ratingSummary,
     planRow: {
       id: row.plan.id,
       studentId: row.plan.studentId,

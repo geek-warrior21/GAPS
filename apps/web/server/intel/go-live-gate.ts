@@ -3,20 +3,21 @@ import path from "node:path";
 import {
   and,
   attempts,
-  auditLog,
   classMemberships,
   eq,
   inArray,
   gte,
-  isNull,
   lessonPlans,
   not,
   sql,
   users,
   type DbClient,
 } from "@gaps/db";
-import type { SQL } from "drizzle-orm";
-import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
+import { activeMembershipOf } from "@/server/classes/school";
+import { currentPlanRatings } from "@/server/intel/plan-ratings";
+import { populationWhere, type GatePopulation } from "@/server/intel/population";
+
+export type { GatePopulation };
 
 /**
  * The go-live gate for intel_mode = on (INTELLIGENCE §A17), computed from data. One line per
@@ -27,14 +28,15 @@ import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/scho
  *                pilot, the simulator's plan arm);
  * 3. violations  0 in the latest simulator run (both arms and the shared phases) and 0 stored model
  *                plans served with a failed validation; property tests run in `pnpm verify:intel`;
- * 4. review      ≥ 30 sampled plans rated by the education lead, ≥ 90% "good" or "better", none "harmful";
+ * 4. review      ≥ 30 rated plans, ≥ 90% of ratings "a teacher would do this or better", none harmful;
  * 5. arms        simulator: the plan arm is not worse than the rules arm on steps to demonstrated
  *                (mean) and frustration exits (per session);
  * 6. cost        planner spend (lesson_plans.cost_micro_inr) per verified session since the
  *                learners' first model plan ≤ ₹2 (§A18).
  *
- * Reviews are audit_log rows `staff.plan.review` with metadata { planId, rating } where rating is
- * better | good | not_good | harmful.
+ * Ratings are audit_log rows `staff.plan.review` written from /console/plans (plan-ratings.ts): per
+ * plan, a 1–4 score per rubric line, "a teacher would do this or better" yes/no, a harmful flag; the
+ * latest per staff member per plan counts.
  */
 
 export interface GateLine {
@@ -45,8 +47,6 @@ export interface GateLine {
   readonly target: string;
 }
 
-export type GatePopulation = { readonly cohortId: string } | { readonly individuals: true };
-
 export interface GateResult {
   readonly population: string;
   readonly overallPass: boolean;
@@ -54,7 +54,6 @@ export interface GateResult {
 }
 
 const PLANNER_BUDGET_MICRO_INR_PER_SESSION = 2_000_000;
-const REVIEW_GOOD = new Set(["good", "better"]);
 
 interface EvalArm {
   readonly arm: string;
@@ -117,12 +116,6 @@ const meanSteps = (s: EvalArm["outcomes"]["stepsToDemonstrated"]): number =>
     ? s.reduce((a: number, b: number) => a + b, 0) / Math.max(1, s.length)
     : (s as { mean: number }).mean;
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
-
-function populationWhere(p: GatePopulation): SQL {
-  return "cohortId" in p
-    ? sql`${learnerCohortIdColumn} = ${p.cohortId}`
-    : and(isNull(sql`${learnerCohortIdColumn}`), eq(users.role, "student"))!;
-}
 
 export async function computeGoLiveGate(
   db: DbClient,
@@ -204,18 +197,13 @@ export async function computeGoLiveGate(
   const violationsPass = simViolations === 0 && servedInvalid === 0;
   const violationsActual = `${simViolations ?? "?"} in ${evalNote}; ${servedInvalid} stored model plan(s) served with a failed validation; property tests: pnpm verify:intel`;
 
-  // 4. Education-lead review.
-  const reviewRows = await db
-    .select({ metadata: auditLog.metadata })
-    .from(auditLog)
-    .where(eq(auditLog.action, "staff.plan.review"));
-  const reviews = reviewRows
-    .map((r) => (r.metadata ?? {}) as { planId?: unknown; rating?: unknown })
-    .filter((m) => typeof m.planId === "string" && planIds.has(m.planId));
-  const good = reviews.filter((m) => REVIEW_GOOD.has(String(m.rating))).length;
-  const harmful = reviews.filter((m) => m.rating === "harmful").length;
-  const reviewPass = reviews.length >= 30 && good / reviews.length >= 0.9 && harmful === 0;
-  const reviewActual = `${reviews.length} reviewed; ${reviews.length ? pct(good / reviews.length) : "0%"} good or better; ${harmful} harmful`;
+  // 4. Education-lead review: the current rating per staff member per plan (plan-ratings.ts).
+  const reviews = await currentPlanRatings(db, [...planIds]);
+  const ratedPlans = new Set(reviews.map((r) => r.planId)).size;
+  const yes = reviews.filter((r) => r.teacherWouldDo).length;
+  const harmful = reviews.filter((r) => r.harmful).length;
+  const reviewPass = ratedPlans >= 30 && yes / reviews.length >= 0.9 && harmful === 0;
+  const reviewActual = `${ratedPlans} rated plans (${reviews.length} ratings); ${reviews.length ? pct(yes / reviews.length) : "0%"} "a teacher would do this or better"; ${harmful} harmful`;
 
   // 5. Arms.
   let armsPass = false;
@@ -280,10 +268,10 @@ export async function computeGoLiveGate(
     {
       id: "human_review_30",
       label:
-        "4. Education lead rates ≥ 30 sampled plans: ≥ 90% a teacher would do this or better, none harmful",
+        "4. Staff rate ≥ 30 sampled plans: ≥ 90% a teacher would do this or better, none harmful",
       pass: reviewPass,
       actual: reviewActual,
-      target: "≥ 30 reviewed, ≥ 90%, 0 harmful",
+      target: "≥ 30 rated plans, ≥ 90% yes, 0 harmful",
     },
     {
       id: "simulator_parity",
