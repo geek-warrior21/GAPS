@@ -232,7 +232,6 @@ async function main(): Promise<number> {
           obs: emptyObservations(),
           out: emptyOutcomes(),
           recorder,
-          servedKeys: new Map(),
           learners: [],
         };
         const phases: Array<{ mode: IntelMode; sessions: number }> =

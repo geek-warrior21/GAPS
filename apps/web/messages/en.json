@@ -243,6 +243,8 @@
     "ctaTryAgain": "Try again",
     "ctaTryItMyself": "Try it myself",
     "misconceptionFallback": "That answer matches a common slip on first look.",
+    "leakGuardGoal": "Keep building this idea, one step at a time.",
+    "leakGuardLine": "Take your time and think it through.",
     "workedExampleTitle": "Here's one worked out",
     "workedExampleCta": "Got it — try one",
     "helpedMostQuestion": "What helped you most just now?",

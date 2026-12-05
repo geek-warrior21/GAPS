@@ -233,6 +233,8 @@ export const AdminIntelMetricsResponseSchema = z.object({
     latencyP50Ms: z.number().nullable(),
     latencyP95Ms: z.number().nullable(),
     replansPerSession: z.number().nullable(),
+    /** Plan-written lines replaced on screen because they stated the item's answer (F1). */
+    leaksBlocked: z.number().int(),
     stepsBySource: z.record(z.string(), z.number().int()),
     moveUsage: z.array(z.object({ moveId: z.string(), count: z.number().int() })),
     explorationRate: z.number().nullable(),

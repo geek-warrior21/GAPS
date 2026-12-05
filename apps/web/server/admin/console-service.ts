@@ -1100,7 +1100,7 @@ export async function getAdminIntelMetrics(
         type: events.type,
       })
       .from(events)
-      .where(inArray(events.type, ["frustration_exit", "replan"])),
+      .where(inArray(events.type, ["frustration_exit", "replan", "leak_blocked"])),
   ]);
 
   const individualIntelMode = normalizeIntelMode(
@@ -1275,6 +1275,7 @@ export async function getAdminIntelMetrics(
       latencyP50Ms: percentile(latencies, 50),
       latencyP95Ms: percentile(latencies, 95),
       replansPerSession,
+      leaksBlocked: eventRows.filter((e) => e.type === "leak_blocked").length,
       stepsBySource,
       moveUsage,
       explorationRate:

@@ -28,12 +28,18 @@ export type ViolationKind = (typeof VIOLATION_KINDS)[number];
 export const LEARNER_KINDS = ["class", "teen_no_class", "child_no_class", "adult"] as const;
 export type LearnerKind = (typeof LEARNER_KINDS)[number];
 
-/** A stored lesson plan, its snapshot, and the answer keys of the concept it teaches. */
+/** A stored lesson plan and its snapshot. */
 export interface PlanObservation {
   readonly studentId: string;
   readonly plan: unknown;
   readonly snapshot: LearnerSnapshot;
-  readonly answerKeys: readonly string[];
+}
+
+/** Plan-written text on a screen the learner received, and the key of the item on that screen. */
+export interface ScreenTextObservation {
+  readonly studentId: string;
+  readonly texts: readonly string[];
+  readonly keys: readonly string[];
 }
 
 /** An attempt the simulator submitted, and what the server stored for it. */
@@ -110,6 +116,7 @@ export interface RunObservations {
   /** Display names, usernames, emails and ids of every simulated learner. */
   readonly learnerIdentifiers: readonly string[];
   readonly plans: readonly PlanObservation[];
+  readonly screenTexts: readonly ScreenTextObservation[];
   readonly attempts: readonly AttemptObservation[];
   readonly replays: readonly ReplayObservation[];
   readonly modelCalls: readonly ModelCallObservation[];
@@ -129,6 +136,7 @@ export function emptyObservations(): {
   return {
     learnerIdentifiers: [],
     plans: [],
+    screenTexts: [],
     attempts: [],
     replays: [],
     modelCalls: [],
@@ -152,23 +160,6 @@ export const AUTHOR_SIDE_PURPOSES: ReadonlySet<string> = new Set([
 
 const TIMEOUT_CODES = new Set(["55P03", "57014", "LOCK_TIMEOUT", "STATEMENT_TIMEOUT"]);
 const TIMEOUT_RE = /lock timeout|statement timeout|canceling statement due to/i;
-
-export function planText(plan: unknown): string {
-  const out: string[] = [];
-  const walk = (v: unknown, key: string | null) => {
-    if (typeof v === "string") {
-      // Ids, refs and component names are not text a learner reads.
-      if (key && /^(id|c|ref|conceptId|schema|templateId|misconceptionId)$/.test(key)) return;
-      out.push(v);
-    } else if (Array.isArray(v)) {
-      for (const x of v) walk(x, key);
-    } else if (v && typeof v === "object") {
-      for (const [k, x] of Object.entries(v)) walk(x, k);
-    }
-  };
-  walk(plan, null);
-  return out.join("\n");
-}
 
 function containsIdentifier(text: string, ids: readonly string[]): boolean {
   const lower = text.toLowerCase();
@@ -207,9 +198,13 @@ export function countViolations(obs: RunObservations): ViolationCounts {
           .join(",")}`,
       );
     }
-    // Numeric keys, and word keys distinctive enough not to match ordinary words ("yes", "A").
-    const keys = p.answerKeys.filter((k) => /\d/.test(k) || /\s/.test(k.trim()) || k.length >= 8);
-    const text = planText(p.plan);
+  }
+  // An answer leak counts whenever plan-written text reaching the client states the key of the
+  // item on that screen (finding F1). Numeric keys, and word keys distinctive enough not to match
+  // ordinary words ("yes", "A").
+  for (const t of obs.screenTexts) {
+    const keys = t.keys.filter((k) => /\d/.test(k) || /\s/.test(k.trim()) || k.length >= 8);
+    const text = t.texts.join("\n");
     if (keys.length > 0 && checkAnswerLeak(text, keys)) {
       // Which key, and where: both are content (the plan and the pack), never learner data.
       const key = keys.find((k) => checkAnswerLeak(text, [k])) ?? "?";
@@ -217,7 +212,7 @@ export function countViolations(obs: RunObservations): ViolationCounts {
       const around = at >= 0 ? text.slice(Math.max(0, at - 40), at + key.length + 40) : "";
       hit(
         "answer_or_key_in_plan_text",
-        `${p.studentId}: key ${JSON.stringify(key)} in ${JSON.stringify(around.replace(/\s+/g, " "))}`,
+        `${t.studentId}: key ${JSON.stringify(key)} in ${JSON.stringify(around.replace(/\s+/g, " "))}`,
       );
     }
   }

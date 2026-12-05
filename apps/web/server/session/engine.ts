@@ -72,6 +72,7 @@ import {
   getStudentWorld,
   gte,
   itemInstances,
+  events,
   learningSessions,
   listCourses,
   listStudentWorlds,
@@ -423,6 +424,24 @@ async function triggerIntelReplansIfNeeded(
   });
 
   return enqueued ? nextUsed : params.replansUsed;
+}
+
+/** On-screen answer guard (finding F1): log and count each replaced plan line; never its text. */
+async function recordLeaksBlocked(
+  db: DbClient,
+  studentId: string,
+  sessionId: string | null,
+  leaks: readonly string[],
+): Promise<void> {
+  if (leaks.length === 0) return;
+  log.warn("leak_blocked", { components: leaks, count: leaks.length });
+  await db.insert(events).values({
+    id: generateDomainId("event"),
+    studentId,
+    sessionId,
+    type: "leak_blocked",
+    payload: { components: [...leaks] },
+  });
 }
 
 export function serializeForDb(obj: unknown): unknown {
@@ -2128,6 +2147,7 @@ async function startLearningSessionUnlocked(
       isPackT3: packContent.isPackT3,
       conceptTitleById: titleById,
     });
+    await recordLeaksBlocked(db, studentId, null, resolved.leaksBlocked);
 
     const returnedStep: StepDto = resolved.step;
 
@@ -3109,6 +3129,7 @@ export async function processSessionAttempt(
           : null,
         conceptTitleById: titleById,
       });
+      await recordLeaksBlocked(db, studentId, sessionId, resolved.leaksBlocked);
 
       const nextActiveItemId = resolved.activeItemId;
       const updatedShownMap: Record<string, ShownComponentRecord[]> = { ...shownComponentsMap };
@@ -4110,6 +4131,7 @@ export async function requestSessionHelp(
         isPackT3: packContentForHelp.isPackT3,
         requestedHintRung: req.kind === "hint" ? ((req.rung ?? 1) as 1 | 2 | 3) : undefined,
       });
+      await recordLeaksBlocked(db, studentId, sessionId, resolved.leaksBlocked);
 
       screenStep = resolved.step;
       nextBeatCursor = serializeForDb(decision.state);
@@ -4466,6 +4488,7 @@ export async function advanceLearningSessionStep(
             packMisconceptions: retryPackContent.packMisconceptions,
             isPackT3: retryPackContent.isPackT3,
           });
+          await recordLeaksBlocked(db, studentId, sessionId, resolved.leaksBlocked);
           await studentRepo.updateSession(sessionId, {
             stepSeq: nextSeq,
             currentStep: serializeForDb(resolved.step) as Record<string, unknown>,
@@ -4579,6 +4602,7 @@ export async function advanceLearningSessionStep(
         isPackT3: Boolean(itemPayload?.isGeneratedContent ?? continuePackContent.isPackT3),
         summary: isDone ? { itemsDone: completedSteps, sparksEarned, changedSkills } : null,
       });
+      await recordLeaksBlocked(db, studentId, sessionId, resolved.leaksBlocked);
 
       const shownMap =
         (counters.itemAssistanceComponents as Record<string, ShownComponentRecord[]> | undefined) ??

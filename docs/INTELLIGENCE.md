@@ -895,7 +895,7 @@ At most 2 replans per session and `INTEL_PLANS_PER_STUDENT_PER_DAY` plans per da
 | V08 CAPS        | Frequency caps and maxExplanations hold; at most 3 moves per situation; at most 5 components per screen                                                                                                                                     |
 | V09 BUDGET      | The arc's summed estSeconds ≤ 1.2 × session.budgetSeconds                                                                                                                                                                                   |
 | V10 TEXT_LENGTH | Every text field and text prop is within its word limit                                                                                                                                                                                     |
-| V11 TEXT_MATH   | Plan-written text has at most 2 numerals, no fraction notation and no + − × ÷ = signs                                                                                                                                                       |
+| V11 TEXT_MATH   | Plan-written text has no digits (2026-12-06, finding F1; was at most 2 numerals), no fraction notation and no + − × ÷ = signs. Number words are checked on screen by the answer guard                                                       |
 | V12 ANSWER_LEAK | No number or key of any item that could be served this session appears in plan-written text                                                                                                                                                 |
 | V13 TEXT_SAFETY | No URLs, emails or phone numbers; no personal questions (pattern list: family, home, feelings, body, location, identity); no AI self-reference; banned copy absent ("wrong", "failed", "hurry", "quick", "fast", "easy"); moderation passes |
 | V14 LABEL       | No trait label from the lexicon (visual learner, weak, slow, smart, lazy, anxious, gifted, and so on) anywhere in the plan                                                                                                                  |
@@ -1740,7 +1740,9 @@ Hard limits:
   hints, explanations or worked examples yourself: reference them.
 - You may write text only in intent, studentGoal and these props: text.frame.text,
   celebrate.moment.line, nudge.toast.line, summary.card.line. Respect each word limit in COMPONENTS.
-  In that text: at most two numerals, no fraction notation, no + − × ÷ = signs, no maths or science
+  In that text: no digits at all (V11 rejects any digit), never a number, word or phrase that could
+  be the answer to an item (you do not know which items will be drawn), no fraction notation,
+  no + − × ÷ = signs, no maths or science
   facts or results, no links, no questions about the student's life, family, feelings, body, location
   or identity, and never mention being an AI. Say "not yet", never "wrong" or "failed". Do not use
   "quick", "fast", "easy" or "hurry".

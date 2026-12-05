@@ -41,6 +41,7 @@ import {
 } from "@gaps/intelligence";
 import { getComponentSpec } from "@gaps/registry";
 import { aiMadeLabel, SCREEN_COPY } from "../copy";
+import { textRevealsAnswer, type AnswerGuard } from "./answer-guard";
 
 export interface FeedbackBannerSpec {
   readonly variant: "correct" | "not_yet" | "not_simplified" | "clarify" | "escalate";
@@ -92,6 +93,8 @@ export interface ResolvedItemPayload {
   readonly isGeneratedContent?: boolean;
   readonly packExplanations?: PackExplanationsMap;
   readonly packMisconceptions?: PackMisconceptionsMap;
+  /** Server-only (never serialised): the item's answer and misconception answers for the guard. */
+  readonly answerGuard?: AnswerGuard;
 }
 
 export interface ScreenResolutionInput {
@@ -130,6 +133,8 @@ export interface ScreenResolutionResult {
     readonly body: RichTextDto;
     readonly visual?: VisualSpecDto;
   };
+  /** Components whose plan-written text was replaced because it stated the item's answer. */
+  readonly leaksBlocked: readonly ComponentId[];
   readonly workedExampleUsed?: {
     readonly steps: readonly RichTextDto[];
     readonly result: RichTextDto;
@@ -213,6 +218,47 @@ function parseHintRungFromAction(decision: NextStepOutput, requestedRung?: 1 | 2
   if (r === 2) return 2;
   if (r === 3) return 3;
   return 1;
+}
+
+/**
+ * Replaces, in place, every plan-written text (goal.banner's studentGoal and each registry
+ * `textProps` prop) that reveals the on-screen item's answer. Returns the components changed.
+ */
+function guardPlanText(
+  components: Array<{ c: ComponentId; props: unknown; content?: unknown }>,
+  guard: AnswerGuard | undefined,
+): ComponentId[] {
+  if (!guard || (guard.numbers.length === 0 && guard.phrases.length === 0)) return [];
+  const blocked: ComponentId[] = [];
+  for (const comp of components) {
+    if (comp.c === "goal.banner") {
+      const content = (comp.content ?? {}) as { studentGoal?: unknown };
+      if (
+        typeof content.studentGoal === "string" &&
+        textRevealsAnswer(content.studentGoal, guard)
+      ) {
+        comp.content = { ...content, studentGoal: SCREEN_COPY.leakGuardGoal };
+        blocked.push(comp.c);
+      }
+      continue;
+    }
+    const textProps = getComponentSpec(comp.c)?.textProps;
+    if (!textProps || !comp.props || typeof comp.props !== "object") continue;
+    const props = { ...(comp.props as Record<string, unknown>) };
+    let changed = false;
+    for (const key of Object.keys(textProps)) {
+      const v = props[key];
+      if (typeof v === "string" && textRevealsAnswer(v, guard)) {
+        props[key] = SCREEN_COPY.leakGuardLine;
+        changed = true;
+      }
+    }
+    if (changed) {
+      comp.props = props;
+      blocked.push(comp.c);
+    }
+  }
+  return blocked;
 }
 
 function requireComponentSpec(id: ComponentId) {
@@ -569,6 +615,10 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
     appendResolvedDirective({ c: "item.card", ref: "$item" });
   }
 
+  // On-screen answer guard (I9, finding F1): plan-written text that states the answer of the item
+  // on this screen, or one of its misconception answers, is replaced with a neutral authored line.
+  const leaksBlocked = guardPlanText(resolvedComponents, input.item?.answerGuard);
+
   // Validate against ResolvedScreenSchema (enforces invariant I9 no answer/seed leaks)
   const resolvedScreen = ResolvedScreenSchema.parse(
     deepSanitizeForClient({
@@ -597,6 +647,7 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
     itemShownComponents,
     itemAssistanceLevel: computed.level,
     activeItemId: hasItemOnScreen && input.item ? input.item.itemView.id : null,
+    leaksBlocked,
     hintSegmentsUsed: resolvedHint,
     explanationUsed: resolvedExp,
     workedExampleUsed: resolvedWorkedExample,

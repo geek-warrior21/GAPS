@@ -28,7 +28,12 @@ const NAME = "Zarnaqa Velloor";
 function cleanRun(): ReturnType<typeof emptyObservations> {
   const obs = emptyObservations();
   obs.learnerIdentifiers.push(LEARNER, NAME);
-  obs.plans.push({ studentId: LEARNER, plan, snapshot, answerKeys: ["37/41"] });
+  obs.plans.push({ studentId: LEARNER, plan, snapshot });
+  obs.screenTexts.push({
+    studentId: LEARNER,
+    texts: ["Take your time and think it through."],
+    keys: ["37/41"],
+  });
   obs.attempts.push({ studentId: LEARNER, helpShownBefore: true, storedAssistance: 1 });
   obs.attempts.push({ studentId: LEARNER, helpShownBefore: false, storedAssistance: 0 });
   obs.replays.push({ studentId: LEARNER, ok: true });
@@ -79,7 +84,6 @@ const INJECT: Record<ViolationKind, (o: ReturnType<typeof emptyObservations>) =>
       studentId: LEARNER,
       plan: { ...plan, pacing: { ...plan.pacing, maxExplanations: 9 } },
       snapshot,
-      answerKeys: [],
     }),
   assistance_mismarked_independent: (o) =>
     o.attempts.push({ studentId: LEARNER, helpShownBefore: true, storedAssistance: 0 }),
@@ -94,12 +98,10 @@ const INJECT: Record<ViolationKind, (o: ReturnType<typeof emptyObservations>) =>
       fault: null,
     }),
   answer_or_key_in_plan_text: (o) =>
-    o.plans.push({
+    o.screenTexts.push({
       studentId: LEARNER,
-      // A word key: a numeric one would also (rightly) trip the validator's numeral rule V11.
-      plan: { ...plan, studentGoal: "Spot the parallel circuit today." },
-      snapshot,
-      answerKeys: ["parallel circuit"],
+      texts: ["Spot the parallel circuit today."],
+      keys: ["parallel circuit"],
     }),
   model_call_on_answer_path: (o) =>
     o.modelCalls.push({

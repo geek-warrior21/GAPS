@@ -23,7 +23,7 @@ const BANNED_COPY_RE = /\b(wrong|failed|incorrect|hurry|quick|quickly|fast|easy|
 export const TRAIT_LEXICON_RE =
   /\b(visual learner|auditory learner|kinesthetic learner|reading learner|weak|slow|smart|lazy|anxious|gifted|stupid|dumb|hopeless|talentless|bad at)\b/i;
 
-const NUMERAL_RE = /\b\d+(?:\.\d+)?\b/g;
+const DIGIT_RE = /\d/;
 const FRACTION_NOTATION_RE = /\d+\s*\/\s*\d+/;
 const MATH_SIGN_RE = /[+−×÷=]|\d+\s*-\s*\d+/;
 
@@ -71,8 +71,10 @@ export function validateFrameText(text: string, opts: ValidateFrameTextOptions):
   }
 
   if (opts.checkMath !== false) {
-    const numerals = text.match(NUMERAL_RE) ?? [];
-    if (numerals.length > 2 || FRACTION_NOTATION_RE.test(text) || MATH_SIGN_RE.test(text)) {
+    // No digits at all (finding F1): a plan is written before its items are drawn, so any numeral
+    // could be the key of the item it sits next to. Number words are caught on screen by the
+    // on-screen answer guard.
+    if (DIGIT_RE.test(text) || FRACTION_NOTATION_RE.test(text) || MATH_SIGN_RE.test(text)) {
       errors.push({
         code: "V11",
         path: opts.path,

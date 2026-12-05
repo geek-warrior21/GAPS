@@ -4,8 +4,11 @@ import { exportPlanJsonSchema, toPlanRegistryEntries } from "@gaps/contracts/pla
 import { COMPONENT_ACCEPTED_REFS, ENVELOPES } from "@gaps/intelligence";
 import { ALL_COMPONENT_SPECS, registryForPrompt } from "@gaps/registry";
 
-/** plan-1.0 (C2 as built); plan-1.1 (E3.5: the voice follows snapshot.audience). */
-export const PLANNER_PROMPT_VERSION = "plan-1.1";
+/**
+ * plan-1.0 (C2 as built); plan-1.1 (E3.5: the voice follows snapshot.audience); plan-1.2 (finding
+ * F1: no digits in plan-written text, and no numbers at all from the lesson's items).
+ */
+export const PLANNER_PROMPT_VERSION = "plan-1.2";
 
 const PLAN_SYSTEM_TEMPLATE = `You are the lesson designer inside Gaps, a learning app for learners in India, from Class 6 students to adults.
 You never talk to the student. You write one LESSON PLAN as JSON. The app's code checks your plan
@@ -54,7 +57,8 @@ Hard limits:
   hints, explanations or worked examples yourself: reference them.
 - You may write text only in intent, studentGoal and these props: text.frame.text,
   celebrate.moment.line, nudge.toast.line, summary.card.line. Respect each word limit in COMPONENTS.
-  In that text: at most two numerals, no fraction notation, no + − × ÷ = signs, no maths or science
+  In that text: no digits at all (V11 rejects any digit), never a number, word or phrase that could
+  be the answer to an item (you do not know which items will be drawn), no fraction notation, no + − × ÷ = signs, no maths or science
   facts or results, no links, no questions about the student's life, family, feelings, body, location
   or identity, and never mention being an AI. Say "not yet", never "wrong" or "failed". Do not use
   "quick", "fast", "easy" or "hurry".

@@ -1,3 +1,4 @@
+import { buildAnswerGuard } from "./answer-guard";
 import {
   AttemptModeSchema,
   ResolvedScreenSchema,
@@ -434,6 +435,9 @@ export function buildResolvedItemPayload(
     readonly hints: unknown;
     readonly workedExample: unknown;
     readonly visual: unknown;
+    /** Stored answer and misconception answers: feed the server-only on-screen answer guard. */
+    readonly answer?: unknown;
+    readonly misconceptionAnswers?: unknown;
   },
   inputSpec: ItemViewDto["input"],
   isGeneratedContent: boolean,
@@ -458,6 +462,9 @@ export function buildResolvedItemPayload(
       result: Array.isArray(we.result) ? we.result : [{ t: "text", v: "Check each step cleanly." }],
     },
     isGeneratedContent,
+    ...(row.answer !== undefined
+      ? { answerGuard: buildAnswerGuard(row.answer, row.misconceptionAnswers, inputSpec) }
+      : {}),
     ...(packMeta?.packExplanations ? { packExplanations: packMeta.packExplanations } : {}),
     ...(packMeta?.packMisconceptions ? { packMisconceptions: packMeta.packMisconceptions } : {}),
   };

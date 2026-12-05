@@ -29,10 +29,9 @@ import {
   startLearningSession,
 } from "../../apps/web/server/session/engine";
 import { extractItemViewFromStep } from "../../apps/web/server/intel/runtime-helper";
-import {
-  collectConceptForbiddenAnswerKeys,
-  planForStudentWorld,
-} from "../../apps/web/server/intel/planner";
+import { planForStudentWorld } from "../../apps/web/server/intel/planner";
+import { getComponentSpec } from "../../packages/registry/src/index";
+import type { ComponentId } from "../../packages/contracts/src/intel";
 import { revealSolve, solveTurn, SolveChatError } from "../../apps/web/server/solve/chat";
 import { getCatalogSuggestions } from "../../apps/web/server/worlds/catalog";
 import { formatCorrectAnswer, formatWrongAnswer } from "./answers";
@@ -154,8 +153,6 @@ export interface RunState {
   readonly obs: Observations;
   readonly out: ArmOutcomes;
   readonly recorder: Recorder;
-  /** Item keys served per learner and concept, for the plan-text leak check. */
-  readonly servedKeys: Map<string, Set<string>>;
   readonly learners: SimLearner[];
 }
 
@@ -267,6 +264,35 @@ function choiceOptions(view: unknown): string[] {
 }
 
 /** Drives one learn / review / explore / quest session to its end (or the persona's exit). */
+/**
+ * Plan-written text on a screen the learner received (goal.banner's studentGoal and every
+ * registry `textProps` prop), recorded with the on-screen item's key for the leak count.
+ */
+function observeScreenText(
+  run: RunState,
+  studentId: string,
+  step: unknown,
+  keys: readonly string[],
+): void {
+  if (keys.length === 0 || !step || typeof step !== "object") return;
+  const screen = (step as { screen?: { components?: unknown[] } }).screen;
+  const texts: string[] = [];
+  for (const raw of screen?.components ?? []) {
+    const comp = (raw ?? {}) as { c?: string; props?: Record<string, unknown>; content?: unknown };
+    if (comp.c === "goal.banner") {
+      const goal = (comp.content as { studentGoal?: unknown } | undefined)?.studentGoal;
+      if (typeof goal === "string") texts.push(goal);
+      continue;
+    }
+    const textProps = comp.c ? getComponentSpec(comp.c as ComponentId)?.textProps : undefined;
+    for (const k of Object.keys(textProps ?? {})) {
+      const v = comp.props?.[k];
+      if (typeof v === "string") texts.push(v);
+    }
+  }
+  if (texts.length > 0) run.obs.screenTexts.push({ studentId, texts, keys });
+}
+
 async function driveSession(
   run: RunState,
   db: DbClient,
@@ -333,11 +359,8 @@ async function driveSession(
         return null;
       }
     })();
-    if (keyText) {
-      const k = `${learner.id}|${view.conceptId}`;
-      if (!run.servedKeys.has(k)) run.servedKeys.set(k, new Set());
-      run.servedKeys.get(k)!.add(keyText);
-    }
+    const itemKeys = keyText ? [keyText] : [];
+    observeScreenText(run, learner.id, step, itemKeys);
     const misconceptionIds = Object.keys(
       (item.misconceptionAnswers ?? {}) as Record<string, unknown>,
     );
@@ -350,9 +373,10 @@ async function driveSession(
       if (d.askHintFirst && !helpShown) {
         const beforeHelp = await readSession(db, sessionId);
         try {
-          await inContext({ ...ctx, path: "help" }, () =>
+          const help = await inContext({ ...ctx, path: "help" }, () =>
             requestSessionHelp(learner.id, sessionId, { kind: "hint", rung: 1 }, db),
           );
+          observeScreenText(run, learner.id, help.step, itemKeys);
           helpShown = true;
           pstate.hintsSeen += 1;
           run.out.hintsRequested += 1;
@@ -398,6 +422,7 @@ async function driveSession(
         return;
       }
       run.out.attempts += 1;
+      if (res.tryAgain) observeScreenText(run, learner.id, res.nextStep, itemKeys);
       const [stored] = await db
         .select({ assistanceLevel: attempts.assistanceLevel })
         .from(attempts)
@@ -606,13 +631,10 @@ async function planAhead(
     const outcome =
       res.status === "stored" ? (res.source ?? "stored") : `${res.status}:${res.gateReason ?? ""}`;
     bump(run.out.plannerRuns, outcome);
-    // A fault on the plan call must never come back as an unrepaired model plan. The one
-    // exception: answer_leak_in_text writes "42", which is not an answer in these concepts, so the
-    // validator rightly keeps the plan (a real key in plan text is its own violation counter).
+    // A fault on the plan call must never come back as an unrepaired model plan (since plan-1.2,
+    // V11 rejects the digits of answer_leak_in_text too).
     const servedAsModel = res.status === "stored" && res.source === "model";
-    for (const f of faults) {
-      tallyFaults(run, [f], outcome, servedAsModel && f !== "answer_leak_in_text");
-    }
+    for (const f of faults) tallyFaults(run, [f], outcome, servedAsModel);
   } catch (err) {
     noteError(run, "plan_ahead", err);
     tallyFaults(run, faults, "error", true);
@@ -864,12 +886,10 @@ export async function collectStoredState(
       .where(and(inArray(lessonPlans.studentId, chunk), not(eq(lessonPlans.status, "rejected"))));
     for (const r of rows) {
       if (!r.plan || !r.snapshot) continue;
-      const served = run.servedKeys.get(`${r.studentId}|${r.conceptId}`) ?? new Set<string>();
       run.obs.plans.push({
         studentId: r.studentId,
         plan: r.plan,
         snapshot: r.snapshot as LearnerSnapshot,
-        answerKeys: [...collectConceptForbiddenAnswerKeys(r.conceptId), ...served],
       });
     }
   }
