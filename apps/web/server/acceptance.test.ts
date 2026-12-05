@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { MockProvider } from "@gaps/ai";
+import { MockProvider, providerTermsEnv, setProviderTermsEnv } from "@gaps/ai";
 import type { StepDto, SubmitAttemptResponse } from "@gaps/contracts";
 import {
   and,
@@ -176,7 +176,7 @@ describe.each(RUNS)("V0.1 acceptance S1–S16 (SPEC §26 + Appendix H) — $name
     await seedDatabase(db);
     await syncContent(db);
     process.env.LLM_PROVIDER = run.provider;
-    process.env.AI_ZDR_CONFIRMED = run.provider === "mock" ? "true" : "false";
+    setProviderTermsEnv(process.env, "mock", run.provider === "mock");
     await db.insert(cohorts).values({
       id: cohortId,
       orgId: ORG_ID,
@@ -259,7 +259,7 @@ describe.each(RUNS)("V0.1 acceptance S1–S16 (SPEC §26 + Appendix H) — $name
         conceptId: focusConceptId,
         trigger: "plan_ahead",
         provider: new MockProvider({ tagMock: false }),
-        env: { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" },
+        env: { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") },
       });
       expect(planned.planStatus).toBe("ready");
     }

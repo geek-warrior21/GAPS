@@ -169,6 +169,7 @@ export async function settleModelCall(
     readonly costMicroInr: number;
     readonly latencyMs: number;
     readonly outcome: string;
+    readonly finishReason?: string;
   },
 ): Promise<void> {
   await db.transaction(async (tx) => {
@@ -180,6 +181,7 @@ export async function settleModelCall(
         costMicroInr: String(actual.costMicroInr),
         latencyMs: actual.latencyMs,
         outcome: actual.outcome,
+        finishReason: actual.finishReason?.slice(0, 32) ?? null,
       })
       .where(eq(llmCalls.id, reservation.callId));
     const delta = actual.costMicroInr - reservation.reservedMicroInr;

@@ -20,7 +20,6 @@ import {
 /** A complete ISOQUANT configuration with fake values (no real endpoint is ever called). */
 const ISO_ENV = {
   LLM_PROVIDER: "isoquant",
-  AI_ZDR_CONFIRMED: "true",
   ISOQUANT_BASE_URL: "https://isoquant.invalid/v1/",
   ISOQUANT_API_KEY: "iso-test-key-1234567890",
   LLM_MODEL_WRITER: "deepseek-v4.1-flash",
@@ -43,7 +42,10 @@ function stubFetch(reply: (body: Record<string, unknown>) => Response): Captured
   const captured: Captured[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-    captured.push({ url, headers: init.headers as Record<string, string>, body });
+    const headers = init.headers as Record<string, string>;
+    // Every ISOQUANT request in this file carries the zero-data-retention header.
+    expect(headers["Isoquant-ZDR"]).toBe("required");
+    captured.push({ url, headers, body });
     return reply(body);
   });
   return captured;
@@ -109,18 +111,23 @@ describe("ISOQUANT provider (E2.1)", () => {
     }
     expect(getLlmHealthStatus(ISO_ENV)).toBe("ok");
     expect(isAiRuntimeEnabled(ISO_ENV)).toBe(true);
-    expect(isAiRuntimeEnabled({ ...ISO_ENV, AI_ZDR_CONFIRMED: "false" })).toBe(false);
+    expect(isAiRuntimeEnabled({ ...ISO_ENV, PROVIDER_TERMS_NO_RETENTION: "false" })).toBe(false);
   });
 
   it("request shape (writer): OpenAI-compatible Chat Completions body, bearer key, no response_format without JSON mode", async () => {
     const captured = stubFetch(() => okJson('{"ok":true}'));
     const res = await getLlmProvider(ISO_ENV, undefined, "topic_gate").generate(REQ);
-    expect(res).toEqual({ ok: true, value: { ok: true }, usage: { inTok: 120, outTok: 30 } });
+    expect(res).toEqual({
+      ok: true,
+      value: { ok: true },
+      usage: { inTok: 120, outTok: 30, reported: true },
+    });
     expect(captured).toHaveLength(1);
     expect(captured[0]!.url).toBe("https://isoquant.invalid/v1/chat/completions");
-    expect(captured[0]!.headers).toMatchObject({
+    expect(captured[0]!.headers).toEqual({
       "Content-Type": "application/json",
       Authorization: "Bearer iso-test-key-1234567890",
+      "Isoquant-ZDR": "required",
     });
     expect(captured[0]!.body).toEqual({
       model: "deepseek-v4.1-flash",
@@ -153,23 +160,28 @@ describe("ISOQUANT provider (E2.1)", () => {
     expect(captured[1]!.body).not.toHaveProperty("response_format");
   });
 
-  it("sends reasoning on/off only through a configured reasoning control", async () => {
+  it("sends the reasoning effort through the configured control (reasoning_effort by default)", async () => {
     const captured = stubFetch(() => okJson('{"ok":true}'));
-    await getLlmProvider(ISO_ENV, undefined, "plan").generate({ ...REQ, reasoning: false });
+    await getLlmProvider(ISO_ENV, undefined, "plan").generate({ ...REQ, reasoningEffort: "low" });
     await getLlmProvider(
       { ...ISO_ENV, ISOQUANT_REASONING_CONTROL: "chat_template_kwargs" },
       undefined,
       "plan",
-    ).generate({ ...REQ, reasoning: false });
+    ).generate({ ...REQ, reasoningEffort: "none" });
     await getLlmProvider(
-      { ...ISO_ENV, ISOQUANT_REASONING_CONTROL: "reasoning_effort" },
+      { ...ISO_ENV, ISOQUANT_REASONING_CONTROL: "none" },
       undefined,
       "critic",
-    ).generate({ ...REQ, reasoning: true });
+    ).generate({ ...REQ, reasoningEffort: "high" });
+    await getLlmProvider(ISO_ENV, undefined, "plan").generate(REQ);
+    expect(captured[0]!.body.reasoning_effort).toBe("low");
     expect(captured[0]!.body).not.toHaveProperty("chat_template_kwargs");
-    expect(captured[0]!.body).not.toHaveProperty("reasoning_effort");
     expect(captured[1]!.body.chat_template_kwargs).toEqual({ enable_thinking: false });
-    expect(captured[2]!.body.reasoning_effort).toBe("medium");
+    expect(captured[1]!.body).not.toHaveProperty("reasoning_effort");
+    expect(captured[2]!.body).not.toHaveProperty("chat_template_kwargs");
+    expect(captured[2]!.body).not.toHaveProperty("reasoning_effort");
+    // No effort on the request (the gateway always sets one) → nothing sent.
+    expect(captured[3]!.body).not.toHaveProperty("reasoning_effort");
   });
 
   it("strict parsing without JSON mode: one JSON object, bare or in one fence; anything else is invalid output", async () => {
@@ -338,7 +350,7 @@ describe("provider terms (E2.3, H6)", () => {
     expect(readProviderTerms({ PROVIDER_TERMS_CONFIRMED_ON: "soon" }).confirmedOn).toBeNull();
   });
 
-  it("AI_ZDR_CONFIRMED counts for ISOQUANT only with confirmed no-retention and no-training terms and a date", () => {
+  it("ZDR is confirmed for ISOQUANT only by written no-retention and no-training terms with a date", () => {
     expect(readAiEnv({ ...NO_TERMS, ...TERMS }).zdrConfirmed).toBe(true);
     expect(isAiRuntimeEnabled({ ...NO_TERMS, ...TERMS })).toBe(true);
     const missing: Array<[string, Record<string, string>]> = [
@@ -353,10 +365,107 @@ describe("provider terms (E2.3, H6)", () => {
       expect(areProviderTermsConfirmed("isoquant", env), name).toBe(false);
       expect(readAiEnv(env).zdrConfirmed, name).toBe(false);
       expect(isAiRuntimeEnabled(env), name).toBe(false);
-      // AI_DPA_NO_RETENTION is no substitute for written terms on ISOQUANT.
-      expect(isPlannerAiEnabled({ ...env, AI_DPA_NO_RETENTION: "true" }), name).toBe(false);
+      // The old switches are no substitute for written terms.
+      expect(
+        isPlannerAiEnabled({ ...env, AI_ZDR_CONFIRMED: "true", AI_DPA_NO_RETENTION: "true" }),
+        name,
+      ).toBe(false);
     }
-    // Terms alone, without AI_ZDR_CONFIRMED, are not enough either.
-    expect(isAiRuntimeEnabled({ ...NO_TERMS, ...TERMS, AI_ZDR_CONFIRMED: "false" })).toBe(false);
+  });
+});
+
+describe("ISOQUANT settings (zero data retention, finish reason, usage)", () => {
+  it("sends Isoquant-ZDR: required on every call, for every purpose and both models", async () => {
+    const captured = stubFetch(() => okJson('{"ok":true}'));
+    const purposes: LlmPurpose[] = [
+      "plan",
+      "plan_repair",
+      "topic_gate",
+      "topic_map",
+      "author",
+      "rephrase",
+      "tutor",
+      "solve_check",
+      "solve_check_writer",
+      "critic",
+    ];
+    for (const purpose of purposes) {
+      await getLlmProvider(ISO_ENV, undefined, purpose).generate({ ...REQ, purpose });
+    }
+    expect(captured).toHaveLength(purposes.length);
+    expect(new Set(captured.map((c) => c.body.model))).toEqual(
+      new Set(["deepseek-v4.1-flash", "glm-5.3-flash"]),
+    );
+    expect(captured.every((c) => c.headers["Isoquant-ZDR"] === "required")).toBe(true);
+  });
+
+  it("treats ISOQUANT not honouring ZDR as a refusal and never retries without the header", async () => {
+    const replies: Array<() => Response> = [
+      () =>
+        new Response(
+          JSON.stringify({ error: { message: "ZDR cannot be honoured for this model" } }),
+          {
+            status: 400,
+          },
+        ),
+      () =>
+        new Response(JSON.stringify({ error: { code: "zero_data_retention_unavailable" } }), {
+          status: 403,
+        }),
+      () => new Response("{}", { status: 412 }),
+    ];
+    for (const reply of replies) {
+      const captured = stubFetch(reply);
+      const res = await getLlmProvider(ISO_ENV, undefined, "author").generate({
+        ...REQ,
+        purpose: "author",
+      });
+      expect(res).toMatchObject({
+        ok: false,
+        reason: "refused",
+        providerErrorCode: "zdr_not_honoured",
+      });
+      expect(captured).toHaveLength(1);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("returns finish_reason (length = cut off) and reasoning-token usage", async () => {
+    stubFetch(
+      () =>
+        new Response(
+          JSON.stringify({
+            choices: [{ finish_reason: "length", message: { content: '{"ok":tr' } }],
+            usage: { prompt_tokens: 10, completion_tokens: 200 },
+          }),
+          { status: 200 },
+        ),
+    );
+    expect(await getLlmProvider(ISO_ENV, undefined, "topic_gate").generate(REQ)).toMatchObject({
+      ok: false,
+      reason: "invalid_output",
+      finishReason: "length",
+    });
+    vi.unstubAllGlobals();
+    stubFetch(
+      () =>
+        new Response(
+          JSON.stringify({
+            choices: [{ finish_reason: "stop", message: { content: '{"ok":true}' } }],
+            usage: {
+              prompt_tokens: 10,
+              completion_tokens: 90,
+              completion_tokens_details: { reasoning_tokens: 70 },
+            },
+          }),
+          { status: 200 },
+        ),
+    );
+    expect(await getLlmProvider(ISO_ENV, undefined, "topic_gate").generate(REQ)).toEqual({
+      ok: true,
+      value: { ok: true },
+      finishReason: "stop",
+      usage: { inTok: 10, outTok: 90, reasoningTok: 70, reported: true },
+    });
   });
 });

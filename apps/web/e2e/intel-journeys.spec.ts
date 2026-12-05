@@ -1,7 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { DEMO_ADMIN, DEMO_TEACHER, demoAdminTotp, signInStaffViaUi } from "./staff-auth";
 import AxeBuilder from "@axe-core/playwright";
-import { MockProvider } from "@gaps/ai";
+import { MockProvider, providerTermsEnv } from "@gaps/ai";
 import {
   and,
   cohorts,
@@ -132,7 +132,7 @@ async function cleanup(studentIds: string[], cohortIds: string[]) {
   }
 }
 
-const MOCK_ENV = { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" };
+const MOCK_ENV = { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") };
 
 test.describe("I7 ★ journeys (production build)", () => {
   test("(1) a learn session in a world with intel_mode on and the mock planner shows the planned screens in order", async ({
@@ -277,11 +277,13 @@ test.describe("I7 ★ journeys (production build)", () => {
     const studentId = await makeLearner(cohortId, ["ai_free_text"]);
     const prevEnv = {
       LLM_PROVIDER: process.env.LLM_PROVIDER,
-      AI_ZDR: process.env.AI_ZDR_CONFIRMED,
+      TERMS: Object.fromEntries(
+        Object.keys(providerTermsEnv("mock")).map((k) => [k, process.env[k]]),
+      ),
     };
     try {
       process.env.LLM_PROVIDER = "mock";
-      process.env.AI_ZDR_CONFIRMED = "true";
+      Object.assign(process.env, providerTermsEnv("mock"));
       await db
         .insert(featureFlags)
         .values({ key: "llm_kill_switch", value: { enabled: false }, updatedBy: STAFF_ID })
@@ -389,7 +391,10 @@ test.describe("I7 ★ journeys (production build)", () => {
       await expectNoSeriousAxe(page, "world page after promotion");
     } finally {
       process.env.LLM_PROVIDER = prevEnv.LLM_PROVIDER;
-      process.env.AI_ZDR_CONFIRMED = prevEnv.AI_ZDR;
+      for (const [k, v] of Object.entries(prevEnv.TERMS)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
       await cleanup([studentId], [cohortId]);
     }
   });

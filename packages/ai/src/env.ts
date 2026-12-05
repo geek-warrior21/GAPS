@@ -12,7 +12,6 @@ export const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
 export const DEFAULT_GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 
 export interface ModelPurposeEnvConfig {
-  readonly dpaNoRetention: boolean;
   readonly planTimeoutMs: number;
   readonly planRepairTimeoutMs: number;
   readonly plansPerStudentPerDay: number;
@@ -135,14 +134,14 @@ export interface IsoquantEnvConfig {
   readonly apiKey: string;
   readonly writer: IsoquantModelConfig;
   readonly checker: IsoquantModelConfig;
-  /** How the host switches reasoning on or off (ISOQUANT_REASONING_CONTROL); `none` = never sent. */
+  /** How the host takes reasoning effort (ISOQUANT_REASONING_CONTROL); `none` = never sent. */
   readonly reasoningControl: "none" | "chat_template_kwargs" | "reasoning_effort";
 }
 
 /**
  * Reads the ISOQUANT configuration (server only). Null until the base URL, key and both model ids
  * are set. Defaults: writer family `deepseek` (DeepSeek V4.1 Flash), checker family `glm`
- * (GLM-5.3 Flash), JSON mode off, no reasoning control.
+ * (GLM-5.3 Flash), JSON mode off, reasoning control `reasoning_effort`.
  */
 export function readIsoquantEnv(
   env: Record<string, string | undefined> = process.env,
@@ -168,8 +167,9 @@ export function readIsoquantEnv(
       family: family(env.LLM_MODEL_CHECKER_FAMILY, "glm"),
       jsonMode: env.ISOQUANT_JSON_MODE_CHECKER === "true",
     },
+    // Founder: ISOQUANT_REASONING_CONTROL=reasoning_effort (the default); `none` sends nothing.
     reasoningControl:
-      control === "chat_template_kwargs" || control === "reasoning_effort" ? control : "none",
+      control === "chat_template_kwargs" || control === "none" ? control : "reasoning_effort",
   };
 }
 export type LlmHealthStatus = "ok" | "disabled" | "degraded";
@@ -205,6 +205,29 @@ export function readProviderTerms(
   };
 }
 
+/**
+ * The PROVIDER_TERMS_* values that record confirmed written terms for `provider` (or, with
+ * `confirmed` false, terms that rule nothing out). Used by tests and the mock harness; real
+ * deployments set these by hand from the provider's written terms.
+ */
+export function providerTermsEnv(provider: string, confirmed = true): Record<string, string> {
+  return {
+    PROVIDER_TERMS_PROVIDER: provider,
+    PROVIDER_TERMS_NO_RETENTION: confirmed ? "true" : "false",
+    PROVIDER_TERMS_NO_TRAINING: confirmed ? "true" : "false",
+    PROVIDER_TERMS_CONFIRMED_ON: "2026-12-01",
+  };
+}
+
+/** Writes `providerTermsEnv(provider, confirmed)` into a mutable env (tests that use process.env). */
+export function setProviderTermsEnv(
+  env: Record<string, string | undefined>,
+  provider: string,
+  confirmed: boolean,
+): void {
+  Object.assign(env, providerTermsEnv(provider, confirmed));
+}
+
 /** True when the written terms cover `provider`: no retention, no training, and a date. */
 export function areProviderTermsConfirmed(
   provider: string,
@@ -229,8 +252,8 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 }
 
 /**
- * Reads AI runtime flags defensively. Defaults to LLM_PROVIDER="disabled" and
- * AI_ZDR_CONFIRMED=false so no external model calls can run unintentionally.
+ * Reads AI runtime flags defensively. Defaults to LLM_PROVIDER="disabled" and no confirmed provider
+ * terms, so no external model calls can run unintentionally.
  */
 export function readAiEnv(env: Record<string, string | undefined> = process.env): AiEnvConfig {
   const providerParsed = LlmProviderSchema.safeParse(env.LLM_PROVIDER ?? "disabled");
@@ -250,10 +273,9 @@ export function readAiEnv(env: Record<string, string | undefined> = process.env)
   return {
     provider,
     apiKeyConfigured,
-    // H6: for ISOQUANT, AI_ZDR_CONFIRMED counts only with confirmed written terms (PROVIDER_TERMS_*).
-    zdrConfirmed:
-      env.AI_ZDR_CONFIRMED === "true" &&
-      (provider !== "isoquant" || areProviderTermsConfirmed("isoquant", env)),
+    // H6 (E2 follow-ups): "ZDR confirmed" is derived from the written terms (PROVIDER_TERMS_*) for
+    // whichever provider is active; there is no separate switch. The mock is held to the same rule.
+    zdrConfirmed: provider !== "disabled" && areProviderTermsConfirmed(provider, env),
     timeoutMs: parsePositiveInt(env.LLM_TIMEOUT_MS, 8000),
     dailyCallsPerStudent: parsePositiveInt(env.LLM_DAILY_CALLS_PER_STUDENT, 40),
   };
@@ -286,13 +308,12 @@ export function isAiRuntimeEnabled(env: Record<string, string | undefined> = pro
 }
 
 /**
- * Reads §A16 intelligence planner configuration (timeouts, daily cap, DPA no-retention).
+ * Reads §A16 intelligence planner configuration (timeouts, daily cap).
  */
 export function readPlannerEnv(
   env: Record<string, string | undefined> = process.env,
 ): ModelPurposeEnvConfig {
   return {
-    dpaNoRetention: env.AI_DPA_NO_RETENTION === "true",
     planTimeoutMs: parsePositiveInt(env.PLAN_TIMEOUT_MS, 15000),
     planRepairTimeoutMs: parsePositiveInt(env.PLAN_REPAIR_TIMEOUT_MS, 10000),
     plansPerStudentPerDay: parsePositiveInt(env.INTEL_PLANS_PER_STUDENT_PER_DAY, 8),
@@ -301,17 +322,10 @@ export function readPlannerEnv(
 }
 
 /**
- * Planner calls require AI_ZDR_CONFIRMED or AI_DPA_NO_RETENTION alongside provider readiness (§A15).
+ * Planner calls require confirmed written provider terms alongside provider readiness (§A15, H6).
  */
 export function isPlannerAiEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  const cfg = readAiEnv(env);
-  const plannerCfg = readPlannerEnv(env);
-  if (cfg.provider === "disabled") return false;
-  // H6: ISOQUANT needs confirmed written terms; AI_DPA_NO_RETENTION is not a substitute there.
-  if (cfg.provider === "isoquant" && !cfg.zdrConfirmed) return false;
-  if (!cfg.zdrConfirmed && !plannerCfg.dpaNoRetention) return false;
-  if (isRealProvider(cfg.provider) && !cfg.apiKeyConfigured) return false;
-  return true;
+  return isAiRuntimeEnabled(env);
 }
 
 /**

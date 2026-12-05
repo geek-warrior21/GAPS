@@ -6,7 +6,6 @@ export interface OpenAiProviderOptions {
   readonly apiKey: string;
   readonly baseUrl?: string;
   readonly model?: string;
-  readonly dpaNoRetention?: boolean;
 }
 
 interface ProviderErrorPayload {
@@ -50,13 +49,11 @@ export class OpenAiProvider implements LLMProvider {
   private readonly apiKey: string;
   readonly baseUrl: string;
   readonly model: string;
-  readonly dpaNoRetention: boolean;
 
   constructor(options: OpenAiProviderOptions) {
     this.apiKey = options.apiKey.trim();
     this.baseUrl = resolveOpenAiBaseUrl(options.baseUrl);
     this.model = resolveOpenAiModel(options.model);
-    this.dpaNoRetention = Boolean(options.dpaNoRetention);
   }
 
   async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
@@ -80,7 +77,8 @@ export class OpenAiProvider implements LLMProvider {
           max_tokens: req.maxOutputTokens,
           temperature: req.temperature ?? 0.2,
           response_format: { type: "json_object" },
-          ...(this.dpaNoRetention ? { store: false } : {}),
+          // H6: never stored by the provider (always sent; no separate no-retention switch).
+          store: false,
         }),
         signal: controller.signal,
       });
@@ -163,6 +161,8 @@ export class OpenAiProvider implements LLMProvider {
       };
 
       const firstChoice = body.choices?.[0];
+      // E2 follow-ups: replies cut off by max_tokens are counted per role on /console/intel.
+      const cut = firstChoice?.finish_reason === "length" ? { finishReason: "length" } : {};
       if (
         firstChoice?.finish_reason === "content_filter" ||
         (typeof firstChoice?.message?.refusal === "string" &&
@@ -173,24 +173,25 @@ export class OpenAiProvider implements LLMProvider {
 
       const rawContent = firstChoice?.message?.content;
       if (!rawContent) {
-        return { ok: false, reason: "invalid_output" };
+        return { ok: false, reason: "invalid_output", ...cut };
       }
 
       let parsedJson: unknown;
       try {
         parsedJson = JSON.parse(rawContent);
       } catch {
-        return { ok: false, reason: "invalid_output" };
+        return { ok: false, reason: "invalid_output", ...cut };
       }
 
       const schemaResult = req.schema.safeParse(parsedJson);
       if (!schemaResult.success) {
-        return { ok: false, reason: "invalid_output" };
+        return { ok: false, reason: "invalid_output", ...cut };
       }
 
       return {
         ok: true,
         value: schemaResult.data,
+        ...cut,
         usage: {
           inTok: body.usage?.prompt_tokens ?? 0,
           outTok: body.usage?.completion_tokens ?? 0,

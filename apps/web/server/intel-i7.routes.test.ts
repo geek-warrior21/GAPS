@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { providerTermsEnv } from "@gaps/ai";
 import {
   asc,
   attempts,
@@ -287,7 +288,7 @@ describe("Intelligence Phase I7 APIs, E2 separation, v2 consent & RBAC", () => {
 
   it("handles ai-notice-v2 consent upgrades, dismissUpgrade, dual revocation & /profile/learning caps", async () => {
     vi.stubEnv("LLM_PROVIDER", "mock");
-    vi.stubEnv("AI_ZDR_CONFIRMED", "true");
+    for (const [k, v] of Object.entries(providerTermsEnv("mock"))) vi.stubEnv(k, v);
     vi.stubEnv("LEARNER_AGE_POLICY", "open");
     const suffix = Date.now().toString(36);
     const signup = await signupLearner(

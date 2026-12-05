@@ -78,7 +78,6 @@ Edit `.env` to match your local setup. The included Docker service uses:
 DATABASE_URL=postgres://gaps:gaps@localhost:5432/gaps
 APP_BASE_URL=http://localhost:3000
 LLM_PROVIDER=disabled
-AI_ZDR_CONFIRMED=false
 INDIVIDUAL_LEARNER_AI=false
 LEARNER_AGE_POLICY=open
 # GOOGLE_CLIENT_ID=
@@ -103,8 +102,12 @@ To exercise Explore (typed topics), AI lesson planning and individual AI consent
 `mock` or a configured key such as `GROQ_API_KEY` / `OPENAI_API_KEY`), run with:
 
 ```dotenv
-LLM_PROVIDER=mock            # or groq / openai with matching *_API_KEY
-AI_ZDR_CONFIRMED=true
+LLM_PROVIDER=mock            # or groq / openai / isoquant with matching keys
+# Written terms for the active provider (the mock needs them too); see .env.example.
+PROVIDER_TERMS_PROVIDER=mock
+PROVIDER_TERMS_NO_RETENTION=true
+PROVIDER_TERMS_NO_TRAINING=true
+PROVIDER_TERMS_CONFIRMED_ON=2026-12-01
 INDIVIDUAL_LEARNER_AI=true   # seeded into feature_flags on pnpm db:seed
 LEARNER_AGE_POLICY=open      # or adult_only (18+)
 ```
@@ -138,7 +141,8 @@ whenever `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` is empty. To enable it loc
 Start the development server with the mock provider:
 
 ```bash
-LLM_PROVIDER=mock AI_ZDR_CONFIRMED=true pnpm dev
+LLM_PROVIDER=mock PROVIDER_TERMS_PROVIDER=mock PROVIDER_TERMS_NO_RETENTION=true \
+  PROVIDER_TERMS_NO_TRAINING=true PROVIDER_TERMS_CONFIRMED_ON=2026-12-01 pnpm dev
 ```
 
 Stop an existing server for this checkout before restarting with these settings.
@@ -166,10 +170,9 @@ ISOQUANT hosts for Gaps: a writer and a checker from different model families).
 | `LLM_MODEL_TUTOR` | Overrides the model used for teaching |
 | `OPENAI_BASE_URL` / `GROQ_BASE_URL` | Optional provider-specific endpoint overrides |
 | `DEV_TOOLS_ENABLED` | Enables protected developer tools outside production |
-| `AI_ZDR_CONFIRMED` | Part of the student AI readiness gate; defaults to `false` |
 | `ISOQUANT_BASE_URL` / `ISOQUANT_API_KEY` | The ISOQUANT endpoint and key (server only) |
 | `LLM_MODEL_WRITER` / `LLM_MODEL_CHECKER` (+ `_FAMILY`) | The writer and checker models; families must differ |
-| `PROVIDER_TERMS_*` | Written no-retention terms; for ISOQUANT, `AI_ZDR_CONFIRMED` counts only when confirmed |
+| `PROVIDER_TERMS_*` | Written no-retention terms for the active provider; "ZDR confirmed" is derived from them (no separate switch) |
 | `AI_MONTHLY_BUDGET_INR` | Monthly AI cap (default ₹2,000); at the cap every model call is refused |
 | `LLM_PRICE_{WRITER,CHECKER}_{IN,OUT}_PER_MTOK_INR` | Prices per model, for cost per call and the budget |
 

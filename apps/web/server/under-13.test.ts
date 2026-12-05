@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { providerTermsEnv } from "@gaps/ai";
 import { AI_PERSONALIZATION_MIN_AGE, todayInKolkata } from "@gaps/contracts";
 import {
   and,
@@ -66,7 +67,7 @@ describe("D-I3: under-13s get no AI lesson planning (I7 rev 2 Part 0.9)", () => 
   const created: string[] = [];
   const env = {
     LLM_PROVIDER: "mock",
-    AI_ZDR_CONFIRMED: "true",
+    ...providerTermsEnv("mock"),
   } as Record<string, string | undefined>;
   let seq = 0;
 

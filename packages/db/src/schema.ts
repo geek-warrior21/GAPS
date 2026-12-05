@@ -725,6 +725,9 @@ export const llmCalls = pgTable(
     costMicroInr: numeric("cost_micro_inr").default("0").notNull(),
     latencyMs: integer("latency_ms").default(0).notNull(),
     outcome: text("outcome").notNull(),
+    // E2 follow-ups: the provider's finish_reason ("length" = cut off by the output cap), counted
+    // per role on /console/intel.
+    finishReason: text("finish_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { MockProvider } from "@gaps/ai";
+import { MockProvider, setProviderTermsEnv } from "@gaps/ai";
 import { SolveInitResponseSchema } from "@gaps/contracts";
 import {
   closeSqlClients,
@@ -87,7 +87,7 @@ describe("Solve With Me reveal policy reachability (SPEC §21, I6, I7 Part 0.4)"
     cookies.staff = `gaps_session=${(await createAuthSession(STAFF_ID, "personal", db)).token}`;
     // Most permissive AI setup: a model would be callable if any Solve path tried to.
     process.env.LLM_PROVIDER = "mock";
-    process.env.AI_ZDR_CONFIRMED = "true";
+    setProviderTermsEnv(process.env, "mock", true);
     await db.update(cohorts).set({ aiEnabled: true }).where(eq(cohorts.id, COHORT_ID));
   });
 

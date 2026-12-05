@@ -80,7 +80,11 @@ export default defineConfig({
         // build only on this loopback harness (@gaps/contracts/runtime-switches, F1); AI stays off
         // for every learner whose class or the individual flag does not allow it.
         LLM_PROVIDER: "mock",
-        AI_ZDR_CONFIRMED: "true",
+        // The mock's "written terms" (H6): every provider, the mock included, needs them.
+        PROVIDER_TERMS_PROVIDER: "mock",
+        PROVIDER_TERMS_NO_RETENTION: "true",
+        PROVIDER_TERMS_NO_TRAINING: "true",
+        PROVIDER_TERMS_CONFIRMED_ON: "2026-12-01",
         // The Gaps-wide daily topic cap counts every topic created today in the shared test
         // database, so repeated runs on one day would exhaust it; browser tests never test it.
         EXPLORE_GENERATIONS_PER_DAY: "100000",
@@ -101,7 +105,11 @@ export default defineConfig({
         // Open-topic journeys use the mock provider here. It proves the wiring
         // and the player, not that a real model can teach.
         LLM_PROVIDER: "mock",
-        AI_ZDR_CONFIRMED: "true",
+        // The mock's "written terms" (H6): every provider, the mock included, needs them.
+        PROVIDER_TERMS_PROVIDER: "mock",
+        PROVIDER_TERMS_NO_RETENTION: "true",
+        PROVIDER_TERMS_NO_TRAINING: "true",
+        PROVIDER_TERMS_CONFIRMED_ON: "2026-12-01",
         EXPLORE_GENERATIONS_PER_DAY: "100000",
         AI_MONTHLY_BUDGET_INR: "100000000",
       },

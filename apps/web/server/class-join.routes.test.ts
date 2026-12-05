@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { MockProvider } from "@gaps/ai";
+import { MockProvider, providerTermsEnv } from "@gaps/ai";
 import { CLASS_CODE_PATTERN, todayInKolkata, type StepDto } from "@gaps/contracts";
 import {
   and,
@@ -1483,7 +1483,7 @@ describe("teacher scope: school-subject worlds only", () => {
 describe("AI and intel gates for self-joined learners", () => {
   const env = {
     LLM_PROVIDER: "mock",
-    AI_ZDR_CONFIRMED: "true",
+    ...providerTermsEnv("mock"),
     LEARNER_AGE_POLICY: "open",
   } as Record<string, string | undefined>;
 

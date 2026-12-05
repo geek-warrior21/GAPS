@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { MockProvider } from "@gaps/ai";
+import { MockProvider, providerTermsEnv } from "@gaps/ai";
 import {
   and,
   consentRecords,
@@ -29,7 +29,7 @@ import { planForStudentWorld } from "../server/intel/planner";
 
 const STAFF_ID = "usr_01J00000000000000000000002";
 const createdEmails: string[] = [];
-const MOCK_ENV = { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" };
+const MOCK_ENV = { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") };
 const VIEWPORTS = [
   { name: "desktop", width: 1280, height: 800 },
   { name: "mobile", width: 390, height: 844 },

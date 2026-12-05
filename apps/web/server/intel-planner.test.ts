@@ -1,6 +1,12 @@
 import { describe, expect, it, afterAll, beforeAll, vi } from "vitest";
 import { z } from "zod";
-import { IsoquantProvider, MockProvider, type MockFaultMode } from "@gaps/ai";
+import {
+  IsoquantProvider,
+  MockProvider,
+  type MockFaultMode,
+  providerTermsEnv,
+  setProviderTermsEnv,
+} from "@gaps/ai";
 import { TEMPLATES } from "@gaps/content";
 import {
   and,
@@ -88,8 +94,7 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
     await syncContent(db);
     await seedDatabase();
     prevEnv.LLM_PROVIDER = process.env.LLM_PROVIDER;
-    prevEnv.AI_ZDR_CONFIRMED = process.env.AI_ZDR_CONFIRMED;
-    prevEnv.AI_DPA_NO_RETENTION = process.env.AI_DPA_NO_RETENTION;
+    for (const k of Object.keys(providerTermsEnv("mock"))) prevEnv[k] = process.env[k];
     prevEnv.INTEL_PLANS_PER_STUDENT_PER_DAY = process.env.INTEL_PLANS_PER_STUDENT_PER_DAY;
     await setFlag("llm_kill_switch", { enabled: false }, db);
     await setFlag("intel_kill_switch", { enabled: false }, db);
@@ -115,8 +120,7 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
 
   afterAll(async () => {
     process.env.LLM_PROVIDER = prevEnv.LLM_PROVIDER;
-    process.env.AI_ZDR_CONFIRMED = prevEnv.AI_ZDR_CONFIRMED;
-    process.env.AI_DPA_NO_RETENTION = prevEnv.AI_DPA_NO_RETENTION;
+    for (const k of Object.keys(providerTermsEnv("mock"))) process.env[k] = prevEnv[k];
     process.env.INTEL_PLANS_PER_STUDENT_PER_DAY = prevEnv.INTEL_PLANS_PER_STUDENT_PER_DAY;
     await setFlag("llm_kill_switch", { enabled: false }, db);
     await setFlag("intel_kill_switch", { enabled: false }, db);
@@ -210,16 +214,12 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
       grantPersonalization: false,
     });
 
-    const mockEnv = {
-      LLM_PROVIDER: "mock",
-      AI_ZDR_CONFIRMED: "false",
-      AI_DPA_NO_RETENTION: "false",
-    };
+    const mockEnv = { LLM_PROVIDER: "mock", ...providerTermsEnv("mock", false) };
 
     const gZdr = await checkPlannerAiPermission(studentId, db, mockEnv);
     expect(gZdr).toEqual({ allowed: false, reason: "runtime_disabled", intelMode: "on" });
 
-    const dpaEnv = { LLM_PROVIDER: "mock", AI_DPA_NO_RETENTION: "true" };
+    const dpaEnv = { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") };
     const gConsent = await checkPlannerAiPermission(studentId, db, dpaEnv);
     expect(gConsent).toEqual({ allowed: false, reason: "no_consent", intelMode: "on" });
 
@@ -310,7 +310,7 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
     });
 
     await setFlag("individual_intel_mode", { mode: "shadow" }, db);
-    const env = { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" };
+    const env = { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") };
 
     expect(await checkPlannerAiPermission(studentId, db, env)).toEqual({
       allowed: false,
@@ -354,7 +354,7 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
       grantPersonalization: true,
     });
 
-    const env = { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" };
+    const env = { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") };
 
     // 1. Capture a real planner request (with repair -> success)
     const repairProvider = new MockProvider({
@@ -402,7 +402,7 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
 
     // 3. Runtime spy (I10): zero outbound provider calls during /sessions start, attempt, help, advance
     process.env.LLM_PROVIDER = "openai";
-    process.env.AI_ZDR_CONFIRMED = "false";
+    setProviderTermsEnv(process.env, "openai", false);
     const originalFetch = globalThis.fetch;
     let outboundFetchCalls = 0;
     globalThis.fetch = (async () => {
@@ -489,7 +489,7 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
         worldId,
         trigger: "plan_ahead",
         provider,
-        env: { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" },
+        env: { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") },
       });
       expect(res.status).toBe("stored");
     } finally {
@@ -513,7 +513,7 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
       intelMode: "on",
       grantPersonalization: true,
     });
-    const env = { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" };
+    const env = { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") };
     const first = await planForStudentWorld(db, {
       studentId,
       worldId,
@@ -564,7 +564,7 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
     });
 
     const provider = new MockProvider({ tagMock: true });
-    const env = { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" };
+    const env = { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") };
     const shadowPlan = await planForStudentWorld(db, {
       studentId,
       worldId,
@@ -652,7 +652,7 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
       conceptId: primaryConceptId,
       trigger: "plan_refresh",
       provider: new MockProvider({ tagMock: true }),
-      env: { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" },
+      env: { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") },
     });
     expect(modelRes.planStatus).toBe("ready");
 
@@ -740,7 +740,7 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
     expect(repeatSweep).toBe(0);
 
     process.env.LLM_PROVIDER = "mock";
-    process.env.AI_ZDR_CONFIRMED = "true";
+    setProviderTermsEnv(process.env, "mock", true);
     const jobRes = await processNextJob(db);
     expect(jobRes.processed).toBe(true);
     expect(jobRes.kind).toBe("plan_ahead");

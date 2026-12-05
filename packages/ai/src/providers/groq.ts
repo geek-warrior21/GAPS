@@ -247,6 +247,8 @@ export class GroqProvider implements LLMProvider {
       };
 
       const firstChoice = body.choices?.[0];
+      // E2 follow-ups: replies cut off by max_tokens are counted per role on /console/intel.
+      const cut = firstChoice?.finish_reason === "length" ? { finishReason: "length" } : {};
       if (
         firstChoice?.finish_reason === "content_filter" ||
         (typeof firstChoice?.message?.refusal === "string" &&
@@ -264,6 +266,7 @@ export class GroqProvider implements LLMProvider {
         return {
           ok: false,
           reason: "invalid_output",
+          ...cut,
           message: "Empty content returned by provider",
         };
       }
@@ -276,6 +279,7 @@ export class GroqProvider implements LLMProvider {
         return {
           ok: false,
           reason: "invalid_output",
+          ...cut,
           message: `Malformed JSON from model: ${parseErr.slice(0, 100)}`,
         };
       }
@@ -289,6 +293,7 @@ export class GroqProvider implements LLMProvider {
         return {
           ok: false,
           reason: "invalid_output",
+          ...cut,
           message: `Output failed schema validation: ${issuesSummary}`,
         };
       }
@@ -296,6 +301,7 @@ export class GroqProvider implements LLMProvider {
       return {
         ok: true,
         value: schemaResult.data,
+        ...cut,
         usage: {
           inTok: body.usage?.prompt_tokens ?? 0,
           outTok: body.usage?.completion_tokens ?? 0,

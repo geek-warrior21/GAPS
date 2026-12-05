@@ -228,6 +228,28 @@ export function IntelConsoleClient() {
                 : C.providerTermsPending}
             </p>
           ) : null}
+          {data.models?.cutOffs ? (
+            <section className="space-y-2" data-testid="cut-offs">
+              <h2 className="font-body text-[15px] font-bold text-ink">{C.cutOffsHeading}</h2>
+              {data.models.cutOffs.length === 0 ? (
+                <p className="font-body text-[14px] text-ink">{C.cutOffsNone}</p>
+              ) : (
+                <DataTable
+                  caption={C.cutOffsHeading}
+                  headers={[C.colPurpose, C.colRole, C.colCutOffs, C.colOutputCap]}
+                >
+                  {data.models.cutOffs.map((r) => (
+                    <tr key={r.purpose} className="border-t border-line align-top">
+                      <td className="px-3 py-2">{r.purpose}</td>
+                      <td className="px-3 py-2">{r.role}</td>
+                      <td className="px-3 py-2">{r.count}</td>
+                      <td className="px-3 py-2">{r.cap ?? "—"}</td>
+                    </tr>
+                  ))}
+                </DataTable>
+              )}
+            </section>
+          ) : null}
           {data.models ? <JsonBlock label={C.modelsHeading} value={data.models} /> : null}
           <JsonBlock
             label={C.metricsHeading}

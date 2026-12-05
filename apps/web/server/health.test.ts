@@ -39,7 +39,6 @@ describe("GET /api/v1/health snapshot", () => {
   it("E2.3: shows whether the model provider's written no-retention terms are confirmed", async () => {
     const iso = {
       LLM_PROVIDER: "isoquant",
-      AI_ZDR_CONFIRMED: "true",
       ISOQUANT_BASE_URL: "https://isoquant.invalid/v1",
       ISOQUANT_API_KEY: "iso-test-key-1234567890",
       LLM_MODEL_WRITER: "deepseek-v4.1-flash",

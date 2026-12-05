@@ -32,13 +32,22 @@ export interface GenerateRequest<T> {
   maxOutputTokens: number;
   timeoutMs: number;
   temperature?: number;
-  /** Reasoning ("thinking") on or off, where the host supports switching it (E2.2). */
-  reasoning?: boolean;
+  /**
+   * Reasoning effort, where the host supports it (E2.2; ISOQUANT settings: "low" by default for
+   * every role). `none` switches reasoning off.
+   */
+  reasoningEffort?: ReasoningEffort;
 }
+
+export type ReasoningEffort = "none" | "low" | "medium" | "high";
 
 export interface GenerateUsage {
   inTok: number;
   outTok: number;
+  /** Reasoning tokens, when the provider reports them separately (part of `outTok`). */
+  reasoningTok?: number;
+  /** False when the provider's reply carried no usage block (tokens then read as 0). */
+  reported?: boolean;
 }
 
 export type GenerateFailureReason =
@@ -53,10 +62,12 @@ export type GenerateFailureReason =
   | "budget_monthly";
 
 export type GenerateResult<T> =
-  | { ok: true; value: T; usage: GenerateUsage }
+  | { ok: true; value: T; usage: GenerateUsage; finishReason?: string }
   | {
       ok: false;
       reason: GenerateFailureReason;
+      /** The provider's finish_reason when a reply arrived (`length` = cut off by max_tokens). */
+      finishReason?: string;
       httpStatus?: number;
       providerErrorCode?: string;
       providerErrorType?: string;

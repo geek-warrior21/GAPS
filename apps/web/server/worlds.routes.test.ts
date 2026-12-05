@@ -1,5 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { MockProvider, type GenerateRequest, type LLMProvider } from "@gaps/ai";
+import {
+  MockProvider,
+  type GenerateRequest,
+  type LLMProvider,
+  setProviderTermsEnv,
+} from "@gaps/ai";
 import {
   and,
   attempts,
@@ -227,7 +232,7 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
 
   async function setAiFlags(enabled: boolean) {
     process.env.LLM_PROVIDER = enabled ? "mock" : "disabled";
-    process.env.AI_ZDR_CONFIRMED = enabled ? "true" : "false";
+    setProviderTermsEnv(process.env, "mock", enabled);
     await db
       .insert(featureFlags)
       .values({ key: "individual_ai_enabled", value: { enabled }, updatedBy: STAFF_ID })

@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { getDb } from "@gaps/db";
-import { describeModelPair } from "./admin/console-service";
+import { aiBudgetMonths, eq, getDb, gte, llmCalls } from "@gaps/db";
+import { describeCutOffs, describeModelPair } from "./admin/console-service";
 import { createModelCaller, resetSameFamilyReportForTests } from "./ai/gateway";
 import { log } from "./log";
 
 const ISO_ENV = {
   LLM_PROVIDER: "isoquant",
-  AI_ZDR_CONFIRMED: "true",
   ISOQUANT_BASE_URL: "https://isoquant.invalid/v1",
   ISOQUANT_API_KEY: "iso-test-key-1234567890",
   LLM_MODEL_WRITER: "deepseek-v4.1-flash",
@@ -55,12 +54,60 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
       maxOutputTokens: 300,
       timeoutMs: 15000,
     });
-    expect(bodies[0]).toMatchObject({ model: "glm-5.3-flash", max_tokens: 150, temperature: 0.1 });
+    // Visible budget 300 (the blind solve) + the default 2048-token reasoning allowance at "low".
+    expect(bodies[0]).toMatchObject({
+      model: "glm-5.3-flash",
+      max_tokens: 300 + 2048,
+      temperature: 0.1,
+      reasoning_effort: "low",
+    });
     expect(bodies[1]).toMatchObject({
       model: "deepseek-v4.1-flash",
-      max_tokens: 150,
+      max_tokens: 300 + 2048,
       temperature: 0.1,
+      reasoning_effort: "low",
     });
+  });
+
+  it("counts replies cut off by the output cap (finish_reason length) per purpose for /console/intel", async () => {
+    const db = getDb();
+    const now = new Date("2025-03-10T06:00:00Z");
+    const from = new Date("2025-02-28T18:30:00Z"); // 1 March 2025, 00:00 IST
+    await db.delete(llmCalls).where(gte(llmCalls.createdAt, from));
+    await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-03"));
+    let finish = "length";
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [{ finish_reason: finish, message: { content: '{"answer":"4"' } }],
+            usage: { prompt_tokens: 5, completion_tokens: 300 },
+          }),
+          { status: 200 },
+        ),
+    );
+    const caller = createModelCaller({ db, env: ISO_ENV, now: () => now });
+    const call = (purpose: "solve_check" | "critic") =>
+      caller.generate({
+        purpose,
+        system: "S",
+        input: "I",
+        schema: z.object({ answer: z.string() }),
+        maxOutputTokens: 300,
+        timeoutMs: 15000,
+      });
+    expect(await call("solve_check")).toMatchObject({ ok: false, finishReason: "length" });
+    await call("solve_check");
+    await call("critic");
+    finish = "stop";
+    await call("critic");
+    expect(await describeCutOffs(db, ISO_ENV, now)).toEqual([
+      { purpose: "solve_check", role: "checker", count: 2, cap: 300 },
+      { purpose: "critic", role: "checker", count: 1, cap: 2000 },
+    ]);
+    await db.delete(llmCalls).where(gte(llmCalls.createdAt, from));
+    await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-03"));
   });
 
   it("refuses every model call when the writer and checker share a family, with one error log and a console warning", async () => {

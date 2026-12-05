@@ -52,7 +52,6 @@ export function getLlmProvider(
       apiKey: env.OPENAI_API_KEY?.trim() ?? "",
       baseUrl: resolveOpenAiBaseUrl(env.OPENAI_BASE_URL),
       model: resolveOpenAiModelForPurpose(purpose, env),
-      dpaNoRetention: env.AI_DPA_NO_RETENTION === "true",
     });
   }
 

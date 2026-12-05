@@ -292,6 +292,17 @@ export const AdminIntelMetricsResponseSchema = z.object({
           confirmed: z.boolean(),
         })
         .optional(),
+      /** E2 follow-ups: replies cut off by the output cap this IST month, per purpose. */
+      cutOffs: z
+        .array(
+          z.object({
+            purpose: z.string(),
+            role: z.enum(["writer", "checker"]),
+            count: z.number().int(),
+            cap: z.number().int().nullable(),
+          }),
+        )
+        .optional(),
     })
     .optional(),
 });

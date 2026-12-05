@@ -5,6 +5,7 @@ import {
   isAiRuntimeEnabled,
   MockProvider,
   readAiEnv,
+  providerTermsEnv,
 } from "@gaps/ai";
 import { ignoredTestSwitches, TEST_SWITCHES } from "@gaps/contracts/runtime-switches";
 import { isMockGoogleOidcAllowed } from "./auth/google/mock-oidc";
@@ -19,7 +20,7 @@ import { reportIgnoredTestSwitches, resetTestSwitchReportForTests } from "./test
 
 const EVERY_SWITCH = {
   LLM_PROVIDER: "mock",
-  AI_ZDR_CONFIRMED: "true",
+  ...providerTermsEnv("mock"),
   GOOGLE_OIDC_MOCK: "1",
   PLAYWRIGHT_TEST: "1",
   CONTENT_SERVE_DRAFTS: "true",

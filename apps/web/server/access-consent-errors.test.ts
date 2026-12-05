@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { providerTermsEnv } from "@gaps/ai";
 import {
   closeSqlClients,
   cohorts,
@@ -132,7 +133,7 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
     it("planner permission refuses student planning when ai_personalization consent is absent", async () => {
       const perm = await checkPlannerAiPermission(meeraId, db, {
         LLM_PROVIDER: "mock",
-        AI_ZDR_CONFIRMED: "true",
+        ...providerTermsEnv("mock"),
       });
       expect(perm.allowed).toBe(false);
     });

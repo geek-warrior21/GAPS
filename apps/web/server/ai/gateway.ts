@@ -50,7 +50,7 @@ import { resolveLearnerSchool } from "../classes/school";
 /**
  * Permission and accounting for model calls made on behalf of a student
  * (SPEC §21, Non-negotiable 6). A call is allowed only when ALL of these hold:
- * - AI runtime is on (provider configured, AI_ZDR_CONFIRMED) and global kill switch is off;
+ * - AI runtime is on (provider configured, its written terms confirmed) and global kill switch is off;
  * - For provisioned class learners: cohort aiEnabled is true and active ai_free_text consent exists;
  * - For learners without a class: feature_flags.individual_ai_enabled is true, active
  *   self_online ai_free_text consent exists, and if the learner is/may be a minor,
@@ -678,6 +678,7 @@ export function createModelCaller(options: {
               : 0,
           latencyMs: Date.now() - started,
           outcome,
+          ...(result.finishReason ? { finishReason: result.finishReason } : {}),
         });
         if (options.studentId && req.purpose !== "plan_repair") {
           await options.db.insert(events).values({

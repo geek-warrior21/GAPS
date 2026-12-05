@@ -426,7 +426,7 @@ describe("GroqProvider", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("OpenAiProvider sends store:false when dpaNoRetention is true and routes planner model via factory", async () => {
+  it("OpenAiProvider always sends store:false and routes planner model via factory", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -448,7 +448,6 @@ describe("GroqProvider", () => {
           LLM_PROVIDER: "openai",
           OPENAI_API_KEY: "sk-test-openai",
           LLM_MODEL_PLANNER: "gpt-planner-custom",
-          AI_DPA_NO_RETENTION: "true",
         },
         undefined,
         "plan",

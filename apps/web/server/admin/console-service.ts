@@ -49,13 +49,16 @@ import {
 } from "@gaps/db";
 import { createInitialRuntimeState, type NextStepOutput } from "@gaps/intelligence";
 import {
+  ROLE_MAP,
   ROLE_SETTINGS_VERSION,
-  areProviderTermsConfirmed,
   checkModelPair,
+  istMonthStart,
   isRealProvider,
   readAiEnv,
   readIsoquantEnv,
   readProviderTerms,
+  roleOutputCap,
+  type LlmPurpose,
 } from "@gaps/ai";
 import type { z } from "zod";
 import { assertCanAccessCohort } from "@/server/auth/guard";
@@ -884,13 +887,41 @@ export function describeModelPair(
     roleSettingsVersion: ROLE_SETTINGS_VERSION,
     providerTerms: {
       ...readProviderTerms(env),
-      confirmed: isRealProvider(ai.provider)
-        ? ai.provider === "isoquant"
-          ? areProviderTermsConfirmed("isoquant", env)
-          : ai.zdrConfirmed
-        : false,
+      confirmed: isRealProvider(ai.provider) && ai.zdrConfirmed,
     },
   };
+}
+
+/**
+ * E2 follow-ups: replies cut off by the output cap (finish_reason "length") this IST month, per
+ * purpose, with the purpose's model role and current cap. Purposes with no cut-offs are omitted.
+ */
+export async function describeCutOffs(
+  db: DbClient,
+  env: Record<string, string | undefined> = process.env,
+  now: Date = new Date(),
+): Promise<
+  Array<{ purpose: string; role: "writer" | "checker"; count: number; cap: number | null }>
+> {
+  const rows = await db
+    .select({ purpose: llmCalls.purpose, count: sql<number>`count(*)::int` })
+    .from(llmCalls)
+    .where(
+      and(
+        eq(llmCalls.finishReason, "length"),
+        sql`${llmCalls.createdAt} >= ${istMonthStart(now).toISOString()}`,
+      ),
+    )
+    .groupBy(llmCalls.purpose);
+  return rows
+    .filter((r): r is { purpose: LlmPurpose; count: number } => r.purpose in ROLE_MAP)
+    .map((r) => ({
+      purpose: r.purpose,
+      role: ROLE_MAP[r.purpose],
+      count: Number(r.count),
+      cap: roleOutputCap(r.purpose, env) ?? null,
+    }))
+    .sort((a, b) => b.count - a.count || a.purpose.localeCompare(b.purpose));
 }
 
 /** E2.4: month-to-date spend against the cap, and the B4 daily topic cap, for the console. */
@@ -1204,7 +1235,7 @@ export async function getAdminIntelMetrics(
       allowBetaComponents: c.allowBetaComponents,
     })),
     individualIntelMode,
-    models: describeModelPair(),
+    models: { ...describeModelPair(), cutOffs: await describeCutOffs(db) },
     budget: await describeBudget(db),
   };
 }

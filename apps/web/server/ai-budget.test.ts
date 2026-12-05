@@ -7,6 +7,7 @@ import {
   type GenerateRequest,
   type GenerateResult,
   type LLMProvider,
+  providerTermsEnv,
 } from "@gaps/ai";
 import {
   aiBudgetMonths,
@@ -48,7 +49,7 @@ const CAP_FLAG = "ai_monthly_budget_inr";
 
 const PRICED_ENV = {
   LLM_PROVIDER: "mock",
-  AI_ZDR_CONFIRMED: "true",
+  ...providerTermsEnv("mock"),
   LLM_PRICE_WRITER_IN_PER_MTOK_INR: "100",
   LLM_PRICE_WRITER_OUT_PER_MTOK_INR: "400",
   LLM_PRICE_CHECKER_IN_PER_MTOK_INR: "100",
@@ -209,7 +210,7 @@ describe("monthly AI budget and topic caps (E2.4)", () => {
     const caller = createModelCaller({
       db,
       provider: new MockProvider(),
-      env: { LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true", AI_MONTHLY_BUDGET_INR: "0" },
+      env: { LLM_PROVIDER: "mock", ...providerTermsEnv("mock"), AI_MONTHLY_BUDGET_INR: "0" },
       now: () => NOW,
     });
     expect(await caller.generate(REQ)).toMatchObject({ ok: false, reason: "budget_monthly" });
@@ -276,7 +277,7 @@ describe("monthly AI budget and topic caps (E2.4)", () => {
     // The budget is spent (previous test), so the Gaps-wide topic cap is 0 on 10 Feb 2025.
     const env = {
       LLM_PROVIDER: "mock",
-      AI_ZDR_CONFIRMED: "true",
+      ...providerTermsEnv("mock"),
       AI_MONTHLY_BUDGET_INR: "2000",
       EXPLORE_TOPIC_COST_ESTIMATE_INR: "10",
       EXPLORE_GENERATIONS_PER_DAY: "100000",

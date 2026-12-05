@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  DEFAULT_REASONING_ALLOWANCE_TOKENS,
   ROLE_MAP,
   ROLE_SETTINGS,
   applyRoleSettings,
   checkModelPair,
   roleForPurpose,
+  roleOutputCap,
+  roleReasoningAllowance,
+  roleReasoningEffort,
   withModelNotes,
+  worstCaseCostMicroInr,
   type GenerateRequest,
   type LlmPurpose,
 } from "./index";
@@ -81,14 +86,15 @@ describe("role map (E2.2)", () => {
 });
 
 describe("per-role settings (E2.2, H3)", () => {
-  it("caps output tokens at the §A18 budgets", () => {
+  it("caps output tokens at the role budgets (blind solve 300 and topic gate 250, as the callers asked)", () => {
     const budgets: Array<[LlmPurpose, number]> = [
       ["plan", 2500],
       ["plan_repair", 2500],
-      ["topic_gate", 200],
+      ["topic_gate", 250],
       ["topic_map", 1500],
       ["author", 6000],
-      ["solve_check", 150],
+      ["solve_check", 300],
+      ["solve_check_writer", 300],
       ["critic", 2000],
     ];
     for (const [purpose, budget] of budgets) {
@@ -97,12 +103,74 @@ describe("per-role settings (E2.2, H3)", () => {
     }
   });
 
+  it("makes every role's cap configurable (LLM_MAX_OUTPUT_TOKENS_<PURPOSE>)", () => {
+    const env = { LLM_MAX_OUTPUT_TOKENS_SOLVE_CHECK: "400", LLM_MAX_OUTPUT_TOKENS_EXPLAIN: "90" };
+    expect(roleOutputCap("solve_check", env)).toBe(400);
+    expect(
+      applyRoleSettings(req("solve_check", { maxOutputTokens: 1000 }), env).maxOutputTokens,
+    ).toBe(400);
+    // A role with no default cap gets one from env; junk values fall back to the default.
+    expect(applyRoleSettings(req("explain", { maxOutputTokens: 1000 }), env).maxOutputTokens).toBe(
+      90,
+    );
+    expect(roleOutputCap("explain", {})).toBeUndefined();
+    expect(roleOutputCap("topic_gate", { LLM_MAX_OUTPUT_TOKENS_TOPIC_GATE: "-5" })).toBe(250);
+    expect(roleOutputCap("topic_gate", { LLM_MAX_OUTPUT_TOKENS_TOPIC_GATE: "1e3" })).toBe(250);
+  });
+
+  it("ISOQUANT reasoning: effort low by default per role; max_tokens = visible budget + allowance (2048), and the reservation uses it", () => {
+    const iso = {
+      LLM_PROVIDER: "isoquant",
+      ISOQUANT_BASE_URL: "https://isoquant.invalid/v1",
+      ISOQUANT_API_KEY: "iso-test-key-1234567890",
+      LLM_MODEL_WRITER: "deepseek-v4.1-flash-1017-fast",
+      LLM_MODEL_CHECKER: "glm-5.3-flash",
+      LLM_PRICE_CHECKER_OUT_PER_MTOK_INR: "10",
+    };
+    const solve = applyRoleSettings(req("solve_check", { maxOutputTokens: 1000 }), iso);
+    expect(solve.reasoningEffort).toBe("low");
+    expect(solve.maxOutputTokens).toBe(300 + DEFAULT_REASONING_ALLOWANCE_TOKENS);
+    // The worst-case reservation covers every token max_tokens allows, reasoning included.
+    expect(worstCaseCostMicroInr(solve, iso)).toBe((300 + 2048) * 10);
+    expect(
+      applyRoleSettings(req("solve_check", { maxOutputTokens: 1000 }), {
+        ...iso,
+        LLM_REASONING_ALLOWANCE_TOKENS: "512",
+        LLM_REASONING_EFFORT_SOLVE_CHECK: "medium",
+      }),
+    ).toMatchObject({ maxOutputTokens: 812, reasoningEffort: "medium" });
+    expect(
+      applyRoleSettings(req("critic", { maxOutputTokens: 5000 }), {
+        ...iso,
+        LLM_REASONING_ALLOWANCE_CRITIC: "100",
+      }).maxOutputTokens,
+    ).toBe(2100);
+    // Effort "none" adds no allowance; neither does a provider without a reasoning control.
+    expect(
+      applyRoleSettings(req("critic", { maxOutputTokens: 5000 }), {
+        ...iso,
+        LLM_REASONING_EFFORT_CRITIC: "none",
+      }).maxOutputTokens,
+    ).toBe(2000);
+    expect(
+      applyRoleSettings(req("critic", { maxOutputTokens: 5000 }), {
+        ...iso,
+        ISOQUANT_REASONING_CONTROL: "none",
+      }).maxOutputTokens,
+    ).toBe(2000);
+    expect(applyRoleSettings(req("critic", { maxOutputTokens: 5000 })).maxOutputTokens).toBe(2000);
+    expect(roleReasoningEffort("plan", { LLM_REASONING_EFFORT_PLAN: "turbo" })).toBe("low");
+    expect(roleReasoningAllowance("plan", {})).toBe(2048);
+  });
+
   it("applies the role's temperature and reasoning unless the call site sets them, and caps the timeout from the call site's env", () => {
     expect(applyRoleSettings(req("author")).temperature).toBe(0.7);
     expect(applyRoleSettings(req("critic")).temperature).toBe(0.1);
     expect(applyRoleSettings(req("solve_check", { temperature: 0.5 })).temperature).toBe(0.5);
-    expect(applyRoleSettings(req("plan")).reasoning).toBe(false);
-    expect(applyRoleSettings(req("plan", { reasoning: true })).reasoning).toBe(true);
+    expect(applyRoleSettings(req("plan")).reasoningEffort).toBe("low");
+    expect(applyRoleSettings(req("plan", { reasoningEffort: "high" })).reasoningEffort).toBe(
+      "high",
+    );
     expect(applyRoleSettings(req("author"), { AUTHOR_TIMEOUT_MS: "45000" }).timeoutMs).toBe(45_000);
     expect(applyRoleSettings(req("plan"), { PLAN_TIMEOUT_MS: "12000" }).timeoutMs).toBe(12_000);
     expect(applyRoleSettings(req("critic", { timeoutMs: 1000 })).timeoutMs).toBe(1000);

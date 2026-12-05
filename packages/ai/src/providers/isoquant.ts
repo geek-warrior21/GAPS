@@ -1,5 +1,11 @@
 import { parseRetryTime } from "./groq";
-import type { GenerateRequest, GenerateResult, LLMProvider, ModerationResult } from "../types";
+import type {
+  GenerateRequest,
+  GenerateResult,
+  LLMProvider,
+  ModerationResult,
+  ReasoningEffort,
+} from "../types";
 
 /**
  * ISOQUANT provider (task E2.1, founder decisions H2/H3): ISOQUANT hosts both Gaps models on its own
@@ -10,8 +16,14 @@ import type { GenerateRequest, GenerateResult, LLMProvider, ModerationResult } f
  *   flag is on; otherwise the reply is parsed strictly (one JSON object, optionally in a single
  *   ```json fence, nothing else) and then goes through the usual schema validator, repair and
  *   fallback.
- * - Reasoning on or off is sent only when a reasoning control is configured, because how (and
- *   whether) the host switches it is not yet known (see the E2 STOP report).
+ * - Zero data retention: every request carries `Isoquant-ZDR: required`, always; it cannot be
+ *   switched off. A reply saying ISOQUANT cannot honour it (an error mentioning ZDR, or 412) is a
+ *   refusal, never retried without the header. The header alone does not confirm ZDR for Gaps:
+ *   that still needs the founder's PROVIDER_TERMS_* from ISOQUANT's written terms.
+ * - Reasoning: the role's effort is sent through the configured control (`reasoning_effort` by
+ *   default, per the founder; `chat_template_kwargs` maps it to enable_thinking).
+ * - finish_reason and token usage (with any reasoning-token count) are returned for accounting
+ *   and `pnpm ai:ping`.
  * - The API key never appears in logs or error messages.
  */
 
@@ -32,6 +44,11 @@ export interface IsoquantProviderOptions {
 interface ProviderErrorPayload {
   error?: { code?: unknown; type?: unknown; param?: unknown; message?: unknown };
 }
+
+/** The header that asks ISOQUANT for zero data retention on every request (not configurable). */
+export const ISOQUANT_ZDR_HEADER = { name: "Isoquant-ZDR", value: "required" } as const;
+
+const ZDR_ERROR_RE = /\bzdr\b|zero[_ -]?data[_ -]?retention|isoquant-zdr|data[_ -]?retention/i;
 
 const POLICY_REFUSAL_RE =
   /content[_ -]?policy|content[_ -]?filter|policy[_ -]?violation|safety[_ -]?system|safety[_ -]?filter/i;
@@ -78,16 +95,25 @@ export function parseStrictJsonReply(raw: string): { ok: true; value: unknown } 
   }
 }
 
-/** The request fields that switch reasoning on or off, for a configured control. */
+/** The request fields that set reasoning, for a configured control. */
 function reasoningFields(
   control: ReasoningControl,
-  reasoning: boolean | undefined,
+  effort: ReasoningEffort | undefined,
 ): Record<string, unknown> {
-  if (reasoning === undefined || control === "none") return {};
+  if (effort === undefined || control === "none") return {};
   if (control === "chat_template_kwargs") {
-    return { chat_template_kwargs: { enable_thinking: reasoning } };
+    return { chat_template_kwargs: { enable_thinking: effort !== "none" } };
   }
-  return { reasoning_effort: reasoning ? "medium" : "none" };
+  return { reasoning_effort: effort };
+}
+
+/** The request headers (exported for request-shape tests). The ZDR header is always present. */
+export function isoquantHeaders(apiKey: string): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${apiKey}`,
+    [ISOQUANT_ZDR_HEADER.name]: ISOQUANT_ZDR_HEADER.value,
+  };
 }
 
 export class IsoquantProvider implements LLMProvider {
@@ -105,7 +131,7 @@ export class IsoquantProvider implements LLMProvider {
     this.model = options.model.trim();
     this.family = options.family.trim().toLowerCase();
     this.jsonMode = options.jsonMode;
-    this.reasoningControl = options.reasoningControl ?? "none";
+    this.reasoningControl = options.reasoningControl ?? "reasoning_effort";
   }
 
   /** The exact Chat Completions body sent for a request (exported for request-shape tests). */
@@ -120,7 +146,7 @@ export class IsoquantProvider implements LLMProvider {
       temperature: req.temperature ?? 0.2,
       stream: false,
       ...(this.jsonMode ? { response_format: { type: "json_object" } } : {}),
-      ...reasoningFields(this.reasoningControl, req.reasoning),
+      ...reasoningFields(this.reasoningControl, req.reasoningEffort),
     };
   }
 
@@ -130,10 +156,7 @@ export class IsoquantProvider implements LLMProvider {
     try {
       const response = await fetch(`${this.baseUrl}/chat/completions`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${this.apiKey}`,
-        },
+        headers: isoquantHeaders(this.apiKey),
         body: JSON.stringify(this.buildBody(req)),
         signal: controller.signal,
       });
@@ -165,6 +188,28 @@ export class IsoquantProvider implements LLMProvider {
         }
         const err = errorPayload?.error;
         const message = typeof err?.message === "string" ? err.message : "";
+        // ISOQUANT cannot honour the ZDR header: a refusal, never retried without the header.
+        const zdrRefused =
+          response.status === 412 ||
+          [err?.code, err?.type, err?.param, message].some(
+            (v) => typeof v === "string" && ZDR_ERROR_RE.test(v),
+          );
+        if (zdrRefused) {
+          logProviderFailure({
+            purpose: req.purpose,
+            model: this.model,
+            httpStatus: response.status,
+            reason: "refused",
+            zdr: "not_honoured",
+          });
+          return {
+            ok: false,
+            reason: "refused",
+            httpStatus: response.status,
+            providerErrorCode: "zdr_not_honoured",
+            message: "ISOQUANT could not honour zero data retention for this request",
+          };
+        }
         const refused =
           (response.status === 400 || response.status === 422) &&
           (POLICY_REFUSAL_RE.test(typeof err?.code === "string" ? err.code : "") ||
@@ -198,9 +243,17 @@ export class IsoquantProvider implements LLMProvider {
           finish_reason?: string | null;
           message?: { content?: string | null; refusal?: string | null };
         }>;
-        usage?: { prompt_tokens?: number; completion_tokens?: number };
+        usage?: {
+          prompt_tokens?: number;
+          completion_tokens?: number;
+          reasoning_tokens?: number;
+          completion_tokens_details?: { reasoning_tokens?: number };
+        };
       };
       const first = body.choices?.[0];
+      const finishReason =
+        typeof first?.finish_reason === "string" ? first.finish_reason : undefined;
+      const fin = finishReason ? { finishReason } : {};
       if (
         first?.finish_reason === "content_filter" ||
         (typeof first?.message?.refusal === "string" && first.message.refusal.trim().length > 0)
@@ -208,6 +261,7 @@ export class IsoquantProvider implements LLMProvider {
         return {
           ok: false,
           reason: "refused",
+          ...fin,
           message: "Model refused output due to safety policy",
         };
       }
@@ -216,12 +270,18 @@ export class IsoquantProvider implements LLMProvider {
         return {
           ok: false,
           reason: "invalid_output",
+          ...fin,
           message: "Empty content returned by provider",
         };
       }
       const parsed = parseStrictJsonReply(rawContent);
       if (!parsed.ok) {
-        return { ok: false, reason: "invalid_output", message: "Reply was not one JSON object" };
+        return {
+          ok: false,
+          reason: "invalid_output",
+          ...fin,
+          message: "Reply was not one JSON object",
+        };
       }
       const schemaResult = req.schema.safeParse(parsed.value);
       if (!schemaResult.success) {
@@ -232,15 +292,23 @@ export class IsoquantProvider implements LLMProvider {
         return {
           ok: false,
           reason: "invalid_output",
+          ...fin,
           message: `Output failed schema validation: ${summary}`,
         };
       }
+      const u = body.usage;
+      const reasoningTok =
+        u?.completion_tokens_details?.reasoning_tokens ?? u?.reasoning_tokens ?? undefined;
       return {
         ok: true,
         value: schemaResult.data,
+        ...fin,
         usage: {
-          inTok: body.usage?.prompt_tokens ?? 0,
-          outTok: body.usage?.completion_tokens ?? 0,
+          inTok: u?.prompt_tokens ?? 0,
+          outTok: u?.completion_tokens ?? 0,
+          ...(typeof reasoningTok === "number" ? { reasoningTok } : {}),
+          reported:
+            typeof u?.prompt_tokens === "number" && typeof u?.completion_tokens === "number",
         },
       };
     } catch (err: unknown) {

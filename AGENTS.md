@@ -51,7 +51,7 @@ docs/ SPEC.md, INTELLIGENCE.md, INTEL_PLAN.md, BUILD_PLAN.md, BUILD_LOG.md, AGEN
 5. Every DB access in a request is scoped by the authenticated principal. Each new endpoint gets an
    authorization test for every role.
 6. No personal data to any model. Only packages/ai calls models, only through the AI gateway, only when
-   AI_ZDR_CONFIRMED, the kill switch, daily budget, and the student's ai_free_text scope allow it —
+   the active provider's written no-retention terms are confirmed (PROVIDER_TERMS_*), the kill switch, daily budget, and the student's ai_free_text scope allow it —
    alongside class aiEnabled for class students, or feature_flags.individual_ai_enabled (plus
    self_online consent and non-adult_only minor policy) for learners without a class.
 7. The app must work end to end with LLM_PROVIDER=disabled. Every AI feature has a pre-authored fallback.

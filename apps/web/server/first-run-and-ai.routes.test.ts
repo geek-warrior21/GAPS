@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { MockProvider, readAiEnv } from "@gaps/ai";
+import { MockProvider, readAiEnv, providerTermsEnv, setProviderTermsEnv } from "@gaps/ai";
 import { todayInKolkata } from "@gaps/contracts";
 import {
   and,
@@ -99,7 +99,10 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
   beforeAll(async () => {
     origEnv = {
       LLM_PROVIDER: process.env.LLM_PROVIDER,
-      AI_ZDR_CONFIRMED: process.env.AI_ZDR_CONFIRMED,
+      PROVIDER_TERMS_PROVIDER: process.env.PROVIDER_TERMS_PROVIDER,
+      PROVIDER_TERMS_NO_RETENTION: process.env.PROVIDER_TERMS_NO_RETENTION,
+      PROVIDER_TERMS_NO_TRAINING: process.env.PROVIDER_TERMS_NO_TRAINING,
+      PROVIDER_TERMS_CONFIRMED_ON: process.env.PROVIDER_TERMS_CONFIRMED_ON,
       LEARNER_AGE_POLICY: process.env.LEARNER_AGE_POLICY,
       LLM_DAILY_CALLS_PER_STUDENT: process.env.LLM_DAILY_CALLS_PER_STUDENT,
       INDIVIDUAL_LEARNER_AI: process.env.INDIVIDUAL_LEARNER_AI,
@@ -131,7 +134,7 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     signupLimiter.reset();
     resetLearnerAgePolicyWarnings();
     process.env.LLM_PROVIDER = "mock";
-    process.env.AI_ZDR_CONFIRMED = "true";
+    setProviderTermsEnv(process.env, "mock", true);
     process.env.LEARNER_AGE_POLICY = "open";
     delete process.env.LLM_DAILY_CALLS_PER_STUDENT;
 
@@ -727,7 +730,7 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
       db,
       studentId: solo.userId,
       provider: modSafetyProvider,
-      env: { ...process.env, LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" },
+      env: { ...process.env, LLM_PROVIDER: "mock", ...providerTermsEnv("mock") },
     });
     const modSafetyRes = await runTopicSafetyGate(solo.userId, "normal science words", 7, db, {
       caller: modCaller,
@@ -746,7 +749,7 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
         db,
         studentId: solo.userId,
         provider: modBlockedProvider,
-        env: { ...process.env, LLM_PROVIDER: "mock", AI_ZDR_CONFIRMED: "true" },
+        env: { ...process.env, LLM_PROVIDER: "mock", ...providerTermsEnv("mock") },
       }),
     });
     expect(modBlockedRes).toMatchObject({ kind: "gate", outcome: "blocked" });

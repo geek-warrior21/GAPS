@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { MockProvider, type AuthorTrustFixtureName } from "@gaps/ai";
+import { MockProvider, type AuthorTrustFixtureName, setProviderTermsEnv } from "@gaps/ai";
 import {
   TRUST_RULE_VERSION,
   evidenceGradeForPackItem,
@@ -236,7 +236,7 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
 
   async function enableMockAi() {
     process.env.LLM_PROVIDER = "mock";
-    process.env.AI_ZDR_CONFIRMED = "true";
+    setProviderTermsEnv(process.env, "mock", true);
     for (const [key, enabled] of [
       ["individual_ai_enabled", true],
       ["llm_kill_switch", false],

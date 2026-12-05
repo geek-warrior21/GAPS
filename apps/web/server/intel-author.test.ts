@@ -1,6 +1,11 @@
 import fc from "fast-check";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { AUTHOR_FAULT_FIXTURE_NAMES, MockProvider, runPackAuthorPipeline } from "@gaps/ai";
+import {
+  AUTHOR_FAULT_FIXTURE_NAMES,
+  MockProvider,
+  runPackAuthorPipeline,
+  setProviderTermsEnv,
+} from "@gaps/ai";
 import { AUTHOR_PROMPT_VERSION } from "@gaps/contracts";
 import {
   and,
@@ -238,7 +243,7 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
 
   async function setAiFlags(enabled: boolean) {
     process.env.LLM_PROVIDER = enabled ? "mock" : "disabled";
-    process.env.AI_ZDR_CONFIRMED = enabled ? "true" : "false";
+    setProviderTermsEnv(process.env, "mock", enabled);
     await db
       .insert(featureFlags)
       .values({ key: "individual_ai_enabled", value: { enabled }, updatedBy: STAFF_ID })
