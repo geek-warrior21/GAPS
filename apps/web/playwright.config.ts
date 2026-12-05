@@ -5,6 +5,13 @@ const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai)\.spec\.ts/;
 // The class-join journey runs whole on the production build (F5): staff sign in at /staff-login,
 // the learner taps real answer pads, and generated topics use the mock model on this server.
 const DESKTOP_ONLY_PROD_SPEC = /class-join-ai\.spec\.ts/;
+// Full-run stabilisation (2026-12-05): the class-join specs once failed only inside full runs: one
+// test waited 5 minutes for a page, and every later sign-up on that server stalled until it
+// restarted. Alone they always pass. They now run serially in their own project, against their own
+// production server, so a stall there cannot spill into other specs (or theirs into them), and a
+// failure keeps its trace. See BUILD_LOG (Session 4, Part 2) for what was found.
+const CLASS_JOIN_SPEC = /class-join(-ai)?\.spec\.ts/;
+const CLASS_JOIN_URL = "http://127.0.0.1:3102";
 // Next allows dev-server assets only from its own origin, which is localhost.
 const DEV_SERVER_URL = "http://localhost:3101";
 // Specs that author directly from the test process (not through a web server) share the same
@@ -34,14 +41,33 @@ export default defineConfig({
     // Student journeys run against the production build.
     {
       name: "Desktop Chrome",
-      testIgnore: DEV_TOOLS_SPEC,
+      testIgnore: [DEV_TOOLS_SPEC, CLASS_JOIN_SPEC],
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "Mobile Chrome",
-      // The class-join journey sets its own two viewports, so it runs once, under Desktop Chrome.
-      testIgnore: [DEV_TOOLS_SPEC, DESKTOP_ONLY_PROD_SPEC],
+      testIgnore: [DEV_TOOLS_SPEC, CLASS_JOIN_SPEC],
       use: { ...devices["Pixel 7"] },
+    },
+    // Class join, serially on its own production server (see CLASS_JOIN_SPEC above).
+    {
+      name: "Class join (own server)",
+      testMatch: CLASS_JOIN_SPEC,
+      fullyParallel: false,
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: CLASS_JOIN_URL,
+        trace: "retain-on-failure",
+      },
+    },
+    {
+      name: "Class join (own server, mobile)",
+      // The class-join journey sets its own two viewports, so it runs once, under desktop.
+      testMatch: CLASS_JOIN_SPEC,
+      testIgnore: DESKTOP_ONLY_PROD_SPEC,
+      fullyParallel: false,
+      dependencies: ["Class join (own server)"],
+      use: { ...devices["Pixel 7"], baseURL: CLASS_JOIN_URL, trace: "retain-on-failure" },
     },
     // Developer tools are disabled in the production build, so their journeys
     // run against a development server with the tools explicitly enabled.
@@ -68,6 +94,42 @@ export default defineConfig({
       env: {
         PLAYWRIGHT_TEST: "1",
         APP_BASE_URL: "http://127.0.0.1:3100",
+        // Dummy E2E-only Google OAuth values so Google buttons and redirects can be tested
+        // against a stubbed consent endpoint; Playwright never contacts Google.
+        GOOGLE_CLIENT_ID: "e2e-dummy-client-id.apps.googleusercontent.com",
+        GOOGLE_CLIENT_SECRET: "e2e-dummy-client-secret",
+        SESSION_SECRET: "e2e-dummy-session-secret-32-bytes-minimum",
+        // Google's token and key endpoints are mocked (server/auth/google/mock-oidc.ts); only
+        // honoured on this loopback test harness.
+        GOOGLE_OIDC_MOCK: "1",
+        // The mock model, for journeys that generate topics (class join). Honoured in a production
+        // build only on this loopback harness (@gaps/contracts/runtime-switches, F1); AI stays off
+        // for every learner whose class or the individual flag does not allow it.
+        LLM_PROVIDER: "mock",
+        // The mock's "written terms" (H6): every provider, the mock included, needs them.
+        PROVIDER_TERMS_PROVIDER: "mock",
+        PROVIDER_TERMS_NO_RETENTION: "true",
+        PROVIDER_TERMS_NO_TRAINING: "true",
+        PROVIDER_TERMS_CONFIRMED_ON: "2026-12-01",
+        // The Gaps-wide daily topic cap counts every topic created today in the shared test
+        // database, so repeated runs on one day would exhaust it; browser tests never test it.
+        EXPLORE_GENERATIONS_PER_DAY: "100000",
+        AI_MONTHLY_BUDGET_INR: "100000000",
+      },
+    },
+    {
+      // Servers start before global setup, so the missing-build message is given here too.
+      command:
+        `test -f ${E2E_DIST_DIR}/standalone/apps/web/server.js || ` +
+        `{ echo "E2E build guard: apps/web/${E2E_DIST_DIR} is missing. Run pnpm build:e2e first." >&2; exit 1; }; ` +
+        `PORT=3102 node ${E2E_DIST_DIR}/standalone/apps/web/server.js`,
+      url: "http://127.0.0.1:3102/api/v1/health",
+      // Never reuse whatever already listens on the port: it may serve an older build.
+      reuseExistingServer: false,
+      timeout: 30000,
+      env: {
+        PLAYWRIGHT_TEST: "1",
+        APP_BASE_URL: "http://127.0.0.1:3102",
         // Dummy E2E-only Google OAuth values so Google buttons and redirects can be tested
         // against a stubbed consent endpoint; Playwright never contacts Google.
         GOOGLE_CLIENT_ID: "e2e-dummy-client-id.apps.googleusercontent.com",
