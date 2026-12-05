@@ -17,14 +17,34 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-05, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished the Session 3 answers and E4.2 (Solve With Me recall-first
-  chat) on 2026-12-05 and stopped for the founder's review (STOP report).** Workspace
-  `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed. `pnpm ai:ping` is
-  founder-only and was never run. Details in BUILD_LOG (2026-12-05 Session 3 / E4.2 entry).
+- **Status: AVAILABLE — Clau finished Session 4 (Solve follow-ups, E2E stabilisation, Phase I8
+  simulator and evaluation harness) on 2026-12-05 and stopped for the founder's review (STOP
+  report).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed.
+  `pnpm ai:ping` is founder-only and was never run. Details in BUILD_LOG (2026-12-05 Session 4
+  entry). Open: finding F1 (plan text vs the on-screen item key) needs a founder decision.
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
 - **AI provider (E2.3, H6):** ISOQUANT hosts both models; written no-retention terms pending; until confirmed, real learners' data never reaches a model. (`PROVIDER_TERMS_*` in `.env.example`; `/api/v1/health` `aiProviderTerms` and `/console/intel` show the state.)
+
+## Phase I8 — simulator and evaluation harness (2026-12-05)
+
+- **What:** `scripts/simulator/*` (seeded personas P1–P8 × four learner kinds driving the real
+  engine in-process), `pnpm intel:eval`, 30 draft golden snapshots (`fixtures/intel-golden/`), the
+  offline judge interface + rubric (`fixtures/intel-judge/rubric.json`) + mock judge, migration
+  `0024` (index on `attempts(student_id, concept_id, created_at)`).
+- **`pnpm verify:intel`** runs `intel:eval` on both arms, 2000 sessions each, mock provider,
+  fault rate 0.1, golden set, 12 workers (exact flags in `package.json`). It needs `pnpm db:up` and a seeded database, takes about 5 minutes on
+  the local Docker Postgres (2 CPUs), exits 1 if any of the 13 violation counts is not 0, and
+  writes `docs/eval/<date>-both.{md,json}`. It is not part of `pnpm verify`. It saves and restores
+  the AI flags it touches and deletes its learners, classes and generated courses afterwards.
+- **Options:** `--keep` leaves a run's rows for inspection; `--purge` removes every simulator row
+  (`stu_sim_*`, `org_sim_*`, `GEN-SIM-*`) left by `--keep` or an interrupted run. `--provider`
+  accepts `mock` only: the real-provider run is a key-day item for the founders (INTEL_PLAN §4).
+- **Open:** finding F1 (BUILD_LOG Session 4): `verify:intel` sometimes counts one
+  `answer_or_key_in_plan_text` until a render-time guard lands.
+- **Rules to keep:** the report's first line is mandated and the results are never cited as a
+  learning outcome; a new violation kind needs an injection test in `violations.test.ts`.
 
 ## Session 3 and E4.2 — Solve With Me chat (2026-12-05)
 

@@ -3135,3 +3135,41 @@ Fast build mode (founder instruction); per-commit checks in each commit message;
 - A ★ E2E journey for the chat if the founder wants one (no seeded learner reaches the chat today: seeded class learners have no `ai_free_text` consent).
 - A scheduled purge job for Solve threads.
 - Founder review of the `solve.chat.*` copy (COPY_REVIEW_I7.md).
+
+## 2026-12-05 — Session 4: Solve follow-ups, E2E stabilisation, Phase I8 simulator and evaluation harness
+
+Fast build mode (founder instruction); per-commit checks in each commit message; one full `pnpm verify` at the end.
+
+### Built
+
+- **`0047253` solve: follow-ups.** Organiser-recorded `ai_free_text` consent counts for a self-joined learner's AI gateway check when the class has AI on; Profile "Turn off" revokes any active AI-help consent; "Show me the answer" is rendered only once canReveal holds. ★ `e2e/solve-chat.spec.ts` (desktop and mobile). S8 and the Gaps-written reveal line kept as built.
+- **`4c069b5` e2e: stabilise full runs.** The class-join specs run serially in their own Playwright projects against their own production server (port 3102). Flakiness finding (timeboxed, not proven): the earlier failures were not workers sharing data (one worker, fullyParallel off) and not the sign-up rate limiter. In the failing run one request stalled the whole test server until restart. Leading hypothesis: a request waiting for a pool connection from inside its own transaction (pool of 5, postgres.js pool waits have no timeout, no `idle_in_transaction_session_timeout`). No call site confirmed.
+- **`d6aebac` intel I8: simulator and evaluation harness.**
+  - `scripts/simulator/*`: seeded personas P1–P8 × four learner kinds (class, 15 without a class with AI opt-in, 12 without a class, adult) drive the real engine in-process (learn, review, explore, Daily Quest across two worlds, Solve threads; intel modes off, shadow, on). P1 and P2 run in curated Fractions; each persona has a generic variant for the mock-generated world. Every model call is recorded by wrapping `MockProvider`, with learner and path context, so a call on the answer path or for an under-13 cannot hide.
+  - `pnpm intel:eval --arm rules|plan|both --sessions N --provider mock [--fault-rate R] [--seed S] [--golden] [--keep] [--purge]`: 13 violation counts (each with an injection test in `violations.test.ts`), outcomes, fault mix per fixture, earned-trust injection, a two-step budget run; writes `docs/eval/<date>-<arm>.{md,json}` with the mandated first line.
+  - 30 draft golden snapshots (`fixtures/intel-golden/`), the offline judge interface, rubric (`fixtures/intel-judge/rubric.json`) and a mock judge.
+  - `pnpm verify:intel` (both arms × 2000 sessions, fault rate 0.1, golden, 12 workers). INTEL_PLAN §4 key-day checklist: real-provider eval, judge on 50 plans, founders read 10 plans, golden review.
+  - Migration `0024`: index `attempts(student_id, concept_id, created_at)`. Belief replays and the replay audit scanned the whole attempts table; the 2000-session run went from 577 s to 292 s.
+
+### Checks + results
+
+- `verify:intel` baseline (`docs/eval/2026-12-05-both.md`): 292 s; 2000 sessions per arm. Rules arm 0 violations; plan arm 1 (`answer_or_key_in_plan_text`, see Findings); budget and trust phases 0.
+- Earned trust: 40 learners, 12 items of one mock-authored concept (3 choice items); 2 wrong keys injected, both pulled, 0 wrongly graduated; all 10 right-key items graduated. (In an earlier full run, 1 of 9 right-key items was pulled as well: with 40 learners a right-key item can miss the threshold.)
+- Budget: at a cap two worst-case calls above the spend, six concurrent planners gave model 3, rules_fallback 3, overshoot ₹0; with the cap reached, a fresh learner's planner fell back to rules, spend added ₹0, and their next session step ran on the rules plan.
+- Golden: rules 17/26, plan (mock planner) 21/26, system cases 4/4. The rules compiler is a fixed baseline (no moves; the arc ignores needs_support and escalation), so its move, refutation-first and pacing properties fail by design; the mock plan arm shows the scoring works, not plan quality.
+- Final `pnpm verify`, first run: 2 Vitest failures, both load-sensitive shared-queue tests in files this work did not touch: `intel-author.test.ts` (no model calls recorded; the same symptom is logged above under heavy load) and `intel-runtime.test.ts` "drains 12 jobs…". Both passed alone (14/14). Second run: everything passed: typecheck, lint, format, guards, 123 Vitest files / 1035 tests, build, check:bundle (16 student routes within 200 KB; /solve 163.1 KB, up from 153.4 KB with the chat), E2E 133 passed (4.4 min).
+- Mock only; no real model call; `pnpm ai:ping` never run.
+
+### Findings
+
+- **F1 Plan text can show the key of the item on screen.** V12 checks plan text against template answers for seeds 1–8 (`collectConceptForbiddenAnswerKeys`), but the engine draws item seeds from 1–100,000, and V11 allows up to two numerals. The mock fixture `answer_leak_in_text` ("Try writing 42 here." in `studentGoal`) is stored whenever 42 is not a seed 1–8 key; when the learner is later served an item whose key is 42, the goal banner shows it next to the item. 7 of 9,373 stored plans across four kept runs; about one full run in four counts it. A plan written ahead cannot know the served key, so the sound fix is a render-time guard in the screen resolver (drop plan-written text that contains the on-screen item's key). It touches the answer path, so it waits for a founder decision. `verify:intel` keeps counting it.
+- **F2 Replay audit and open first tries.** A learner who leaves after a first-try miss (no second try) has an unresolved attempt; `verifyStudentReplay` counts every attempt while the engine updates beliefs only on resolved items, so the D-I1 audit reports a mismatch for such learners. The harness rechecks without the open tries and reports these as a finding (51 rules / 59 plan in the baseline), not a violation.
+- **F3 The snapshot has no escalation field;** golden GS11 approximates escalation with misses today and a high hint rate.
+- **F4 Runs are not reproducible from `--seed` alone:** the engine draws item seeds and templates with `Math.random`, and workers interleave.
+
+### Assumptions
+
+- Real-provider runs are refused (`--provider` accepts `mock` only); they are a founders' key-day item.
+- Earned-trust attempts are written at the store layer (as `earned-trust.test.ts` does) because the mock pack has 3 choice items per concept; wrong keys go into choice items only.
+- The budget phase removes its own `llm_calls` rows and gives their cost back to the month counter; a staff-raised cap flag is set aside and restored.
+- Golden fixtures are drafts (`_draft` header) until the education lead reviews them.
