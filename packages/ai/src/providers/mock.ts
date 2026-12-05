@@ -229,19 +229,9 @@ export class MockProvider implements LLMProvider {
         };
       }
     } else if (req.purpose === "solve_parse") {
-      candidate = {
-        isMath: true,
-        inScope: true,
-        problemType: "arithmetic",
-        restated: "Find the sum of 1/4 and 2/4.",
-        expression: "1/4 + 2/4",
-        conceptGuess: "MATH-FRAC-ADDLIKE",
-      };
+      candidate = buildMockSolveRestate(req.input);
     } else if (req.purpose === "solve_step") {
-      candidate = {
-        message: "Look at the denominators first. Are they the same?",
-        stepType: "hint",
-      };
+      candidate = buildMockSolveTutorTurn(req.input);
     } else if (req.purpose === "plan" || req.purpose === "plan_repair") {
       const fixtureName: PlannerFaultFixtureName =
         fault && PLANNER_FIXTURE_SET.has(fault as PlannerFaultFixtureName)
@@ -309,4 +299,74 @@ export class MockProvider implements LLMProvider {
     }
     return { ok: true, flagged: false, categories: [] };
   }
+}
+
+const MOCK_STUDENT_TEXT_RE = /<student_text>([\s\S]*?)<\/student_text>/;
+const MOCK_EXPRESSION_RE = /[\d(][\d\s+\-*/×÷().]*[\d)]/g;
+
+/** Solve With Me restate (E4.2): an arithmetic expression in the typed text, else a word problem. */
+function buildMockSolveRestate(input: string): unknown {
+  const text = (MOCK_STUDENT_TEXT_RE.exec(input)?.[1] ?? "").trim();
+  const expressions = (text.match(MOCK_EXPRESSION_RE) ?? [])
+    .map((e) => e.replace(/×/g, "*").replace(/÷/g, "/").replace(/\s+/g, " ").trim())
+    .filter((e) => /[+\-*]|\d\s*\/\s*\d.*\d\s*\/\s*\d/.test(e));
+  const isWordProblem = /[a-z]{3,}.*[a-z]{3,}.*[a-z]{3,}.*[a-z]{3,}/i.test(
+    text.replace(/what is/i, ""),
+  );
+  if (expressions.length > 0 && !isWordProblem) {
+    const expression = expressions.sort((a, b) => b.length - a.length)[0]!;
+    return {
+      isMath: true,
+      inScope: true,
+      problemType: "arithmetic",
+      restated: `Work out ${expression}.`,
+      expression,
+      conceptGuess: null,
+    };
+  }
+  if (/\d/.test(text)) {
+    return {
+      isMath: true,
+      inScope: true,
+      problemType: "word_problem",
+      restated: text.slice(0, 200),
+      expression: null,
+      conceptGuess: null,
+    };
+  }
+  return {
+    isMath: false,
+    inScope: false,
+    problemType: "other",
+    restated: "This does not look like a maths question.",
+    expression: null,
+    conceptGuess: null,
+  };
+}
+
+/** Solve With Me tutoring turn (E4.2): recall first, then one checked step per turn. */
+function buildMockSolveTutorTurn(input: string): unknown {
+  const phase = /PHASE: steps/.test(input) ? "steps" : "recall";
+  const latest = (MOCK_STUDENT_TEXT_RE.exec(input)?.[1] ?? "").trim();
+  if (phase === "recall" && latest.length === 0) {
+    return {
+      message:
+        "Which idea does this question need? Think about what the bottom number of a fraction tells you. What do you remember about adding fractions like these?",
+      stepType: "recall",
+      recalled: false,
+    };
+  }
+  if (phase === "recall") {
+    return {
+      message:
+        "Good thinking. Now try the first step on your own: what do you do with the top numbers?",
+      stepType: "question",
+      recalled: true,
+    };
+  }
+  return {
+    message:
+      "Let's check your step. Does it keep the same bottom number? Try the next step and tell me what you get.",
+    stepType: "check",
+  };
 }

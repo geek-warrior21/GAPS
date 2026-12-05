@@ -6,6 +6,8 @@ import { SOLVE_STARTER_PROMPTS } from "@gaps/content";
 import type { SolveInitResponse, WorldsHomeResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { RichTextViewer } from "@/components/math/RichTextViewer";
+import { SolveChat } from "@/components/solve/SolveChat";
+import messages from "@/messages/en.json";
 
 export default function SolvePage() {
   const router = useRouter();
@@ -15,6 +17,8 @@ export default function SolvePage() {
   const [isCheckingOnboarding, setIsCheckingOnboarding] = useState(true);
   const [solveResult, setSolveResult] = useState<SolveInitResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // E4.2: a chat thread that a refused AI gate dropped to guided mode.
+  const [chatGuided, setChatGuided] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -74,6 +78,7 @@ export default function SolvePage() {
       }
 
       const data: SolveInitResponse = await res.json();
+      setChatGuided(false);
       setSolveResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not find a matching topic");
@@ -189,20 +194,45 @@ export default function SolvePage() {
               </span>
             </div>
 
-            <div className="p-4 bg-primary-soft border border-primary-light rounded-[var(--radius-md)] space-y-2.5">
-              <span className="font-body text-[14px] font-bold text-primary-deep">
-                Visual Explanation
-              </span>
-              <div className="font-body text-[15px] text-ink leading-[1.45] font-medium">
-                {(() => {
-                  const expComp = solveResult.initialStep.screen.components.find(
-                    (c) => c.c === "explain.card",
-                  );
-                  const body = (expComp?.content as { body?: unknown } | undefined)?.body;
-                  return Array.isArray(body) ? <RichTextViewer segments={body} /> : null;
-                })()}
-              </div>
-            </div>
+            {solveResult.notice ? (
+              <p className="font-body text-[15px] text-ink" data-testid="solve-notice">
+                {solveResult.notice}
+              </p>
+            ) : null}
+
+            {solveResult.mode === "chat" && !chatGuided ? (
+              <SolveChat
+                threadId={solveResult.threadId}
+                restated={solveResult.restated}
+                onGuided={() => setChatGuided(true)}
+                onRetype={() => {
+                  setSolveResult(null);
+                  document.getElementById("solve-input")?.focus();
+                }}
+              />
+            ) : (
+              <>
+                {chatGuided ? (
+                  <p className="font-body text-[14px] text-muted">
+                    {messages.solve.chat.guidedNow}
+                  </p>
+                ) : null}
+                <div className="p-4 bg-primary-soft border border-primary-light rounded-[var(--radius-md)] space-y-2.5">
+                  <span className="font-body text-[14px] font-bold text-primary-deep">
+                    Visual Explanation
+                  </span>
+                  <div className="font-body text-[15px] text-ink leading-[1.45] font-medium">
+                    {(() => {
+                      const expComp = solveResult.initialStep.screen.components.find(
+                        (c) => c.c === "explain.card",
+                      );
+                      const body = (expComp?.content as { body?: unknown } | undefined)?.body;
+                      return Array.isArray(body) ? <RichTextViewer segments={body} /> : null;
+                    })()}
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="p-5 bg-green-soft border border-green-line rounded-[var(--radius-md)] flex flex-wrap items-center justify-between gap-4">
               <div>

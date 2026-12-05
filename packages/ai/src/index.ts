@@ -199,3 +199,18 @@ export {
 } from "./cost";
 
 export { formatPingRows, runAiPing, type PingOutcome, type PingRow } from "./ping";
+export {
+  SOLVE_RESTATE_PROMPT_VERSION,
+  SOLVE_TUTOR_PROMPT_VERSION,
+  SOLVE_TURN_MAX_WORDS,
+  SOLVE_TUTOR_STRICT_SUFFIX,
+  SolveRestateOutputSchema,
+  SolveTutorOutputSchema,
+  buildSolveRestatePrompt,
+  buildSolveTutorPrompt,
+  checkSolveTutorTurn,
+  type SolveRestateOutput,
+  type SolveTutorOutput,
+  type SolveTutorTurn,
+  type SolveTurnRejection,
+} from "./prompts/solve-chat";

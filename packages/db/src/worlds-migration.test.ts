@@ -380,6 +380,7 @@ describe("Part A Worlds migrations, seed, and idempotent backfill", () => {
         "0020_cohort_catalog_only.sql",
         "0021_self_serve_deletion.sql",
         "0022_class_world_assignments.sql",
+        "0023_solve_chat.sql",
       ]) {
         await executeSqlStatements(client, file);
       }

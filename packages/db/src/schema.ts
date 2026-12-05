@@ -700,6 +700,13 @@ export const solveThreads = pgTable("solve_threads", {
   verifiedAnswer: jsonb("verified_answer"),
   studentTries: integer("student_tries").default(0).notNull(),
   tutorTurns: integer("tutor_turns").default(0).notNull(),
+  // E4.2 (B7): chat | guided (a refused gate drops the thread to guided); recall | steps; how many
+  // recall hints were given (each a little more specific); the tutor prompt version.
+  mode: text("mode").default("chat").notNull(),
+  phase: text("phase").default("recall").notNull(),
+  recallHints: integer("recall_hints").default(0).notNull(),
+  promptVersion: text("prompt_version"),
+  revealedAt: timestamp("revealed_at", { withTimezone: true }),
   purgeAfter: timestamp("purge_after", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });

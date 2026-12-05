@@ -148,6 +148,7 @@ import {
 } from "../worlds/course-graph";
 import { assignedFocusFor, questAssignedWorldsFirst } from "../worlds/assigned-focus";
 import { getSolveWithMeAccess } from "../solve/eligibility";
+import { startSolveChat, type SolveChatDeps } from "../solve/chat";
 import { buildWorldSummaryDto, markWorldOpened } from "../worlds/service";
 import {
   syncPracticeStatusOnAttemptTx,
@@ -1665,9 +1666,11 @@ export async function initSolveWithMe(
   req: SolveInitRequest,
   db: DbClient = getDb(),
   env: Record<string, string | undefined> = process.env,
+  deps: Omit<SolveChatDeps, "env"> = {},
 ): Promise<SolveInitResponse> {
-  // E4.1: one eligibility rule (server/solve/eligibility.ts). Every learner gets guided mode
-  // today: an authored explanation, no model call and no typed text to a model.
+  // E4.1: one eligibility rule (server/solve/eligibility.ts). Guided mode is the authored
+  // explanation with no model call; E4.2 opens a recall-first chat thread on top of it for
+  // learners the table allows, and falls back to guided mode whenever a gate refuses.
   const access = await getSolveWithMeAccess(studentId, db, env);
   if (!access.allowed) {
     throw new EngineError(access.message, 403, access.code);
@@ -1728,7 +1731,7 @@ export async function initSolveWithMe(
     source: "authored",
   });
 
-  return {
+  const guided: SolveInitResponse = {
     threadId,
     conceptId: chosenConcept.id,
     conceptTitle: chosenConcept.studentTitle,
@@ -1737,7 +1740,20 @@ export async function initSolveWithMe(
       : `Let's understand: ${chosenConcept.studentTitle}`,
     problemType: req.problemType ?? "arithmetic",
     initialStep,
+    mode: "guided",
+    notice: null,
   };
+  if (access.mode !== "chat" || !req.text?.trim()) return guided;
+
+  const chat = await startSolveChat({
+    studentId,
+    text: req.text,
+    conceptId: chosenConcept.id,
+    db,
+    deps: { ...deps, env },
+  });
+  if (chat.mode === "guided") return { ...guided, notice: chat.notice };
+  return { ...guided, threadId: chat.threadId, restated: chat.restated, mode: "chat" };
 }
 
 const ITEM_DELIVERY_ACTIONS = new Set([

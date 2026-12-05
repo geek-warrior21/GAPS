@@ -176,6 +176,7 @@ describe("Phase I4 E2 backfill and E1-only belief replay (§A20.6)", () => {
       await runMigrationSql(client, "0020_cohort_catalog_only.sql");
       await runMigrationSql(client, "0021_self_serve_deletion.sql");
       await runMigrationSql(client, "0022_class_world_assignments.sql");
+      await runMigrationSql(client, "0023_solve_chat.sql");
       await syncContent(db);
       await backfillWorlds(db);
 

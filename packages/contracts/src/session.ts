@@ -278,6 +278,45 @@ export const SolveInitResponseSchema = z.object({
   conceptTitle: z.string(),
   restated: z.string(),
   problemType: z.enum(["arithmetic", "word_problem"]),
+  /**
+   * The authored explanation: what guided mode shows, and what a chat thread falls back to when
+   * any AI gate refuses.
+   */
   initialStep: StepSchema,
+  /** E4.2: "chat" when a recall-first thread was opened; the learner confirms `restated` first. */
+  mode: z.enum(["chat", "guided"]).default("guided"),
+  /** A learner-facing line when typed text was not sent on (support message or a redirect). */
+  notice: z.string().nullable().default(null),
 });
 export type SolveInitResponse = z.infer<typeof SolveInitResponseSchema>;
+
+/** E4.2 (B7): one learner action in a Solve With Me chat thread. */
+export const SolveTurnRequestSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("confirm") }),
+  z.object({ action: z.literal("message"), text: z.string().trim().min(1).max(500) }),
+]);
+export type SolveTurnRequest = z.infer<typeof SolveTurnRequestSchema>;
+
+export const SolveTutorStepTypeSchema = z.enum(["recall", "question", "hint", "check", "redirect"]);
+export type SolveTutorStepType = z.infer<typeof SolveTutorStepTypeSchema>;
+
+export const SolveTurnResponseSchema = z.object({
+  /** "guided" when a gate refused: the client shows the authored explanation instead. */
+  mode: z.enum(["chat", "guided"]),
+  message: z.string().nullable(),
+  stepType: SolveTutorStepTypeSchema.nullable(),
+  /** True once the learner has tried enough for "Show me the answer" to work. */
+  canReveal: z.boolean(),
+  /** After a reveal or 12 tutor turns; the client then offers "Try one like it". */
+  closed: z.boolean(),
+  notice: z.string().nullable(),
+});
+export type SolveTurnResponse = z.infer<typeof SolveTurnResponseSchema>;
+
+export const SolveRevealResponseSchema = z.object({
+  /** Equals the server's verified answer; null when the question has none (word problems). */
+  revealedValue: z.string().nullable(),
+  message: z.string(),
+  closed: z.literal(true),
+});
+export type SolveRevealResponse = z.infer<typeof SolveRevealResponseSchema>;
