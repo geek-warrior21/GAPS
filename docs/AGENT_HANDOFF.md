@@ -16,14 +16,22 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-12-04, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished task E2 (ISOQUANT model pair and AI budget) on 2026-12-05 and
-  stopped for the founder's review (STOP report).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on
-  branch `feat/intel`. Nothing pushed. `pnpm ai:ping` is founder-only and was never run.
+- Updated: 2026-12-05, Asia/Kolkata.
+- **Status: AVAILABLE — Clau finished the E2 follow-ups, ISOQUANT settings and task E3 (two topic
+  tiers, guardrails with recommendations, catalog search for under-13s, cohort catalog_only, adult
+  tone) on 2026-12-05 and stopped for the founder's review (STOP report).** Workspace
+  `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed. `pnpm ai:ping` is
+  founder-only and was never run. Details in BUILD_LOG (2026-12-05 E3 entry).
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
 - **AI provider (E2.3, H6):** ISOQUANT hosts both models; written no-retention terms pending; until confirmed, real learners' data never reaches a model. (`PROVIDER_TERMS_*` in `.env.example`; `/api/v1/health` `aiProviderTerms` and `/console/intel` show the state.)
+
+## E3 — topic tiers, guardrails, under-13 catalog search, adult tone (2026-12-05)
+
+- **What:** commits `978cd1b`, `63ed885` (E2 follow-ups, ISOQUANT settings), `4baa1ca`, `c8a483f`, `ba460d9`, `3fc7226`, `c953fdd`, `9e33816` and the closing log commit. Migrations `0017`–`0020` (`0019` needs `pg_trgm`).
+- **Rules to keep:** provider terms (`PROVIDER_TERMS_*`) gate every provider, mock included; a learner without a class who may be under 13 never reaches a model (gateway `under_13`, spy test); adult-tier topics are never shown to under-18s; changing the gate prompt version re-gates live topics (`topic_regate`); the snapshot carries only the audience band, never the birth date.
+- **Open:** founder review of new copy (COPY_REVIEW_I7.md) and the E3 assumptions in BUILD_LOG.
 
 ## E1 — AI-made content earns trust automatically (2026-12-04)
 

@@ -3040,3 +3040,38 @@ Commits on `feat/intel` after `ab98ac9`: `97d3522` audit (`docs/CLASS_JOIN_AUDIT
 - From ISOQUANT's docs: confirm OpenAI compatibility, `response_format` support per model, how to switch reasoning, rate limits and error shapes, token usage reporting, and the exact model ids.
 - Decide whether OpenAI and Groq should also need `PROVIDER_TERMS_*`.
 - Model notes per family once key-day reading shows a need.
+
+## 2026-12-05 — E2 follow-ups, ISOQUANT settings, and E3: two tiers, guardrails, under-13 catalog search, adult tone (founder decisions A3, A4, B1, B2, B5)
+
+Fast build mode (founder instruction): per-commit checks were typecheck, lint, format, the guards and the touched Vitest files; one full `pnpm verify` (E2E included) at the end.
+
+### Built
+
+- **`978cd1b` ai: E2 follow-ups.** Provider terms for every provider: `zdrConfirmed` is derived from `PROVIDER_TERMS_*` for the active provider (mock included); `AI_ZDR_CONFIRMED` / `AI_DPA_NO_RETENTION` are retired (a startup warning if still set). Output caps restored (blind solve 300, topic gate 250) and every role's cap configurable (`LLM_MAX_OUTPUT_TOKENS_<PURPOSE>`); `finish_reason` stored per call (migration `0017`) and "length" cut-offs counted per role on `/console/intel`. This commit also carries the ISOQUANT provider changes (the `Isoquant-ZDR: required` header on every request; a ZDR refusal is a refusal, never retried without the header; `reasoning_effort` per role, default low; `max_tokens` = visible cap + reasoning allowance, default 2048, reserved in full), because they share files with the follow-ups.
+- **`63ed885` ai: ISOQUANT settings.** `.env.example` base URL, model ids (writer `deepseek-v4.1-flash-1017-fast`, family deepseek; checker `glm-5.3-flash`, family glm), reasoning control, allowance; `pnpm ai:ping` also prints JSON-mode acceptance, usage reported (with reasoning tokens) and finish_reason. Never run by the agent.
+- **`4baa1ca` explore: two topic tiers (E3.1, B1).** `under_18` (incl. under 13 and ambiguous) and `adult`, derived from birth year and month per request. Per-tier lists in `explore-policy.ts` (adult adds health as general knowledge and money/investing basics; religion and politics stay restricted behind `ADULT_RELIGION_POLITICS=false`; blocked list identical). The gate prompt gets the tier and its lists. `course_topics.policy_tier`: adult-tier topics are never listed, reused or opened for under-18s (migration `0018`).
+- **`c8a483f` explore: guardrails with recommendations (E3.2, B2).** restricted / blocked / not_a_topic: one kind line plus up to 3 tappable recommendations: a staff-written course from `restricted_alternatives` (staff-managed on `/console/intel`, audit-logged), else catalog search hits, else the gate's screened `suggestions` (a tapped one is gated again). Gate prompt `gate-1.2`. Console tile: gate outcomes per IST day by tier, flagged above 3× the prior 7-day average (and ≥ 3). `topic_regate` job re-gates live generated topics when the gate prompt version changes and quarantines failures (migration `0019`, needs `pg_trgm`).
+- **`ba460d9` explore: catalog search for under-13s (E3.3, A3).** The gateway refuses `under_13` for a learner without a class who is, or may be, under 13; the topic box becomes `GET /api/v1/catalog/search` (full text + trigram over ready catalog courses). Spy test: zero model calls across sign-up, AI opt-in, typed topic, search, a lesson, hint, explanation, worked example and a tutor message.
+- **`3fc7226` explore: cohort catalog_only setting (E3.4, A4).** Default off (migration `0020`); on → the class gets the search box and typed topics are refused.
+- **`c953fdd` test fixtures.** No-class fixtures without a birth date (now "may be under 13") get an adult birth date in intel-author and earned-trust; the I5 llm_calls column list adds `finishReason` with a new assertion that it only holds a short code.
+- **`9e33816` learn: adult tone (E3.5, B5).** Bands child / teen / adult; snapshot `audience` (band only); planner prompt `plan-1.1` adapts its voice; adults get en.json variants for the Home and welcome greetings and session lines (celebration, summary, feedback, nudge), no exclamation marks, small celebrations. New strings in `docs/COPY_REVIEW_I7.md` for founder review.
+
+### Checks + results
+
+- Per-commit checks in each commit message. Final `pnpm verify`: typecheck, lint, format, guards, 117 Vitest files / 1002 tests passed, build and check:bundle passed (16 student routes ≤ 200 KB); E2E failed to start because `server/learn/audience.ts` imported en.json without `with { type: "json" }` — fixed in the closing commit. The E2E rerun then failed 9 dev-server journeys because `/signup` reloaded in a loop; bisecting in a clean worktree showed every commit and the fix behave normally, and the cause was a stale Turbopack cache in the git-ignored `apps/web/.next-e2e-dev` (deleted; it is regenerated). Final E2E: 129 passed.
+- Mock only throughout; no real model call; `pnpm ai:ping` never run.
+
+### Assumptions
+
+- A3 applies to learners with no class at all; a self-joined class is a class (the task says "without a class"; the class-join matrix test pins the self-joined 12-year-old). A missing birth date counts as "may be under 13".
+- The AI opt-in is still offered to under-13s without a class (the D-I3 test pins `canOptIn` true for a 12-year-old); the gateway refuses every call regardless.
+- Catalog = ready courses that are curated or staff catalog topics (`created_from = 'catalog'`); learner-generated topics are never recommended.
+- Monitoring flag: a (day, tier, outcome) count above 3× the mean of the 7 days before it, with at least 3.
+- The re-gate job gates the canonical title only (no learner data), at the tier that allowed the topic; a provider failure leaves the topic live for the retry.
+- Adult tone is applied server-side to session responses; child and teen copy is unchanged.
+
+### Follow-ups
+
+- Founder review of the guardrail line, recommendations heading, catalog search copy, the under-13 AI line and every adult variant (COPY_REVIEW_I7.md).
+- Production Postgres needs the `pg_trgm` extension (migration `0019` creates it; the role must be allowed to).
+- The local `.env` still sets the retired `AI_ZDR_CONFIRMED` (startup warning only).

@@ -1,6 +1,6 @@
 import { audienceFor, type AudienceBand } from "@gaps/contracts";
 import { eq, users, type DbClient } from "@gaps/db";
-import messages from "../../messages/en.json";
+import messages from "../../messages/en.json" with { type: "json" };
 
 /**
  * E3.5 (founder decision B5): adult tone. Adults (18+) get plainer lines, no exclamation marks and
