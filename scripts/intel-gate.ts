@@ -5,7 +5,11 @@
  * every line passes. Reads data only; it never changes a setting.
  */
 import { closeSqlClients, cohorts, eq, getDb, loadRootEnv } from "../packages/db/src/index";
-import { computeGoLiveGate, type GatePopulation } from "../apps/web/server/intel/go-live-gate";
+import {
+  computeGoLiveGate,
+  readLatestEvalSummary,
+  type GatePopulation,
+} from "../apps/web/server/intel/go-live-gate";
 
 function parseArgs(argv: readonly string[]): GatePopulation {
   const i = argv.indexOf("--cohort");
@@ -27,7 +31,7 @@ async function main(): Promise<number> {
     }
     title = `Cohort ${row.name} (${row.id}), intel_mode ${row.intelMode}`;
   }
-  const gate = await computeGoLiveGate(db, population);
+  const gate = await computeGoLiveGate(db, population, readLatestEvalSummary(process.cwd()));
   const out: string[] = [`Go-live gate (INTELLIGENCE §A17): ${title}`, ""];
   for (const l of gate.lines) {
     out.push(`${l.pass ? "PASS" : "FAIL"}  ${l.label}`, `      ${l.actual} (target ${l.target})`);

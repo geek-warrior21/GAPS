@@ -75,23 +75,30 @@ export interface EvalSummary {
 
 function findEvalDir(start: string): string | null {
   for (let dir = start, i = 0; i < 6; i += 1, dir = path.dirname(dir)) {
-    const candidate = path.join(dir, "docs/eval");
-    if (fs.existsSync(candidate)) return candidate;
+    const candidate = path.join(/*turbopackIgnore: true*/ dir, "docs/eval");
+    if (fs.existsSync(/*turbopackIgnore: true*/ candidate)) return candidate;
   }
   return null;
 }
 
 /** The latest simulator report that ran both arms (docs/eval/<date>-both.json). */
-export function readLatestEvalSummary(start: string = process.cwd()): EvalSummary | null {
+// The fs calls carry turbopackIgnore: without it Next's output file tracing treats the directory
+// walk as dynamic access and copies the whole project (tests included) into the server build.
+export function readLatestEvalSummary(start: string): EvalSummary | null {
   const dir = findEvalDir(start);
   if (!dir) return null;
   const files = fs
-    .readdirSync(dir)
+    .readdirSync(/*turbopackIgnore: true*/ dir)
     .filter((f) => /^\d{4}-\d{2}-\d{2}-both\.json$/.test(f))
     .sort();
   for (const file of files.reverse()) {
     try {
-      const r = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as {
+      const r = JSON.parse(
+        fs.readFileSync(
+          /*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, file),
+          "utf8",
+        ),
+      ) as {
         arms?: EvalArm[];
         shared?: { violations?: { total?: number } } | null;
       };
@@ -120,7 +127,7 @@ function populationWhere(p: GatePopulation): SQL {
 export async function computeGoLiveGate(
   db: DbClient,
   population: GatePopulation,
-  evalSummary: EvalSummary | null = readLatestEvalSummary(),
+  evalSummary: EvalSummary | null,
 ): Promise<GateResult> {
   const where = populationWhere(population);
 

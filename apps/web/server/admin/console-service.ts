@@ -62,7 +62,7 @@ import { getBudgetStatus, getDailyTopicCap } from "@/server/ai/budget";
 import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
 import { classTeacherCohortFor } from "@/server/classes/teacher-context";
 import type { Principal } from "@/server/auth/session";
-import { computeGoLiveGate } from "@/server/intel/go-live-gate";
+import { computeGoLiveGate, readLatestEvalSummary } from "@/server/intel/go-live-gate";
 import { makeIntelId } from "@/server/intel/ids";
 import { buildResolvedItemPayload } from "@/server/intel/runtime-helper";
 import {
@@ -1342,7 +1342,11 @@ export async function getAdminIntelGate(
   }
 
   // The §A17 lines, computed from data (server/intel/go-live-gate.ts; also `pnpm intel:gate`).
-  const gate = await computeGoLiveGate(db, { cohortId: targetCohort.id });
+  const gate = await computeGoLiveGate(
+    db,
+    { cohortId: targetCohort.id },
+    readLatestEvalSummary(process.cwd()),
+  );
   const checks = gate.lines.map((l) => ({ ...l }));
 
   return {
