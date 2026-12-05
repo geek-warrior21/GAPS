@@ -3075,3 +3075,34 @@ Fast build mode (founder instruction): per-commit checks were typecheck, lint, f
 - Founder review of the guardrail line, recommendations heading, catalog search copy, the under-13 AI line and every adult variant (COPY_REVIEW_I7.md).
 - Production Postgres needs the `pg_trgm` extension (migration `0019` creates it; the role must be allowed to).
 - The local `.env` still sets the retired `AI_ZDR_CONFIRMED` (startup warning only).
+
+## 2026-12-05 — E3 follow-ups, E4 (Solve eligibility, self-serve deletion) and E5 (teachers assign worlds) (founder decisions A3, B7, G3, I6)
+
+Fast build mode (founder instruction): per-commit checks were typecheck, lint, format, the guards, check:bundle when a student route changed and the touched Vitest files; one full `pnpm verify` (E2E included) at the end.
+
+### Built
+
+- **`3c9249a` explore: E3 follow-ups.** Learners without a class who are, or may be, under 13 no longer see the AI-help opt-in in /welcome or Profile (`aiOptInHidden`; the D-I3 test now expects it hidden, as the founder directed). The restricted-topic line comes from en.json by audience band (child/teen: "That's a great topic to explore with a teacher or a trusted adult."; adult: "Gaps doesn't make AI lessons on this topic yet."). New `docs/RUNBOOK.md` deploy section (pg_trgm). `test:e2e` deletes `apps/web/.next-e2e-dev` before every run.
+- **`c7fc198` account: self-serve deletion with a 72-hour cool-down (E4.3, G3).** Profile → "Delete my account" for self-signed-up learners (email: type DELETE; Google-only: sign in with Google again, `confirm_delete` OAuth intent bound to the signed-in learner, `prompt=login`, `max_age=0`). The account becomes `deletion_pending` at once (`users.deletion_scheduled_for`, migration `0021`): sessions revoked, self-joined class left, `deletion_requests` pending, audit entry, `account_erasure` job queued. During the cool-down every API except /me, restore and logout answers `ACCOUNT_DELETION_PENDING`; sign-in lands on `/account/restore`. Restore → active (class not restored). After 72 hours the sweep erases with `eraseLearner` (learner lock first, cascade) and audits ids only. Provisioned accounts stay staff-only.
+- **`51414c2` teacher: assign worlds and focus concepts (E5, I6).** `class_world_assignments` + `worlds.assignment_id` / `assigned_focus_concept_id` (migration `0022`). "Assigned worlds" panel on the Class Overview; every class learner gets the world (origin `class_assigned`) or has theirs marked; late joiners (self-join and roster) get it; the focus skill leads until demonstrated (world next step, session start, Daily Quest); "From your teacher" chip; take a break yes, put away no (`WORLD_ASSIGNED`); quest takes assigned worlds first (`DAILY_QUEST_ASSIGNED_FIRST`, default on); unassign or leaving keeps the world as the learner's own; per-assigned-world progress; own classes only (404), audit-logged.
+- **`ef479ed` solve: open to 13+ (eligibility and guided mode) (E4.1, B7).** One eligibility rule (`server/solve/eligibility.ts`) replaces three copies. The founder chose "eligibility + guided only" when told the AI chat does not exist: E4.2 (recall-first chat, reveal policy) is not built.
+
+### Checks + results
+
+- Per-commit checks in each commit message. E5 ★ journey (`e2e/teacher-assign.spec.ts`): passed on desktop and mobile against the production build.
+- Final `pnpm verify` (closing commit): first run failed 2 Vitest files. `worlds-migration` and `replay-e2` apply migrations by an explicit list ending at `0014`, then run code that read every `worlds` column; `0022` added two. Fixes: both lists now run through `0022` (test setup; the comment says "the current schema"); `backfillWorlds` selects and inserts only the columns it uses, with raw SQL for the insert, so it still runs on the `0004` schema the test checks; and the test's snapshot reads select the `0004` columns. No assertion changed. Second run: typecheck, lint, format, guards, 120 Vitest files / 1011 tests passed, build and check:bundle passed (16 student routes within 200 KB), E2E 129 passed and 2 failed. The failing journey was intel-ai (5), desktop and mobile: it expected a 12-year-old without a class to see and accept the AI-help opt-in, which the founder's E3 follow-up hides. It was updated as directed (no AI step, only `core_learning` recorded, the plan is still gated `under_13`) and passes on rerun (2/2).
+- Mock only; no real model call; `pnpm ai:ping` never run.
+
+### Assumptions
+
+- Hidden opt-in: the server consent writer still accepts a "yes" from an under-13 without a class (no UI reaches it; the gateway refuses every call with `under_13`), so the existing D-I3 assertions on that writer stand.
+- Deletion: "signing in again" for Google-only accounts is a fresh Google sign-in bound to the signed-in learner; accounts with a password type DELETE even if Google is linked. A lock that ends during the cool-down returns to `deletion_pending`. Self-serve erasures are audited as `student_deleted` by `system:account_erasure`.
+- Assignable courses are ready school-subject catalog courses (curated or staff catalog topics, never adult-tier), so assigned work stays inside the teacher's school-subject scope (CJ.4). Re-assigning a world updates its focus. An existing paused world stays paused when assigned. Staff can assign too (same cohort guard).
+- Solve eligibility: self-joined class learners stay without Solve (as today, CJ.5); a no-class 13+ learner without `ai_free_text` consent gets no Solve (`AI_CONSENT_REQUIRED`); the homework hint after a typed topic stays for provisioned learners only (an existing assertion pins it).
+- The commit for E4.1 is named "solve: open to 13+ (eligibility and guided mode)" instead of the task's "…with recall-first teaching", because that teaching was not built.
+
+### Follow-ups
+
+- E4.2: the Solve With Me AI chat (restate, recall first, one step per turn, reveal only after canReveal and the button, revealed value = verified answer). Building it means replacing the `solve-reveal.test.ts` assertions that pin "no AI Solve purpose reachable" — founder decision needed when the task comes.
+- Founder review of the new copy in COPY_REVIEW_I7.md (E3 follow-up lines, E4 deletion, E5).
+- Whether self-joined class learners should get Solve With Me, and whether the homework hint should also point learners without a class to it.

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { CATEGORIES, CATEGORIES_BY_ID, resolveCategorySlugFromGate } from "@gaps/content";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { getDb, type DbClient } from "./client";
 import {
   attempts,
@@ -83,8 +83,25 @@ export async function backfillWorlds(db: DbClient = getDb()): Promise<BackfillRe
   }
 
   // Track active/paused non-archived worlds per (studentId, courseId).
-  const activeWorldMap = new Map<string, typeof worlds.$inferSelect>();
-  const existingWorlds = await db.select().from(worlds).where(ne(worlds.status, "archived"));
+  // Only the columns the backfill needs, so it runs on any schema from 0004 on (later migrations
+  // add worlds columns, e.g. 0022's assignment marks).
+  const worldColumns = {
+    id: worlds.id,
+    studentId: worlds.studentId,
+    courseId: worlds.courseId,
+    lastOpenedAt: worlds.lastOpenedAt,
+  };
+  type BackfillWorld = {
+    id: string;
+    studentId: string;
+    courseId: string;
+    lastOpenedAt: Date | null;
+  };
+  const activeWorldMap = new Map<string, BackfillWorld>();
+  const existingWorlds = await db
+    .select(worldColumns)
+    .from(worlds)
+    .where(ne(worlds.status, "archived"));
   for (const w of existingWorlds) {
     activeWorldMap.set(`${w.studentId}::${w.courseId}`, w);
   }
@@ -94,7 +111,7 @@ export async function backfillWorlds(db: DbClient = getDb()): Promise<BackfillRe
     courseId: string;
     lastOpenedAt: Date | null;
     focusConceptId?: string | null;
-  }): Promise<typeof worlds.$inferSelect> {
+  }): Promise<BackfillWorld> {
     const key = `${params.studentId}::${params.courseId}`;
     const existing = activeWorldMap.get(key);
     if (existing) {
@@ -103,7 +120,7 @@ export async function backfillWorlds(db: DbClient = getDb()): Promise<BackfillRe
           .update(worlds)
           .set({ lastOpenedAt: params.lastOpenedAt })
           .where(eq(worlds.id, existing.id))
-          .returning();
+          .returning(worldColumns);
         if (updated) {
           activeWorldMap.set(key, updated);
           return updated;
@@ -113,21 +130,32 @@ export async function backfillWorlds(db: DbClient = getDb()): Promise<BackfillRe
     }
 
     const worldId = deterministicWorldId(`migrated-world:${params.studentId}:${params.courseId}`);
-    const [inserted] = await db
-      .insert(worlds)
-      .values({
-        id: worldId,
-        studentId: params.studentId,
-        courseId: params.courseId,
-        status: "active",
-        origin: "migrated",
-        focusConceptId: params.focusConceptId ?? null,
-        startConceptId: null,
-        quickCheckDoneAt: null,
-        lastOpenedAt: params.lastOpenedAt,
-      })
-      .onConflictDoNothing()
-      .returning();
+    // Raw SQL with an explicit column list: the backfill also runs on schemas older than the
+    // current one (from 0004 on), where later worlds columns do not exist yet.
+    const insertedRows = (await db.execute(sql`
+      INSERT INTO worlds
+        (id, student_id, course_id, status, origin, focus_concept_id, start_concept_id,
+         quick_check_done_at, last_opened_at)
+      VALUES
+        (${worldId}, ${params.studentId}, ${params.courseId}, 'active', 'migrated',
+         ${params.focusConceptId ?? null}, NULL, NULL, ${params.lastOpenedAt ? params.lastOpenedAt.toISOString() : null}::timestamptz)
+      ON CONFLICT DO NOTHING
+      RETURNING id, student_id, course_id, last_opened_at
+    `)) as unknown as ReadonlyArray<{
+      id: string;
+      student_id: string;
+      course_id: string;
+      last_opened_at: Date | string | null;
+    }>;
+    const row = insertedRows[0];
+    const inserted: BackfillWorld | undefined = row
+      ? {
+          id: row.id,
+          studentId: row.student_id,
+          courseId: row.course_id,
+          lastOpenedAt: row.last_opened_at === null ? null : new Date(row.last_opened_at),
+        }
+      : undefined;
 
     if (inserted) {
       worldsCreated++;
@@ -136,7 +164,7 @@ export async function backfillWorlds(db: DbClient = getDb()): Promise<BackfillRe
     }
 
     const [reloaded] = await db
-      .select()
+      .select(worldColumns)
       .from(worlds)
       .where(
         and(

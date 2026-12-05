@@ -64,6 +64,22 @@ async function executeSqlStatements(sqlClient: postgres.Sql, fileName: string): 
   }
 }
 
+// The worlds columns that exist at 0004 (later migrations add more, e.g. 0022's assignment marks);
+// the snapshots below are read before those migrations run.
+const worldColumns0004 = {
+  id: schema.worlds.id,
+  studentId: schema.worlds.studentId,
+  courseId: schema.worlds.courseId,
+  status: schema.worlds.status,
+  origin: schema.worlds.origin,
+  pinned: schema.worlds.pinned,
+  focusConceptId: schema.worlds.focusConceptId,
+  startConceptId: schema.worlds.startConceptId,
+  quickCheckDoneAt: schema.worlds.quickCheckDoneAt,
+  lastOpenedAt: schema.worlds.lastOpenedAt,
+  createdAt: schema.worlds.createdAt,
+};
+
 describe("Part A Worlds migrations, seed, and idempotent backfill", () => {
   const createdDbs: string[] = [];
 
@@ -291,7 +307,10 @@ describe("Part A Worlds migrations, seed, and idempotent backfill", () => {
 
       const snapshotAfterFirst = {
         courses: await db.select().from(schema.courses).orderBy(asc(schema.courses.id)),
-        worlds: await db.select().from(schema.worlds).orderBy(asc(schema.worlds.id)),
+        worlds: await db
+          .select(worldColumns0004)
+          .from(schema.worlds)
+          .orderBy(asc(schema.worlds.id)),
         sessions: await db
           .select({ id: schema.learningSessions.id, worldId: schema.learningSessions.worldId })
           .from(schema.learningSessions)
@@ -316,7 +335,10 @@ describe("Part A Worlds migrations, seed, and idempotent backfill", () => {
 
       const snapshotAfterSecond = {
         courses: await db.select().from(schema.courses).orderBy(asc(schema.courses.id)),
-        worlds: await db.select().from(schema.worlds).orderBy(asc(schema.worlds.id)),
+        worlds: await db
+          .select(worldColumns0004)
+          .from(schema.worlds)
+          .orderBy(asc(schema.worlds.id)),
         sessions: await db
           .select({ id: schema.learningSessions.id, worldId: schema.learningSessions.worldId })
           .from(schema.learningSessions)
@@ -350,6 +372,14 @@ describe("Part A Worlds migrations, seed, and idempotent backfill", () => {
         "0012_pack_item_trust.sql",
         "0013_dispute_status.sql",
         "0014_class_item_approvals.sql",
+        "0015_llm_calls_created_at.sql",
+        "0016_ai_budget_months.sql",
+        "0017_llm_calls_finish_reason.sql",
+        "0018_topic_tiers.sql",
+        "0019_guardrails.sql",
+        "0020_cohort_catalog_only.sql",
+        "0021_self_serve_deletion.sql",
+        "0022_class_world_assignments.sql",
       ]) {
         await executeSqlStatements(client, file);
       }

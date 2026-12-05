@@ -194,22 +194,25 @@ test.describe("I7 ★ journeys with the mock provider (dev server)", () => {
         .toEqual(["answer_looks_wrong"]);
     });
 
-    test(`(5) a 12-year-old gets rules plans; a 15-year-old can opt in to AI planning (${vp.name})`, async ({
+    test(`(5) a 12-year-old gets no AI opt-in and rules plans; a 15-year-old can opt in to AI planning (${vp.name})`, async ({
       page,
       context,
     }) => {
       test.setTimeout(180_000);
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
-      // 12-year-old: the notice omits planning, Yes records only ai_free_text.
+      // 12-year-old without a class: E3 follow-up (founder, A3) hides the AI-help opt-in
+      // entirely, so there is no AI step and no ai_free_text is recorded.
       const youngId = await signup(page, `Dev ${vp.name}`, 12);
-      await welcomeWithAi(page);
+      await page.getByTestId("welcome-level-option-7").click();
+      await page.getByTestId("welcome-level-continue").click();
+      await expect(page.getByTestId("welcome-open-ai-step")).toHaveCount(0);
+      await expect(page.getByTestId("welcome-step-ai")).toHaveCount(0);
       await expect(page.getByTestId("welcome-ai-planning-sentence")).toHaveCount(0);
-      await expectNoSeriousAxe(page, "welcome AI step (12)");
-      await page.getByTestId("welcome-ai-yes").click();
+      await expectNoSeriousAxe(page, "welcome without the AI step (12)");
       await page.getByTestId("welcome-suggestion-MATH-FRACTIONS").click();
       await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
-      expect(await activeScopes(youngId)).toEqual(["ai_free_text", "core_learning"]);
+      expect(await activeScopes(youngId)).toEqual(["core_learning"]);
       const youngWorld = new URL(page.url()).searchParams.get("worldId")!;
       const youngPlan = await planForStudentWorld(getDb(), {
         studentId: youngId,

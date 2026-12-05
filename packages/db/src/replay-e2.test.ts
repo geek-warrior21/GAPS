@@ -168,6 +168,14 @@ describe("Phase I4 E2 backfill and E1-only belief replay (§A20.6)", () => {
       await runMigrationSql(client, "0012_pack_item_trust.sql");
       await runMigrationSql(client, "0013_dispute_status.sql");
       await runMigrationSql(client, "0014_class_item_approvals.sql");
+      await runMigrationSql(client, "0015_llm_calls_created_at.sql");
+      await runMigrationSql(client, "0016_ai_budget_months.sql");
+      await runMigrationSql(client, "0017_llm_calls_finish_reason.sql");
+      await runMigrationSql(client, "0018_topic_tiers.sql");
+      await runMigrationSql(client, "0019_guardrails.sql");
+      await runMigrationSql(client, "0020_cohort_catalog_only.sql");
+      await runMigrationSql(client, "0021_self_serve_deletion.sql");
+      await runMigrationSql(client, "0022_class_world_assignments.sql");
       await syncContent(db);
       await backfillWorlds(db);
 
