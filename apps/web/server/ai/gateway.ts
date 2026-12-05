@@ -36,6 +36,7 @@ import {
 } from "@gaps/ai";
 import {
   AI_PERSONALIZATION_MIN_AGE,
+  CATALOG_ONLY_UNDER_AGE,
   isMinorFromBirthMonthYear,
   mayBeUnderAge,
   todayInKolkata,
@@ -67,6 +68,7 @@ export type AiDenialReason =
   | "class_not_enabled"
   | "individual_not_enabled"
   | "minor_policy"
+  | "under_13"
   | "no_consent"
   | "daily_limit";
 
@@ -384,6 +386,18 @@ export async function checkStudentAiPermission(
     const policy = getLearnerAgePolicy(env.LEARNER_AGE_POLICY);
     if (isMinor && policy !== "open") {
       return { allowed: false, reason: "minor_policy" };
+    }
+    // A3 (E3.3): a learner without a class who is, or may be, under 13 gets no model call at all:
+    // catalog search, authored routes and guided solving only. (A self-joined class is a class.)
+    if (
+      classCtx.kind === "none" &&
+      mayBeUnderAge(
+        { birthYear: student.birthYear, birthMonth: student.birthMonth },
+        CATALOG_ONLY_UNDER_AGE,
+        todayInKolkata(),
+      )
+    ) {
+      return { allowed: false, reason: "under_13" };
     }
 
     const [consent] = await db

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Mascot } from "@/components/ui/Mascot";
 import { ClassCodeEntryLazy } from "@/components/classes/ClassCodeEntryLazy";
+import { CatalogSearchBox } from "@/components/worlds/CatalogSearchBox";
 import { GuardrailRecommendations } from "@/components/worlds/GuardrailRecommendations";
 import {
   CLASS_JOIN_COPY,
@@ -564,6 +565,14 @@ export default function WelcomePage() {
                     {isBusy ? WELCOME_COPY.customTopicStarting : WELCOME_COPY.customTopicSubmit}
                   </Button>
                 </form>
+              ) : student.ai.catalogSearchOnly ? (
+                <div className="pt-2">
+                  <CatalogSearchBox
+                    testIdPrefix="welcome-search"
+                    disabled={isBusy}
+                    onPick={(courseId) => void handleSuggestionPick({ kind: "course", courseId })}
+                  />
+                </div>
               ) : (
                 <p className="font-body text-sm text-muted">
                   Typing your own topic needs AI help — pick any starter world below to begin.

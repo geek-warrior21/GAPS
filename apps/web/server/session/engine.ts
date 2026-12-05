@@ -119,6 +119,7 @@ import type {
   BeliefStatus,
 } from "@gaps/contracts";
 import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gateway";
+import { isCatalogSearchOnlyLearner } from "../explore/tier";
 import { getStudentOnboardingAndAiStatus } from "../auth/welcome";
 import { bumpLearnerStateVersion, lockLearner, withLearnerLock } from "./learner-lock";
 import { getLearnerClassContext } from "../classes/context";
@@ -4317,6 +4318,7 @@ export async function getWorldsHome(
     worlds: worldSummaries,
     ...(suggestions !== undefined ? { suggestions } : {}),
     aiAllowed: aiPermission.allowed && (await isTopicRequestEntryAllowed(studentId, db, env)),
+    catalogSearchOnly: await isCatalogSearchOnlyLearner(studentId, db),
     aiNoticeUpgradePending: onboardingStatus.ai.aiNoticeUpgradePending,
     comebackCards: cards.slice(0, 3).map((c) => ({
       id: c.id,

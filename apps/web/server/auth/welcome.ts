@@ -30,6 +30,7 @@ import {
   isKillSwitchEnabled,
   type AiDenialReason,
 } from "../ai/gateway";
+import { isCatalogOnlyAge } from "../explore/tier";
 import { getLearnerAgePolicy } from "./age-policy";
 import { cryptoRng } from "./learner";
 import { AuthError } from "./service";
@@ -45,6 +46,7 @@ export interface StudentAiAndOnboardingStatus {
     readonly allowed: boolean;
     readonly denialReason: AiDenialReason | null;
     readonly canOptIn: boolean;
+    readonly catalogSearchOnly: boolean;
     readonly consentMethod: "school_paper" | "school_digital" | "self_online" | null;
     readonly dailyCallsLimit: number;
     readonly agePolicy: SignupAgePolicy;
@@ -155,6 +157,11 @@ export async function getStudentOnboardingAndAiStatus(
       );
 
   const permission = await checkStudentAiPermission(studentId, db, env);
+  // A3 (E3.3): own-rules learners who are, or may be, under 13 never get a model call (the gateway
+  // refuses `under_13`); their topic box searches the catalog. The opt-in itself is unchanged (D-I3).
+  const catalogSearchOnly =
+    classCtx.kind === "none" &&
+    isCatalogOnlyAge({ birthYear: user?.birthYear ?? null, birthMonth: user?.birthMonth ?? null });
   const canOptIn =
     !schoolManaged &&
     runtimeEnabled &&
@@ -199,6 +206,7 @@ export async function getStudentOnboardingAndAiStatus(
       allowed: permission.allowed,
       denialReason: permission.allowed ? null : permission.reason,
       canOptIn,
+      catalogSearchOnly,
       consentMethod:
         (aiConsent?.method as "school_paper" | "school_digital" | "self_online" | undefined) ??
         null,

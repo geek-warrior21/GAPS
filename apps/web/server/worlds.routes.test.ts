@@ -267,6 +267,9 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
       email: `wt_${idTag}@example.test`,
       passwordHash: "unused",
       status: "active",
+      // An adult without a class (A3: a learner who may be under 13 gets no model call).
+      birthYear: 1990,
+      birthMonth: 1,
       avatar: { color: "teal", icon: "star" },
       settings: {},
     });

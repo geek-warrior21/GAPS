@@ -4,6 +4,7 @@ export interface WelcomeAiStatus {
   readonly allowed: boolean;
   readonly denialReason?: string | null;
   readonly canOptIn: boolean;
+  readonly catalogSearchOnly?: boolean;
   readonly consentMethod?: "school_paper" | "school_digital" | "self_online" | null;
   readonly dailyCallsLimit: number;
   readonly agePolicy: SignupAgePolicy;
@@ -83,6 +84,8 @@ export const WELCOME_COPY = {
   profileAiPausedStatus: "Your AI permission is saved, though AI help is paused right now.",
   profileAiTurnOn: "Turn on AI help",
   profileAiTurnOff: "Turn off AI help",
+  profileAiUnavailableUnder13:
+    "Learners under 13 learn from lessons written by the Gaps team, so AI help stays off. Search the lessons to find a topic.",
   profileAiUnavailableMinor:
     "AI help isn't enabled for learners under 18 under this server's current age policy.",
   profileAiUnavailableOff:
@@ -111,6 +114,7 @@ export function formatAiDailyLimitLine(limit: number): string {
 
 export function describeProfileAiUnavailable(denialReason?: string | null): string {
   if (denialReason === "minor_policy") return WELCOME_COPY.profileAiUnavailableMinor;
+  if (denialReason === "under_13") return WELCOME_COPY.profileAiUnavailableUnder13;
   if (denialReason === "kill_switch" || denialReason === "runtime_disabled") {
     return WELCOME_COPY.profileAiUnavailablePaused;
   }

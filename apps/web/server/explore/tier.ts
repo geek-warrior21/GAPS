@@ -7,6 +7,7 @@ import {
   type TopicTier,
 } from "@gaps/contracts";
 import { courseTopics, eq, users, type DbClient } from "@gaps/db";
+import { getLearnerClassContext } from "../classes/context";
 
 /**
  * A learner's topic tier (founder decision B1), derived from the stored birth year and month on
@@ -49,4 +50,26 @@ export async function courseAllowedForTier(
     .where(eq(courseTopics.courseId, courseId))
     .limit(1);
   return row?.policyTier !== "adult";
+}
+
+/**
+ * A3 (E3.3): a learner without a class (a self-joined class counts as a class) who is, or may be,
+ * under 13. The typed topic box becomes an in-Gaps catalog search and no model is ever called.
+ */
+export async function isCatalogSearchOnlyLearner(
+  studentId: string,
+  db: DbClient,
+  today: CalendarDate = todayInKolkata(),
+): Promise<boolean> {
+  const classCtx = await getLearnerClassContext(studentId, db);
+  if (classCtx.kind !== "none") return false;
+  const [row] = await db
+    .select({ birthYear: users.birthYear, birthMonth: users.birthMonth })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .limit(1);
+  return isCatalogOnlyAge(
+    { birthYear: row?.birthYear ?? null, birthMonth: row?.birthMonth ?? null },
+    today,
+  );
 }

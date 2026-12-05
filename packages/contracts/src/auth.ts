@@ -352,6 +352,7 @@ export const UserProfileDtoSchema = z.object({
       allowed: z.boolean(),
       denialReason: z.string().nullable().optional(),
       canOptIn: z.boolean(),
+      catalogSearchOnly: z.boolean().optional(),
       consentMethod: ConsentRecordMethodSchema.nullable().optional(),
       dailyCallsLimit: z.number().int().nonnegative(),
       agePolicy: SignupAgePolicySchema,

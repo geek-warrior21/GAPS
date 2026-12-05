@@ -18,7 +18,9 @@ import type {
 import { StudentShell } from "@/components/common/StudentShell";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import messages from "@/messages/en.json";
 import {
+  CatalogSearchBox,
   CategoryTile,
   CourseRow,
   GuardrailRecommendations,
@@ -48,6 +50,7 @@ export default function NewWorldPage() {
   const [suggestions, setSuggestions] = useState<CatalogSuggestionItem[]>([]);
   const [level, setLevel] = useState<string>("class_6");
   const [aiAllowed, setAiAllowed] = useState<boolean>(false);
+  const [catalogSearchOnly, setCatalogSearchOnly] = useState<boolean>(false);
   const [existingCourseIds, setExistingCourseIds] = useState<Set<string>>(new Set());
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -92,6 +95,7 @@ export default function NewWorldPage() {
           }
           setHomeData(homeJson);
           setAiAllowed(homeJson.aiAllowed);
+          setCatalogSearchOnly(homeJson.catalogSearchOnly ?? false);
         }
         if (catRes.ok) {
           const catJson = (await catRes.json()) as CategoriesResponse;
@@ -106,6 +110,7 @@ export default function NewWorldPage() {
           setSuggestions(sugJson.suggestions);
           setLevel(sugJson.level);
           setAiAllowed(sugJson.aiAllowed);
+          setCatalogSearchOnly(sugJson.catalogSearchOnly ?? false);
         }
         if (worldsRes.ok) {
           const wJson = (await worldsRes.json()) as WorldsResponse;
@@ -229,6 +234,29 @@ export default function NewWorldPage() {
           <Card tone="feedback" padding="md" role="status">
             <p className="font-body text-[15px] font-semibold text-ink">{error}</p>
           </Card>
+        )}
+
+        {/* 1a. A3 (E3.3): under 13 on own rules, the box searches the lessons already in Gaps. */}
+        {catalogSearchOnly && (
+          <section aria-labelledby="new-world-search-heading" className="space-y-3">
+            <Card tone="hero" padding="lg" className="space-y-4">
+              <div className="space-y-1">
+                <h2
+                  id="new-world-search-heading"
+                  className="font-display font-bold text-[22px] text-ink"
+                >
+                  {messages.worlds.catalogSearch.heading}
+                </h2>
+                <p className="font-body text-[14px] text-muted-on-sky">
+                  {messages.worlds.catalogSearch.subheading}
+                </p>
+              </div>
+              <CatalogSearchBox
+                disabled={busyAction}
+                onPick={(courseId) => void createWorld({ courseId, origin: "suggested" })}
+              />
+            </Card>
+          </section>
         )}
 
         {/* 1. Typed topic box (only when AI is allowed) */}

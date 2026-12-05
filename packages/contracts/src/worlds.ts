@@ -89,6 +89,8 @@ export type CatalogSuggestionItem = z.infer<typeof CatalogSuggestionItemSchema>;
 export const CatalogSuggestionsResponseSchema = z.object({
   level: z.string(),
   aiAllowed: z.boolean(),
+  /** A3 (E3.3): under 13 on own rules; the topic box searches the catalog instead. */
+  catalogSearchOnly: z.boolean().default(false),
   suggestions: z.array(CatalogSuggestionItemSchema),
 });
 export type CatalogSuggestionsResponse = z.infer<typeof CatalogSuggestionsResponseSchema>;
@@ -390,6 +392,8 @@ export const WorldsHomeResponseSchema = z.object({
   worlds: z.array(WorldSummaryDtoSchema),
   suggestions: z.array(CatalogSuggestionItemSchema).optional(),
   aiAllowed: z.boolean(),
+  /** A3 (E3.3): under 13 on own rules; the topic box searches the catalog instead. */
+  catalogSearchOnly: z.boolean().default(false),
   aiNoticeUpgradePending: z.boolean().optional(),
   comebackCards: z.array(ComebackCardDtoSchema),
   sparks: z.object({
@@ -399,3 +403,16 @@ export const WorldsHomeResponseSchema = z.object({
   weekRhythm: z.array(WeekRhythmDaySchema),
 });
 export type WorldsHomeResponse = z.infer<typeof WorldsHomeResponseSchema>;
+
+/** E3.3: GET /api/v1/catalog/search?q= — ready catalog courses matching the words (no model). */
+export const CatalogSearchResponseSchema = z.object({
+  results: z.array(
+    z.object({
+      courseId: z.string(),
+      title: z.string(),
+      description: z.string(),
+      icon: z.string(),
+    }),
+  ),
+});
+export type CatalogSearchResponse = z.infer<typeof CatalogSearchResponseSchema>;

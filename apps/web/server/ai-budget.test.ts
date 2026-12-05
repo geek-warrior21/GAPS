@@ -117,6 +117,9 @@ describe("monthly AI budget and topic caps (E2.4)", () => {
       username: `budget_${Date.now()}`,
       pinHash: "hash",
       status: "active",
+      // An adult without a class (A3: a learner who may be under 13 gets no model call).
+      birthYear: 1990,
+      birthMonth: 1,
     });
     await db.insert(studentState).values({ studentId, stateVersion: 0 });
   });

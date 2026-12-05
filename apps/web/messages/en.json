@@ -28,6 +28,16 @@
     "aiNoticeV2Later": "Not now"
   },
   "worlds": {
+    "catalogSearch": {
+      "heading": "What do you want to learn?",
+      "subheading": "Search the lessons in Gaps. Each one is written by the Gaps team.",
+      "label": "Search lessons",
+      "placeholder": "Type a word or two",
+      "submit": "Search",
+      "none": "No lesson matches that yet. Try another word, or pick one below.",
+      "error": "Search didn't work just now. Try again in a moment.",
+      "resultsLabel": "Lessons that match"
+    },
     "guardrail": {
       "heading": "You could try one of these:",
       "staffWritten": "Written by the Gaps team"

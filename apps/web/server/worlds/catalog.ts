@@ -27,6 +27,7 @@ import {
   type DbClient,
 } from "@gaps/db";
 import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gateway";
+import { isCatalogSearchOnlyLearner } from "../explore/tier";
 import { deriveStudentLevel } from "./course-graph";
 
 export function slugifyTopicRef(title: string): string {
@@ -306,6 +307,7 @@ export async function getCatalogSuggestions(
   return {
     level: levelKey,
     aiAllowed: aiPermission.allowed && (await isTopicRequestEntryAllowed(studentId, db, env)),
+    catalogSearchOnly: await isCatalogSearchOnlyLearner(studentId, db),
     suggestions,
   };
 }
