@@ -17,15 +17,24 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-05, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished the E3 follow-ups, E4 (Solve With Me eligibility + guided mode;
-  self-serve deletion) and E5 (teachers assign worlds) on 2026-12-05 and stopped for the founder's
-  review (STOP report).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing
-  pushed. `pnpm ai:ping` is founder-only and was never run. Details in BUILD_LOG (2026-12-05 E4/E5
-  entry).
+- **Status: AVAILABLE — Clau finished the Session 3 answers and E4.2 (Solve With Me recall-first
+  chat) on 2026-12-05 and stopped for the founder's review (STOP report).** Workspace
+  `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed. `pnpm ai:ping` is
+  founder-only and was never run. Details in BUILD_LOG (2026-12-05 Session 3 / E4.2 entry).
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
 - **AI provider (E2.3, H6):** ISOQUANT hosts both models; written no-retention terms pending; until confirmed, real learners' data never reaches a model. (`PROVIDER_TERMS_*` in `.env.example`; `/api/v1/health` `aiProviderTerms` and `/console/intel` show the state.)
+
+## Session 3 and E4.2 — Solve With Me chat (2026-12-05)
+
+- **What:** `85ed19e` (eligibility for every class learner, homework hint, assignable catalog
+  courses), `ef85881` (recall-first chat, migration `0023`).
+- **Rules to keep:** chat code lives in `server/solve/chat.ts`; every model call goes through
+  `createModelCaller`; the verified answer never leaves the server before `revealSolve`; the
+  leak guard runs on every tutor turn; threads write no attempts.
+- **Open:** founder review of `solve.chat.*` copy; S8 kept guided mode for class learners without
+  consent (see BUILD_LOG assumptions).
 
 ## E4 and E5 — Solve eligibility, self-serve deletion, teachers assign worlds (2026-12-05)
 

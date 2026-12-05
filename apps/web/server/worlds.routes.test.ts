@@ -837,7 +837,10 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
       };
       expect(gateJson.gated).toBe(true);
       expect(gateJson.outcome).toBe(expectedOutcome);
-      expect(gateJson.offerSolveWithMe).toBe(false);
+      // Session 3 answer 3: the homework hint shows for every learner the Solve With Me table
+      // allows; this adult without a class has ai_free_text consent, so a not_a_topic request
+      // offers it. Every other gated outcome never does.
+      expect(gateJson.offerSolveWithMe).toBe(expectedOutcome === "not_a_topic");
       expect(gateJson.message.length).toBeGreaterThan(5);
       // I17 (I7 rev 2 Part 0.8): a gated request makes the topic-gate call and nothing else —
       // no topic map, author, solver or critic call — and a blocked topic shows the blocked copy.

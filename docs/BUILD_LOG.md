@@ -3106,3 +3106,32 @@ Fast build mode (founder instruction): per-commit checks were typecheck, lint, f
 - E4.2: the Solve With Me AI chat (restate, recall first, one step per turn, reveal only after canReveal and the button, revealed value = verified answer). Building it means replacing the `solve-reveal.test.ts` assertions that pin "no AI Solve purpose reachable" — founder decision needed when the task comes.
 - Founder review of the new copy in COPY_REVIEW_I7.md (E3 follow-up lines, E4 deletion, E5).
 - Whether self-joined class learners should get Solve With Me, and whether the homework hint should also point learners without a class to it.
+
+## 2026-12-05 — Session 3 answers and E4.2: Solve With Me recall-first chat (founder decision B7)
+
+Fast build mode (founder instruction); per-commit checks in each commit message; one full `pnpm verify` at the end.
+
+### Built
+
+- **`85ed19e` solve and teacher: follow-ups.** One Solve With Me rule for every class learner (provisioned or self-joined): class Solve on, plus `ai_free_text` consent on record (organiser-recorded or their own) for the chat; under-13s in a class follow the class rules. The homework hint offers Solve With Me to every eligible learner, with or without a class. Teachers can assign any ready catalog course in any category on the under-18 tier (curated, staff-written, or AI-made from the staff title list, labelled "(AI-made)"); a learner's typed-topic course never appears.
+- **`ef85881` solve: recall-first AI chat with reveal rules (E4.2).** Restate → confirm → recall first (graded hints) → one checked step per turn → "Show me the answer" once canReveal (2 learner attempts or 4 tutor turns) → the server's verified answer. Leak guard regenerates once with a stricter prompt, then serves a pre-written hint. Typed text is scrubbed and moderated first; safety concerns show the support message and raise a staff flag. Any refused gate (consent, budget, kill switch, class AI switch) moves the thread to guided mode. Prompts `solve-restate-1.0` and `solve-tutor-2.0`; migration `0023` extends the V0.1 `solve_threads` table; routes `POST /api/v1/solve/[threadId]/turn` and `/reveal`; chat UI on /solve (`components/solve/SolveChat.tsx`).
+
+### Checks + results
+
+- Final `pnpm verify`, first run: 1 Vitest failure. `worlds.routes.test.ts` pinned `offerSolveWithMe: false` for an eligible adult without a class on `not_a_topic` (the old class-only rule that Session 3 answer 3 replaced). Updated as directed: `true` for `not_a_topic`, `false` for every other outcome. Second run: typecheck, lint, format, guards, 121 Vitest files / 1018 tests passed, build and check:bundle passed (16 student routes within 200 KB; /solve 153.4 KB); E2E 127 passed, 4 failed.
+- **Unrelated E2E failures (logged, not fixed):** `class-join-ai.spec.ts` "join from a link…" (desktop and mobile) and `class-join.spec.ts` "a /join link survives sign-up…" and "first run offers a class code…" (Desktop Chrome). In that run one class-join-ai test hung for its full 10-minute timeout and the sign-ups after it stayed on /signup; the run took 19.7 minutes (the previous one 10.3). Rerun alone, both specs pass 10/10 on desktop and mobile. This work changed no sign-up, class-join or Profile code. Possibly the shared test server slowing down or the sign-up rate limit after the hang; not investigated further.
+- Mock only; no real model call; `pnpm ai:ping` never run.
+
+### Assumptions
+
+- **S8 kept:** a class learner with class Solve on but no `ai_free_text` consent keeps guided mode (no model call) instead of a refusal, because acceptance scenario S8 pins it. A learner without a class, 13+, without that consent still gets no Solve (`AI_CONSENT_REQUIRED`).
+- A self-joined learner with only organiser-recorded consent passes Solve eligibility, but the gateway (unchanged) wants their own `self_online` consent for learners outside a provisioned class, so they get guided mode until they turn AI help on themselves.
+- The reveal message is written by Gaps from `en.json` ("The answer is {value}…"), not by the model, so the revealed value always equals the verified answer. The leak guard runs on every tutor turn before the reveal (stricter than "before canReveal").
+- `solve_threads.purge_after` = 30 days (SPEC §20); expired threads are deleted when any new thread starts (no purge job yet).
+- Tutor turns run without the learner lock; counters update atomically.
+
+### Follow-ups
+
+- A ★ E2E journey for the chat if the founder wants one (no seeded learner reaches the chat today: seeded class learners have no `ai_free_text` consent).
+- A scheduled purge job for Solve threads.
+- Founder review of the `solve.chat.*` copy (COPY_REVIEW_I7.md).
