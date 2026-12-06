@@ -52,10 +52,14 @@ export async function getMonthlyCapInr(
 }
 
 export async function monthToDateMicroInr(db: DbClient, now: Date = new Date()): Promise<number> {
+  // Bounded by the month's end: rows dated after `now`'s month (a fake clock in tests, or a clock
+  // change) never count toward this month.
+  const from = istMonthStart(now);
+  const to = istMonthStart(new Date(from.getTime() + 32 * 24 * 60 * 60 * 1000));
   const [row] = await db
     .select({ total: sql<string>`coalesce(sum(${llmCalls.costMicroInr}), 0)::text` })
     .from(llmCalls)
-    .where(gte(llmCalls.createdAt, istMonthStart(now)));
+    .where(and(gte(llmCalls.createdAt, from), lt(llmCalls.createdAt, to)));
   return Number(row?.total ?? "0");
 }
 
