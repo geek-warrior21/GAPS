@@ -78,6 +78,9 @@ export const users = pgTable(
     totpSecretEnc: text("totp_secret_enc"),
     /** Last accepted TOTP step (30-second counter); a code for this step or earlier is refused. */
     totpLastStep: integer("totp_last_step"),
+    // Session 10: when the staff admin confirmed their authenticator with a first code. Null with
+    // a secret = enrolment shown but not confirmed; the secret is not trusted until then.
+    totpEnrolledAt: timestamp("totp_enrolled_at", { withTimezone: true }),
     status: text("status").notNull(), // pending_consent | active | locked | deleted | deletion_pending
     failedLogins: integer("failed_logins").default(0).notNull(),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),

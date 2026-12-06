@@ -9,5 +9,9 @@
   "submitting": "Signing in…",
   "tooMany": "Too many tries. Please wait a few minutes and try again.",
   "networkError": "Could not reach Gaps. Check your connection and try again.",
-  "failed": "Email, password or code not recognised."
+  "failed": "Email, password or code not recognised.",
+  "enrolHeading": "Set up your authenticator",
+  "enrolBody": "This is your first sign-in. Add Gaps to an authenticator app (for example Google Authenticator or 1Password) with this key, then enter the 6-digit code it shows and sign in again.",
+  "enrolKeyLabel": "Setup key",
+  "enrolLink": "Open in authenticator app"
 }

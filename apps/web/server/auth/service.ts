@@ -5,6 +5,8 @@ import {
   cohorts,
   consentRecords,
   decryptTotpSecret,
+  encryptTotpSecret,
+  generateTotpSecret,
   eq,
   getDb,
   hashPasswordSalted,
@@ -48,6 +50,25 @@ export class AuthError extends Error {
     super(message);
     this.statusCode = statusCode;
     this.code = code;
+  }
+}
+
+/**
+ * Session 10: a staff admin's first sign-in. The password was right; the response carries the
+ * new TOTP secret (and an otpauth:// link) so they can add it to an authenticator app.
+ */
+export class StaffTotpEnrolmentRequired extends AuthError {
+  readonly secret: string;
+  readonly otpauthUri: string;
+
+  constructor(secret: string, account: string) {
+    super(
+      "Add Gaps to your authenticator app, then enter its code.",
+      409,
+      "TOTP_ENROLMENT_REQUIRED",
+    );
+    this.secret = secret;
+    this.otpauthUri = `otpauth://totp/${encodeURIComponent(`Gaps:${account}`)}?secret=${secret}&issuer=Gaps&algorithm=SHA1&digits=6&period=30`;
   }
 }
 
@@ -310,15 +331,32 @@ export async function loginStaff(
   }
 
   let acceptedStep: number | null = null;
+  let enrolledNow = false;
   if (user.role === "staff_admin") {
     const key = staffTotpKey(env);
-    if (!key.ok || !user.totpSecretEnc || !req.totp) {
-      // No key (production without TOTP_SECRET_KEY) fails closed; a missing code is a failure.
-      throw key.ok ? await recordFailure() : staffSignInFailed();
+    if (!key.ok) throw staffSignInFailed(); // production without TOTP_SECRET_KEY fails closed
+    if (user.totpEnrolledAt === null) {
+      // Session 10: first sign-in (pnpm ops:first-staff makes the account without a secret). The
+      // right password gets a new secret to add to an authenticator; the first valid code from
+      // it confirms enrolment and signs in. Until then the secret is not trusted for anything.
+      let secret = user.totpSecretEnc ? decryptTotpSecret(user.totpSecretEnc, key.key) : null;
+      if (!secret) {
+        secret = generateTotpSecret();
+        await db
+          .update(users)
+          .set({ totpSecretEnc: encryptTotpSecret(secret, key.key), totpLastStep: null })
+          .where(eq(users.id, user.id));
+      }
+      if (!req.totp) throw new StaffTotpEnrolmentRequired(secret, user.email ?? user.id);
+      acceptedStep = verifyTotpCode(secret, req.totp, nowMs, user.totpLastStep);
+      if (acceptedStep === null) throw await recordFailure();
+      enrolledNow = true;
+    } else {
+      if (!user.totpSecretEnc || !req.totp) throw await recordFailure();
+      const secret = decryptTotpSecret(user.totpSecretEnc, key.key);
+      acceptedStep = secret ? verifyTotpCode(secret, req.totp, nowMs, user.totpLastStep) : null;
+      if (acceptedStep === null) throw await recordFailure();
     }
-    const secret = decryptTotpSecret(user.totpSecretEnc, key.key);
-    acceptedStep = secret ? verifyTotpCode(secret, req.totp, nowMs, user.totpLastStep) : null;
-    if (acceptedStep === null) throw await recordFailure();
   }
 
   await db
@@ -328,6 +366,7 @@ export async function loginStaff(
       lockedUntil: null,
       status: "active",
       ...(acceptedStep !== null ? { totpLastStep: acceptedStep } : {}),
+      ...(enrolledNow ? { totpEnrolledAt: now } : {}),
     })
     .where(eq(users.id, user.id));
 

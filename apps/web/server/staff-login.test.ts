@@ -52,6 +52,8 @@ async function makeUser(role: "teacher" | "staff_admin" | "student", secret?: st
     email,
     passwordHash: await hashPasswordSalted(PASSWORD),
     totpSecretEnc: secret && key.ok ? encryptTotpSecret(secret, key.key) : null,
+    // An account given a secret is an enrolled one (migration 0028 marks existing secrets so).
+    totpEnrolledAt: secret ? new Date() : null,
     status: "active",
   });
   created.push(id);
@@ -261,5 +263,58 @@ describe("A4: teacher and staff sign-in", () => {
       ).status;
     }
     expect(last).toBe(429);
+  });
+
+  it("Session 10: a new staff admin enrols an authenticator at first sign-in; the first code confirms it", async () => {
+    const { id, email } = await makeUser("staff_admin");
+    const start = Date.now();
+
+    // Wrong password: the usual failure, and no secret is made or shown.
+    const wrong = await failure(
+      await staffLoginHandler(post({ email, password: "Not-The-One-2026" })),
+    );
+    expect(wrong.status).toBe(401);
+    const [untouched] = await db.select().from(users).where(eq(users.id, id));
+    expect(untouched?.totpSecretEnc).toBeNull();
+
+    // Right password, no code: 409 with a new key to add to an authenticator.
+    const first = await staffLoginHandler(post({ email, password: PASSWORD }));
+    expect(first.status).toBe(409);
+    expect(first.headers.get("Set-Cookie")).toBeNull();
+    const body = (await first.json()) as {
+      error: { code: string };
+      enrolment: { secret: string; otpauthUri: string };
+    };
+    expect(body.error.code).toBe("TOTP_ENROLMENT_REQUIRED");
+    expect(body.enrolment.secret).toMatch(/^[A-Z2-7]{32}$/);
+    expect(body.enrolment.otpauthUri).toContain(`secret=${body.enrolment.secret}`);
+
+    // Asking again shows the same key (until it is confirmed), not a new one each time.
+    const again = (await (await staffLoginHandler(post({ email, password: PASSWORD }))).json()) as {
+      enrolment: { secret: string };
+    };
+    expect(again.enrolment.secret).toBe(body.enrolment.secret);
+
+    // A wrong code is a failure; the right one signs in and confirms enrolment.
+    const badCode = await failure(
+      await staffLoginHandler(post({ email, password: PASSWORD, totp: "000000" })),
+    );
+    expect(badCode.status).toBe(401);
+    const ok = await staffLoginHandler(
+      post({
+        email,
+        password: PASSWORD,
+        totp: totpCodeForStep(body.enrolment.secret, totpStepAt(Date.now())),
+      }),
+    );
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { redirectTo: string }).redirectTo).toBe("/console");
+    const [enrolled] = await db.select().from(users).where(eq(users.id, id));
+    expect(enrolled?.totpEnrolledAt?.getTime()).toBeGreaterThanOrEqual(start - 1000);
+
+    // Enrolled: no key is ever shown again; a missing code is a plain failure.
+    const later = await staffLoginHandler(post({ email, password: PASSWORD }));
+    expect(later.status).toBe(401);
+    expect(JSON.stringify(await later.json())).not.toContain(body.enrolment.secret);
   });
 });

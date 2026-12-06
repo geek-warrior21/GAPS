@@ -231,6 +231,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
       email: "admin@demo.gaps",
       passwordHash: hashPassword("AdminDemo2026!"),
       totpSecretEnc: demoAdminTotpSecretEnc(),
+      totpEnrolledAt: new Date(),
       status: "active",
       avatar: { color: "purple", icon: "shield" },
       settings: {},
@@ -243,6 +244,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         email: "admin@demo.gaps",
         totpSecretEnc: demoAdminTotpSecretEnc(),
         totpLastStep: null,
+        totpEnrolledAt: new Date(),
         status: "active",
       },
     });

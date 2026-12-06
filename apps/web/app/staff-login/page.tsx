@@ -22,6 +22,7 @@ export default function StaffLoginPage() {
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [enrolment, setEnrolment] = useState<{ secret: string; otpauthUri: string } | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +38,13 @@ export default function StaffLoginPage() {
       const data = (await res.json().catch(() => ({}))) as {
         redirectTo?: string;
         error?: { code?: string; message?: string };
+        enrolment?: { secret: string; otpauthUri: string };
       };
+      // Session 10: a staff admin's first sign-in shows the key to add to an authenticator.
+      if (res.status === 409 && data.enrolment) {
+        setEnrolment(data.enrolment);
+        return;
+      }
       if (res.ok && data.redirectTo) {
         router.push(data.redirectTo);
         return;
@@ -113,6 +120,31 @@ export default function StaffLoginPage() {
               {C.codeHint}
             </p>
           </div>
+          {enrolment ? (
+            <section
+              className="space-y-2 rounded-[14px] border-2 border-line bg-surface-2 p-3.5"
+              data-testid="staff-totp-enrolment"
+              aria-labelledby="staff-enrol-heading"
+            >
+              <h2 id="staff-enrol-heading" className="font-body text-[16px] font-bold text-ink">
+                {C.enrolHeading}
+              </h2>
+              <p className="font-body text-[14px] text-text">{C.enrolBody}</p>
+              <p className="font-body text-[13px] font-semibold text-muted">{C.enrolKeyLabel}</p>
+              <p
+                className="break-all font-display text-[17px] font-bold tracking-[0.1em] text-ink"
+                data-testid="staff-totp-secret"
+              >
+                {enrolment.secret.replace(/(.{4})/g, "$1 ").trim()}
+              </p>
+              <a
+                href={enrolment.otpauthUri}
+                className="ui-focus-ring inline-flex min-h-[44px] items-center font-body text-[15px] font-bold text-primary underline"
+              >
+                {C.enrolLink}
+              </a>
+            </section>
+          ) : null}
           {error ? (
             <p
               role="alert"
