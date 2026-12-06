@@ -23,4 +23,7 @@ export async function register(): Promise<void> {
     const { reportSameFamilyPair } = await import("./server/ai/gateway");
     reportSameFamilyPair(pair.writerFamily);
   }
+  // Session 10: background work inside the web process while it is awake (WORKER_MODE=inprocess).
+  const { startInProcessWorker } = await import("./server/ops/inprocess-worker");
+  startInProcessWorker(process.env);
 }

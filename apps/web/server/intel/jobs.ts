@@ -1,4 +1,4 @@
-import { and, eq, inArray, jobs, sql, type DbClient } from "@gaps/db";
+import { and, eq, inArray, jobs, lt, sql, type DbClient } from "@gaps/db";
 import { log } from "../log";
 import { makeIntelId } from "./ids";
 
@@ -78,8 +78,19 @@ export async function enqueueJob(db: DbClient, input: EnqueueJobInput): Promise<
  * Atomically claims the next due pending job using PostgreSQL `SELECT ... FOR UPDATE SKIP LOCKED`
  * so concurrent worker coroutines never claim the same row.
  */
-export async function claimNextJob(db: DbClient, now: Date = new Date()): Promise<JobRow | null> {
+export async function claimNextJob(
+  db: DbClient,
+  now: Date = new Date(),
+  kinds?: readonly IntelJobKind[],
+): Promise<JobRow | null> {
   const nowIso = now.toISOString();
+  const kindFilter =
+    kinds && kinds.length > 0
+      ? sql`AND "kind" IN (${sql.join(
+          kinds.map((k) => sql`${k}`),
+          sql`, `,
+        )})`
+      : sql``;
   const claimed = await db.execute(sql`
     UPDATE "jobs"
     SET
@@ -91,6 +102,7 @@ export async function claimNextJob(db: DbClient, now: Date = new Date()): Promis
       FROM "jobs"
       WHERE "status" = 'pending'
         AND "run_after" <= ${nowIso}::timestamptz
+        ${kindFilter}
       ORDER BY "run_after" ASC, "created_at" ASC
       FOR UPDATE SKIP LOCKED
       LIMIT 1
@@ -172,8 +184,9 @@ export async function processNextJob(
   db: DbClient,
   handlers: IntelJobHandlers = {},
   now: Date = new Date(),
+  kinds?: readonly IntelJobKind[],
 ): Promise<{ readonly processed: boolean; readonly jobId?: string; readonly kind?: IntelJobKind }> {
-  const job = await claimNextJob(db, now);
+  const job = await claimNextJob(db, now, kinds);
   if (!job) {
     return { processed: false };
   }
@@ -236,22 +249,64 @@ export async function runWorkerBatch(
     readonly concurrency?: number;
     readonly maxJobs?: number;
     readonly handlers?: IntelJobHandlers;
+    /** Only claim these kinds (tests; everything when omitted). */
+    readonly kinds?: readonly IntelJobKind[];
+    /** Stop claiming new jobs once this time passes (the ops tick's 50-second limit). */
+    readonly deadline?: Date;
+    /** The clock jobs are judged due by (default: the real time at each claim). */
+    readonly now?: () => Date;
   },
-): Promise<{ readonly processedCount: number; readonly claimedIds: readonly string[] }> {
+): Promise<{
+  readonly processedCount: number;
+  readonly claimedIds: readonly string[];
+  readonly byKind: Readonly<Partial<Record<IntelJobKind, number>>>;
+}> {
   const concurrency = getWorkerConcurrency(options?.concurrency);
   const maxJobs = options?.maxJobs ?? 100;
   const claimedIds: string[] = [];
+  const byKind: Partial<Record<IntelJobKind, number>> = {};
   let processedCount = 0;
 
   const workerLoop = async () => {
     while (processedCount < maxJobs) {
-      const res = await processNextJob(db, options?.handlers);
+      if (options?.deadline && Date.now() >= options.deadline.getTime()) break;
+      const now = options?.now ? options.now() : new Date();
+      const res = await processNextJob(db, options?.handlers, now, options?.kinds);
       if (!res.processed) break;
       processedCount += 1;
       if (res.jobId) claimedIds.push(res.jobId);
+      if (res.kind) byKind[res.kind] = (byKind[res.kind] ?? 0) + 1;
     }
   };
 
   await Promise.all(Array.from({ length: concurrency }, () => workerLoop()));
-  return { processedCount, claimedIds };
+  return { processedCount, claimedIds, byKind };
+}
+
+/** A running job not finished within this long is taken to have lost its process. */
+export const STALE_JOB_MS = 15 * 60 * 1000;
+
+/**
+ * Session 10: Hostinger stops the app process after a quiet spell, so a job can be left
+ * `running` with nobody working it. Such jobs go back to `pending` (their attempt still counts, so
+ * a job that keeps dying ends `failed` after MAX_JOB_ATTEMPTS). Safe when two ticks overlap: the
+ * update is one statement and a job that finished meanwhile is no longer `running`.
+ */
+export async function requeueStaleJobs(
+  db: DbClient,
+  now: Date = new Date(),
+  staleMs: number = STALE_JOB_MS,
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - staleMs);
+  const rows = await db
+    .update(jobs)
+    .set({
+      status: sql`CASE WHEN ${jobs.attempts} >= ${MAX_JOB_ATTEMPTS} THEN 'failed' ELSE 'pending' END`,
+      lockedAt: null,
+      lastError: "stale: the process stopped while running",
+    })
+    .where(and(eq(jobs.status, "running"), lt(jobs.lockedAt, cutoff)))
+    .returning({ id: jobs.id });
+  if (rows.length > 0) log.warn("intel.job.stale_requeued", { count: rows.length });
+  return rows.length;
 }

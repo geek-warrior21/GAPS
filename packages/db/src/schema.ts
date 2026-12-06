@@ -1136,3 +1136,12 @@ export const disputes = pgTable(
     ),
   ],
 );
+
+// Ops heartbeat (Session 10): every POST /api/ops/tick writes this one row, even when no job is
+// due, so a managed database that pauses when idle always sees real activity.
+export const opsHeartbeat = pgTable("ops_heartbeat", {
+  id: text("id").primaryKey(), // always "tick"
+  lastTickAt: timestamp("last_tick_at", { withTimezone: true }).notNull(),
+  tickCount: integer("tick_count").default(0).notNull(),
+  lastResult: jsonb("last_result").default({}).notNull(),
+});

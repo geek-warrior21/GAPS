@@ -1,28 +1,17 @@
 import { pathToFileURL } from "node:url";
 import { closeSqlClients, getDb, loadRootEnv } from "@gaps/db";
 import { log } from "../log";
-import { getWorkerConcurrency, runWorkerBatch } from "./jobs";
-import { ensureTrustNightlyScheduled } from "./trust-eval";
-import { ensureTopicRegateScheduled } from "../explore/regate";
-import { abandonIdleSessions } from "../session/pending-tries";
+import { runTick } from "../ops/tick";
 
-/** Standalone intel job worker entrypoint respecting `INTEL_WORKER_CONCURRENCY`. */
+/**
+ * Standalone worker entrypoint: one tick (the same pass as POST /api/ops/tick and the in-process
+ * worker, server/ops/tick.ts), with `INTEL_WORKER_CONCURRENCY` parallel job loops.
+ */
 export async function runIntelWorkerOnce(): Promise<number> {
   loadRootEnv();
-  const db = getDb();
-  const concurrency = getWorkerConcurrency();
-  // The nightly trust run (E1.3) re-queues itself; this seeds it if the queue has none.
-  await ensureTrustNightlyScheduled(db);
-  // E3.2: a changed topic gate prompt re-gates every live generated topic (idempotent per day).
-  await ensureTopicRegateScheduled(db);
-  // The session timeout: idle sessions end, and their pending tries count (pending-tries.ts).
-  await abandonIdleSessions(db);
-  const res = await runWorkerBatch(db, { concurrency });
-  log.info("intel.worker.batch_done", {
-    concurrency,
-    processedCount: res.processedCount,
-  });
-  return res.processedCount;
+  const res = await runTick({ db: getDb() });
+  log.info("intel.worker.batch_done", { processedCount: res.jobsRun });
+  return res.jobsRun;
 }
 
 const isEntrypoint =
