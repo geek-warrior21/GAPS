@@ -7,7 +7,7 @@
   "faultRate": 0.1,
   "seed": 1,
   "concurrency": 12,
-  "runtimeMs": 396770,
+  "runtimeMs": 499617,
   "arms": [
     {
       "arm": "rules",
@@ -18,8 +18,8 @@
           "quest": 174,
           "explore": 384,
           "learn": 879,
-          "review": 376,
-          "solve": 187
+          "solve": 187,
+          "review": 376
         },
         "sessionsNotStarted": {},
         "sessionsByMode": {
@@ -41,18 +41,18 @@
           "P7": 241,
           "P8": 244
         },
-        "attempts": 11891,
+        "attempts": 11887,
         "stepsToDemonstrated": {
           "n": 534,
           "mean": 3.6,
           "median": 3,
           "p95": 6
         },
-        "frustrationExits": 105,
+        "frustrationExits": 104,
         "explanations": 2201,
-        "itemsSeen": 8158,
-        "escalations": 2242,
-        "hintsRequested": 849,
+        "itemsSeen": 8157,
+        "escalations": 2239,
+        "hintsRequested": 848,
         "plannerRuns": {},
         "modelCallsByPurpose": {
           "moderation": 648,
@@ -61,9 +61,9 @@
         },
         "sessionMs": {
           "n": 2000,
-          "mean": 725.2,
-          "median": 627,
-          "p95": 1461
+          "mean": 1084.9,
+          "median": 842,
+          "p95": 2836
         },
         "costMicroInr": 1004355,
         "solveThreads": 187,
@@ -71,7 +71,7 @@
         "solveGuided": 68,
         "unexpectedErrors": {},
         "leftMidItem": {
-          "persona_exit": 105
+          "persona_exit": 104
         },
         "faultFixtures": {
           "timeout": {
@@ -187,8 +187,8 @@
       "outcomes": {
         "sessionsStarted": 2000,
         "sessionsByKind": {
-          "learn": 920,
           "explore": 360,
+          "learn": 920,
           "quest": 172,
           "review": 376,
           "solve": 172
@@ -205,27 +205,27 @@
           "class": 500
         },
         "sessionsByPersona": {
+          "P1": 256,
           "P3": 252,
           "P2": 250,
-          "P1": 256,
           "P4": 250,
           "P5": 250,
           "P6": 250,
           "P7": 252,
           "P8": 240
         },
-        "attempts": 11851,
+        "attempts": 11840,
         "stepsToDemonstrated": {
           "n": 444,
           "mean": 3.4,
           "median": 3,
           "p95": 5
         },
-        "frustrationExits": 100,
-        "explanations": 2310,
-        "itemsSeen": 8104,
-        "escalations": 2192,
-        "hintsRequested": 934,
+        "frustrationExits": 101,
+        "explanations": 2304,
+        "itemsSeen": 8100,
+        "escalations": 2173,
+        "hintsRequested": 932,
         "plannerRuns": {
           "gated:under_13": 460,
           "model": 1227,
@@ -241,9 +241,9 @@
         },
         "sessionMs": {
           "n": 2000,
-          "mean": 1370.6,
-          "median": 1202,
-          "p95": 2668
+          "mean": 1606,
+          "median": 1433,
+          "p95": 3064
         },
         "costMicroInr": 4320795,
         "solveThreads": 172,
@@ -251,7 +251,7 @@
         "solveGuided": 56,
         "unexpectedErrors": {},
         "leftMidItem": {
-          "persona_exit": 100
+          "persona_exit": 101
         },
         "faultFixtures": {
           "out_of_envelope": {
@@ -498,7 +498,7 @@
       "note": null
     },
     "trust": {
-      "courseId": "GEN-SIM-RCKXBQW",
+      "courseId": "GEN-SIM-RZVECQW",
       "rightKeyItems": 10,
       "choiceItems": 3,
       "wrongKeyItems": 2,
@@ -508,8 +508,8 @@
       "wronglyGraduated": 0,
       "rightKeyNotGraduated": 0,
       "outcomes": {
-        "wrong_key:pulled": 2,
-        "right_key:graduated": 10
+        "right_key:graduated": 10,
+        "wrong_key:pulled": 2
       },
       "note": null
     }
@@ -887,10 +887,10 @@
     ],
     "errors": 0,
     "learnerIds": [
-      "stu_sim_RCKXBQWJWFAAA",
-      "stu_sim_RCKXBQWKWFAAA",
-      "stu_sim_RCKXBQWMWFAAA",
-      "stu_sim_RCKXBQWNWFAAA"
+      "stu_sim_RZVECQWJWFAAA",
+      "stu_sim_RZVECQWKWFAAA",
+      "stu_sim_RZVECQWMWFAAA",
+      "stu_sim_RZVECQWNWFAAA"
     ]
   }
 }

@@ -3290,3 +3290,35 @@ Fast build mode (founder instruction); per-commit checks in each commit message;
 - `SCI-ELEC-CONDUCTORS` has one item instance and no templates, so no learner can reach "demonstrated" on it (needs 3 distinct items). Content gap?
 - `jl9gwmw7t13f` in the dev database matches no test marker; keep or remove?
 - The engine's "This world is still getting ready" message lives in engine.ts, not `en.json`.
+
+## 2026-12-06 — Session 8: Session 7 answers (practice-only concepts, server text in en.json, keep test learners)
+
+Fast build mode (founder instruction); per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end.
+
+### Built
+
+- **`e5c2131` intel: concepts without enough questions never trap a learner.** `apps/web/server/worlds/item-supply.ts` works out each concept's item supply in the engine's own order (curated templates; else item bank; else the one lesson check; AI-made pack items, which now replace a fixed set that can't reach "demonstrated"). A concept with fewer distinct E1 items than "demonstrated" needs (3 items, 2 templates; `DEMONSTRATED_MIN_DISTINCT_*` exported from the belief reducer) is practice-only: once the learner has met its items, the focus, quest, replan, planner and teacher-assigned-focus pickers skip it, and a learn session on it ends (rules path and plan runtime path). One `author_concept` job per concept (open-job dedupe plus 7 days), queued on session start and when a teacher assigns it, only when its servable items are too few (not when they are still earning trust); the handler reuses the re-author-on-open pack step (no learner data, staff model gate, mock now). Teacher assign screen says "This skill needs more questions before learners can show it. ..."; `/console` lists "Concepts that can't be demonstrated yet" with counts; `pnpm content:undemonstrable [--test-db]` prints it at the end of `pnpm verify` (report only). Test: `practice-only.test.ts`.
+- **`3cab743` copy: learner text from the server lives in en.json.** 53 strings moved: en.json `serverErrors` (50 keys: 44 learner error texts from apps/web/server incl. "This world is still getting ready. Check back in a moment.", 2 class-code errors a teacher sees, 4 signup validation lines from packages/contracts, which now name them by key) and 3 topic-gate lines from packages/content into `openTopic` (example topics stay content-owned). Error responses carry `messageKey`; screens render it with `serverErrorText` (17 call sites); `message` keeps the same text. Guard: check:no-hardcoded-content refuses a sentence literal in a learner-facing server error; AGENTS.md records the rule.
+- **`f6d3a07` test: keep test learners so the audit sees them.** Cleanup-only deletion removed from 24 Vitest files and 8 E2E specs (learners, their evidence, and the classes and AI-made content they answered). Kept where a test asserts deletion, writes beliefs or timestamps directly on purpose, or needs it for isolation (list in the commit). New for isolation: the seed teacher's links to test classes are deleted. No assertion changed.
+- `371c5f9` formats the Session 7 eval reports (they were committed unformatted).
+
+### Checks + results
+
+- Final `pnpm verify` (test database): 131 Vitest files, 1064 tests; check:bundle 16 student routes within 200 KB; E2E 133/133; replay audit passed with **161 learners** (was 3); undemonstrable report printed (111 on the test database after the suite, most of them AI-made test courses).
+- Final `pnpm verify:intel` (dev database, `docs/eval/2026-12-06-both.md`, `2026-12-06-plan-clean.md`): 0 violations; rules 11887 attempts, plan 11840; golden rules 17/26, plan 21/26, system 4/4; fault-free run 0 violations, 11881 attempts.
+- Concepts that can't be demonstrated yet: **1** in a freshly seeded database (SCI-ELEC-CONDUCTORS: one lesson check). **358** in the dev database: 355 AI-made concepts whose pack items are enough but still earning trust (E1 comes with trust; no author job), 3 with too few items (SCI-ELEC-CONDUCTORS and 2 with none).
+- First full Vitest run after task 3: 5 files failed (content deletes blocked by kept learners' attempts; a left-behind seed-teacher link changed `repos.test`'s first class). Both fixed in `f6d3a07`; rerun green.
+- `jl9gwmw7t13f` (a username: `stu_0PZR8…`) untouched; the dev database still has 9 learners. Mock only; no real model call; `pnpm ai:ping` never run.
+
+### Assumptions
+
+- A practice-only concept counts as met when the learner has resolved (correct, or a second try) as many distinct items as it serves; class approval is not counted for the global E1 tally.
+- A learn session on a met practice-only concept ends rather than switching focus mid-session.
+- Author jobs: at most one open per concept, and none within 7 days of the last, to protect the budget.
+- copy:check, now seeing the server text, refused "failed attempts" in two lock messages; they now say "Too many tries, so this account is locked ...".
+- The gate line and Solve notices in success responses (`message`, `notice`) come from en.json but are still sent as text, not keys.
+
+### Open questions
+
+- 355 AI-made concepts in the dev database are practice-only until their items earn trust. Expected under E1, or should trusted-enough authored items count sooner?
+- Should success-response text (topic gate `message`, Solve `notice`) also travel as message keys?

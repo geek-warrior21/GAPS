@@ -17,11 +17,12 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-06, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 7 (one open session per learner, per-group student
-  strings, beliefs from evidence in tests, a test database) on 2026-12-06 and stopped for the
-  founder's review (STOP report).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
-  Nothing pushed. `pnpm ai:ping` is founder-only and was never run. Final `pnpm verify` and
-  `pnpm verify:intel` green. Details in BUILD_LOG (2026-12-06 Session 7 entry).
+- **Status: AVAILABLE — Clau finished Session 8 (practice-only concepts never trap a learner,
+  learner text from the server in en.json, test learners kept for the replay audit) on 2026-12-06
+  and stopped for the founder's review (STOP report).** Workspace `/Users/gyan/Desktop/GAPS-Gem`
+  on branch `feat/intel`. Nothing pushed. `pnpm ai:ping` is founder-only and was never run. Final
+  `pnpm verify` (audit: 161 learners) and `pnpm verify:intel` green. Details in BUILD_LOG
+  (2026-12-06 Session 8 entry).
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.

@@ -7,7 +7,7 @@
   "faultRate": 0,
   "seed": 1,
   "concurrency": 12,
-  "runtimeMs": 231715,
+  "runtimeMs": 239204,
   "arms": [
     {
       "arm": "plan",
@@ -15,8 +15,8 @@
       "outcomes": {
         "sessionsStarted": 2000,
         "sessionsByKind": {
-          "quest": 173,
           "learn": 904,
+          "quest": 173,
           "explore": 368,
           "solve": 180,
           "review": 375
@@ -29,31 +29,31 @@
         "sessionsByLearnerKind": {
           "child_no_class": 497,
           "adult": 509,
-          "class": 498,
-          "teen_no_class": 496
+          "teen_no_class": 496,
+          "class": 498
         },
         "sessionsByPersona": {
-          "P3": 248,
           "P1": 261,
           "P2": 256,
+          "P3": 248,
           "P4": 248,
           "P5": 245,
           "P6": 248,
           "P7": 243,
           "P8": 251
         },
-        "attempts": 11831,
+        "attempts": 11881,
         "stepsToDemonstrated": {
           "n": 430,
           "mean": 3.5,
           "median": 3,
           "p95": 6
         },
-        "frustrationExits": 111,
-        "explanations": 2295,
-        "itemsSeen": 8113,
-        "escalations": 2241,
-        "hintsRequested": 855,
+        "frustrationExits": 104,
+        "explanations": 2283,
+        "itemsSeen": 8147,
+        "escalations": 2286,
+        "hintsRequested": 841,
         "plannerRuns": {
           "gated:under_13": 448,
           "model": 1372
@@ -66,9 +66,9 @@
         },
         "sessionMs": {
           "n": 2000,
-          "mean": 1234,
-          "median": 1089,
-          "p95": 2424
+          "mean": 1287,
+          "median": 1149,
+          "p95": 2523
         },
         "costMicroInr": 4465080,
         "solveThreads": 180,
@@ -76,7 +76,7 @@
         "solveGuided": 49,
         "unexpectedErrors": {},
         "leftMidItem": {
-          "persona_exit": 111
+          "persona_exit": 104
         },
         "faultFixtures": {}
       },
@@ -152,11 +152,11 @@
     },
     "budget": {
       "plannerOutcomes": {
-        "rules_fallback": 4,
-        "model": 2
+        "rules_fallback": 2,
+        "model": 4
       },
       "capMicroInr": 600000,
-      "spentMicroInr": 4710,
+      "spentMicroInr": 9420,
       "maxCallMicroInr": 2355,
       "atCapPlanner": "rules_fallback",
       "atCapSpentDeltaMicroInr": 0,
@@ -164,31 +164,30 @@
       "observations": [
         {
           "capMicroInr": 600000,
-          "spentMicroInr": 4710,
+          "spentMicroInr": 9420,
           "maxCallMicroInr": 2355
         },
         {
-          "capMicroInr": 4710,
-          "spentMicroInr": 4710,
+          "capMicroInr": 9420,
+          "spentMicroInr": 9420,
           "maxCallMicroInr": 2355
         }
       ],
       "note": null
     },
     "trust": {
-      "courseId": "GEN-SIM-RDFYBQW",
+      "courseId": "GEN-SIM-RTWFCQW",
       "rightKeyItems": 10,
       "choiceItems": 3,
       "wrongKeyItems": 2,
       "learners": 40,
-      "graduated": 9,
-      "pulled": 3,
+      "graduated": 10,
+      "pulled": 2,
       "wronglyGraduated": 0,
-      "rightKeyNotGraduated": 1,
+      "rightKeyNotGraduated": 0,
       "outcomes": {
         "wrong_key:pulled": 2,
-        "right_key:pulled": 1,
-        "right_key:graduated": 9
+        "right_key:graduated": 10
       },
       "note": null
     }
