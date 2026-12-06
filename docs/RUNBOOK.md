@@ -14,6 +14,11 @@ founder or whoever deploys.
 
 ### Hostinger India deploy (pilot: one VM, 4 vCPU / 16 GB, India region; SPEC §13)
 
+> **Superseded (Session 10):** the ₹0 pilot deploys as in [DEPLOY.md](DEPLOY.md): Hostinger
+> Business Node.js, a managed database, `pnpm ops:migrate` (which syncs curated content; the demo
+> seed refuses to run in production), the hPanel cron tick and Mac backups. The VM notes below
+> remain for a later move to a VM.
+
 1. **Env.** Copy `.env.example` to the server's `.env.local` and fill in every value. Required:
    `DATABASE_URL`, `SESSION_SECRET` (32+ bytes), `APP_BASE_URL`, Google OAuth values, staff TOTP
    key, `LLM_PROVIDER` (`disabled` until the provider's terms are signed), the provider's
