@@ -17,13 +17,18 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-06, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 10 (old tutor retired, slimmer /welcome, trust
-  thresholds in the console, and the ₹0 pilot deploy path: tick endpoint, Hostinger bundle,
-  managed-database settings, production settings check, invite-only sign-up, ops scripts, console
-  size/speed, docs/DEPLOY.md) on 2026-12-06 and stopped for the founder's review (STOP report).**
-  Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed or deployed.
-  `pnpm ai:ping` is founder-only and was never run. Final `pnpm verify` and `pnpm verify:intel`
-  green. Details in BUILD_LOG (2026-12-06 Session 10 entry).
+- **Status: AVAILABLE — Clau finished Session 12 (content review queue, staff authenticator reset,
+  deploy decisions) on 2026-12-06 and stopped for the founder's review (STOP report).** Workspace
+  `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed or deployed. Final
+  `pnpm verify` and `pnpm verify:intel` green. Details in BUILD_LOG (2026-12-06 Session 12 entry).
+- **Session 12 rules to keep:**
+  - Curated servability is one rule: `server/content-review/servable.ts`
+    (`isTemplateServable`, `isLessonServable`, `isBankItemServable`). Production serves content
+    reviewed in the files or approved in `content_reviews` for its current hash.
+  - Curated items are built only by `server/session/curated-items.ts`.
+  - Code that checks servability must have awaited `ensureContentApprovals` (pass the transaction
+    when inside one).
+  - Staff authenticator resets go through `@gaps/db resetStaffTotp`.
 - **Session 10 rules to keep:**
   - Production builds default to `DB_SSL=require`. Local production runs and the E2E harness set
     `DB_SSL=disable`.

@@ -3419,3 +3419,42 @@ The bundle was run with `node server.js`, `NODE_ENV=production`, `DB_SSL=disable
 - **Content review blocks launch:** every curated lesson and template is `draft`. Who reviews them, and should the runbook carry a review checklist?
 - TOTP key rotation and staff TOTP reset are not built. A lost `TOTP_SECRET_KEY` (or phone) locks staff admins out until someone clears their enrolment in the database. Add an `ops:staff-reset-totp` script?
 - Supabase free or Azure B1MS for the pilot? Azure's free year ends 12 months after sign-up.
+
+## 2026-12-06 — Session 12: Session 10 answers (content review queue, staff authenticator reset, deploy decisions)
+
+Fast build mode (founder instruction); per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end. Nothing pushed, merged or deployed; no real model call. (Session 11 was not pasted with this prompt.)
+
+### Built
+
+- **`633a927` console: review queue for curated content.**
+  - `/console/review` (staff_admin) lists every curated lesson, question template and item-bank question by course and concept, with reviewed/draft counts.
+  - Each entry renders as a learner sees it, read-only, through the student `Screen` renderer and the same item builders the engine serves from (`server/session/curated-items.ts`, extracted from the engine). Templates show 5 samples. Each sample shows its correct answer (`correctAnswerText`, now in `@gaps/domain`) and the stored-answer verifier's result on it.
+  - Approve, or Needs changes with a note. Decisions are stored in `content_reviews` (migration 0030), keyed by kind, id and sha256 of the content, with reviewer and time, plus an audit row `staff.content.review`. A decision on content that changed since the page loaded gets 409.
+  - One servability rule for templates, lessons and bank items (`server/content-review/servable.ts`); approvals are cached in memory (30 s TTL, reloaded on each decision, fails closed).
+  - `/api/v1/health` reports `practice` (curated concepts with servable practice); `ops:smoke` prints it.
+- **`aea9803` auth: staff authenticator reset.**
+  - `/console/staff`: a staff admin resets another staff admin's authenticator in their own organisation, never their own. The reset clears the secret, last step and enrolment time and revokes sessions; the next sign-in re-enrols.
+  - `pnpm ops:staff-reset-totp --email | --all` does the same from the Mac. One implementation (`@gaps/db resetStaffTotp`), audit-logged, no secrets printed.
+  - DEPLOY.md: two staff admins (both founders); the offline TOTP key copy and what to do when it is lost.
+- **`8111b67` docs: deploy decisions.** First staff: both founders; first invites: adults the founders know; `LEARNER_AGE_POLICY=open` (A1) with invite-only sign-up; the database host is the founder's choice.
+- **Housekeeping:** the prodrun scratch folder is deleted and `gaps_prodrun` is dropped.
+
+### Checks + results
+
+- Final `pnpm verify`: 140 Vitest files, 1123 tests; check:bundle 16 student routes within 200 KB (/welcome 142.2 KB); E2E 133/133; replay audit passed with 161 learners.
+- Final `pnpm verify:intel` (dev database migrated to 31): 0 violations; rules 11891 attempts, plan 11851; golden rules 17/26, plan 21/26, system 4/4; fault-free 0 violations, 11838 attempts.
+- During part 1, the approvals load hung S11's 5 concurrent attempts. The test database lacked migration 0030, and each failed load retried on a new pool connection inside a transaction. Now callers inside a transaction load through it, and a failed load waits for the TTL.
+
+### Assumptions
+
+- **How review status survives a content reload:** content lives in `packages/content` and `ops:migrate` re-syncs it (overwriting `templates.review_status` from the files). Review decisions are not in those rows: they live in `content_reviews`, keyed by (kind, content id, content hash), which no sync touches. On each check the server recomputes the content's hash and looks for an approval of that exact hash. Unchanged content keeps its approval across reloads, restarts and deploys; changed content has a new hash with no approval, so it is a draft again ("Changed since approval").
+- **Template hashes:** template source text changes with every build's minification, so a template's hash covers its output instead: id, version, concept, difficulty and the full generated item at seeds 1–40. A change that only alters items at other seeds would not change the hash. Bump `version` when editing a template to be sure.
+- **Lessons:** today a lesson reaches learners only as its check (else predict) question, so the review shows that item. Approval covers the whole lesson record.
+- **Bank items:** they are curated questions too, so they are in the queue. The engine now checks them one by one; their file review records count, which they did not before.
+- **Promote flow:** the `/console/packs` promote flow does not fit (it moves database packs from T3 to T1 and regrades attempts); only its console patterns are reused.
+- **Authenticator resets:** they also sign the person out (a lost phone may be a compromised account). Teachers have no authenticator.
+
+### Open questions
+
+- Should approving content also record a named educator in the content files, or is the database record enough for non-negotiable 10's "reviewed"?
+- Should `/console/staff` also let an admin disable a staff account (for a departing founder or teacher)?
