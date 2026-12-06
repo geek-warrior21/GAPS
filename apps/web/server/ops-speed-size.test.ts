@@ -45,10 +45,16 @@ describe("database size and step speed (Session 10)", () => {
   });
 
   it("records step durations and reports p50/p95 against the 800 ms budget", async () => {
-    await db.execute(sql`DELETE FROM step_timings`);
-    for (let ms = 10; ms <= 1000; ms += 10) await recordStepTiming(db, "attempt", 0, ms);
-    await recordStepTiming(db, "advance", 1000, 1120);
-    const speed = await describeStepSpeed(db);
+    // Session 14: this test's rows live in a fake week (June 2024) and only they are removed;
+    // other files' step timings are left alone and never counted.
+    const NOW = new Date("2024-06-10T06:00:00Z");
+    const AT = new Date("2024-06-09T06:00:00Z");
+    const ours = sql`created_at >= ${new Date("2024-05-01T00:00:00Z").toISOString()}::timestamptz
+      AND created_at < ${new Date("2024-07-01T00:00:00Z").toISOString()}::timestamptz`;
+    await db.execute(sql`DELETE FROM step_timings WHERE ${ours}`);
+    for (let ms = 10; ms <= 1000; ms += 10) await recordStepTiming(db, "attempt", 0, ms, AT);
+    await recordStepTiming(db, "advance", 1000, 1120, AT);
+    const speed = await describeStepSpeed(db, NOW);
     expect(speed.budgetP95Ms).toBe(STEP_P95_BUDGET_MS);
     const attempt = speed.kinds.find((k) => k.kind === "attempt")!;
     expect(attempt).toMatchObject({ count: 100, p50Ms: 505, p95Ms: 951, overBudget: true });
@@ -63,8 +69,21 @@ describe("database size and step speed (Session 10)", () => {
       id: `stt_old_${Date.now()}`,
       kind: "advance",
       durationMs: 5000,
-      createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+      createdAt: new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000),
     });
-    expect((await describeStepSpeed(db)).kinds.find((k) => k.kind === "advance")!.count).toBe(1);
+    expect((await describeStepSpeed(db, NOW)).kinds.find((k) => k.kind === "advance")!.count).toBe(
+      1,
+    );
+    // Nor are rows after `now` (the window ends at now).
+    await db.insert(stepTimings).values({
+      id: `stt_late_${Date.now()}`,
+      kind: "advance",
+      durationMs: 5000,
+      createdAt: new Date(NOW.getTime() + 60_000),
+    });
+    expect((await describeStepSpeed(db, NOW)).kinds.find((k) => k.kind === "advance")!.count).toBe(
+      1,
+    );
+    await db.execute(sql`DELETE FROM step_timings WHERE ${ours}`);
   });
 });

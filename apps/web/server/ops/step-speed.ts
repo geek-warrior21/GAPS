@@ -19,6 +19,8 @@ export async function recordStepTiming(
   kind: StepKind,
   startedMs: number,
   nowMs: number = performance.now(),
+  /** When the step happened (tests use a fake week); defaults to now. */
+  at?: Date,
 ): Promise<void> {
   const durationMs = Math.max(0, Math.round(nowMs - startedMs));
   try {
@@ -26,6 +28,7 @@ export async function recordStepTiming(
       id: `stt_${makeUlid(Date.now(), cryptoRng)}`,
       kind,
       durationMs,
+      ...(at ? { createdAt: at } : {}),
     });
   } catch {
     log.warn("ops.step_timing_not_recorded", { kind });
@@ -52,6 +55,7 @@ export async function describeStepSpeed(
            percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS p95
     FROM step_timings
     WHERE created_at >= ${since.toISOString()}::timestamptz
+      AND created_at <= ${now.toISOString()}::timestamptz
     GROUP BY kind`)) as unknown as Array<{ kind: string; n: number; p50: number; p95: number }>;
   const byKind = new Map(rows.map((r) => [r.kind, r]));
   return {

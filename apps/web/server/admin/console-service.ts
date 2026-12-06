@@ -917,7 +917,9 @@ export async function describeCutOffs(
     .where(
       and(
         eq(llmCalls.finishReason, "length"),
+        // This IST month only (bounded at its end, like the month-to-date spend).
         sql`${llmCalls.createdAt} >= ${istMonthStart(now).toISOString()}`,
+        sql`${llmCalls.createdAt} < ${istMonthStart(new Date(istMonthStart(now).getTime() + 32 * 24 * 60 * 60 * 1000)).toISOString()}`,
       ),
     )
     .groupBy(llmCalls.purpose);

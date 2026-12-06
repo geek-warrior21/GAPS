@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { GenerateResult } from "@gaps/ai";
-import { aiBudgetMonths, eq, getDb, gte, llmCalls } from "@gaps/db";
+import { aiBudgetMonths, and, eq, getDb, gte, llmCalls, lt } from "@gaps/db";
 import { describeCutOffs, describeModelPair } from "./admin/console-service";
 import { createModelCaller, resetSameFamilyReportForTests } from "./ai/gateway";
 import { log } from "./log";
@@ -74,7 +74,8 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
     const db = getDb();
     const now = new Date("2025-03-10T06:00:00Z");
     const from = new Date("2025-02-28T18:30:00Z"); // 1 March 2025, 00:00 IST
-    await db.delete(llmCalls).where(gte(llmCalls.createdAt, from));
+    const to = new Date("2025-03-31T18:30:00Z"); // 1 April 2025, 00:00 IST: only this test's fake month
+    await db.delete(llmCalls).where(and(gte(llmCalls.createdAt, from), lt(llmCalls.createdAt, to)));
     await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-03"));
     let finish = "length";
     vi.stubGlobal(
@@ -107,7 +108,7 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
       { purpose: "solve_check", role: "checker", count: 2, cap: 300 },
       { purpose: "critic", role: "checker", count: 1, cap: 2000 },
     ]);
-    await db.delete(llmCalls).where(gte(llmCalls.createdAt, from));
+    await db.delete(llmCalls).where(and(gte(llmCalls.createdAt, from), lt(llmCalls.createdAt, to)));
     await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-03"));
   });
 
@@ -115,7 +116,8 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
     const db = getDb();
     const now = new Date("2025-04-10T06:00:00Z");
     const from = new Date("2025-03-31T18:30:00Z"); // 1 April 2025, 00:00 IST
-    await db.delete(llmCalls).where(gte(llmCalls.createdAt, from));
+    const to = new Date("2025-04-30T18:30:00Z"); // 1 May 2025, 00:00 IST: only this test's fake month
+    await db.delete(llmCalls).where(and(gte(llmCalls.createdAt, from), lt(llmCalls.createdAt, to)));
     await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-04"));
     const warns = vi.spyOn(log, "warn");
     // A provider that returns a parsed value with finish_reason length (the gateway's guard).
@@ -152,10 +154,13 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
       role: "writer",
       maxTokens: 300 + 2048,
     });
-    const [row] = await db.select().from(llmCalls).where(gte(llmCalls.createdAt, from));
+    const [row] = await db
+      .select()
+      .from(llmCalls)
+      .where(and(gte(llmCalls.createdAt, from), lt(llmCalls.createdAt, to)));
     expect(row).toMatchObject({ outcome: "invalid_output", finishReason: "length" });
     expect(Number(row!.costMicroInr)).toBeGreaterThanOrEqual((300 + 2048) * 10);
-    await db.delete(llmCalls).where(gte(llmCalls.createdAt, from));
+    await db.delete(llmCalls).where(and(gte(llmCalls.createdAt, from), lt(llmCalls.createdAt, to)));
     await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-04"));
   });
 

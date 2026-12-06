@@ -7,7 +7,7 @@ import {
   roleOutputCap,
   type LlmPurpose,
 } from "@gaps/ai";
-import { aiBudgetMonths, eq, getDb, gte, llmCalls } from "@gaps/db";
+import { aiBudgetMonths, and, eq, getDb, gte, llmCalls, lt } from "@gaps/db";
 import { createModelCaller } from "./ai/gateway";
 import { log } from "./log";
 
@@ -79,7 +79,8 @@ describe("ISOQUANT request shape for every role (Session 11)", () => {
     const db = getDb();
     const now = new Date("2025-05-10T06:00:00Z");
     const from = new Date("2025-04-30T18:30:00Z"); // 1 May 2025, 00:00 IST
-    await db.delete(llmCalls).where(gte(llmCalls.createdAt, from));
+    const to = new Date("2025-05-31T18:30:00Z"); // 1 June 2025, 00:00 IST: only this test's fake month
+    await db.delete(llmCalls).where(and(gte(llmCalls.createdAt, from), lt(llmCalls.createdAt, to)));
     await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-05"));
     const captured = stubIsoquant();
     const logged: string[] = [];
@@ -138,7 +139,10 @@ describe("ISOQUANT request shape for every role (Session 11)", () => {
 
     // llm_calls keeps metadata: request id, status, model, usage with reasoning and cached
     // tokens, the retry decision. Never the prompt, the output or the reasoning text.
-    const rows = await db.select().from(llmCalls).where(gte(llmCalls.createdAt, from));
+    const rows = await db
+      .select()
+      .from(llmCalls)
+      .where(and(gte(llmCalls.createdAt, from), lt(llmCalls.createdAt, to)));
     expect(rows).toHaveLength(ALL_PURPOSES.length);
     for (const row of rows) {
       expect(row).toMatchObject({
@@ -158,7 +162,7 @@ describe("ISOQUANT request shape for every role (Session 11)", () => {
     }
     expect(logged.join("\n")).not.toContain(SECRET_REASONING);
     expect(logged.join("\n")).not.toContain(SECRET_PROMPT);
-    await db.delete(llmCalls).where(gte(llmCalls.createdAt, from));
+    await db.delete(llmCalls).where(and(gte(llmCalls.createdAt, from), lt(llmCalls.createdAt, to)));
     await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-05"));
   });
 });

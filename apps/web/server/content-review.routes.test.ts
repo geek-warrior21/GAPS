@@ -4,7 +4,7 @@ import path from "node:path";
 import { LESSON_REGISTRY, TEMPLATES } from "@gaps/content";
 import { TEMPLATE_SOURCE_MANIFEST } from "@gaps/content/template-sources";
 import { sourceHash } from "../../../packages/content/src/template-source-manifest";
-import { and, auditLog, contentReviews, eq, getDb, getItemInstance } from "@gaps/db";
+import { and, auditLog, contentReviews, eq, getDb, getItemInstance, inArray } from "@gaps/db";
 import type { ContentReviewDetail, ContentReviewQueue } from "@gaps/contracts/content-review";
 import { GET as queueGet } from "@/app/api/v1/admin/content-review/route";
 import {
@@ -58,7 +58,11 @@ async function detail(cookie: string, kind: string, id: string): Promise<Content
   return (await res.json()) as ContentReviewDetail;
 }
 
+/** Content this file has reviewed: the only content_reviews rows it removes (Session 14). */
+const reviewed = new Map<string, Set<string>>();
+
 function decide(cookie: string, kind: string, id: string, body: unknown) {
+  reviewed.set(kind, (reviewed.get(kind) ?? new Set()).add(id));
   return detailPost(req(detailPath(kind, id), { method: "POST", cookie, body }), params(kind, id));
 }
 
@@ -71,7 +75,12 @@ const asProduction = () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
-  await db.delete(contentReviews);
+  for (const [kind, ids] of reviewed) {
+    await db
+      .delete(contentReviews)
+      .where(and(eq(contentReviews.kind, kind), inArray(contentReviews.contentId, [...ids])));
+  }
+  reviewed.clear();
   resetContentApprovalsCache();
 });
 
