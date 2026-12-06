@@ -32,6 +32,7 @@
     "ops:db-check": "tsx scripts/ops/db-check.ts",
     "ops:migrate": "tsx scripts/ops/migrate.ts",
     "ops:first-staff": "tsx scripts/ops/first-staff.ts",
+    "ops:staff-reset-totp": "tsx scripts/ops/staff-reset-totp.ts",
     "ops:backup": "tsx scripts/ops/backup.ts",
     "ops:backup:keygen": "tsx scripts/ops/backup-keygen.ts",
     "ops:backup:schedule": "tsx scripts/ops/backup-schedule.ts",

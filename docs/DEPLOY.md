@@ -210,7 +210,19 @@ On the Mac, with `~/.gaps/ops.env` pointing at production:
    shell history. Then sign in at
    `https://APP_DOMAIN/staff-login`. The first sign-in shows a key and a QR link: add it to an
    authenticator app and enter the 6-digit code. From then on every staff sign-in needs a code.
-   Add further staff the same way.
+
+   **Create two staff admins, one for each founder**, each with their own phone, so one lost phone
+   never locks Gaps out: run `ops:first-staff` again for the second founder.
+
+   **Lost phone:** the other staff admin opens `/console/staff` and chooses "Reset authenticator".
+   The person is signed out, and their next sign-in with their password shows a new key to add
+   (nobody can reset their own). When no staff admin can sign in, run it from the Mac:
+
+   ```bash
+   pnpm ops:staff-reset-totp --email <their address>
+   ```
+
+   Every reset is in the audit log. Neither path ever shows a secret.
 
 3. **Invites:** `/console/invites` → new invite: a label (e.g. "Pilot wave 1"), how many uses, and
    how many days it is valid. The code is shown **once**: copy it, or the link
@@ -266,15 +278,15 @@ On the Mac, with `~/.gaps/ops.env` pointing at production:
 One sitting, before launch, on the Mac, with the password manager open. Generate every secret
 fresh; never reuse one from development, from another setting, or from an example file.
 
-| Secret                          | Make it                   | Goes to                        | Keep a copy offline?  | If it leaks / is lost                                                                     |
-| ------------------------------- | ------------------------- | ------------------------------ | --------------------- | ----------------------------------------------------------------------------------------- |
-| `SESSION_SECRET`                | `openssl rand -base64 48` | hPanel                         | no                    | Replace and redeploy. Only Google sign-ins in progress fail.                              |
-| `OPS_TICK_TOKEN`                | `openssl rand -hex 32`    | hPanel and the cron line       | no                    | Replace in both.                                                                          |
-| `TOTP_SECRET_KEY`               | `openssl rand -base64 32` | hPanel and `~/.gaps/ops.env`   | **yes**               | Lost: staff cannot sign in until re-enrolled (see questions). Leaked: rotate as for lost. |
-| Database password               | the host's console        | `DATABASE_URL` (both places)   | yes                   | Reset on the host; update both places.                                                    |
-| Backup private key              | `pnpm ops:backup:keygen`  | USB stick + password manager   | **yes, only offline** | Lost: backups unreadable; make a new pair. Leaked: new pair, delete old backups.          |
-| Google client secret            | Google Cloud Console      | hPanel                         | no                    | Reset in Google; update hPanel.                                                           |
-| Staff passwords + authenticator | each staff member         | their password manager / phone | —                     | Another staff admin cannot reset it yet (see questions).                                  |
+| Secret                          | Make it                   | Goes to                        | Keep a copy offline?            | If it leaks / is lost                                                                                                                                       |
+| ------------------------------- | ------------------------- | ------------------------------ | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SESSION_SECRET`                | `openssl rand -base64 48` | hPanel                         | no                              | Replace and redeploy. Only Google sign-ins in progress fail.                                                                                                |
+| `OPS_TICK_TOKEN`                | `openssl rand -hex 32`    | hPanel and the cron line       | no                              | Replace in both.                                                                                                                                            |
+| `TOTP_SECRET_KEY`               | `openssl rand -base64 32` | hPanel and `~/.gaps/ops.env`   | **yes, with the other secrets** | Lost or leaked: make a new key, set it in both places, redeploy, then `pnpm ops:staff-reset-totp --all`; every staff admin re-enrols at their next sign-in. |
+| Database password               | the host's console        | `DATABASE_URL` (both places)   | yes                             | Reset on the host; update both places.                                                                                                                      |
+| Backup private key              | `pnpm ops:backup:keygen`  | USB stick + password manager   | **yes, only offline**           | Lost: backups unreadable; make a new pair. Leaked: new pair, delete old backups.                                                                            |
+| Google client secret            | Google Cloud Console      | hPanel                         | no                              | Reset in Google; update hPanel.                                                                                                                             |
+| Staff passwords + authenticator | each staff member         | their password manager / phone | —                               | Lost phone: the other founder resets it in `/console/staff`, or `pnpm ops:staff-reset-totp --email` from the Mac.                                           |
 
 Rules: paste secrets only into hPanel and `~/.gaps/ops.env`; never into chat, email, a ticket or
 git. `pnpm check:secrets` runs in CI on the repository and on every bundle.

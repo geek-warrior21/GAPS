@@ -28,6 +28,10 @@
       "types": "./src/content-review.ts",
       "default": "./src/content-review.ts"
     },
+    "./staff-admin": {
+      "types": "./src/staff-admin.ts",
+      "default": "./src/staff-admin.ts"
+    },
     "./plan-schema-exporter": {
       "types": "./src/plan-schema-exporter.ts",
       "default": "./src/plan-schema-exporter.ts"

@@ -29,6 +29,7 @@ export default async function ConsoleHomePage() {
     ["/console/classes", C.homeClasses],
     ["/console/invites", C.homeInvites],
     ["/console/review", C.homeReview],
+    ["/console/staff", C.homeStaff],
   ] as const;
   return (
     <ConsoleFrame heading={C.homeHeading}>

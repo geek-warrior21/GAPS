@@ -22,6 +22,7 @@ export function ConsoleFrame({
     ["/console/classes", C.navClasses],
     ["/console/invites", C.navInvites],
     ["/console/review", C.navReview],
+    ["/console/staff", C.navStaff],
   ] as const;
   return (
     <main className="mx-auto max-w-6xl px-4 py-6 space-y-5">
