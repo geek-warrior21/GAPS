@@ -152,6 +152,25 @@ function BudgetTile({
           {warning}
         </p>
       ) : null}
+      {budget.providerCredit?.pausedUntil ? (
+        <p
+          role="alert"
+          className="font-body text-[14px] font-bold text-orange-ink"
+          data-testid="ai-credit-alert"
+        >
+          {C.budgetCreditPaused.replace(
+            "{until}",
+            new Date(budget.providerCredit.pausedUntil).toLocaleString(),
+          )}
+        </p>
+      ) : budget.providerCredit?.exhaustedAt ? (
+        <p className="font-body text-[14px] text-ink" data-testid="ai-credit-last">
+          {C.budgetCreditLast.replace(
+            "{at}",
+            new Date(budget.providerCredit.exhaustedAt).toLocaleString(),
+          )}
+        </p>
+      ) : null}
       <p className="font-body text-[14px] text-ink" data-testid="ai-daily-topic-cap">
         {C.budgetDailyTopicCap}: {budget.dailyTopicCap.cap ?? C.budgetNoTopicCap} ·{" "}
         {C.budgetTopicCost} ₹{budget.dailyTopicCap.avgTopicCostInr} (

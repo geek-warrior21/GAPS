@@ -73,7 +73,9 @@ export type GenerateFailureReason =
   | "rate_limited"
   | "budget_exceeded"
   /** The monthly AI budget is reached (E2.4, H5). */
-  | "budget_monthly";
+  | "budget_monthly"
+  /** The provider's prepaid credit is used up (HTTP 402); treated like the budget cap. */
+  | "budget_credit";
 
 export type GenerateResult<T> =
   | {

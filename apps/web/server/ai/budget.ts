@@ -367,3 +367,55 @@ export async function getDailyTopicCap(
   cached = { key, value, at: now.getTime() };
   return value;
 }
+
+/**
+ * Session 11: ISOQUANT answers 402 when the account's prepaid credit is used up. That is treated
+ * like the budget cap: the gateway records it here, every model call then refuses (rules mode on
+ * the next step, catalog only) for LLM_CREDIT_PAUSE_MINUTES (default 30), after which one call
+ * tries again, and /console/intel shows a staff alert.
+ */
+const CREDIT_FLAG = "ai_provider_credit";
+
+export function creditPauseMs(env: Record<string, string | undefined> = process.env): number {
+  const raw = env.LLM_CREDIT_PAUSE_MINUTES?.trim();
+  const minutes = raw && /^\d+$/.test(raw) ? Number.parseInt(raw, 10) : 30;
+  return Math.min(24 * 60, Math.max(1, minutes)) * 60_000;
+}
+
+export interface ProviderCreditState {
+  /** When the provider last answered 402, or null. */
+  readonly exhaustedAt: string | null;
+  /** Model calls refuse until this instant (null when not paused). */
+  readonly pausedUntil: string | null;
+}
+
+export async function getProviderCreditState(
+  db: DbClient,
+  env: Record<string, string | undefined> = process.env,
+  now: Date = new Date(),
+): Promise<ProviderCreditState> {
+  const [row] = await db
+    .select({ value: featureFlags.value })
+    .from(featureFlags)
+    .where(eq(featureFlags.key, CREDIT_FLAG))
+    .limit(1);
+  const at = (row?.value as { exhaustedAt?: unknown } | undefined)?.exhaustedAt;
+  const exhausted = typeof at === "string" && !Number.isNaN(Date.parse(at)) ? new Date(at) : null;
+  if (!exhausted) return { exhaustedAt: null, pausedUntil: null };
+  const until = new Date(exhausted.getTime() + creditPauseMs(env));
+  return {
+    exhaustedAt: exhausted.toISOString(),
+    pausedUntil: until > now ? until.toISOString() : null,
+  };
+}
+
+export async function recordProviderCreditExhausted(
+  db: DbClient,
+  now: Date = new Date(),
+): Promise<void> {
+  const value = { exhaustedAt: now.toISOString() };
+  await db
+    .insert(featureFlags)
+    .values({ key: CREDIT_FLAG, value, updatedBy: "ai-gateway" })
+    .onConflictDoUpdate({ target: featureFlags.key, set: { value, updatedBy: "ai-gateway" } });
+}

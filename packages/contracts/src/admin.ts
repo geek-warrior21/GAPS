@@ -288,6 +288,10 @@ export const AdminIntelMetricsResponseSchema = z.object({
         remainingInr: z.number(),
         computedAt: z.string(),
       }),
+      /** Session 11: the provider's last 402 (credit used up) and the pause it caused. */
+      providerCredit: z
+        .object({ exhaustedAt: z.string().nullable(), pausedUntil: z.string().nullable() })
+        .optional(),
     })
     .optional(),
   /** Session 10: graduation thresholds (environment settings) and the rule version, read-only. */

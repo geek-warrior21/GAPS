@@ -56,7 +56,8 @@ export const SOLVE_MAX_TUTOR_TURNS = 12;
 
 /**
  * Refusals that mean the model is off for everyone or for this learner today (LLM_PROVIDER=disabled
- * or no confirmed terms, the kill switch, the daily or monthly budget cap). Solve With Me then shows
+ * or no confirmed terms, the kill switch, the daily or monthly budget cap, or the provider's credit
+ * used up). Solve With Me then shows
  * one line from en.json and offers the learner's practice instead (Session 10, D-I2).
  */
 const MODEL_OFF_REASONS: ReadonlySet<string> = new Set([
@@ -65,6 +66,7 @@ const MODEL_OFF_REASONS: ReadonlySet<string> = new Set([
   "daily_limit",
   "disabled",
   "budget_monthly",
+  "budget_credit",
 ]);
 
 export function isModelOffReason(reason: string): boolean {

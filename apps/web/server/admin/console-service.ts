@@ -61,7 +61,7 @@ import {
   type LlmPurpose,
 } from "@gaps/ai";
 import { assertCanAccessCohort } from "@/server/auth/guard";
-import { getBudgetStatus, getDailyTopicCap } from "@/server/ai/budget";
+import { getBudgetStatus, getDailyTopicCap, getProviderCreditState } from "@/server/ai/budget";
 import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
 import { classTeacherCohortFor } from "@/server/classes/teacher-context";
 import type { Principal } from "@/server/auth/session";
@@ -1010,12 +1010,14 @@ export async function describeBudget(
   env: Record<string, string | undefined> = process.env,
   now: Date = new Date(),
 ): Promise<NonNullable<AdminIntelMetricsResponse["budget"]>> {
-  const [status, topicCap] = await Promise.all([
+  const [status, topicCap, providerCredit] = await Promise.all([
     getBudgetStatus(db, env, now),
     getDailyTopicCap(db, env, now),
+    getProviderCreditState(db, env, now),
   ]);
   return {
     ...status,
+    providerCredit,
     dailyTopicCap: {
       cap: topicCap.cap,
       avgTopicCostInr: topicCap.avgTopicCostInr,

@@ -33,6 +33,8 @@ import {
   resolveOpenAiModel,
   resolveOpenAiModelForPurpose,
   priceForPurpose,
+  nextRetryStep,
+  readRetrySettings,
   withModelNotes,
   worstCaseCostMicroInr,
 } from "@gaps/ai";
@@ -47,7 +49,13 @@ import { getLearnerAgePolicy } from "../auth/age-policy";
 import { getLearnerClassContext, stricterIntelMode } from "../classes/context";
 import { generateDomainId } from "../session/engine";
 import { log } from "../log";
-import { getDailyTopicCap, reserveModelCall, settleModelCall } from "./budget";
+import {
+  getDailyTopicCap,
+  getProviderCreditState,
+  recordProviderCreditExhausted,
+  reserveModelCall,
+  settleModelCall,
+} from "./budget";
 import { resolveLearnerSchool } from "../classes/school";
 
 /**
@@ -666,7 +674,10 @@ export function createModelCaller(options: {
   env?: Record<string, string | undefined>;
   /** Clock for budget accounting (tests); defaults to the real time. */
   now?: () => Date;
+  /** Waits between retries (tests pass a recorder); defaults to a real timer. */
+  sleep?: (ms: number) => Promise<void>;
 }): ModelCaller {
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const env = options.env ?? process.env;
   const defaultProvider = options.provider ?? getLlmProvider(env);
   const defaultModel =
@@ -711,6 +722,16 @@ export function createModelCaller(options: {
           : activeProvider.name === "groq"
             ? resolveGroqModelForPurpose(req.purpose, env)
             : (activeProvider.model ?? activeProvider.name);
+      // Session 11: after a 402 (prepaid credit used up) calls refuse like at the budget cap.
+      const credit = await getProviderCreditState(
+        options.db,
+        env,
+        options.now ? options.now() : new Date(),
+      );
+      if (credit.pausedUntil) {
+        log.warn("ai.gateway.credit_paused", { purpose: req.purpose, until: credit.pausedUntil });
+        return { ok: false, reason: "budget_credit", message: "Provider credit is used up" };
+      }
       // E2.4 (H5): reserve the call's worst-case cost first; at the monthly cap every call refuses
       // (rules mode, catalog only, Solve With Me guided). Learners see nothing new (H7).
       const reserveMicroInr = worstCaseCostMicroInr(req, env);
@@ -730,7 +751,40 @@ export function createModelCaller(options: {
         return { ok: false, reason: "budget_monthly", message: "Monthly AI budget reached" };
       }
       const started = Date.now();
-      const raw = await activeProvider.generate(req);
+      // Session 11: retry by the documented error classes (retry.ts), within a bounded wait.
+      const retry = readRetrySettings(env);
+      let raw = await activeProvider.generate(req);
+      let attempt = 1;
+      let waitedMs = 0;
+      let retryDecision = "none";
+      for (;;) {
+        const step = nextRetryStep(raw, attempt, waitedMs, retry);
+        if (step.action === "stop") {
+          retryDecision =
+            attempt > 1 ? `${raw.ok ? "retried_ok" : step.decision}:${attempt - 1}` : step.decision;
+          break;
+        }
+        log.info("ai.gateway.retry", {
+          purpose: req.purpose,
+          httpStatus: raw.ok ? 200 : raw.httpStatus,
+          attempt,
+          delayMs: step.delayMs,
+        });
+        await sleep(step.delayMs);
+        waitedMs += step.delayMs;
+        attempt += 1;
+        raw = await activeProvider.generate(req);
+      }
+      if (!raw.ok && raw.httpStatus === 402) {
+        // Like the budget cap: no retry, calls pause, staff alert on /console/intel.
+        log.error("ai.gateway.provider_credit_exhausted", {
+          purpose: req.purpose,
+          model: activeModel,
+          ...(raw.requestId ? { requestId: raw.requestId } : {}),
+        });
+        await recordProviderCreditExhausted(options.db, options.now ? options.now() : new Date());
+        raw = { ...raw, reason: "budget_credit" };
+      }
       // Session 11: a reply cut off at max_tokens is a failed call whatever the provider parsed;
       // partial output never reaches a caller, and the failure counts toward repair or fallback.
       const result: GenerateResult<T> =
@@ -782,7 +836,7 @@ export function createModelCaller(options: {
           latencyMs: Date.now() - started,
           outcome,
           ...(result.finishReason ? { finishReason: result.finishReason } : {}),
-          ...callMetadata(result, activeProvider.name),
+          ...callMetadata(result, activeProvider.name, retryDecision),
         });
         if (options.studentId && req.purpose !== "plan_repair") {
           await options.db.insert(events).values({
