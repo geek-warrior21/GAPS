@@ -1,4 +1,6 @@
 import { readAiEnv, readAuthorEnv, readIsoquantEnv, readPlannerEnv } from "./env";
+import type { z } from "zod";
+import { roleResponseFormat } from "./response-format";
 import type { GenerateRequest, LlmPurpose, ReasoningEffort } from "./types";
 
 /**
@@ -251,8 +253,18 @@ export function applyRoleSettings<T>(
     requested && isEffortValidForFamily(requested, roleFamily(req.purpose, env))
       ? requested
       : roleReasoningEffort(req.purpose, env);
+  // Session 11: JSON roles on ISOQUANT get a response_format from their contract.
+  const responseFormat =
+    readAiEnv(env).provider === "isoquant"
+      ? roleResponseFormat(
+          req.purpose,
+          req.responseSchema ?? (req.schema as z.ZodType<unknown>),
+          env,
+        )
+      : undefined;
   return {
     ...req,
+    ...(responseFormat ? { responseFormat } : {}),
     temperature: req.temperature ?? s.temperature,
     reasoningEffort: effort,
     // One explicit max_tokens: the role's visible budget plus its reasoning allowance.

@@ -76,6 +76,8 @@ export async function runPlannerPipeline(
     system: planPrompt.system,
     input: planPrompt.input,
     schema: RawPlanObjectSchema,
+    // Session 11: the model is steered by the plan contract; parse and V01–V17 run as before.
+    responseSchema: LessonPlanSchema,
     maxOutputTokens,
     timeoutMs: planTimeoutMs,
   });
@@ -157,6 +159,8 @@ export async function runPlannerPipeline(
     system: repairPrompt.system,
     input: repairPrompt.input,
     schema: RawPlanObjectSchema,
+    // Session 11: the model is steered by the plan contract; parse and V01–V17 run as before.
+    responseSchema: LessonPlanSchema,
     maxOutputTokens,
     timeoutMs: planRepairTimeoutMs,
   });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ResponseFormat } from "./response-format";
 
 export type LlmPurpose =
   | "explain"
@@ -37,6 +38,13 @@ export interface GenerateRequest<T> {
    * every role). `none` switches reasoning off (DeepSeek only).
    */
   reasoningEffort?: ReasoningEffort;
+  /**
+   * Session 11: the contract the reply must follow, when it differs from `schema` (the planner
+   * parses a raw object, then validates it against LessonPlanSchema). Sent as json_schema.
+   */
+  responseSchema?: z.ZodType<unknown>;
+  /** The response_format to send, set by the role settings (json_schema or json_object). */
+  responseFormat?: ResponseFormat;
 }
 
 /**

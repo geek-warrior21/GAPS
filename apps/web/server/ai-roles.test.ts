@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import type { GenerateResult } from "@gaps/ai";
 import { aiBudgetMonths, eq, getDb, gte, llmCalls } from "@gaps/db";
 import { describeCutOffs, describeModelPair } from "./admin/console-service";
 import { createModelCaller, resetSameFamilyReportForTests } from "./ai/gateway";
@@ -122,9 +123,9 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
       name: "isoquant" as const,
       model: "deepseek-v4.1-flash",
       family: "deepseek",
-      generate: async () => ({
+      generate: async <T>(): Promise<GenerateResult<T>> => ({
         ok: true as const,
-        value: { answer: "4" },
+        value: { answer: "4" } as T,
         usage: { inTok: 5, outTok: 2348 },
         finishReason: "length",
       }),

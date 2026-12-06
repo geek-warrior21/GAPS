@@ -145,7 +145,13 @@ export class IsoquantProvider implements LLMProvider {
       max_tokens: req.maxOutputTokens,
       temperature: req.temperature ?? 0.2,
       stream: false,
-      ...(this.jsonMode ? { response_format: { type: "json_object" } } : {}),
+      // Session 11: the role's response_format (json_schema from its contract, or json_object);
+      // otherwise json_object only when the model's JSON-mode flag is on.
+      ...(req.responseFormat
+        ? { response_format: req.responseFormat }
+        : this.jsonMode
+          ? { response_format: { type: "json_object" } }
+          : {}),
       ...reasoningFields(this.reasoningControl, req.reasoningEffort),
     };
   }
