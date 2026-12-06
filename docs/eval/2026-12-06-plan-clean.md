@@ -2,7 +2,7 @@ Simulated learners and mock models. This proves the harness and the safety rules
 
 # Intelligence evaluation, 2026-12-06 (plan)
 
-Provider mock; 2000 sessions per arm; fault rate 0; seed 1; 12 workers; runtime 214.5 s.
+Provider mock; 2000 sessions per arm; fault rate 0; seed 1; 12 workers; runtime 208.2 s.
 
 The rules arm runs with intel mode off. The plan arm runs half its sessions in shadow and half on. Learner kinds rotate: class learner (12, class AI on), 15-year-old without a class (AI help on), 12-year-old without a class, adult.
 
@@ -42,7 +42,7 @@ The rules arm runs with intel mode off. The plan arm runs half its sessions in s
 | Model calls                              | 2682 (plan 1372, moderation 786, solve_parse 131, solve_step 393) |
 | Solve threads (chat / guided)            | 180 (131 / 49)                                                    |
 | Cost per session, mock profile (INR)     | 0.0022                                                            |
-| Latency per session, ms (mean / p95)     | 1129.0 / 2229                                                     |
+| Latency per session, ms (mean / p95)     | 1104.3 / 2154                                                     |
 | Sessions left with a retry open          | persona_exit 109                                                  |
 | Unexpected errors                        | 0                                                                 |
 
