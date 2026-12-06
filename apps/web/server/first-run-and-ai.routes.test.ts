@@ -16,7 +16,6 @@ import {
   getDb,
   hashPin,
   inArray,
-  learningSessions,
   llmCalls,
   seedDatabase,
   studentState,
@@ -35,7 +34,7 @@ import { POST as welcomeLevelHandler } from "@/app/api/v1/welcome/level/route";
 import { POST as welcomeCompleteHandler } from "@/app/api/v1/welcome/complete/route";
 import { POST as worldsPostHandler } from "@/app/api/v1/worlds/route";
 import { POST as addCohortStudentHandler } from "@/app/api/v1/cohorts/[cohortId]/students/route";
-import { POST as tutorPostHandler } from "@/app/api/v1/sessions/[sessionId]/tutor/route";
+import { POST as solvePostHandler } from "@/app/api/v1/solve/route";
 import { checkStudentAiPermission, createModelCaller } from "./ai/gateway";
 import { resetLearnerAgePolicyWarnings } from "./auth/age-policy";
 import { issueSessionCookieForUser } from "./auth/learner";
@@ -43,8 +42,7 @@ import { WELCOME_COURSE_WAIT_MS, resolveWelcomeWorldRedirect } from "./auth/welc
 import { whenCourseGenerationSettled } from "./worlds/service";
 import { signupLimiter } from "./auth/rate-limit";
 import { runTopicSafetyGate } from "./open-topic/topic-gate";
-import { generateDomainId } from "./session/engine";
-import { handleTutorTurn } from "./tutor/service";
+import { generateDomainId, initSolveWithMe } from "./session/engine";
 
 const today = todayInKolkata();
 const ORG_ID = "org_01J00000000000000000000001";
@@ -483,7 +481,7 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     });
   });
 
-  it("3. Tutor & dynamic curriculum go through gateway: 0 model calls when unpermitted, PII scrubbed when permitted", async () => {
+  it("3. Tutor (Solve With Me) & dynamic curriculum go through gateway: 0 model calls when unpermitted, PII scrubbed when permitted", async () => {
     const db = getDb();
     const denied = await signupViaApi({ birthYear: today.year - 20 });
     const permitted = await signupViaApi({
@@ -494,49 +492,25 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
       postJson("/api/v1/auth/ai-consent", { enabled: true }, permitted.cookie),
     );
 
-    // Create active learning sessions for both students so tutor route runs end-to-end
-    const makeSession = async (studentId: string) => {
-      const sesId = `ses_tutor_${tag()}`;
-      await db.insert(learningSessions).values({
-        id: sesId,
-        studentId,
-        focusConceptId: "MATH-FRAC-PART",
-        mode: "learn",
-        status: "active",
-        counters: {},
-      });
-      return sesId;
-    };
-    const deniedSes = await makeSession(denied.userId);
-    const permittedSes = await makeSession(permitted.userId);
-
     const mock = new MockProvider();
     const generateSpy = vi.spyOn(MockProvider.prototype, "generate");
     const moderateSpy = vi.spyOn(MockProvider.prototype, "moderate");
 
-    // Unpermitted learner: 0 provider calls across tutor and worlds typed topic
-    await handleTutorTurn(
+    // Unpermitted learner: 0 provider calls across the tutor (Solve With Me, the only tutor since
+    // Session 10) and worlds typed topic
+    await initSolveWithMe(
       denied.userId,
-      deniedSes,
-      {
-        message: "Help me understand numerator",
-        clientMessageId: `cmsg_denied_${tag()}`,
-        intent: "explain",
-      },
+      { text: "Help me understand numerator", problemType: "arithmetic" },
       db,
+      process.env,
       { provider: mock },
-    );
-    await tutorPostHandler(
+    ).catch(() => undefined);
+    await solvePostHandler(
       postJson(
-        `/api/v1/sessions/${deniedSes}/tutor`,
-        {
-          message: "Can I get a hint?",
-          clientMessageId: `cmsg_route_${tag()}`,
-          intent: "hint",
-        },
+        "/api/v1/solve",
+        { text: "Can I get a hint?", problemType: "arithmetic" },
         denied.cookie,
       ),
-      { params: Promise.resolve({ sessionId: deniedSes }) },
     );
     await worldsPostHandler(
       postJson("/api/v1/worlds", { topicText: "Magnets", origin: "typed" }, denied.cookie),
@@ -558,15 +532,11 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
       createdCheckIds.push(gatePermitted.checkId);
     }
 
-    await handleTutorTurn(
+    await initSolveWithMe(
       permitted.userId,
-      permittedSes,
-      {
-        message: "Why does numerator go on top?",
-        clientMessageId: `cmsg_perm_${tag()}`,
-        intent: "explain",
-      },
+      { text: "Why does numerator go on top?", problemType: "arithmetic" },
       db,
+      process.env,
       { provider: mock },
     );
 

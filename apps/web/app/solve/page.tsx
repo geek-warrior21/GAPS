@@ -5,7 +5,7 @@ import { messageText } from "@/components/common/message-text";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SOLVE_STARTER_PROMPTS } from "@gaps/content";
-import type { SolveInitResponse, WorldsHomeResponse } from "@gaps/contracts";
+import type { MessageRef, SolveInitResponse, WorldsHomeResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { RichTextViewer } from "@/components/math/RichTextViewer";
 import { SolveChat } from "@/components/solve/SolveChat";
@@ -22,8 +22,10 @@ export default function SolvePage() {
   const [isCheckingOnboarding, setIsCheckingOnboarding] = useState(true);
   const [solveResult, setSolveResult] = useState<SolveInitResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // E4.2: a chat thread that a refused AI gate dropped to guided mode.
+  // E4.2: a chat thread that a refused AI gate dropped to guided mode (with the model-off line
+  // when the model is off, Session 10).
   const [chatGuided, setChatGuided] = useState(false);
+  const [guidedNoticeRef, setGuidedNoticeRef] = useState<MessageRef | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -84,6 +86,7 @@ export default function SolvePage() {
 
       const data: SolveInitResponse = await res.json();
       setChatGuided(false);
+      setGuidedNoticeRef(null);
       setSolveResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not find a matching topic");
@@ -209,7 +212,10 @@ export default function SolvePage() {
               <SolveChat
                 threadId={solveResult.threadId}
                 restated={solveResult.restated}
-                onGuided={() => setChatGuided(true)}
+                onGuided={(noticeRef) => {
+                  setGuidedNoticeRef(noticeRef);
+                  setChatGuided(true);
+                }}
                 onRetype={() => {
                   setSolveResult(null);
                   document.getElementById("solve-input")?.focus();
@@ -218,8 +224,10 @@ export default function SolvePage() {
             ) : (
               <>
                 {chatGuided ? (
-                  <p className="font-body text-[14px] text-muted">
-                    {messages.solve.chat.guidedNow}
+                  <p className="font-body text-[14px] text-muted" data-testid="solve-guided-line">
+                    {guidedNoticeRef
+                      ? messageText(guidedNoticeRef, messages, messages.solve.chat.guidedNow)
+                      : messages.solve.chat.guidedNow}
                   </p>
                 ) : null}
                 <div className="p-4 bg-primary-soft border border-primary-light rounded-[var(--radius-md)] space-y-2.5">

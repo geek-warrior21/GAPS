@@ -164,7 +164,7 @@ import {
   withoutMetPracticeOnly,
 } from "../worlds/item-supply";
 import { getSolveWithMeAccess } from "../solve/eligibility";
-import { startSolveChat, type SolveChatDeps } from "../solve/chat";
+import { MODEL_OFF_NOTICE, startSolveChat, type SolveChatDeps } from "../solve/chat";
 import { buildWorldSummaryDto, markWorldOpened, metPracticeOnlyFor } from "../worlds/service";
 import {
   syncPracticeStatusOnAttemptTx,
@@ -1837,7 +1837,13 @@ export async function initSolveWithMe(
     notice: null,
     noticeRef: null,
   };
-  if (access.mode !== "chat" || !req.text?.trim()) return guided;
+  if (access.mode !== "chat") {
+    // Session 10: with the model off, one line from en.json; the screen offers practice.
+    return access.modelOff
+      ? { ...guided, notice: refText(MODEL_OFF_NOTICE), noticeRef: MODEL_OFF_NOTICE }
+      : guided;
+  }
+  if (!req.text?.trim()) return guided;
 
   const chat = await startSolveChat({
     studentId,

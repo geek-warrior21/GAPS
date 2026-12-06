@@ -452,6 +452,7 @@
       "offTopic": "Let's stay with your question. Try typing it another way.",
       "notSent": "That message couldn't be checked just now, so it wasn't sent. Here is a guided explanation instead.",
       "guidedNow": "Let's carry on with a guided explanation.",
+      "modelOff": "The chat helper is resting right now. Practise this idea instead.",
       "closed": "That's the end of this question. Ready to try one like it?",
       "error": "That didn't work. Please try again."
     }

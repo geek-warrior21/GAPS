@@ -2,8 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MockProvider, providerTermsEnv } from "@gaps/ai";
 import { todayInKolkata, type SolveTurnResponse } from "@gaps/contracts";
 import {
+  attempts,
   closeSqlClients,
   cohorts,
+  conceptBeliefs,
   consentRecords,
   eq,
   flags,
@@ -19,6 +21,7 @@ import { evaluateArithmeticExpression, format } from "@gaps/domain";
 import { POST as turnHandler } from "@/app/api/v1/solve/[threadId]/turn/route";
 import { POST as revealHandler } from "@/app/api/v1/solve/[threadId]/reveal/route";
 import messages from "../messages/en.json" with { type: "json" };
+import { MODEL_OFF_NOTICE } from "./solve/chat";
 import { createAuthSession } from "./auth/session";
 import { setSelfLearnerAiConsent } from "./auth/welcome";
 import { provisionMembership } from "./classes/membership";
@@ -378,5 +381,104 @@ describe("Solve With Me recall-first chat (E4.2, B7)", () => {
     expect(after.mode).toBe("guided");
     expect(provider.recordedCalls).toHaveLength(0);
     expect(provider.recordedModerations).toHaveLength(0);
+  });
+  // Session 10 (D-I2): ported from the retired session tutor (tutor.test.ts › INVARIANT §3), now
+  // that Solve With Me is the only tutor.
+  it("a whole Solve With Me thread, reveal included, never changes beliefs, attempts or Sparks", async () => {
+    const id = await classLearner();
+    const snapshot = async () => ({
+      beliefs: await db.select().from(conceptBeliefs).where(eq(conceptBeliefs.studentId, id)),
+      attempts: (await db.select().from(attempts).where(eq(attempts.studentId, id))).length,
+      state: (await db.select().from(studentState).where(eq(studentState.studentId, id)))[0],
+    });
+    const before = await snapshot();
+    const init = await start(id, "what is 3/11 + 5/11");
+    await solveTurn({
+      studentId: id,
+      threadId: init.threadId,
+      request: { action: "confirm" },
+      db,
+      deps: { env: ENV, provider: new MockProvider() },
+    });
+    await say(id, init.threadId, "the bottom number stays 11");
+    await say(id, init.threadId, "3 + 5 is 8");
+    await say(id, init.threadId, "so it is 8 over 11");
+    await revealSolve({ studentId: id, threadId: init.threadId, db });
+    const after = await snapshot();
+    expect(after.beliefs).toEqual(before.beliefs);
+    expect(after.attempts).toBe(before.attempts);
+    expect(after.state!.sparksTotal).toBe(before.state!.sparksTotal);
+    expect(after.state!.stateVersion).toBe(before.state!.stateVersion);
+  });
+
+  it("model off (LLM_PROVIDER=disabled): guided mode with the one en.json line, zero model calls", async () => {
+    const id = await classLearner();
+    const provider = new MockProvider();
+    const env = { ...ENV, LLM_PROVIDER: "disabled" };
+    const res = await initSolveWithMe(
+      id,
+      { text: "what is 1/5 + 2/5", problemType: "arithmetic" },
+      db,
+      env,
+      { provider },
+    );
+    expect(res.mode).toBe("guided");
+    expect(res.noticeRef).toEqual(MODEL_OFF_NOTICE);
+    expect(res.noticeRef!.key).toBe("solve.chat.modelOff");
+    expect(res.notice).toBe(messages.solve.chat.modelOff);
+    expect(provider.recordedCalls).toHaveLength(0);
+    expect(provider.recordedModerations).toHaveLength(0);
+    // A preset (no typed text) gets the same line.
+    const preset = await initSolveWithMe(
+      id,
+      { conceptId: res.conceptId, problemType: "arithmetic" },
+      db,
+      env,
+      { provider },
+    );
+    expect(preset.noticeRef).toEqual(MODEL_OFF_NOTICE);
+  });
+
+  it("budget cap mid-thread: the turn drops to guided mode carrying the model-off line", async () => {
+    const id = await classLearner();
+    const env = { ...ENV, LLM_DAILY_CALLS_PER_STUDENT: "2" };
+    const init = await start(id, "what is 2/7 + 3/7", env);
+    await solveTurn({
+      studentId: id,
+      threadId: init.threadId,
+      request: { action: "confirm" },
+      db,
+      deps: { env, provider: new MockProvider() },
+    });
+    const provider = new MockProvider();
+    const next = await solveTurn({
+      studentId: id,
+      threadId: init.threadId,
+      request: { action: "message", text: "the bottom stays 7" },
+      db,
+      deps: { env, provider },
+    });
+    expect(next).toMatchObject({ mode: "guided", message: null, noticeRef: MODEL_OFF_NOTICE });
+    expect(next.notice).toBe(messages.solve.chat.modelOff);
+    expect(provider.recordedCalls).toHaveLength(0);
+  });
+
+  it("guided mode that is not the model being off carries no model-off line (S8: no AI-help consent)", async () => {
+    const id = await classLearner();
+    await db
+      .update(consentRecords)
+      .set({ revokedAt: new Date() })
+      .where(eq(consentRecords.id, `con_chat_${tag}_${seq}_ai_free_text`));
+    const provider = new MockProvider();
+    const res = await initSolveWithMe(
+      id,
+      { text: "what is 1/9 + 4/9", problemType: "arithmetic" },
+      db,
+      ENV,
+      { provider },
+    );
+    expect(res.mode).toBe("guided");
+    expect(res.noticeRef).toBeNull();
+    expect(provider.recordedCalls).toHaveLength(0);
   });
 });

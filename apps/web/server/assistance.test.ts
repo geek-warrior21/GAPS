@@ -4,16 +4,18 @@ import { eq, and } from "drizzle-orm";
 import {
   advanceLearningSessionStep,
   processSessionAttempt,
+  requestSessionHelp,
   startLearningSession,
 } from "./session/engine";
-import { handleTutorTurn } from "./tutor/service";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
 
 describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
   const db = getDb();
   const ananyaId = "stu_01J00000000000000000000004";
 
-  it("Tutor hint -> correct answer is authoritatively marked assisted and cannot promote mastery", async () => {
+  // Session 10 (D-I2): the session tutor was retired; the in-session hint now comes from the help
+  // request, which must mark the item assisted the same way.
+  it("Help hint -> correct answer is authoritatively marked assisted and cannot promote mastery", async () => {
     const studentRepo = createStudentRepo(ananyaId, db);
     const worldId = (await listStudentWorlds(db, ananyaId))[0]!.world.id;
     const { session, initialStep } = await startLearningSession(
@@ -28,17 +30,8 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     const itemInstance = await getItemInstance(db, itemId);
     expect(itemInstance).toBeDefined();
 
-    // 1. Request a hint from the tutor
-    await handleTutorTurn(
-      ananyaId,
-      session.id,
-      {
-        message: "Give me a hint please",
-        intent: "hint",
-        clientMessageId: crypto.randomUUID(),
-      },
-      db,
-    );
+    // 1. Request a hint (help rung 1)
+    await requestSessionHelp(ananyaId, session.id, { kind: "hint", rung: 1 }, db);
 
     // Verify session counters recorded assistance server-side
     const refreshedSession = await studentRepo.getSession(session.id);
@@ -97,17 +90,8 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     const itemId = itemView!.id;
     const itemInstance = await getItemInstance(db, itemId);
 
-    // Student asks for visual help
-    await handleTutorTurn(
-      ananyaId,
-      session.id,
-      {
-        message: "Show me a visual model",
-        intent: "visual",
-        clientMessageId: crypto.randomUUID(),
-      },
-      db,
-    );
+    // Student asks for the picture explanation (a visual model)
+    await requestSessionHelp(ananyaId, session.id, { kind: "explanation", route: "picture" }, db);
 
     // Simulate page refresh: reload session from database
     const sessionAfterReload = await studentRepo.getSession(session.id);
@@ -155,16 +139,7 @@ describe("Server-Side Assistance Level Enforcement & Invariant §3", () => {
     // Turn 1: On item 1, request help
     const item1 = extractItemViewFromStep(initialStep)!;
     expect(item1).toBeTruthy();
-    await handleTutorTurn(
-      ananyaId,
-      session.id,
-      {
-        message: "Hint please",
-        intent: "hint",
-        clientMessageId: crypto.randomUUID(),
-      },
-      db,
-    );
+    await requestSessionHelp(ananyaId, session.id, { kind: "hint", rung: 1 }, db);
 
     // Advance to a fresh item 2
     const advanceRes = await advanceLearningSessionStep(ananyaId, session.id, db);

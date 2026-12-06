@@ -10,14 +10,15 @@ import { GET as suggestionsHandler } from "@/app/api/v1/catalog/suggestions/rout
 import { POST as worldsPostHandler } from "@/app/api/v1/worlds/route";
 import { POST as startSessionHandler } from "@/app/api/v1/sessions/start/route";
 import { POST as helpHandler } from "@/app/api/v1/sessions/[sessionId]/help/route";
-import { POST as tutorHandler } from "@/app/api/v1/sessions/[sessionId]/tutor/route";
+import { POST as solveHandler } from "@/app/api/v1/solve/route";
 import { checkStudentAiPermission } from "./ai/gateway";
 import { signupLimiter } from "./auth/rate-limit";
 
 /**
  * Founder decision A3 (E3.3): a learner under 13 without a class never has typed text reach a
  * model. Provider spy across sign-up, saying Yes to AI help, a typed topic, catalog search, a
- * lesson, help and a tutor message: zero model calls.
+ * lesson, help and a tutor message (Solve With Me, the only tutor since Session 10): zero model
+ * calls.
  */
 
 const STAFF_ID = "usr_01J00000000000000000000002";
@@ -154,13 +155,11 @@ describe("A3: under-13s without a class get catalog search and no model call", (
     ]) {
       await helpHandler(req(`/api/v1/sessions/${sessionId}/help`, "POST", cookie, body), params);
     }
-    const tutor = await tutorHandler(
-      req(`/api/v1/sessions/${sessionId}/tutor`, "POST", cookie, {
-        message: "Can you explain this another way? I am Asha from Pune.",
-        clientMessageId: crypto.randomUUID(),
-        intent: "explain",
+    const tutor = await solveHandler(
+      req("/api/v1/solve", "POST", cookie, {
+        text: "Can you explain this another way? I am Asha from Pune.",
+        problemType: "arithmetic",
       }),
-      params,
     );
     if (tutor.status >= 300) throw new Error(await tutor.text());
 

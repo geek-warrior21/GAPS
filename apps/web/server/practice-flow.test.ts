@@ -9,6 +9,7 @@ import {
   createOrUnarchiveWorld,
   createStudentRepo,
   eq,
+  events,
   findOrCreateItemInstance,
   getDb,
   getItemInstance,
@@ -35,7 +36,6 @@ import {
 } from "./session/engine";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
 import { componentContent, stepSeqOf } from "./step-shape";
-import { handleTutorTurn } from "./tutor/service";
 
 function formatCorrectAnswer(answerSpec: AnswerSpec): string {
   switch (answerSpec.kind) {
@@ -422,9 +422,9 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
   });
 
   // =========================================================================
-  // R22: Concurrent answer + help/tutor writes preserve progress & provenance
+  // R22: Concurrent answer + help writes preserve progress & provenance
   // =========================================================================
-  it("R22: concurrent answer and help/tutor requests preserve counters, progress, and assistance provenance", async () => {
+  it("R22: concurrent answer and help requests preserve counters, progress, and assistance provenance", async () => {
     const studentId = await createFreshStudent("r22_conc");
     const repo = createStudentRepo(studentId, db);
 
@@ -471,13 +471,15 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
     const itemAssistA = (countersA.itemAssistance as Record<string, number>) ?? {};
     expect(Object.keys(itemAssistA).length).toBeGreaterThanOrEqual(1);
 
-    // Part B: Concurrent processSessionAttempt + handleTutorTurn on step 2
+    // Part B: Concurrent processSessionAttempt + a second help request on step 2. (Session 10:
+    // the session tutor that Part B raced was retired; Solve With Me never writes session
+    // counters, so the race that remains is answer + help, ported here per D-I2.)
     expect(attemptRes.nextStep).not.toBeNull();
     const step2 = await ensureItemStep(studentId, session.id, attemptRes.nextStep!);
     const loaded2 = await getItemInstance(db, step2.item.id);
     const correct2 = formatCorrectAnswer(deserializeAnswerSpec(loaded2!.answer));
 
-    const [attemptRes2, tutorRes] = await Promise.all([
+    const [attemptRes2, helpRes2] = await Promise.all([
       processSessionAttempt(
         studentId,
         session.id,
@@ -491,31 +493,28 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
         },
         db,
       ),
-      handleTutorTurn(
-        studentId,
-        session.id,
-        {
-          message: "Can I get a hint for this question?",
-          intent: "hint",
-          clientMessageId: crypto.randomUUID(),
-        },
-        db,
-      ),
+      requestSessionHelp(studentId, session.id, { kind: "hint", rung: 1 }, db),
     ]);
 
     expect(attemptRes2.outcome).toBe("correct");
-    expect(tutorRes.reply.role).toBe("assistant");
+    expect(helpRes2.kind).toBe("hint");
 
-    // Neither writer clobbered the other: completedSteps === 2 AND tutorMessages persisted!
+    // Neither writer clobbered the other: completedSteps === 2 AND both helps' assistance persisted
+    // on the item each one was given for (the lock winner decides which item is current).
     const afterPartB = await repo.getSession(session.id);
     const countersB = (afterPartB?.counters as Record<string, unknown>) ?? {};
     expect(countersB.completedSteps).toBe(2);
     expect(countersB.correctN).toBe(2);
-    expect(Array.isArray(countersB.tutorMessages)).toBe(true);
-    expect((countersB.tutorMessages as unknown[]).length).toBe(2);
-    expect((countersB.itemAssistance as Record<string, number> | undefined)?.[step2.item.id]).toBe(
-      1,
-    );
+    const assistB = (countersB.itemAssistance as Record<string, number> | undefined) ?? {};
+    const helpEvents = await db
+      .select({ payload: events.payload })
+      .from(events)
+      .where(and(eq(events.sessionId, session.id), eq(events.type, "help_requested")));
+    expect(helpEvents).toHaveLength(2);
+    for (const e of helpEvents) {
+      const itemId = (e.payload as { itemInstanceId: string }).itemInstanceId;
+      expect(assistB[itemId]).toBeGreaterThanOrEqual(1);
+    }
 
     // Part C: Deterministic assistance provenance — help before answer MUST tag attempt as assisted
     // and MUST NOT promote mastery or award first-try Sparks, even if client claims assistanceLevel: 0.

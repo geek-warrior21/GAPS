@@ -3,7 +3,7 @@
 import openTopicMessages from "@/messages/groups/openTopic.json";
 import { messageText } from "@/components/common/message-text";
 import React, { useState } from "react";
-import type { SolveRevealResponse, SolveTurnResponse } from "@gaps/contracts";
+import type { MessageRef, SolveRevealResponse, SolveTurnResponse } from "@gaps/contracts";
 import solveMessages from "@/messages/groups/solve.json";
 
 // Only the message groups this file renders (student routes ship only these).
@@ -23,7 +23,7 @@ interface ChatLine {
 export function SolveChat(props: {
   readonly threadId: string;
   readonly restated: string;
-  readonly onGuided: () => void;
+  readonly onGuided: (noticeRef: MessageRef | null) => void;
   readonly onRetype: () => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
@@ -50,7 +50,7 @@ export function SolveChat(props: {
       if (!res.ok) throw new Error("turn");
       const data = (await res.json()) as SolveTurnResponse;
       if (data.mode === "guided") {
-        props.onGuided();
+        props.onGuided(data.noticeRef);
         return;
       }
       setLines((prev) => [

@@ -10,7 +10,8 @@ import {
   users,
   type DbClient,
 } from "@gaps/db";
-import { checkStudentAiPermission } from "../ai/gateway";
+import { checkStudentAiPermission, type AiPermission } from "../ai/gateway";
+import { isModelOffReason } from "./chat";
 import { getLearnerClassContext, type LearnerClassKind } from "../classes/context";
 
 /**
@@ -40,6 +41,8 @@ export type SolveAccess =
       readonly allowed: true;
       readonly mode: "chat" | "guided";
       readonly classKind: LearnerClassKind;
+      /** Guided only because the model is off (disabled, kill switch, budget cap). */
+      readonly modelOff?: boolean;
     }
   | {
       readonly allowed: false;
@@ -113,7 +116,7 @@ export async function getSolveWithMeAccess(
       return { allowed: true, mode: "guided", classKind: classCtx.kind };
     }
     const ai = await checkStudentAiPermission(studentId, db, env);
-    return { allowed: true, mode: ai.allowed ? "chat" : "guided", classKind: classCtx.kind };
+    return withAi(ai, classCtx.kind);
   }
 
   // No class: under-13s (or may be) get guided mode only; nothing they type reaches a model.
@@ -135,7 +138,12 @@ export async function getSolveWithMeAccess(
     };
   }
   const ai = await checkStudentAiPermission(studentId, db, env);
-  return { allowed: true, mode: ai.allowed ? "chat" : "guided", classKind: "none" };
+  return withAi(ai, "none");
+}
+
+function withAi(ai: AiPermission, classKind: LearnerClassKind): SolveAccess {
+  if (ai.allowed) return { allowed: true, mode: "chat", classKind };
+  return { allowed: true, mode: "guided", classKind, modelOff: isModelOffReason(ai.reason) };
 }
 
 async function hasAiFreeTextConsent(db: DbClient, studentId: string): Promise<boolean> {

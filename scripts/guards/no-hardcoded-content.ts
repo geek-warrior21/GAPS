@@ -14,7 +14,6 @@ export const TOPIC_WORD_EXEMPT_PREFIXES = [
   ...CONCEPT_LITERAL_ALLOW_PREFIXES,
   "apps/web/components/math/",
   "apps/web/components/ui/Frac.tsx",
-  "apps/web/server/tutor/",
   "packages/domain/src/policy/adaptive-selector.ts",
   "packages/ai/src/prompts/",
   "packages/content/",
@@ -43,7 +42,6 @@ export const LEARNER_SERVER_PREFIXES = [
   "apps/web/server/solve/",
   "apps/web/server/open-topic/",
   "apps/web/server/learn/",
-  "apps/web/server/tutor/",
   "apps/web/server/explore/",
 ];
 
@@ -51,10 +49,10 @@ export const LEARNER_SERVER_PREFIXES = [
 export const RESPONSE_TEXT_PREFIXES = [...LEARNER_SERVER_PREFIXES, "apps/web/app/api/"];
 
 /**
- * Files whose sentences are subject content, not copy (en.json may not name topics), until the
- * module's fate in INTEL_PLAN.md: the pre-intel tutor's authored fraction fallbacks.
+ * Files whose sentences are subject content, not copy (en.json may not name topics). Empty since
+ * Session 10 retired the pre-intel tutor and its authored fraction fallbacks.
  */
-export const RESPONSE_TEXT_EXEMPT_FILES = ["apps/web/server/tutor/policy.ts"];
+export const RESPONSE_TEXT_EXEMPT_FILES: readonly string[] = [];
 
 /**
  * A learner sentence as a property value, e.g. `notice: "Try again later."` or

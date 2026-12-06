@@ -53,6 +53,25 @@ const SAFETY_CATEGORY_RE = /self[-_]?harm|violence/i;
 const THREAD_TTL_MS = 30 * 24 * 60 * 60 * 1000; // SPEC §20: Solve text is purged after 30 days.
 /** SPEC §21: a thread closes after a reveal or 12 tutor turns. */
 export const SOLVE_MAX_TUTOR_TURNS = 12;
+
+/**
+ * Refusals that mean the model is off for everyone or for this learner today (LLM_PROVIDER=disabled
+ * or no confirmed terms, the kill switch, the daily or monthly budget cap). Solve With Me then shows
+ * one line from en.json and offers the learner's practice instead (Session 10, D-I2).
+ */
+const MODEL_OFF_REASONS: ReadonlySet<string> = new Set([
+  "runtime_disabled",
+  "kill_switch",
+  "daily_limit",
+  "disabled",
+  "budget_monthly",
+]);
+
+export function isModelOffReason(reason: string): boolean {
+  return MODEL_OFF_REASONS.has(reason);
+}
+
+export const MODEL_OFF_NOTICE: MessageRef = messageRef("solve.chat.modelOff");
 /** After this many recall hints the tutor moves on to the steps. */
 const MAX_RECALL_HINTS = 3;
 const ATTEMPT_RE = /\d|[+\-×÷*/=]/;
@@ -159,7 +178,12 @@ export async function startSolveChat(params: {
   const now = (params.deps?.now ?? (() => new Date()))();
 
   const permission = await checkStudentAiPermission(studentId, db, env);
-  if (!permission.allowed) return { mode: "guided", notice: null };
+  if (!permission.allowed) {
+    return {
+      mode: "guided",
+      notice: isModelOffReason(permission.reason) ? MODEL_OFF_NOTICE : null,
+    };
+  }
 
   const threadId = makeId("solveThread", now.getTime(), cryptoRng);
   const scrubbed = await scrubFor(studentId, db, params.text);
@@ -190,7 +214,7 @@ export async function startSolveChat(params: {
   );
   if (!restate.ok) {
     log.info("solve.chat.guided", { reason: restate.reason, at: "restate" });
-    return { mode: "guided", notice: null };
+    return { mode: "guided", notice: isModelOffReason(restate.reason) ? MODEL_OFF_NOTICE : null };
   }
   const parsed = SolveRestateOutputSchema.safeParse(restate.value);
   if (!parsed.success || !parsed.data.isMath || !parsed.data.inScope) {
@@ -267,7 +291,12 @@ async function dropToGuided(
 ): Promise<SolveTurnResponse> {
   await db.update(solveThreads).set({ mode: "guided" }).where(eq(solveThreads.id, t.id));
   log.info("solve.chat.guided", { reason, at: "turn" });
-  return response(t, { mode: "guided" });
+  if (!isModelOffReason(reason)) return response(t, { mode: "guided" });
+  return response(t, {
+    mode: "guided",
+    notice: refText(MODEL_OFF_NOTICE),
+    noticeRef: MODEL_OFF_NOTICE,
+  });
 }
 
 async function recentTurns(db: DbClient, threadId: string): Promise<SolveTutorTurn[]> {
