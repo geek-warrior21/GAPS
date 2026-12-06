@@ -6,6 +6,7 @@ import {
   classMemberships,
   cohorts,
   consentRecords,
+  courses,
   eq,
   eraseLearner,
   featureFlags,
@@ -418,6 +419,21 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
         .from(worlds)
         .where(eq(worlds.id, exploreWorldId));
       expect(exploreWorld?.origin).toBe("typed");
+      // A new topic is generated in the background (mock model); the session opens once its course
+      // is ready. (On a fresh test database nothing is generated yet; the dev database used to
+      // hold this topic from earlier runs.)
+      await expect
+        .poll(
+          async () =>
+            (
+              await db
+                .select({ status: courses.status })
+                .from(courses)
+                .where(eq(courses.id, exploreWorld!.courseId))
+            )[0]?.status,
+          { timeout: 60_000 },
+        )
+        .toBe("ready");
       await page.goto(`/session?worldId=${exploreWorldId}&mode=learn`);
       await expect(page).toHaveURL(/sessionId=ses_/, { timeout: 60_000 });
       await expect(page.getByTestId("label-ai-made")).toBeVisible({ timeout: 60_000 });

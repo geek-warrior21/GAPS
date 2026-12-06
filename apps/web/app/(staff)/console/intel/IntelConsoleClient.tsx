@@ -207,18 +207,18 @@ function GateMonitoringTile({
     <section className="space-y-2" data-testid="gate-monitoring">
       <h2 className="font-body text-[15px] font-bold text-ink">{C.gateMonitoringHeading}</h2>
       {flagged.length > 0 ? (
-        <ul
-          role="alert"
-          className="space-y-1 font-body text-[14px] font-bold text-orange-ink"
-          data-testid="gate-monitoring-flags"
-        >
-          {flagged.map((d) => (
-            <li key={`${d.day}-${d.tier}-${d.outcome}`}>
-              {d.day} · {d.tier} · {d.outcome}: {d.count} ({C.gateMonitoringAverage}{" "}
-              {d.sevenDayAverage})
-            </li>
-          ))}
-        </ul>
+        // The alert role sits on a wrapper: on the <ul> it would replace the list role and leave
+        // the items without a list (axe "listitem").
+        <div role="alert" data-testid="gate-monitoring-flags">
+          <ul className="space-y-1 font-body text-[14px] font-bold text-orange-ink">
+            {flagged.map((d) => (
+              <li key={`${d.day}-${d.tier}-${d.outcome}`}>
+                {d.day} · {d.tier} · {d.outcome}: {d.count} ({C.gateMonitoringAverage}{" "}
+                {d.sevenDayAverage})
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : (
         <p className="font-body text-[14px] text-ink">{C.gateMonitoringNoFlags}</p>
       )}
