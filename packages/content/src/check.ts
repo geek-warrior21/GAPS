@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { templateSourceManifestProblems } from "./template-source-manifest";
 import { type AnswerSpec, type Rational, type RichText, eq } from "@gaps/domain";
 import { CATEGORIES, type CategoryDefinition } from "./categories";
 import { CHAPTERS } from "./chapters";
@@ -607,7 +608,15 @@ const isEntrypoint =
 
 if (isEntrypoint) {
   process.stdout.write("Running Gaps content:check validation...\n");
-  const result = runContentCheck({ numSeeds: 500, verbose: true });
+  const base = runContentCheck({ numSeeds: 500, verbose: true });
+  // Session 13: the template source manifest (part of every template's review hash) is current.
+  const manifestFailures: CheckFailure[] = (
+    await templateSourceManifestProblems(TEMPLATES.map((t) => t.id))
+  ).map((message) => ({ check: "template-source-manifest", message }));
+  const result =
+    manifestFailures.length === 0
+      ? base
+      : { ...base, ok: false, failures: [...base.failures, ...manifestFailures] };
   if (result.ok) {
     process.stdout.write(
       `\n✓ content:check PASSED: ${result.templatesChecked} templates verified across ${result.seedsTestedPerTemplate} seeds each (all acyclic, distinct >= 20, zero hint leaks, well-formed answers).\n`,

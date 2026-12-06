@@ -11,6 +11,7 @@ import {
   lessonFileState,
   servedLessons,
   templateContentHash,
+  templateSourceHash,
   templateFileState,
 } from "./catalog";
 
@@ -29,6 +30,8 @@ export function isTemplateServable(
   const state = templateFileState(template);
   if (state === "retired") return false;
   if (areDraftsServable(env)) return true;
+  // Fail closed: a template the source manifest does not name has no reviewable source.
+  if (templateSourceHash(template.id) === null) return false;
   return isApprovedInDb("template", template.id, templateContentHash(template));
 }
 

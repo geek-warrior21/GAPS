@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { LESSON_REGISTRY, TEMPLATES } from "@gaps/content";
+import templateSources from "@gaps/content/template-sources";
+import { sourceHash } from "../../../packages/content/src/template-source-manifest";
 import { and, auditLog, contentReviews, eq, getDb, getItemInstance } from "@gaps/db";
 import type { ContentReviewDetail, ContentReviewQueue } from "@gaps/contracts/content-review";
 import { GET as queueGet } from "@/app/api/v1/admin/content-review/route";
@@ -9,6 +13,12 @@ import {
 } from "@/app/api/v1/admin/content-review/[kind]/[id]/route";
 import { createAuthSession } from "./auth/session";
 import { resetContentApprovalsCache } from "./content-review/approvals";
+import {
+  lessonContentHash,
+  resetContentHashCache,
+  templateContentHash,
+  templateSourceHash,
+} from "./content-review/catalog";
 import { curatedConceptHasPractice } from "./content-review/servable";
 import { getHealthSnapshot } from "./health";
 import { createStepFromItem } from "./session/engine";
@@ -156,6 +166,7 @@ describe("Curated content review (Session 12)", () => {
     const originalTitle = lesson.title;
     try {
       lesson.title = `${originalTitle} (edited)`;
+      resetContentHashCache(); // content is immutable at runtime; this test edits it in place
       const changed = await detail(staff, "lesson", LESSON_ID);
       expect(changed.entry.contentHash).not.toBe(approved.entry.contentHash);
       expect(changed.entry.state).toBe("changed");
@@ -174,7 +185,64 @@ describe("Curated content review (Session 12)", () => {
       await expect(createStepFromItem(db, LESSON_CONCEPT, 1)).rejects.toBeDefined();
     } finally {
       lesson.title = originalTitle;
+      resetContentHashCache();
     }
+  });
+
+  it("editing a template's source reverts its approval even when its output at the hashed seeds is unchanged (Session 13)", async () => {
+    const staff = await cookieFor(SEED_STAFF_ID);
+    const template = TEMPLATES.find((t) => t.conceptId === "MATH-FRAC-PART")!;
+    const before = await detail(staff, "template", template.id);
+    await decide(staff, "template", template.id, {
+      decision: "approve",
+      contentHash: before.entry.contentHash,
+    });
+    asProduction();
+    await expect(createStepFromItem(db, "MATH-FRAC-PART", 1)).resolves.toBeDefined();
+
+    // The edit: a comment added to the template's source file. The 40-seed output, id and version
+    // are untouched; only the source hash the build step writes to the manifest changes.
+    const manifest = templateSources as {
+      files: Record<string, string>;
+      templates: Record<string, string>;
+    };
+    const file = manifest.templates[template.id]!;
+    const source = fs.readFileSync(
+      path.resolve(import.meta.dirname, "../../../packages/content/src/templates", file),
+      "utf8",
+    );
+    expect(sourceHash(source)).toBe(templateSourceHash(template.id));
+    const edited = sourceHash(`${source}\n// reviewed wording note\n`);
+    expect(edited).not.toBe(templateSourceHash(template.id));
+    const original = manifest.files[file]!;
+    try {
+      manifest.files[file] = edited; // what the next build ships
+      const after = await detail(staff, "template", template.id);
+      expect(after.entry.contentHash).not.toBe(before.entry.contentHash);
+      expect(after.entry.state).toBe("changed");
+      expect(after.samples.map((x) => x.correctAnswer)).toEqual(
+        before.samples.map((x) => x.correctAnswer),
+      );
+      await expect(createStepFromItem(db, "MATH-FRAC-PART", 1)).rejects.toMatchObject({
+        message: "Practice for this topic is not available yet.",
+      });
+    } finally {
+      manifest.files[file] = original;
+    }
+  });
+
+  it("content hashes are memoized: computed once per process per content version, not per request (Session 13)", () => {
+    const template = TEMPLATES.find((t) => t.conceptId === "MATH-FRAC-PART")!;
+    const first = templateContentHash(template);
+    const generate = vi.spyOn(template, "generate");
+    try {
+      expect(templateContentHash(template)).toBe(first);
+      expect(generate).not.toHaveBeenCalled();
+    } finally {
+      generate.mockRestore();
+    }
+    const lesson = LESSON_REGISTRY[LESSON_ID]!;
+    expect(lessonContentHash(lesson)).toBe(lessonContentHash(lesson));
   });
 
   it("needs changes keeps content unserved and requires a note", async () => {

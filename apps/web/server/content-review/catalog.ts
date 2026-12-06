@@ -13,6 +13,7 @@ import {
   type Template,
 } from "@gaps/content";
 import { getBankItems, getItemReview, type BankItem } from "@gaps/content/item-bank";
+import templateSources from "@gaps/content/template-sources";
 import { isReviewed } from "../runtime-policy";
 import { lessonItemSpec, serializeForDb, templateItemSpec } from "../session/curated-items";
 
@@ -23,10 +24,14 @@ import { lessonItemSpec, serializeForDb, templateItemSpec } from "../session/cur
  *
  * - Lessons and item-bank items are data: the hash covers the whole record (its own review record
  *   aside).
- * - Templates are code. Their source text differs between builds (minification), so the hash
- *   covers what they produce instead: id, version, concept, difficulty and the full generated item
- *   (prompt, input, key, misconception answers, hints, worked example, visual) at seeds
- *   1..TEMPLATE_HASH_SEEDS. A change to what learners see or how answers are keyed changes it.
+ * - Templates are code. Their hash covers the sha256 of their TypeScript source file before
+ *   compilation (Session 13: from the source manifest the build ships, packages/content
+ *   template-sources), plus id, version, concept, difficulty and the full generated item (prompt,
+ *   input, key, misconception answers, hints, worked example, visual) at seeds
+ *   1..TEMPLATE_HASH_SEEDS. Any edit to a template's source file sends it back to draft.
+ *
+ * Hashes are computed once per process per content version (memoized), never per request: content
+ * is immutable at runtime. Tests that edit content in place call resetContentHashCache().
  */
 
 export const TEMPLATE_HASH_SEEDS = 40;
@@ -48,10 +53,35 @@ export function stableStringify(value: unknown): string {
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-const templateHashes = new Map<string, string>();
+/** packages/content/src/templates/source-manifest.json (written by pnpm content:manifest). */
+interface TemplateSourceManifest {
+  readonly files: Record<string, string>;
+  readonly templates: Record<string, string>;
+}
 
-export function templateContentHash(template: Template<unknown>): string {
-  const cached = templateHashes.get(template.id);
+const SOURCE_MANIFEST = templateSources as TemplateSourceManifest;
+
+/** The sha256 of the source file a template is defined in, from the shipped manifest (or null). */
+export function templateSourceHash(templateId: string): string | null {
+  const file = SOURCE_MANIFEST.templates[templateId];
+  return (file && SOURCE_MANIFEST.files[file]) || null;
+}
+
+let templateHashes = new Map<string, string>();
+let recordHashes = new WeakMap<object, string>();
+
+/** Forget memoized hashes (tests that change content in place). */
+export function resetContentHashCache(): void {
+  templateHashes = new Map();
+  recordHashes = new WeakMap();
+}
+
+export function templateContentHash(
+  template: Template<unknown>,
+  sourceHash: string | null = templateSourceHash(template.id),
+): string {
+  const key = `${template.id}:${sourceHash ?? "none"}`;
+  const cached = templateHashes.get(key);
   if (cached) return cached;
   const samples: unknown[] = [];
   for (let seed = 1; seed <= TEMPLATE_HASH_SEEDS; seed += 1) {
@@ -66,24 +96,35 @@ export function templateContentHash(template: Template<unknown>): string {
     stableStringify({
       id: template.id,
       version: template.version,
+      sourceHash,
       conceptId: template.conceptId,
       difficulty: template.difficulty,
       visualRole: template.visualRole ?? null,
       samples,
     }),
   );
-  templateHashes.set(template.id, hash);
+  templateHashes.set(key, hash);
+  return hash;
+}
+
+function memoHash(record: object, compute: () => string): string {
+  const cached = recordHashes.get(record);
+  if (cached) return cached;
+  const hash = compute();
+  recordHashes.set(record, hash);
   return hash;
 }
 
 export function lessonContentHash(lesson: LessonPlan): string {
-  const { review: _review, ...content } = lesson as LessonPlan & { review?: unknown };
-  void _review;
-  return sha256(stableStringify(content));
+  return memoHash(lesson, () => {
+    const { review: _review, ...content } = lesson as LessonPlan & { review?: unknown };
+    void _review;
+    return sha256(stableStringify(content));
+  });
 }
 
 export function bankItemContentHash(item: BankItem): string {
-  return sha256(stableStringify(item));
+  return memoHash(item, () => sha256(stableStringify(item)));
 }
 
 export interface CuratedEntry {

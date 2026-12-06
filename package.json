@@ -55,7 +55,8 @@
     "test:db:audit": "tsx scripts/test-db.ts audit",
     "db:clean-test-learners": "tsx scripts/clean-test-learners.ts",
     "verify:steps": "pnpm check:node && pnpm check:secrets && pnpm typecheck && pnpm lint && pnpm format:check && pnpm content:check && pnpm check:no-hardcoded-content && pnpm copy:check && pnpm check:no-mock-in-prod && pnpm test:db:prepare && pnpm test && pnpm build:e2e && pnpm check:bundle && pnpm test:e2e && pnpm test:db:audit && pnpm -s content:undemonstrable --test-db",
-    "content:undemonstrable": "tsx --tsconfig apps/web/tsconfig.json scripts/report-undemonstrable.ts"
+    "content:undemonstrable": "tsx --tsconfig apps/web/tsconfig.json scripts/report-undemonstrable.ts",
+    "content:manifest": "pnpm --filter @gaps/content content:manifest"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

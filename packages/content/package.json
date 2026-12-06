@@ -15,12 +15,17 @@
     "./item-bank": {
       "types": "./src/item-bank.ts",
       "default": "./src/item-bank.ts"
+    },
+    "./template-sources": {
+      "types": "./src/templates/source-manifest.json",
+      "default": "./src/templates/source-manifest.json"
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "content:check": "tsx src/check.ts",
-    "content:preview": "tsx src/preview.ts"
+    "content:preview": "tsx src/preview.ts",
+    "content:manifest": "tsx src/template-source-manifest.ts"
   },
   "dependencies": {
     "@gaps/contracts": "workspace:*",
