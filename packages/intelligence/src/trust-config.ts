@@ -4,6 +4,10 @@
  * Every number the trust rules use lives here. Changing any of them changes the rule, so it must
  * bump TRUST_RULE_VERSION: `trust.test.ts` pins the fingerprint of these numbers to the version and
  * fails until both change together.
+ *
+ * The graduation thresholds are also settings (D-I5): these are their defaults, and
+ * apps/web/server/intel/trust-settings.ts reads TRUST_GRADUATION_* over them. A changed threshold
+ * is recorded in the rule version (`trustRuleVersionFor`).
  */
 export const TRUST_RULE_VERSION = "trust-1.0" as const;
 
@@ -43,4 +47,30 @@ export const TRUST_RULES = {
   },
 } as const;
 
-export type TrustRules = typeof TRUST_RULES;
+type Widen<T> = { readonly [K in keyof T]: T[K] extends number ? number : Widen<T[K]> };
+
+/** The rule numbers, with any graduation threshold set to another value. */
+export type TrustRules = Widen<typeof TRUST_RULES>;
+
+/** The graduation thresholds (E1.3), each one setting. */
+export type GraduationThresholds = TrustRules["graduation"];
+
+/**
+ * The rule version to record for these rules: TRUST_RULE_VERSION when the graduation thresholds
+ * are the defaults, else the version plus the thresholds used, e.g.
+ * "trust-1.0+grad:n40,l15,d0.2,p0.15-0.97".
+ */
+export function trustRuleVersionFor(rules: TrustRules): string {
+  const g = rules.graduation;
+  const d = TRUST_RULES.graduation;
+  if (
+    g.minAnswers === d.minAnswers &&
+    g.minDistinctLearners === d.minDistinctLearners &&
+    g.minDiscrimination === d.minDiscrimination &&
+    g.minP === d.minP &&
+    g.maxP === d.maxP
+  ) {
+    return TRUST_RULE_VERSION;
+  }
+  return `${TRUST_RULE_VERSION}+grad:n${g.minAnswers},l${g.minDistinctLearners},d${g.minDiscrimination},p${g.minP}-${g.maxP}`;
+}

@@ -4,6 +4,7 @@ import {
   type BlindSolverInput,
   type BlindSolverInputSpec,
 } from "@gaps/contracts";
+import { resolveTrustRules } from "./trust-settings";
 import { buildBlindSolverPrompt, type AuthorPipelineRunner } from "@gaps/ai";
 import {
   and,
@@ -24,6 +25,7 @@ import {
 import { verifyKeyed, verifyQuantity, type KeyedAnswerSpec } from "@gaps/domain";
 import {
   TRUST_RULES,
+  trustRuleVersionFor,
   automaticPull,
   computeItemTrustStats,
   graduationBlockers,
@@ -498,6 +500,7 @@ export async function evaluatePackItemTrust(
 
   const evidence = await loadItemEvidence(db, item.id, item.conceptId);
   const stats = computeItemTrustStats(evidence.answers, evidence.rest);
+  const rules = resolveTrustRules();
 
   const pull = automaticPull(stats);
   if (pull && item.trustStatus === "promoted") {
@@ -529,7 +532,7 @@ export async function evaluatePackItemTrust(
 
   const blockers =
     item.trustStatus === "practice"
-      ? graduationBlockers(stats, { upheldDispute: await hasUpheldDispute(db, item.id) })
+      ? graduationBlockers(stats, { upheldDispute: await hasUpheldDispute(db, item.id) }, rules)
       : ["not_in_practice"];
   if (blockers.length > 0) {
     await recordTrustStats(db, item.id, { ...stats, blockers });
@@ -549,6 +552,7 @@ export async function evaluatePackItemTrust(
       to: "graduated",
       reason: "graduated",
       stats: { ...stats, recheck: "agrees" },
+      ruleVersion: trustRuleVersionFor(rules),
     }),
   );
   if (!changed.changed) return { outcome: "unchanged", stats, blockers: ["status_changed"] };
@@ -707,7 +711,7 @@ export async function runTrustNightly(
 }> {
   const minAnswers = Math.min(
     TRUST_RULES.pulls.wrongKeyMinAnswers,
-    TRUST_RULES.graduation.minAnswers,
+    resolveTrustRules().graduation.minAnswers,
   );
   const due = rowsOf<{ id: string }>(
     await db.execute(sql`
