@@ -7,7 +7,7 @@
   "faultRate": 0,
   "seed": 1,
   "concurrency": 12,
-  "runtimeMs": 208192,
+  "runtimeMs": 199643,
   "arms": [
     {
       "arm": "plan",
@@ -15,8 +15,8 @@
       "outcomes": {
         "sessionsStarted": 2000,
         "sessionsByKind": {
-          "learn": 904,
           "quest": 173,
+          "learn": 904,
           "explore": 368,
           "solve": 180,
           "review": 375
@@ -33,9 +33,9 @@
           "teen_no_class": 496
         },
         "sessionsByPersona": {
-          "P1": 261,
           "P3": 248,
           "P2": 256,
+          "P1": 261,
           "P4": 248,
           "P5": 245,
           "P6": 248,
@@ -66,9 +66,9 @@
         },
         "sessionMs": {
           "n": 2000,
-          "mean": 1104.3,
-          "median": 980,
-          "p95": 2154
+          "mean": 1053.6,
+          "median": 918,
+          "p95": 2093
         },
         "costMicroInr": 4465080,
         "solveThreads": 180,
@@ -176,7 +176,7 @@
       "note": null
     },
     "trust": {
-      "courseId": "GEN-SIM-RJTJGQW",
+      "courseId": "GEN-SIM-RVZQGQW",
       "rightKeyItems": 10,
       "choiceItems": 3,
       "wrongKeyItems": 2,
@@ -186,8 +186,8 @@
       "wronglyGraduated": 0,
       "rightKeyNotGraduated": 0,
       "outcomes": {
-        "right_key:graduated": 10,
-        "wrong_key:pulled": 2
+        "wrong_key:pulled": 2,
+        "right_key:graduated": 10
       },
       "note": null
     }
