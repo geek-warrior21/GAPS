@@ -3,8 +3,9 @@
  *
  * Takes a backup first (pnpm ops:backup) whenever the database already holds Gaps' tables, and
  * stops if that backup fails. Then applies every migration, re-applies the managed-database
- * settings (Supabase role revokes, DB_TIMEOUTS_VIA=role timeouts) and prints the audit counts.
- * An empty database (first deploy) has nothing to back up.
+ * settings (Supabase role revokes, DB_TIMEOUTS_VIA=role timeouts), syncs the curated lesson
+ * content from packages/content (upserts only; the demo seed, which also does this, never runs in
+ * production) and prints the counts. An empty database (first deploy) has nothing to back up.
  */
 import { describeDatabase, hasFlag, loadOpsEnv } from "./ops-env";
 
@@ -44,6 +45,11 @@ async function main(): Promise<void> {
     const counts = await runMigrations();
     process.stdout.write(
       `ops:migrate: migrations applied (attempts ${counts.total}, E1 ${counts.e1}, E2 ${counts.e2}, E3 ${counts.e3}; re-graded ${counts.e1OnGeneratedRegraded}).\n`,
+    );
+    const { syncContent } = await import("../../packages/db/src/content-sync");
+    const content = await syncContent();
+    process.stdout.write(
+      `ops:migrate: curated content synced (${content.coursesCount} courses, ${content.conceptsCount} concepts, ${content.templatesCount} templates).\n`,
     );
   } finally {
     await closeSqlClients();

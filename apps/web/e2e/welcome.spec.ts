@@ -22,7 +22,9 @@ async function signupNewEmailLearner(
 ): Promise<string> {
   const email = `e2e.welcome.${Date.now()}.${Math.random().toString(36).slice(2, 8)}@example.test`;
 
-  await page.goto("/signup");
+  // Session 10: against an invite-only server (the local production-run check), the invite link.
+  const invite = process.env.E2E_INVITE_CODE;
+  await page.goto(invite ? `/signup?invite=${encodeURIComponent(invite)}` : "/signup");
   await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
   await page.selectOption("#birthDay", "15");
   await page.selectOption("#birthMonth", "6");
