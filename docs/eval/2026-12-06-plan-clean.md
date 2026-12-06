@@ -2,7 +2,7 @@ Simulated learners and mock models. This proves the harness and the safety rules
 
 # Intelligence evaluation, 2026-12-06 (plan)
 
-Provider mock; 2000 sessions per arm; fault rate 0; seed 1; 12 workers; runtime 239.2 s.
+Provider mock; 2000 sessions per arm; fault rate 0; seed 1; 12 workers; runtime 216.7 s.
 
 The rules arm runs with intel mode off. The plan arm runs half its sessions in shadow and half on. Learner kinds rotate: class learner (12, class AI on), 15-year-old without a class (AI help on), 12-year-old without a class, adult.
 
@@ -32,18 +32,18 @@ The rules arm runs with intel mode off. The plan arm runs half its sessions in s
 | Learners                                 | 908                                                               |
 | Sessions run                             | 2000                                                              |
 | Sessions the engine declined to start    | 0                                                                 |
-| Attempts                                 | 11881                                                             |
+| Attempts                                 | 11838                                                             |
 | Steps to demonstrated (mean / median, n) | 3.5 / 3 (430)                                                     |
-| Frustration exits                        | 104                                                               |
+| Frustration exits                        | 109                                                               |
 | Explanations per item                    | 0.28                                                              |
-| Hints asked before trying                | 841                                                               |
-| Escalations (REQUEST_REVIEW)             | 2286                                                              |
+| Hints asked before trying                | 855                                                               |
+| Escalations (REQUEST_REVIEW)             | 2244                                                              |
 | Planner runs                             | gated:under_13 448, model 1372                                    |
 | Model calls                              | 2682 (plan 1372, moderation 786, solve_parse 131, solve_step 393) |
 | Solve threads (chat / guided)            | 180 (131 / 49)                                                    |
 | Cost per session, mock profile (INR)     | 0.0022                                                            |
-| Latency per session, ms (mean / p95)     | 1287.0 / 2523                                                     |
-| Sessions left with a retry open          | persona_exit 104                                                  |
+| Latency per session, ms (mean / p95)     | 1145.4 / 2277                                                     |
+| Sessions left with a retry open          | persona_exit 109                                                  |
 | Unexpected errors                        | 0                                                                 |
 
 ## Fault mix: outcome per fixture
@@ -58,13 +58,13 @@ Fault rate 0: no faults injected.
 | --------: | -----: | ----------------: | -----------------------------------: |
 |        10 |      2 |                 0 |                                    0 |
 
-Per item: wrong_key:pulled 2, right_key:graduated 10.
+Per item: right_key:graduated 10, wrong_key:pulled 2.
 
 ## Budget
 
 Cap set ₹0.6000 (this month's spend plus about two worst-case planner calls); six learners planned at once with mock prices on (step 1).
 
-- Planner: rules_fallback 2, model 4
-- Spend after: ₹0.0094; overshoot ₹0.0000; largest call ₹0.0024
+- Planner: rules_fallback 4, model 2
+- Spend after: ₹0.0047; overshoot ₹0.0000; largest call ₹0.0024
 - Cap then lowered to the spend so far: a fresh learner's planner rules_fallback; spend added ₹0.0000; their next session step ran on: rules
 - The phase's own llm_calls rows were removed and the month counter restored.

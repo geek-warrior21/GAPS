@@ -3322,3 +3322,30 @@ Fast build mode (founder instruction); per-commit checks in each commit message;
 
 - 355 AI-made concepts in the dev database are practice-only until their items earn trust. Expected under E1, or should trusted-enough authored items count sooner?
 - Should success-response text (topic gate `message`, Solve `notice`) also travel as message keys?
+
+## 2026-12-06 — Session 9: Session 8 answers (graduation thresholds as settings, success messages as keys)
+
+Fast build mode (founder instruction); per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end.
+
+### Built
+
+- **`29d06be` trust: graduation thresholds are settings.** AI-made concepts stay practice-only until their questions earn trust (C1 = D, unchanged). The five graduation thresholds were constants in `packages/intelligence/src/trust-config.ts`; each is now a setting read by `apps/web/server/intel/trust-settings.ts` (`resolveTrustRules`), default = today's value: `TRUST_GRADUATION_MIN_ANSWERS` 30, `TRUST_GRADUATION_MIN_DISTINCT_LEARNERS` 15, `TRUST_GRADUATION_MIN_DISCRIMINATION` 0.2, `TRUST_GRADUATION_MIN_P` 0.15, `TRUST_GRADUATION_MAX_P` 0.97 (`.env.example`). Invalid values (or min p ≥ max p) throw with the setting's name. A graduation records `trust-1.0` at the defaults, else `trust-1.0+grad:n..,l..,d..,p..-..`. TRUST_RULES and its pinned fingerprint are unchanged. Test: `trust-settings.test.ts`.
+- **`0a6d603` copy: success messages are keys too.** The topic-gate lines (with `{examples}`; the restricted line by audience band) and the Solve With Me notices travel as en.json keys (`messageRef` / `noticeRef`, `MessageRefSchema`); /welcome, /home, /worlds/new, /solve and the Solve chat render them (`messageText`). The plain text fields stay. The guard now also refuses a learner sentence as a property value in learner-facing server modules and every `app/api` route handler; it found 22 more sentences the Session 8 sweep (errors only) missed, all moved verbatim to en.json (`serverText` 17 incl. the two Solve "restated" lines, `serverErrors` 4, `teacher` 2). Exempt: `server/tutor/policy.ts` (subject content). Test: `message-ref.test.ts`, guard test.
+- Same commit: the intel-author I14 test could claim a planner job another suite left queued (its allowlisted snapshot prompt contains "beliefs") and failed once. Its worker now runs one job at a time and sets aside calls made by plan_ahead/plan_refresh jobs it never creates; every I14 assertion unchanged (`INTEL_JOB_HANDLERS` exported read-only).
+
+### Checks + results
+
+- Final `pnpm verify` (test database): 133 Vitest files, 1067 tests; check:bundle 16 student routes within 200 KB (/welcome 195.1 KB); E2E 133/133; replay audit passed with 161 learners.
+- Final `pnpm verify:intel` (dev database): 0 violations; rules 11891 attempts, plan 11851; golden rules 17/26, plan 21/26, system 4/4; fault-free run 0 violations, 11838 attempts.
+- Mock only; no real model call; `pnpm ai:ping` never run. `jl9gwmw7t13f` untouched.
+
+### Assumptions
+
+- Settings are environment variables (like `SESSION_IDLE_TIMEOUT_MINUTES`): a change needs a restart, not a code change. Only the five graduation thresholds became settings; pull, rest-score and wrong-key numbers stay rule constants.
+- Response text fields keep their text alongside the key, so older clients and existing assertions keep working.
+
+### Open questions
+
+- `server/tutor/policy.ts` holds authored fraction fallbacks (subject content) in server code; move to packages/content, or retire with the pre-intel tutor (INTEL_PLAN)?
+- /welcome is at 195.1 KB of the 200 KB student budget.
+- Should the graduation thresholds be staff-editable at runtime (a feature flag in the Pilot Console) rather than environment settings?
