@@ -3458,3 +3458,45 @@ Fast build mode (founder instruction); per-commit checks in each commit message;
 
 - Should approving content also record a named educator in the content files, or is the database record enough for non-negotiable 10's "reviewed"?
 - Should `/console/staff` also let an admin disable a staff account (for a departing founder or teacher)?
+
+## 2026-12-06 — Session 13: Session 12 answers (review records, template source hash, disable staff, hashing cost)
+
+Fast build mode; per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end. Nothing pushed, merged or deployed; no real model call.
+
+**Session 11 (ISOQUANT alignment, published price defaults) has not run.** There is no BUILD_LOG entry for it, and its instructions are not in the repository or in this prompt, so it could not be done first. It is still open.
+
+### Built
+
+- **`9eadf16` docs: where content reviews live.**
+  - The `content_reviews` row is the review record. AGENTS.md non-negotiable 10 now reads: curated content is served in production only with a content_reviews approval for its current hash, made by staff in /console/review.
+  - The servability rule follows it: a "reviewed" status in the content files no longer counts (none claims one); "retired" there still means never.
+  - `ops:backup` logs the content_reviews count in backup.log. `ops:restore-check` reports the restored count and fails if fewer rows came back. A backup from before migration 0030 counts 0.
+- **`eda0452` + `1087e7e` content: template source in the review hash.**
+  - `pnpm content:manifest`, run first by the web build, hashes each template source file into `packages/content/src/templates/source-manifest.ts`.
+  - A template's review hash includes its file's source hash, so any edit sends it back to draft.
+  - Fail-safes: content:check and a vitest test fail on a stale manifest, and production never serves a template the manifest does not name.
+  - The manifest is a generated module, not JSON: the E2E server loads `@gaps/content` with Node's ESM loader, which refuses JSON without an import attribute (caught by the final verify).
+- **`f6f97ba` auth: disable staff accounts.**
+  - `/console/staff` can disable and re-enable another staff account, never your own and never the last active staff admin (the organisation's admins are locked in the transaction).
+  - Disabling revokes sessions, session lookup refuses a disabled account, and sign-in answers it like any failure without re-activating it. The account and its history stay.
+  - Audit row `staff.account_status`.
+- **Hashing cost:**
+  - Template hashes were already memoized per id; they are now memoized per (id, source hash).
+  - Lesson and bank-item hashes were computed on every check; they are now memoized per record (content is immutable at runtime). A test confirms a repeat hash does no generation.
+
+### Checks + results
+
+- Final `pnpm verify`: 143 Vitest files, 1132 tests; check:bundle 16 routes within 200 KB; E2E 133/133; replay audit 161 learners.
+  - The first full run failed at E2E (the JSON import above); it was fixed and the full verify rerun green.
+- `pnpm verify:intel`: 0 violations; golden rules 17/26, plan 21/26, system 4/4.
+- **Latency:** `pnpm intel:load --learners 50 --seconds 60 --worker in` with `NODE_ENV=production`, `DB_SSL=disable` and mock models, against the test database with every curated entry approved. Answer→next step **p50 60 ms, p95 111 ms**, max 306 ms over 1177 attempts, no errors. Target p95 ≤ 800 ms. The Session 9 baseline in development mode was p50 62 / p95 111.
+
+### Assumptions
+
+- A template's "source" is its own file in `src/templates/`. Shared code it imports (`@gaps/domain`, `../types`) is not part of the hash; a change there that alters output at the 40 seeds still changes the hash through the outputs.
+- Disabling applies to teachers and staff admins in the admin's organisation. Re-enabling clears the failed-sign-in count.
+
+### Open questions
+
+- Session 11 still needs its prompt (ISOQUANT alignment, price defaults).
+- Should a change to shared template helpers (`@gaps/domain`) also reset the approvals of every template that uses them?

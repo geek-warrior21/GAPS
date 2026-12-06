@@ -17,10 +17,16 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-06, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 12 (content review queue, staff authenticator reset,
-  deploy decisions) on 2026-12-06 and stopped for the founder's review (STOP report).** Workspace
-  `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed or deployed. Final
-  `pnpm verify` and `pnpm verify:intel` green. Details in BUILD_LOG (2026-12-06 Session 12 entry).
+- **Status: AVAILABLE — Clau finished Session 13 (review records, template source hash, disable
+  staff accounts, hashing cost) on 2026-12-06 and stopped for the founder's review. Session 11 has
+  not run (its prompt is not in the repository).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch
+  `feat/intel`. Nothing pushed or deployed. Final `pnpm verify` and `pnpm verify:intel` green.
+- **Session 13 rules to keep:**
+  - After editing a template file, run `pnpm content:manifest` (content:check fails otherwise); the
+    edit resets that template's approval.
+  - A "reviewed" status in content files does not make anything servable; only `content_reviews`
+    approvals do.
+  - Content hashes are memoized; tests that change content in place call `resetContentHashCache()`.
 - **Session 12 rules to keep:**
   - Curated servability is one rule: `server/content-review/servable.ts`
     (`isTemplateServable`, `isLessonServable`, `isBankItemServable`). Production serves content
