@@ -47,6 +47,22 @@ export const LEARNER_SERVER_PREFIXES = [
   "apps/web/server/explore/",
 ];
 
+/** Route handlers send responses too: they are checked for learner sentences like the modules. */
+export const RESPONSE_TEXT_PREFIXES = [...LEARNER_SERVER_PREFIXES, "apps/web/app/api/"];
+
+/**
+ * Files whose sentences are subject content, not copy (en.json may not name topics), until the
+ * module's fate in INTEL_PLAN.md: the pre-intel tutor's authored fraction fallbacks.
+ */
+export const RESPONSE_TEXT_EXEMPT_FILES = ["apps/web/server/tutor/policy.ts"];
+
+/**
+ * A learner sentence as a property value, e.g. `notice: "Try again later."` or
+ * `line: \`Done: ${title}.\``: a capitalised literal with a space, ending . ! or ?. Learner text
+ * in a successful response comes from en.json (an en.json key, or text read from en.json).
+ */
+export const RESPONSE_SENTENCE_RE = /\b\w+\s*:\s*(["'`])([A-Z][^"'`\n]* [^"'`\n]*[.!?])\1/g;
+
 /** `new SomeError("A learner sentence.")`: a capitalised literal with a space, ending . ! or ? */
 export const SERVER_ERROR_SENTENCE_RE =
   /new [A-Z]\w*Error\(\s*(["'`])([A-Z][^"'`\n]* [^"'`\n]*[.!?])\1/g;
@@ -54,7 +70,8 @@ export const SERVER_ERROR_SENTENCE_RE =
 export interface ContentViolation {
   readonly file: string;
   readonly line: number;
-  readonly kind: "concept-id-literal" | "topic-word-literal" | "server-learner-text";
+  readonly kind:
+    "concept-id-literal" | "topic-word-literal" | "server-learner-text" | "server-response-text";
   readonly match: string;
 }
 
@@ -106,6 +123,16 @@ export function checkSourceForHardcodedContent(relPath: string, raw: string): Co
     for (const m of code.matchAll(SERVER_ERROR_SENTENCE_RE)) {
       const line = code.slice(0, m.index).split("\n").length;
       violations.push({ file: relPath, line, kind: "server-learner-text", match: m[2] ?? m[0] });
+    }
+  }
+
+  if (
+    RESPONSE_TEXT_PREFIXES.some((p) => relPath.startsWith(p)) &&
+    !RESPONSE_TEXT_EXEMPT_FILES.includes(relPath)
+  ) {
+    for (const m of code.matchAll(RESPONSE_SENTENCE_RE)) {
+      const line = code.slice(0, m.index).split("\n").length;
+      violations.push({ file: relPath, line, kind: "server-response-text", match: m[2] ?? m[0] });
     }
   }
 

@@ -161,6 +161,10 @@ const DEFAULT_STUB_HANDLERS: Readonly<Record<IntelJobKind, IntelJobHandler>> = {
   },
 };
 
+/** The handler the worker runs for each job kind (read-only; tests wrap them). */
+export const INTEL_JOB_HANDLERS: Readonly<Record<IntelJobKind, IntelJobHandler>> =
+  DEFAULT_STUB_HANDLERS;
+
 const MAX_JOB_ATTEMPTS = 3;
 
 /** Claims and processes one queued job; returns whether work was processed. */

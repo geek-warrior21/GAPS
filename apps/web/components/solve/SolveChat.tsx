@@ -1,11 +1,13 @@
 "use client";
 
+import openTopicMessages from "@/messages/groups/openTopic.json";
+import { messageText } from "@/components/common/message-text";
 import React, { useState } from "react";
 import type { SolveRevealResponse, SolveTurnResponse } from "@gaps/contracts";
 import solveMessages from "@/messages/groups/solve.json";
 
 // Only the message groups this file renders (student routes ship only these).
-const messages = { solve: solveMessages };
+const messages = { solve: solveMessages, openTopic: openTopicMessages };
 
 const T = messages.solve.chat;
 
@@ -53,7 +55,9 @@ export function SolveChat(props: {
       }
       setLines((prev) => [
         ...prev,
-        ...(data.notice ? [{ role: "notice" as const, text: data.notice }] : []),
+        ...(data.notice
+          ? [{ role: "notice" as const, text: messageText(data.noticeRef, messages, data.notice) }]
+          : []),
         ...(data.message ? [{ role: "tutor" as const, text: data.message }] : []),
       ]);
       setCanReveal(data.canReveal);

@@ -76,7 +76,7 @@ import {
   ensureGeneratedCourseAuthoredOnOpen,
   isCourseMeetingA12Minimums,
 } from "./intel/author";
-import { runWorkerBatch } from "./intel/jobs";
+import { INTEL_JOB_HANDLERS, runWorkerBatch, type IntelJobHandler } from "./intel/jobs";
 import { handleRegradeJob, runRegradeForPack } from "./intel/promotion";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
 import {
@@ -1440,13 +1440,31 @@ describe("Phase I6: Author pipeline, Explore backend, disputes, promotion & regr
     // Run the worker until this test's catalog jobs are done; jobs left pending by other suites
     // in the shared queue may be claimed first (bounded so a stuck queue still fails the test).
     const catalogJobIds = catJson.jobs.map((j) => j.jobId);
+    // A planner job another suite left in the queue may be claimed here; its calls carry the
+    // allowlisted learner snapshot by design (I16), so they are set aside. One job at a time, so
+    // every call is attributed to the job that made it.
+    const plannerCalls = new Set<unknown>();
+    const recordPlanner =
+      (kind: "plan_ahead" | "plan_refresh"): IntelJobHandler =>
+      async (ctx) => {
+        const before = spy.mock.calls.length;
+        try {
+          await INTEL_JOB_HANDLERS[kind](ctx);
+        } finally {
+          for (const call of spy.mock.calls.slice(before)) plannerCalls.add(call);
+        }
+      };
+    const handlers = {
+      plan_ahead: recordPlanner("plan_ahead"),
+      plan_refresh: recordPlanner("plan_refresh"),
+    };
     for (let round = 0; round < 10; round++) {
-      await runWorkerBatch(db, { maxJobs: 10 });
+      await runWorkerBatch(db, { maxJobs: 10, concurrency: 1, handlers });
       const rows = await db.select().from(jobs).where(inArray(jobs.id, catalogJobIds));
       if (rows.every((r) => r.status === "done" || r.status === "failed")) break;
     }
 
-    const newCalls = spy.mock.calls.slice(llmBefore);
+    const newCalls = spy.mock.calls.slice(llmBefore).filter((call) => !plannerCalls.has(call));
     expect(newCalls.length).toBeGreaterThan(0);
     const seenPurposes = new Set<string>();
     for (const [req] of newCalls) {

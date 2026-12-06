@@ -1,4 +1,5 @@
 import serverErrors from "@/messages/groups/serverErrors.json";
+import { messageText } from "./message-text";
 
 /** An API error body: `messageKey` names the en.json text ("serverErrors.worldGettingReady"). */
 export interface ApiErrorBody {
@@ -19,13 +20,7 @@ export function serverErrorText(
   fallback: string,
   groups: Readonly<Record<string, Group>> = {},
 ): string {
-  const key = error?.messageKey;
-  if (key) {
-    const [group, name] = key.split(".", 2);
-    const source: Group | undefined =
-      group === "serverErrors" ? (serverErrors as Group) : group ? groups[group] : undefined;
-    const text = name ? source?.[name] : undefined;
-    if (text) return text;
-  }
-  return error?.message || fallback;
+  const plain = error?.message || fallback;
+  if (!error?.messageKey) return plain;
+  return messageText({ key: error.messageKey }, { serverErrors, ...groups }, plain);
 }

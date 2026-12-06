@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import { CATALOG_ONLY_UNDER_AGE, mayBeUnderAge, todayInKolkata } from "@gaps/contracts";
 import {
   and,
@@ -74,12 +75,12 @@ export async function isSolveGloballyEnabled(
 const DISABLED = {
   allowed: false,
   code: "FEATURE_DISABLED",
-  message: "Solve With Me is currently disabled.",
+  message: SERVER_ERRORS.solveDisabled,
 } as const;
 const CLASS_DISABLED = {
   allowed: false,
   code: "CLASS_SOLVE_DISABLED",
-  message: "Solve With Me is not enabled for your class.",
+  message: SERVER_ERRORS.solveClassDisabled,
 } as const;
 
 export async function getSolveWithMeAccess(
@@ -129,7 +130,7 @@ export async function getSolveWithMeAccess(
     return {
       allowed: false,
       code: "AI_CONSENT_REQUIRED",
-      message: "Turn on AI help in Profile to use Solve With Me.",
+      message: SERVER_ERRORS.solveNeedsAiConsent,
       classKind: "none",
     };
   }

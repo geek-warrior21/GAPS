@@ -30,7 +30,7 @@ for (const absPath of files) {
 
 if (violations.length > 0) {
   process.stderr.write(
-    `check:no-hardcoded-content found ${violations.length} hardcoded subject/concept leak(s) or learner text in server errors (put it in en.json serverErrors):\n`,
+    `check:no-hardcoded-content found ${violations.length} hardcoded subject/concept leak(s) or learner text in server errors or responses (put it in en.json):\n`,
   );
   for (const v of violations) {
     process.stderr.write(`  ${v.file}:${v.line} [${v.kind}] -> ${v.match}\n`);

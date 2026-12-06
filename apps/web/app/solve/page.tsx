@@ -1,5 +1,7 @@
 "use client";
 
+import openTopicMessages from "@/messages/groups/openTopic.json";
+import { messageText } from "@/components/common/message-text";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SOLVE_STARTER_PROMPTS } from "@gaps/content";
@@ -10,7 +12,7 @@ import { SolveChat } from "@/components/solve/SolveChat";
 import solveMessages from "@/messages/groups/solve.json";
 
 // Only the message groups this file renders (student routes ship only these).
-const messages = { solve: solveMessages };
+const messages = { solve: solveMessages, openTopic: openTopicMessages };
 
 export default function SolvePage() {
   const router = useRouter();
@@ -199,7 +201,7 @@ export default function SolvePage() {
 
             {solveResult.notice ? (
               <p className="font-body text-[15px] text-ink" data-testid="solve-notice">
-                {solveResult.notice}
+                {messageText(solveResult.noticeRef, messages, solveResult.notice)}
               </p>
             ) : null}
 

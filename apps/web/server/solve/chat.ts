@@ -1,4 +1,6 @@
-import { TOPIC_GATE_MESSAGES } from "../copy";
+import { TEACHER_COPY } from "../copy";
+import { TOPIC_GATE_REFS } from "../copy";
+import { messageRef, refText } from "../message-ref";
 import { SERVER_ERRORS } from "../server-errors";
 import {
   SOLVE_TUTOR_PROMPT_VERSION,
@@ -15,6 +17,7 @@ import {
 } from "@gaps/ai";
 import { CONCEPTS } from "@gaps/content";
 import type {
+  MessageRef,
   SolveRevealResponse,
   SolveTurnRequest,
   SolveTurnResponse,
@@ -100,9 +103,9 @@ async function screenLearnerText(params: {
   readonly scrubbed: string;
   readonly sourceId: string;
   readonly now: Date;
-}): Promise<{ readonly ok: true } | { readonly ok: false; readonly notice: string }> {
+}): Promise<{ readonly ok: true } | { readonly ok: false; readonly notice: MessageRef }> {
   const mod = await params.caller.moderate(params.scrubbed);
-  if (!mod.ok) return { ok: false, notice: T.notSent };
+  if (!mod.ok) return { ok: false, notice: messageRef("solve.chat.notSent") };
   if (!mod.flagged) return { ok: true };
   const safety = (mod.categories ?? []).some((c) => SAFETY_CATEGORY_RE.test(c));
   if (safety) {
@@ -116,15 +119,15 @@ async function screenLearnerText(params: {
         kind: "safety",
         sourceType: "solve_thread",
         sourceId: params.sourceId,
-        summary: "Solve With Me moderation flagged a potential safety concern.",
+        summary: TEACHER_COPY.flagSummarySolveSafety,
         status: "open",
         createdAt: params.now,
       })
       .onConflictDoNothing();
     log.info("solve.chat.safety_flag", { threadId: params.sourceId });
-    return { ok: false, notice: TOPIC_GATE_MESSAGES.safety_concern };
+    return { ok: false, notice: TOPIC_GATE_REFS.safety_concern };
   }
-  return { ok: false, notice: T.offTopic };
+  return { ok: false, notice: messageRef("solve.chat.offTopic") };
 }
 
 /** One generate, with one retry on an invalid reply (SPEC §21 step 5). */
@@ -138,7 +141,7 @@ async function generateWithRetry<V>(
 
 export type SolveChatStart =
   | { readonly mode: "chat"; readonly threadId: string; readonly restated: string }
-  | { readonly mode: "guided"; readonly notice: string | null };
+  | { readonly mode: "guided"; readonly notice: MessageRef | null };
 
 /**
  * Opens a chat thread for an eligible learner's typed question: scrub → moderate → restate. Any
@@ -252,6 +255,7 @@ function response(
     canReveal: canRevealThread(t),
     closed: t.status === "closed",
     notice: null,
+    noticeRef: null,
     ...patch,
   };
 }
@@ -381,7 +385,9 @@ export async function solveTurn(params: {
       sourceId: thread.id,
       now,
     });
-    if (!screened.ok) return response(thread, { notice: screened.notice });
+    if (!screened.ok) {
+      return response(thread, { notice: refText(screened.notice), noticeRef: screened.notice });
+    }
     const attempt = ATTEMPT_RE.test(request.text);
     await db.insert(solveMessages).values({
       id: `slm_${makeUlid(now.getTime(), cryptoRng)}`,

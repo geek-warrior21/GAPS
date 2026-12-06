@@ -93,5 +93,7 @@
     "loadError": "Could not load the invite code. Please try again."
   },
   "skillsHeading": "Skill states (school subjects)",
-  "noSkills": "No skills checked yet."
+  "noSkills": "No skills checked yet.",
+  "flagSummaryTopicSafety": "Topic safety check flagged a potential safety concern.",
+  "flagSummarySolveSafety": "Solve With Me moderation flagged a potential safety concern."
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import openTopicMessages from "@/messages/groups/openTopic.json";
+import { messageText } from "@/components/common/message-text";
 import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -31,7 +33,7 @@ import {
 } from "@/components/worlds";
 
 // Only the message groups this file renders (student routes ship only these).
-const messages = { audience: audienceMessages, home: homeMessages };
+const messages = { audience: audienceMessages, home: homeMessages, openTopic: openTopicMessages };
 
 export default function HomePage() {
   const router = useRouter();
@@ -210,7 +212,7 @@ export default function HomePage() {
       }
       if (json.gated) {
         setCreateMessage({
-          text: json.message,
+          text: messageText(json.messageRef, messages, json.message),
           offerSolveWithMe: json.offerSolveWithMe,
         });
         return;
@@ -249,7 +251,7 @@ export default function HomePage() {
       }
       if (json.gated) {
         setCreateMessage({
-          text: json.message,
+          text: messageText(json.messageRef, messages, json.message),
           offerSolveWithMe: json.offerSolveWithMe,
         });
         return;

@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "@/server/server-errors";
 import { NextResponse } from "next/server";
 import { WelcomeCompleteRequestSchema } from "@gaps/contracts";
 import { createStudentRepo, getDb } from "@gaps/db";
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
       );
       if (!outcome) {
         return NextResponse.json(
-          { error: { code: "NOT_FOUND", message: "World not found." } },
+          { error: { code: "NOT_FOUND", message: SERVER_ERRORS.worldNotFound } },
           { status: 404 },
         );
       }

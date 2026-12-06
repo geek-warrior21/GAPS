@@ -1,3 +1,5 @@
+import type { MessageRef } from "@gaps/contracts";
+import { messageRef } from "../message-ref";
 import { audienceFor, type AudienceBand } from "@gaps/contracts";
 import { eq, users, type DbClient } from "@gaps/db";
 import messages from "../../messages/en.json" with { type: "json" };
@@ -19,6 +21,11 @@ export async function getLearnerAudience(studentId: string, db: DbClient): Promi
 /** The kind line for a restricted typed topic, by audience band (E3 follow-up, founder copy). */
 export function restrictedTopicLine(band: AudienceBand): string {
   return messages.audience.restrictedTopicLine[band];
+}
+
+/** The restricted-topic line as an en.json key (Session 9). */
+export function restrictedTopicRef(band: AudienceBand): MessageRef {
+  return messageRef(`audience.restrictedTopicLine.${band}`);
 }
 
 const ADULT_LINES: Readonly<Record<string, string>> = messages.audience.adultLines;

@@ -1,3 +1,6 @@
+import { SERVER_TEXT, fillText } from "../server-text";
+import { TOPIC_GATE_REFS } from "../copy";
+import { refText } from "../message-ref";
 import { SERVER_ERRORS } from "../server-errors";
 import enMessages from "@/messages/en.json" with { type: "json" };
 import messages from "../../messages/en.json" with { type: "json" };
@@ -653,7 +656,9 @@ export async function createWorldForStudent(
       gated: true,
       checkId: gateRes.checkId,
       outcome: gateRes.outcome,
-      message: gateRes.message ?? "Let's try a different topic.",
+      // A gate with no line of its own gets the blocked line.
+      message: refText(gateRes.messageRef ?? TOPIC_GATE_REFS.blocked),
+      messageRef: gateRes.messageRef ?? TOPIC_GATE_REFS.blocked,
       offerSolveWithMe: gateRes.offerSolveWithMe,
       recommendations: [...gateRes.recommendations],
     };
@@ -764,7 +769,10 @@ export async function createWorldForStudent(
       subjectId: null,
       title: canonicalTitle,
       studentTitle: canonicalTitle,
-      description: `Explore ${canonicalTitle} one step at a time.`.slice(0, 140),
+      description: fillText(SERVER_TEXT.typedTopicDescription, { title: canonicalTitle }).slice(
+        0,
+        140,
+      ),
       icon: fallbackIcon,
       gradeMin: numericGrade,
       gradeMax: numericGrade,

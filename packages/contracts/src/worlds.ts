@@ -1,3 +1,4 @@
+import { MessageRefSchema } from "./message-ref";
 import { z } from "zod";
 import { BeliefStatusSchema, ConceptIdSchema, ReliabilitySchema, WorldIdSchema } from "./domain";
 import { PracticeStatusSchema } from "./intel";
@@ -187,6 +188,8 @@ export const CreateWorldResponseSchema = z.discriminatedUnion("gated", [
     checkId: z.string(),
     outcome: z.enum(["restricted", "blocked", "not_a_topic", "safety_concern"]),
     message: z.string(),
+    /** The same line as an en.json key; the screen renders it (Session 9). */
+    messageRef: MessageRefSchema,
     offerSolveWithMe: z.boolean(),
     /** E3.2: up to 3; always empty for safety_concern. */
     recommendations: z.array(GuardrailRecommendationSchema).max(3).default([]),

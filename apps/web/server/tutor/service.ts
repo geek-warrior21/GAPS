@@ -1,3 +1,4 @@
+import { SERVER_TEXT } from "../server-text";
 import { z } from "zod";
 import {
   type LLMProvider,
@@ -97,7 +98,7 @@ export async function handleTutorTurn(
     const limitReply: TutorMessageDto = {
       id: `tut_${generateDomainId("decision")}`,
       role: "assistant",
-      text: "You have used your tutoring turns for this session. Take your best shot on the AnswerPad!",
+      text: SERVER_TEXT.tutorTurnsUsed,
       actionType: "encouragement",
       createdAt: new Date().toISOString(),
     };

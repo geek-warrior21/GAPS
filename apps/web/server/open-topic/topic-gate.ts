@@ -1,4 +1,6 @@
-import { TOPIC_GATE_MESSAGES } from "../copy";
+import { TEACHER_COPY } from "../copy";
+import { TOPIC_GATE_REFS } from "../copy";
+import { refText } from "../message-ref";
 import {
   buildTopicGatePrompt,
   type LLMProvider,
@@ -13,7 +15,12 @@ import {
   TOPIC_GATE_REASON_CODES,
   topicPolicyForTier,
 } from "@gaps/content";
-import type { GuardrailRecommendation, TopicGateOutcome, TopicTier } from "@gaps/contracts";
+import type {
+  GuardrailRecommendation,
+  MessageRef,
+  TopicGateOutcome,
+  TopicTier,
+} from "@gaps/contracts";
 import { flags, topicChecks, type DbClient } from "@gaps/db";
 import { makeId, makeUlid } from "@gaps/domain";
 import {
@@ -28,7 +35,7 @@ import { namesToScrubFor, resolveLearnerSchool } from "../classes/school";
 import { buildGuardrailRecommendations } from "../explore/recommendations";
 import { getSolveWithMeAccess } from "../solve/eligibility";
 import { getLearnerTopicTier } from "../explore/tier";
-import { getLearnerAudience, restrictedTopicLine } from "../learn/audience";
+import { getLearnerAudience, restrictedTopicRef } from "../learn/audience";
 
 /** Scrubs personal data from typed topic text and bounds its length before gating (§A13, I5). */
 function sanitizeTopic(raw: string): string {
@@ -45,6 +52,8 @@ export type TopicSafetyGateResult =
       readonly canonicalTitle: string | null;
       readonly category?: string | null;
       readonly message: string | null;
+      /** The same line as an en.json key (Session 9). */
+      readonly messageRef: MessageRef | null;
       readonly offerSolveWithMe: boolean;
       /** E3.2: up to 3 recommendations after a guardrail line; empty when allowed or safety. */
       readonly recommendations: readonly GuardrailRecommendation[];
@@ -112,7 +121,7 @@ async function raiseTopicSafetyFlag(
     kind: "safety",
     sourceType: "topic_gate",
     sourceId: checkId,
-    summary: "Topic safety check flagged a potential safety concern.",
+    summary: TEACHER_COPY.flagSummaryTopicSafety,
     status: "open",
     createdAt: now,
   });
@@ -173,7 +182,8 @@ export async function runTopicSafetyGate(
       outcome,
       tier,
       canonicalTitle: null,
-      message: TOPIC_GATE_MESSAGES[outcome],
+      message: refText(TOPIC_GATE_REFS[outcome]),
+      messageRef: TOPIC_GATE_REFS[outcome],
       offerSolveWithMe: false,
       recommendations: await buildGuardrailRecommendations(db, {
         outcome,
@@ -219,7 +229,8 @@ export async function runTopicSafetyGate(
         outcome: "blocked",
         tier,
         canonicalTitle: null,
-        message: TOPIC_GATE_MESSAGES.blocked,
+        message: refText(TOPIC_GATE_REFS.blocked),
+        messageRef: TOPIC_GATE_REFS.blocked,
         offerSolveWithMe: false,
         recommendations: await buildGuardrailRecommendations(db, {
           outcome: "blocked",
@@ -255,6 +266,7 @@ export async function runTopicSafetyGate(
       canonicalTitle: cleanTitle,
       category: gateResult.value.category ?? null,
       message: null,
+      messageRef: null,
       offerSolveWithMe: false,
       recommendations: [],
     };
@@ -280,16 +292,18 @@ export async function runTopicSafetyGate(
     env,
   });
 
+  const lineRef =
+    outcome === "restricted"
+      ? restrictedTopicRef(await getLearnerAudience(studentId, db))
+      : TOPIC_GATE_REFS[outcome];
   return {
     kind: "gate",
     checkId,
     outcome,
     tier,
     canonicalTitle: null,
-    message:
-      outcome === "restricted"
-        ? restrictedTopicLine(await getLearnerAudience(studentId, db))
-        : TOPIC_GATE_MESSAGES[outcome],
+    message: refText(lineRef),
+    messageRef: lineRef,
     offerSolveWithMe,
     recommendations,
   };

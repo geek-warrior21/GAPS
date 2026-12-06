@@ -1,3 +1,5 @@
+import { SERVER_TEXT, fillText } from "../server-text";
+import { refText } from "../message-ref";
 import { SERVER_ERRORS } from "../server-errors";
 import {
   CONCEPTS_BY_ID,
@@ -778,7 +780,7 @@ function extractPackPromptSegments(rawPrompt: unknown): RichTextDto {
   if (Array.isArray(rawPrompt)) {
     return rawPrompt as RichTextDto;
   }
-  return [{ t: "text", v: "Answer the question carefully." }];
+  return [{ t: "text", v: SERVER_TEXT.answerCarefully }];
 }
 
 function extractPackClientInput(rawPrompt: unknown, itemKind: string): ItemViewDto["input"] {
@@ -986,7 +988,7 @@ export async function createStepFromItem(
       hints: [[{ t: "text", v: picked.explanation }]],
       workedExample: {
         steps: [[{ t: "text", v: picked.explanation }]],
-        result: [{ t: "text", v: `Look carefully at how each part fits together.` }],
+        result: [{ t: "text", v: SERVER_TEXT.lookAtParts }],
       },
       visual: null,
     });
@@ -1003,7 +1005,7 @@ export async function createStepFromItem(
         hints: [[{ t: "text", v: picked.explanation }]],
         workedExample: {
           steps: [[{ t: "text", v: picked.explanation }]],
-          result: [{ t: "text", v: `Look carefully at how each part fits together.` }],
+          result: [{ t: "text", v: SERVER_TEXT.lookAtParts }],
         },
         visual: null,
       });
@@ -1059,7 +1061,7 @@ export async function createStepFromItem(
         hints: [[{ t: "text", v: cfg.explanation }]],
         workedExample: {
           steps: [[{ t: "text", v: cfg.explanation }]],
-          result: [{ t: "text", v: "Use this rule to check your reasoning or solution." }],
+          result: [{ t: "text", v: SERVER_TEXT.useRuleToCheck }],
         },
         visual: null,
       });
@@ -1104,7 +1106,7 @@ export async function createStepFromItem(
         hints: [[{ t: "text", v: cfg.observationReveal.explanation }]],
         workedExample: {
           steps: [[{ t: "text", v: cfg.observationReveal.explanation }]],
-          result: [{ t: "text", v: "Observe the cause and effect closely." }],
+          result: [{ t: "text", v: SERVER_TEXT.observeCauseEffect }],
         },
         visual: null,
       });
@@ -1827,12 +1829,13 @@ export async function initSolveWithMe(
     conceptId: chosenConcept.id,
     conceptTitle: chosenConcept.studentTitle,
     restated: req.text
-      ? `Let's work through: "${req.text}"`
-      : `Let's understand: ${chosenConcept.studentTitle}`,
+      ? fillText(SERVER_TEXT.restatedProblem, { text: req.text })
+      : fillText(SERVER_TEXT.restatedConcept, { title: chosenConcept.studentTitle }),
     problemType: req.problemType ?? "arithmetic",
     initialStep,
     mode: "guided",
     notice: null,
+    noticeRef: null,
   };
   if (access.mode !== "chat" || !req.text?.trim()) return guided;
 
@@ -1843,7 +1846,13 @@ export async function initSolveWithMe(
     db,
     deps: { ...deps, env },
   });
-  if (chat.mode === "guided") return { ...guided, notice: chat.notice };
+  if (chat.mode === "guided") {
+    return {
+      ...guided,
+      notice: chat.notice ? refText(chat.notice) : null,
+      noticeRef: chat.notice,
+    };
+  }
   return { ...guided, threadId: chat.threadId, restated: chat.restated, mode: "chat" };
 }
 
@@ -2478,7 +2487,7 @@ export async function processSessionAttempt(
           attemptId: existingAttempt[0].id,
           outcome: existingAttempt[0].outcome as SubmitAttemptResponse["outcome"],
           misconceptionId: existingAttempt[0].misconceptionId as MisconceptionId | null,
-          feedback: "This answer was already recorded.",
+          feedback: SERVER_TEXT.answerAlreadyRecorded,
           tryAgain: false,
           teachingAction: "INDEPENDENT_PRACTICE",
           nextStep: session.status === "completed" ? null : storedStep,
@@ -2881,7 +2890,7 @@ export async function processSessionAttempt(
                 pastAttemptIds: [...comebackData.pastAttemptIds],
                 presentAttemptIds: [...comebackData.presentAttemptIds],
                 message: {
-                  headline: "Your hard work paid off!",
+                  headline: SERVER_TEXT.comebackHeadline,
                   story: cardMessage,
                   pastPrompt: `Initial practice on ${comebackData.pastDate}`,
                   presentPrompt:
@@ -3116,7 +3125,7 @@ export async function processSessionAttempt(
                   {
                     c: "summary.card",
                     ref: "$summary",
-                    props: { line: "Every try today moved your skill forward." },
+                    props: { line: SERVER_TEXT.everyTryMoved },
                   },
                 ],
               },
@@ -3744,7 +3753,7 @@ export async function processSessionAttempt(
           nextStep = buildRulesSummaryScreenStep({
             stepSeq: session.stepSeq + 1,
             context: "quick_check",
-            line: "Quick Check complete! We found your starting point.",
+            line: SERVER_TEXT.quickCheckComplete,
             itemsDone: nextQc.tested.length,
             sparksEarned: sparksAwarded,
             changedSkills: [
@@ -3754,7 +3763,9 @@ export async function processSessionAttempt(
                 status: "developing" as const,
               },
             ],
-            note: `Quick Check complete! We found your starting point: ${recMeta?.studentTitle ?? recStart}.`,
+            note: fillText(SERVER_TEXT.quickCheckStartPoint, {
+              title: recMeta?.studentTitle ?? recStart,
+            }),
           });
 
           await studentRepo.updateSession(sessionId, {
@@ -3902,7 +3913,7 @@ export async function processSessionAttempt(
           const exp =
             authoredExp ??
             buildGenericExplanation(
-              conceptDb ?? { studentTitle: conceptId, description: "Review the key concept." },
+              conceptDb ?? { studentTitle: conceptId, description: SERVER_TEXT.reviewKeyConcept },
             );
           const nextSeq = session.stepSeq + 1;
           nextStep = buildRulesExplanationScreenStep({
@@ -3937,7 +3948,7 @@ export async function processSessionAttempt(
             stepSeq: nextSeq,
             context: session.mode,
             steps: we?.steps ?? [],
-            result: we?.result ?? [{ t: "text", v: "Complete the steps." }],
+            result: we?.result ?? [{ t: "text", v: SERVER_TEXT.completeSteps }],
           });
 
           await studentRepo.updateSession(sessionId, {
@@ -4119,7 +4130,7 @@ export async function requestSessionHelp(
         const hints = (item.hints as unknown[]) ?? [];
         const rung = (req.rung && req.rung >= 1 && req.rung <= 3 ? req.rung : 1) as 1 | 2 | 3;
         const rungIndex = Math.min(Math.max(rung - 1, 0), Math.max(hints.length - 1, 0));
-        const hintContent = hints[rungIndex] ?? [{ t: "text", v: "Read the prompt carefully." }];
+        const hintContent = hints[rungIndex] ?? [{ t: "text", v: SERVER_TEXT.readPromptCarefully }];
         addedComponents = [{ c: "hint.card", role: "scaffold", hintRung: rung }];
         responsePayload = {
           kind: "hint",
@@ -4138,7 +4149,7 @@ export async function requestSessionHelp(
         const authored = EXPLANATIONS[conceptId];
         const dbConcept = authored ? null : conceptMeta;
         const fallbackExp = buildGenericExplanation(
-          dbConcept ?? { studentTitle: conceptId, description: "Review the core idea." },
+          dbConcept ?? { studentTitle: conceptId, description: SERVER_TEXT.reviewCoreIdea },
         );
         const route = req.route ?? "picture";
         const packExp =

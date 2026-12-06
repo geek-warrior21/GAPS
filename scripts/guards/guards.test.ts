@@ -45,6 +45,20 @@ describe("check:no-hardcoded-content guard (I7 rev 2 Part 0.7)", () => {
     ).toEqual([]);
   });
 
+  it("fails a learner sentence in a successful response and passes text read from en.json", () => {
+    const failing = checkSourceForHardcodedContent(
+      "apps/web/app/api/v1/example/route.ts",
+      'return NextResponse.json({ notice: "Come back tomorrow for more." });\n',
+    );
+    expect(failing).toMatchObject([{ kind: "server-response-text", line: 1 }]);
+    expect(
+      checkSourceForHardcodedContent(
+        "apps/web/server/solve/example.ts",
+        'return { notice: refText(ref), noticeRef: ref, code: "FEATURE_DISABLED" };\n',
+      ),
+    ).toEqual([]);
+  });
+
   it("passes the same text in content, tests and comments, and generic code without it", () => {
     expect(
       checkSourceForHardcodedContent(

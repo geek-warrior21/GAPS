@@ -48,5 +48,9 @@
   "passwordTooShort": "Password must be at least 8 characters",
   "passwordTooLong": "Password must be at most 128 characters",
   "staffOnlyRemove": "Only Gaps staff can remove a student whose account the school set up.",
-  "codeUnavailable": "Could not make a new code. Please try again."
+  "codeUnavailable": "Could not make a new code. Please try again.",
+  "solveDisabled": "Solve With Me is currently disabled.",
+  "solveClassDisabled": "Solve With Me is not enabled for your class.",
+  "solveNeedsAiConsent": "Turn on AI help in Profile to use Solve With Me.",
+  "worldNotFound": "World not found."
 }

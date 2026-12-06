@@ -1,5 +1,7 @@
 "use client";
 
+import openTopicMessages from "@/messages/groups/openTopic.json";
+import { messageText } from "@/components/common/message-text";
 import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -31,7 +33,7 @@ import {
 } from "@/components/welcome/welcome-helpers";
 
 // Only the message groups this file renders (student routes ship only these).
-const messages = { audience: audienceMessages };
+const messages = { audience: audienceMessages, openTopic: openTopicMessages };
 
 type Step = "class" | "level" | "topic" | "ai";
 
@@ -302,7 +304,7 @@ export default function WelcomePage() {
       const result = (await res.json()) as CreateWorldResponse;
       if (result.gated) {
         setTopicMessage({
-          text: result.message,
+          text: messageText(result.messageRef, messages, result.message),
           retryable: false,
           offerSolveWithMe: result.offerSolveWithMe,
           recommendations: result.recommendations ?? [],

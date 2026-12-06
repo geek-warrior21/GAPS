@@ -1,5 +1,8 @@
 "use client";
 
+import openTopicMessages from "@/messages/groups/openTopic.json";
+import audienceMessages from "@/messages/groups/audience.json";
+import { messageText } from "@/components/common/message-text";
 import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -29,7 +32,11 @@ import {
 } from "@/components/worlds";
 
 // Only the message groups this file renders (student routes ship only these).
-const messages = { worlds: worldsMessages };
+const messages = {
+  worlds: worldsMessages,
+  audience: audienceMessages,
+  openTopic: openTopicMessages,
+};
 
 function formatSuggestionLevelLabel(level?: string | null): string {
   switch (level) {
@@ -182,7 +189,7 @@ export default function NewWorldPage() {
       }
       if (json.gated) {
         setGatedNotice({
-          message: json.message,
+          message: messageText(json.messageRef, messages, json.message),
           offerSolveWithMe: json.offerSolveWithMe,
           recommendations: json.recommendations ?? [],
         });

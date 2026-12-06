@@ -228,6 +228,7 @@ export * from "./plan-schema-exporter";
 
 export * from "./auth";
 export * from "./auth-codes";
+export * from "./message-ref";
 export * from "./session";
 export * from "./worlds";
 export * from "./profile";

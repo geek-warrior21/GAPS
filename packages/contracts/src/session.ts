@@ -1,3 +1,4 @@
+import { MessageRefSchema } from "./message-ref";
 import { z } from "zod";
 import {
   BeliefSchema,
@@ -287,6 +288,8 @@ export const SolveInitResponseSchema = z.object({
   mode: z.enum(["chat", "guided"]).default("guided"),
   /** A learner-facing line when typed text was not sent on (support message or a redirect). */
   notice: z.string().nullable().default(null),
+  /** The notice as an en.json key; the screen renders it (Session 9). */
+  noticeRef: MessageRefSchema.nullable().default(null),
 });
 export type SolveInitResponse = z.infer<typeof SolveInitResponseSchema>;
 
@@ -310,6 +313,8 @@ export const SolveTurnResponseSchema = z.object({
   /** After a reveal or 12 tutor turns; the client then offers "Try one like it". */
   closed: z.boolean(),
   notice: z.string().nullable(),
+  /** The notice as an en.json key; the screen renders it (Session 9). */
+  noticeRef: MessageRefSchema.nullable(),
 });
 export type SolveTurnResponse = z.infer<typeof SolveTurnResponseSchema>;
 

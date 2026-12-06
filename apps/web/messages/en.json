@@ -362,7 +362,9 @@
       "loadError": "Could not load the invite code. Please try again."
     },
     "skillsHeading": "Skill states (school subjects)",
-    "noSkills": "No skills checked yet."
+    "noSkills": "No skills checked yet.",
+    "flagSummaryTopicSafety": "Topic safety check flagged a potential safety concern.",
+    "flagSummarySolveSafety": "Solve With Me moderation flagged a potential safety concern."
   },
   "staffLogin": {
     "heading": "Teacher and staff sign-in",
@@ -508,6 +510,29 @@
     "passwordTooShort": "Password must be at least 8 characters",
     "passwordTooLong": "Password must be at most 128 characters",
     "staffOnlyRemove": "Only Gaps staff can remove a student whose account the school set up.",
-    "codeUnavailable": "Could not make a new code. Please try again."
+    "codeUnavailable": "Could not make a new code. Please try again.",
+    "solveDisabled": "Solve With Me is currently disabled.",
+    "solveClassDisabled": "Solve With Me is not enabled for your class.",
+    "solveNeedsAiConsent": "Turn on AI help in Profile to use Solve With Me.",
+    "worldNotFound": "World not found."
+  },
+  "serverText": {
+    "answerCarefully": "Answer the question carefully.",
+    "lookAtParts": "Look carefully at how each part fits together.",
+    "useRuleToCheck": "Use this rule to check your reasoning or solution.",
+    "observeCauseEffect": "Observe the cause and effect closely.",
+    "answerAlreadyRecorded": "This answer was already recorded.",
+    "comebackHeadline": "Your hard work paid off!",
+    "everyTryMoved": "Every try today moved your skill forward.",
+    "quickCheckComplete": "Quick Check complete! We found your starting point.",
+    "quickCheckStartPoint": "Quick Check complete! We found your starting point: {title}.",
+    "reviewKeyConcept": "Review the key concept.",
+    "completeSteps": "Complete the steps.",
+    "readPromptCarefully": "Read the prompt carefully.",
+    "reviewCoreIdea": "Review the core idea.",
+    "typedTopicDescription": "Explore {title} one step at a time.",
+    "tutorTurnsUsed": "You have used your tutoring turns for this session. Take your best shot on the AnswerPad!",
+    "restatedProblem": "Let's work through: \"{text}\"",
+    "restatedConcept": "Let's understand: {title}"
   }
 }
