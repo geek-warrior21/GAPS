@@ -3500,3 +3500,87 @@ Fast build mode; per-commit checks in each commit message; one full `pnpm verify
 
 - Session 11 still needs its prompt (ISOQUANT alignment, price defaults).
 - Should a change to shared template helpers (`@gaps/domain`) also reset the approvals of every template that uses them?
+
+## 2026-12-07 — Session 11: ISOQUANT alignment (reasoning caps, json_schema, request hygiene, errors, published prices, ping, cost table)
+
+Fast build mode; per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end. Nothing pushed, merged or deployed; no real model call; `pnpm ai:ping` not run. `docs/ISOQUANT_REFERENCE.md` does not exist, so nothing was committed for it. Chat Completions stays.
+
+### Built
+
+- **`2f7c2ce` ai: output caps include reasoning.**
+  - Efforts per family:
+    - DeepSeek: none / low / high / max (host default high).
+    - GLM: low / medium (= high) / high / max (host default max). GLM is never sent "none".
+  - An invalid `LLM_REASONING_EFFORT_<PURPOSE>` falls back to the role default. Production start-up reports it as invalid.
+  - `max_tokens` = visible cap + allowance (2048) whenever the call may reason.
+  - `finish_reason: length` is an `invalid_output` failure before any parse. Its cost is the reservation, and it is logged as `ai.gateway.truncated`.
+- **`c12be8f` ai: json_schema response format.**
+  - Every JSON role (plan, plan_repair, topic_gate, topic_map, author, solve_check, solve_check_writer, critic) sends `json_schema` built from its contract by `z.toJSONSchema`.
+  - `LLM_JSON_SCHEMA_<PURPOSE>=false` falls back to `json_object` for that role. A schema that cannot convert also falls back.
+- **`89e580a` ai: isoquant request hygiene.**
+  - Every request sends a `Tag: gaps_<purpose>` header (at most 64 printable ASCII characters), `include_reasoning: false` and `stream: false`. The only token-limit field is `max_tokens`, with no aliases.
+  - Migration 0031 adds llm_calls request_id, http_status, error_code, reasoning_tokens, cached_input_tokens and retry_decision.
+  - The request-shape test covers all 13 roles.
+- **`0235211` ai: isoquant error handling.**
+  - 400/401/403/404/405/413/415 and a ZDR refusal: no retry, then fall back.
+  - 402: like the budget cap. Every call refuses with `budget_credit` and no request for `LLM_CREDIT_PAUSE_MINUTES`. `/console/intel` shows an alert. Solve With Me treats it as "model off".
+  - 429: honours Retry-After only within `LLM_RETRY_MAX_WAIT_MS`.
+  - 502/503/504: back off 0.5 s, then 1 s.
+  - At most `LLM_RETRY_MAX_ATTEMPTS` attempts per call. The decision is kept in `retry_decision`.
+- **`b17616b` test fixes.**
+  - The llm_calls column list now names the six columns from 0031. I missed this in 89e580a.
+  - ai-errors cleanup is limited to its own fake month.
+- **`b475a29` ai: published prices and cached-input cost.**
+  - Prices are set in USD per million tokens per model (input, cached input, output) and default to the published prices. `USD_INR` defaults to 95; the budget stays in rupees.
+  - Cached input tokens cost the cached price.
+  - The INR price settings are retired; start-up warns if any are still set.
+  - `PROVIDER_TERMS_PRIVACY_URL` and `PROVIDER_TERMS_POLICY_CHECKED_ON` are printed in the start-up log and on `/console/intel`. Both examples leave them unset.
+- **`25ac39d` ai: ping checks model access.** `GET /v1/models` must list both ids. Then one ZDR call per model, printing request ids, reasoning tokens and cached tokens.
+- **`59a2539` eval: cost table in verify:intel.**
+  - A worst-case ₹ table per call, planned session and topic, with and without the cached prefix, and what ₹2,000 covers.
+  - It suggests a value for `EXPLORE_TOPIC_COST_ESTIMATE_INR` but does not apply it.
+  - The INTEL_PLAN.md key-day checklist gains: prices, cache-hit and truncation rates per role, and first-pass plan validity with json_schema on and off.
+- **`e674fb6` ai: month-to-date spend ends at the month's end.**
+  - The query had no upper bound. With non-zero default prices, other files' real-time rows broke ai-budget's fake-clock tests in the full run.
+  - Reproduced with a planted row: 3 failed before the fix, 7/7 after.
+- **No streaming to learners (task 8):** confirmed, no change. Solve chat waits for the complete reply, then schema parse, the `checkSolveTutorTurn` leak guard, then moderation. `stream: false` is asserted.
+
+### Cost table (verify:intel, mock prompts at their largest, every max_tokens used, published prices × 95)
+
+| Purpose            | Role    | Input tok | max_tokens | Worst ₹ | Cached prefix ₹ |
+| ------------------ | ------- | --------: | ---------: | ------: | --------------: |
+| plan               | writer  |     9,252 |      4,548 |  0.1950 |          0.1679 |
+| plan_repair        | writer  |    10,937 |      4,548 |  0.2014 |          0.1743 |
+| author             | writer  |     1,433 |      6,048 |  0.2180 |          0.2138 |
+| topic_map          | writer  |       751 |      3,448 |  0.1241 |          0.1217 |
+| solve_parse        | writer  |       332 |      2,248 |  0.0803 |          0.0793 |
+| solve_step         | writer  |       640 |      2,248 |  0.0814 |          0.0800 |
+| solve_check_writer | writer  |       330 |      2,348 |  0.0838 |          0.0833 |
+| solve_check        | checker |       334 |      2,348 |  0.0357 |          0.0350 |
+| critic             | checker |     3,718 |      4,048 |  0.0824 |          0.0812 |
+
+- Per planned session (plan + one repair): ₹0.40 worst, ₹0.34 with the cached prefix.
+- Per generated topic (topic_map, 4 packs: author ×4, solve_check ×96, critic ×4): ₹4.75 worst, ₹4.66 cached. With every pack regenerated: ₹9.38, or ₹9.20 cached. topic_gate was not exercised by the eval.
+- ₹2,000 covers about 5,000 planned sessions worst-case (about 5,800 with the cache), or 213 topics with every pack regenerated (217 cached).
+- Suggested `EXPLORE_TOPIC_COST_ESTIMATE_INR`: ₹9.50. It stays ₹10 (not changed).
+- Output dominates: the reasoning allowance (2,048) is most of every call's worst case.
+
+### Checks + results
+
+- Per commit: typecheck, lint (2 existing warnings), format, guards, and vitest for the touched files.
+- Final `pnpm verify:intel` (on 59a2539): 0 violations. Rules 11,891 attempts, plan 11,851. Golden rules 17/26, plan 21/26, system 4/4. Fault-free 0 violations, 11,838 attempts. e674fb6 only bounds a query by the month's end, which the eval's real clock never reaches.
+- Final `pnpm verify` (after e674fb6 and formatting the eval reports): 147 Vitest files, 1,166 tests; check:bundle 16 routes within 200 KB; E2E 133/133; replay audit 161 learners. Green.
+  - Two earlier runs failed: first ai-budget (3 tests, fixed in e674fb6), then format:check on the regenerated eval reports before they were formatted.
+
+### Assumptions
+
+- A 402 pauses all model calls for 30 minutes (configurable), then one call tries again; a still-empty account pauses again.
+- Retries reuse the call's reservation; failed attempts are not billed. A Retry-After that does not fit the 10 s bound is not waited.
+- The worst case assumes no cache. The cost table's "cached prefix" counts only the system prompt.
+- The table's per-topic mix comes from the eval's mock-authored topics (4 concepts). Real topics may have more or fewer concepts and items.
+
+### Open questions
+
+- Should `EXPLORE_TOPIC_COST_ESTIMATE_INR` move to ₹9.50 now, or wait for measured topic costs from the first real topics?
+- Is a 2,048-token reasoning allowance on every role right? It sets most of the worst case. The checker roles at effort low may need far less; key day will show actual reasoning tokens.
+- ai-roles.test.ts still cleans up every llm_calls row from March 2025 on, the same cross-file pattern fixed in ai-errors. It is harmless today, but it should be bounded too.

@@ -16,11 +16,22 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-12-06, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 13 (review records, template source hash, disable
-  staff accounts, hashing cost) on 2026-12-06 and stopped for the founder's review. Session 11 has
-  not run (its prompt is not in the repository).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch
-  `feat/intel`. Nothing pushed or deployed. Final `pnpm verify` and `pnpm verify:intel` green.
+- Updated: 2026-12-07, Asia/Kolkata.
+- **Status: AVAILABLE — Clau finished Session 11 (ISOQUANT alignment: reasoning caps, json_schema,
+  request hygiene, error handling, published prices, ping, cost table) on 2026-12-07 and stopped
+  for the founder's review.** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
+  Nothing pushed or deployed. `pnpm ai:ping` not run (founder only).
+- **Session 11 rules to keep:**
+  - Prices are `LLM_PRICE_<WRITER|CHECKER>_<INPUT|CACHED_INPUT|OUTPUT>_USD_PER_MTOK` × `USD_INR`
+    (defaults: the published prices, 95). Tests that need exact rupee figures set `USD_INR: "1"`.
+    Mock calls now cost a little by default, so a test that reads spend must bound its queries
+    to its own fake month.
+  - Every ISOQUANT request: `Isoquant-ZDR`, `Tag`, `include_reasoning: false`, `stream: false`,
+    `max_tokens` only (cap + reasoning allowance). JSON roles send `json_schema`
+    (`LLM_JSON_SCHEMA_<PURPOSE>=false` falls back to `json_object`).
+  - Retries live in the gateway (`packages/ai/src/retry.ts` decides). A 402 pauses all calls
+    (`budget_credit`) and alerts on `/console/intel`.
+  - New llm_calls columns are metadata only; the llm-accounting test pins the column list.
 - **Session 13 rules to keep:**
   - After editing a template file, run `pnpm content:manifest` (content:check fails otherwise); the
     edit resets that template's approval.
