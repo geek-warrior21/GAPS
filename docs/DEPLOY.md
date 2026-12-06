@@ -332,11 +332,17 @@ Create or decide (nothing here can be done by an agent):
    (Hostinger SFTP or another disk).
 7. **Healthchecks.io:** an account and two checks, with alerts to your email.
 8. **Google sign-in (optional):** the OAuth client (step 6).
-9. **Decisions:**
-   - Who the first staff admins are.
-   - How many invites for the first wave, and how long each is valid.
-   - `LEARNER_AGE_POLICY`: `open`, or `adult_only` until parental consent is in place.
-   - When to look at the database host again (Azure's free year ends 12 months after sign-up).
+9. **Decisions:** see "Decisions made" below; nothing else is open for the first launch.
 10. **Content review:** the curated lessons and questions are AI-drafted and start as drafts.
     Production serves only reviewed content (non-negotiable 10). The founders review them in
     `/console/review` (step 7) before learners arrive. **Until then there is nothing to practise.**
+
+## Decisions made
+
+| Decision             | Choice                                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First staff          | Both founders, each a staff admin with their own authenticator (step 7.2).                                                                                       |
+| First invites        | Adults (18+) the founders know personally. One invite per wave in `/console/invites`, with a label, a use count to match and a short expiry.                     |
+| `LEARNER_AGE_POLICY` | `open` (decision A1). Invite-only sign-up (`SIGNUP_MODE=invite`) decides who gets in, so the first wave is adults by invitation rather than by an age rule.      |
+| Database host        | The founder's choice: Supabase free or Azure B1MS. This guide covers both (step 1); moving later is step 10. On Azure, set a reminder before the free year ends. |
+| Content review (B6)  | The founders review the curated content in `/console/review` before the first invites go out (step 7.4).                                                         |
