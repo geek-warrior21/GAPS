@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { callCostMicroInr, readModelPrices } from "./cost";
 import { readIsoquantEnv } from "./env";
-import { IsoquantProvider } from "./providers/isoquant";
+import { IsoquantProvider, isoquantHeaders } from "./providers/isoquant";
 import { roleReasoningAllowance, roleReasoningEffort } from "./roles";
 
 /**
@@ -9,7 +9,9 @@ import { roleReasoningAllowance, roleReasoningEffort } from "./roles";
  * OK"), sent exactly like a real call (the Isoquant-ZDR header, the role's reasoning effort and
  * allowance), printing the model id, latency, whether response_format json_object is accepted,
  * whether token usage is reported (and any reasoning-token count), the finish_reason, and the
- * call's cost. It sends no learner data and is
+ * call's cost. Session 11: it first lists the models the key can use (GET /v1/models) and reports
+ * whether both configured ids are there, and each row carries the x-request-id and the cached
+ * input tokens. It sends no learner data and is
  * run only by the founder, by hand, with the keys set: it refuses in CI and without the keys, and
  * agents never run it.
  */
@@ -28,13 +30,60 @@ export interface PingRow {
   readonly reasoningTokens: number | null;
   /** The reply's finish_reason, or null when none came back. */
   readonly finishReason: string | null;
+  /** Input tokens served from the prompt-prefix cache, or null when the host reported none. */
+  readonly cachedInputTokens: number | null;
+  /** The reply's x-request-id (quote it to ISOQUANT support), or null. */
+  readonly requestId: string | null;
+  /** Whether GET /v1/models listed this model id for the key; null when the listing failed. */
+  readonly listed: boolean | null;
   readonly costInr: number;
   readonly detail: string;
 }
 
+/** Session 11: the result of GET /v1/models. */
+export interface ModelListing {
+  readonly ok: boolean;
+  readonly httpStatus: number | null;
+  readonly requestId: string | null;
+  /** How many model ids the key can use (0 when the listing failed). */
+  readonly count: number;
+}
+
 export type PingOutcome =
   | { readonly status: "refused"; readonly reason: string }
-  | { readonly status: "done"; readonly rows: readonly PingRow[] };
+  | {
+      readonly status: "done";
+      readonly listing: ModelListing;
+      readonly rows: readonly PingRow[];
+    };
+
+const ModelListSchema = z.object({ data: z.array(z.object({ id: z.string() }).passthrough()) });
+
+/** GET /v1/models with the ZDR header; never throws, never echoes the body. */
+async function listModels(
+  baseUrl: string,
+  apiKey: string,
+): Promise<{ listing: ModelListing; ids: ReadonlySet<string> | null }> {
+  try {
+    const res = await fetch(`${baseUrl.replace(/\/+$/, "")}/models`, {
+      method: "GET",
+      headers: isoquantHeaders(apiKey),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const requestId = res.headers.get("x-request-id");
+    const parsed = res.ok ? ModelListSchema.safeParse(await res.json().catch(() => null)) : null;
+    if (!parsed?.success) {
+      return {
+        listing: { ok: false, httpStatus: res.status, requestId, count: 0 },
+        ids: null,
+      };
+    }
+    const ids = new Set(parsed.data.data.map((m) => m.id));
+    return { listing: { ok: true, httpStatus: res.status, requestId, count: ids.size }, ids };
+  } catch {
+    return { listing: { ok: false, httpStatus: null, requestId: null, count: 0 }, ids: null };
+  }
+}
 
 const PING_SCHEMA = z.object({ reply: z.string() }).passthrough();
 const PING_SYSTEM = 'Reply with OK. Return JSON: {"reply": "OK"}';
@@ -56,6 +105,7 @@ export async function runAiPing(
     };
   }
   const prices = readModelPrices(env);
+  const { listing, ids } = await listModels(iso.baseUrl, iso.apiKey);
   const rows: PingRow[] = [];
   for (const role of ["writer", "checker"] as const) {
     const model = iso[role];
@@ -115,11 +165,25 @@ export async function runAiPing(
       usageReported: res.ok ? res.usage.reported === true : false,
       reasoningTokens: res.ok ? (res.usage.reasoningTok ?? null) : null,
       finishReason: res.finishReason ?? null,
+      cachedInputTokens: res.ok ? (res.usage.cachedInTok ?? null) : null,
+      requestId: res.requestId ?? null,
+      listed: ids ? ids.has(model.model) : null,
       costInr: Number(cost.toFixed(6)),
       detail: res.ok ? "OK" : `${res.reason}${res.httpStatus ? ` (HTTP ${res.httpStatus})` : ""}`,
     });
   }
-  return { status: "done", rows };
+  return { status: "done", listing, rows };
+}
+
+/** The line for GET /v1/models (no key, no body). */
+export function formatModelListing(listing: ModelListing, rows: readonly PingRow[]): string {
+  if (!listing.ok) {
+    return `models  GET /v1/models FAILED${listing.httpStatus ? ` (HTTP ${listing.httpStatus})` : ""} · request ${listing.requestId ?? "none"}`;
+  }
+  const missing = rows.filter((r) => r.listed === false).map((r) => r.model);
+  return `models  GET /v1/models: ${listing.count} available · ${
+    missing.length === 0 ? "both configured models listed" : `NOT listed: ${missing.join(", ")}`
+  } · request ${listing.requestId ?? "none"}`;
 }
 
 /** The lines `pnpm ai:ping` prints (no key, no URL secrets). */
@@ -130,6 +194,10 @@ export function formatPingRows(rows: readonly PingRow[]): string[] {
         r.jsonMode === null ? "unknown" : r.jsonMode ? "yes" : "no"
       } · usage ${r.usageReported ? "reported" : "not reported"} · reasoning tokens ${
         r.reasoningTokens === null ? "not reported" : r.reasoningTokens
-      } · finish_reason ${r.finishReason ?? "none"} · ₹${r.costInr.toFixed(6)} · ${r.detail}`,
+      } · cached input tokens ${
+        r.cachedInputTokens === null ? "not reported" : r.cachedInputTokens
+      } · finish_reason ${r.finishReason ?? "none"} · ₹${r.costInr.toFixed(6)} · request ${
+        r.requestId ?? "none"
+      } · ${r.detail}`,
   );
 }
