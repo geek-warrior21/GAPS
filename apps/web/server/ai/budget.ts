@@ -376,7 +376,8 @@ export async function getDailyTopicCap(
  * Session 11: ISOQUANT answers 402 when the account's prepaid credit is used up. That is treated
  * like the budget cap: the gateway records it here, every model call then refuses (rules mode on
  * the next step, catalog only) for LLM_CREDIT_PAUSE_MINUTES (default 30), after which one call
- * tries again, and /console/intel shows a staff alert.
+ * tries again, and /console/intel shows a staff alert. Staff can clear the pause at once after a
+ * top-up (resumeProviderCredit, Session 14).
  */
 const CREDIT_FLAG = "ai_provider_credit";
 
@@ -403,14 +404,67 @@ export async function getProviderCreditState(
     .from(featureFlags)
     .where(eq(featureFlags.key, CREDIT_FLAG))
     .limit(1);
-  const at = (row?.value as { exhaustedAt?: unknown } | undefined)?.exhaustedAt;
-  const exhausted = typeof at === "string" && !Number.isNaN(Date.parse(at)) ? new Date(at) : null;
+  const value = row?.value as { exhaustedAt?: unknown; resumedAt?: unknown } | undefined;
+  const exhausted = isoDate(value?.exhaustedAt);
   if (!exhausted) return { exhaustedAt: null, pausedUntil: null };
+  // Session 14: staff confirmed a top-up ("Credit added, resume now") after this 402.
+  const resumed = isoDate(value?.resumedAt);
   const until = new Date(exhausted.getTime() + creditPauseMs(env));
   return {
     exhaustedAt: exhausted.toISOString(),
-    pausedUntil: until > now ? until.toISOString() : null,
+    pausedUntil: until > now && !(resumed && resumed >= exhausted) ? until.toISOString() : null,
   };
+}
+
+function isoDate(v: unknown): Date | null {
+  return typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v) : null;
+}
+
+/**
+ * Session 14: staff added credit on ISOQUANT's Billing page and clear the pause at once
+ * (audit-logged). The next model call goes out; a new 402 pauses again. Refused (409) when
+ * nothing is paused.
+ */
+export async function resumeProviderCredit(
+  db: DbClient,
+  params: {
+    readonly actorId: string;
+    readonly env?: Record<string, string | undefined>;
+    readonly now?: Date;
+  },
+): Promise<{ readonly resumedAt: string; readonly exhaustedAt: string }> {
+  const now = params.now ?? new Date();
+  return db.transaction(async (tx) => {
+    // Lock the flag row so a 402 recorded at the same moment is not overwritten.
+    const [row] = await tx
+      .select({ value: featureFlags.value })
+      .from(featureFlags)
+      .where(eq(featureFlags.key, CREDIT_FLAG))
+      .for("update");
+    const state = await getProviderCreditState(tx, params.env, now);
+    if (!row || !state.pausedUntil || !state.exhaustedAt) {
+      throw new BudgetError(
+        "Model calls are not paused for provider credit",
+        409,
+        "CREDIT_NOT_PAUSED",
+      );
+    }
+    const value = { exhaustedAt: state.exhaustedAt, resumedAt: now.toISOString() };
+    await tx
+      .update(featureFlags)
+      .set({ value, updatedBy: params.actorId })
+      .where(eq(featureFlags.key, CREDIT_FLAG));
+    await tx.insert(auditLog).values({
+      id: `aud_${generateDomainId("decision")}`,
+      actorId: params.actorId,
+      action: "staff.ai_credit.resume",
+      targetType: "feature_flag",
+      targetId: CREDIT_FLAG,
+      metadata: { exhaustedAt: state.exhaustedAt, pausedUntil: state.pausedUntil },
+      createdAt: now,
+    });
+    return { resumedAt: value.resumedAt, exhaustedAt: state.exhaustedAt };
+  });
 }
 
 export async function recordProviderCreditExhausted(

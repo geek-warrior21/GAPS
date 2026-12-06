@@ -120,6 +120,11 @@ note }`).
 - **80%:** tell the founder. Either raise the cap (Console, audit-logged; it cannot be lowered)
   or let it run out. At the cap every model call refuses and every session goes on in rules
   mode, the catalog stays open, and Solve With Me runs guided. Learners see nothing broken.
+- **Provider credit used up (ISOQUANT 402):** /console/intel shows an alert. Every model call
+  refuses, as at the cap, for 30 minutes (`LLM_CREDIT_PAUSE_MINUTES`); then one call tries again.
+  Add credit on ISOQUANT's Billing page, then press "Credit added, resume now" on the alert
+  (`POST /api/v1/admin/intel/credit`, audit row `staff.ai_credit.resume`) to resume at once. If
+  the credit is still short, the next call's 402 pauses again.
 
 ### Load test
 

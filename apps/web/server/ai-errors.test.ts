@@ -1,6 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { aiBudgetMonths, and, eq, featureFlags, getDb, gte, llmCalls, lt } from "@gaps/db";
+import {
+  aiBudgetMonths,
+  and,
+  auditLog,
+  eq,
+  featureFlags,
+  getDb,
+  gte,
+  llmCalls,
+  lt,
+  users,
+} from "@gaps/db";
+import { POST as resumeCreditHandler } from "@/app/api/v1/admin/intel/credit/route";
+import { createAuthSession } from "./auth/session";
+import { getProviderCreditState, resumeProviderCredit } from "./ai/budget";
 import { describeBudget } from "./admin/console-service";
 import { createModelCaller } from "./ai/gateway";
 import { isModelOffReason } from "./solve/chat";
@@ -83,7 +97,27 @@ async function clean() {
   await db.delete(llmCalls).where(OURS);
   await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-06"));
   await db.delete(featureFlags).where(eq(featureFlags.key, "ai_provider_credit"));
+  await db.delete(auditLog).where(eq(auditLog.targetId, "ai_provider_credit"));
 }
+
+const TEACHER_ID = "usr_01J00000000000000000000001";
+const STAFF_ID = "usr_01J00000000000000000000002";
+const LEARNER_ID = `stu_credit_${Date.now()}`;
+
+beforeAll(async () => {
+  await db.insert(users).values({
+    id: LEARNER_ID,
+    role: "student",
+    displayName: "Credit Learner",
+    username: `credit_${Date.now()}`,
+    pinHash: "hash",
+    status: "active",
+  });
+});
+
+afterAll(async () => {
+  await db.delete(users).where(eq(users.id, LEARNER_ID));
+});
 
 beforeEach(clean);
 afterEach(async () => {
@@ -199,5 +233,77 @@ describe("ISOQUANT error handling (Session 11)", () => {
       retryDecision: "no_retry",
       errorCode: "zdr_not_honoured",
     });
+  });
+
+  it("Session 14: staff clear the pause after a top-up (audit-logged); the next call goes out and a new 402 pauses again", async () => {
+    fixture([{ status: 402, error: { code: "insufficient_credit" } }]);
+    expect(await caller().call()).toMatchObject({ ok: false, reason: "budget_credit" });
+    const minuteLater = new Date(NOW.getTime() + 60_000);
+    expect((await getProviderCreditState(db, ISO_ENV, minuteLater)).pausedUntil).not.toBeNull();
+
+    const resumed = await resumeProviderCredit(db, {
+      actorId: STAFF_ID,
+      env: ISO_ENV,
+      now: minuteLater,
+    });
+    expect(resumed).toEqual({
+      exhaustedAt: NOW.toISOString(),
+      resumedAt: minuteLater.toISOString(),
+    });
+    // The pause is cleared at once; the last 402 stays on record for the console.
+    expect(await getProviderCreditState(db, ISO_ENV, minuteLater)).toEqual({
+      exhaustedAt: NOW.toISOString(),
+      pausedUntil: null,
+    });
+    const [audit] = await db
+      .select()
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.targetId, "ai_provider_credit"),
+          eq(auditLog.action, "staff.ai_credit.resume"),
+        ),
+      );
+    expect(audit).toMatchObject({
+      actorId: STAFF_ID,
+      metadata: {
+        exhaustedAt: NOW.toISOString(),
+        pausedUntil: new Date(NOW.getTime() + 30 * 60_000).toISOString(),
+      },
+    });
+    // Nothing paused now: a second resume is refused.
+    await expect(
+      resumeProviderCredit(db, { actorId: STAFF_ID, env: ISO_ENV, now: minuteLater }),
+    ).rejects.toMatchObject({ statusCode: 409, code: "CREDIT_NOT_PAUSED" });
+
+    // The next call goes out; the account is still empty, so a new 402 pauses again.
+    vi.unstubAllGlobals();
+    const g = fixture([{ status: 402, error: { code: "insufficient_credit" } }]);
+    expect(await caller(minuteLater).call()).toMatchObject({ ok: false, reason: "budget_credit" });
+    expect(g.count()).toBe(1);
+    expect((await getProviderCreditState(db, ISO_ENV, minuteLater)).pausedUntil).toBe(
+      new Date(minuteLater.getTime() + 30 * 60_000).toISOString(),
+    );
+  });
+
+  it("Session 14: POST /api/v1/admin/intel/credit is staff only, and refuses when nothing is paused", async () => {
+    const post = (cookie?: string) =>
+      resumeCreditHandler(
+        new Request("http://localhost:3000/api/v1/admin/intel/credit", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+          body: "{}",
+        }),
+      );
+    const cookieFor = async (id: string) =>
+      `gaps_session=${(await createAuthSession(id, "personal", db)).token}`;
+    expect((await post()).status).toBe(401);
+    expect((await post(await cookieFor(LEARNER_ID))).status).toBe(403);
+    expect((await post(await cookieFor(TEACHER_ID))).status).toBe(403);
+    // Staff: nothing is paused in real time (a real-time pause would refuse other test files'
+    // calls), so the route answers 409; clearing a pause is covered on the fake clock above.
+    const res = await post(await cookieFor(STAFF_ID));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "CREDIT_NOT_PAUSED" } });
   });
 });

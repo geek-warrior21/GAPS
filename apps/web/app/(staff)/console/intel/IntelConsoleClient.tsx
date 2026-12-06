@@ -119,6 +119,11 @@ function BudgetTile({
 }) {
   const [cap, setCap] = useState("");
   const [state, setState] = useState<"idle" | "saved" | "error">("idle");
+  const resume = async () => {
+    const ok = await sendJson("/api/v1/admin/intel/credit", "POST", {});
+    setState(ok ? "saved" : "error");
+    if (ok) onRaised();
+  };
   const warning =
     budget.warning === "cap"
       ? C.budgetAtCap
@@ -163,6 +168,16 @@ function BudgetTile({
             new Date(budget.providerCredit.pausedUntil).toLocaleString(),
           )}
         </p>
+      ) : null}
+      {budget.providerCredit?.pausedUntil ? (
+        <Button
+          variant="secondary"
+          size="md"
+          onClick={() => void resume()}
+          data-testid="ai-credit-resume"
+        >
+          {C.budgetCreditResume}
+        </Button>
       ) : budget.providerCredit?.exhaustedAt ? (
         <p className="font-body text-[14px] text-ink" data-testid="ai-credit-last">
           {C.budgetCreditLast.replace(
