@@ -17,11 +17,11 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-06, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 6 (I9 answers: one pending-try rule, plan ratings,
-  fault-free validity run) on 2026-12-06 and stopped for the founder's review (STOP report).**
-  Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed. `pnpm ai:ping`
-  is founder-only and was never run. Final `pnpm verify` and `pnpm verify:intel` green. Details in
-  BUILD_LOG (2026-12-06 Session 6 entry).
+- **Status: AVAILABLE — Clau finished Session 7 (one open session per learner, per-group student
+  strings, beliefs from evidence in tests, a test database) on 2026-12-06 and stopped for the
+  founder's review (STOP report).** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
+  Nothing pushed. `pnpm ai:ping` is founder-only and was never run. Final `pnpm verify` and
+  `pnpm verify:intel` green. Details in BUILD_LOG (2026-12-06 Session 7 entry).
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
@@ -47,7 +47,12 @@
   staff member per plan. Staff-only copy lives in `apps/web/messages/en.console.json` and staff-only
   contracts in subpaths (`@gaps/contracts/plan-ratings`): student routes bundle the whole `en.json`
   and `/login` sits near the 200 KB budget.
-- **Open:** see the Session 6 questions in BUILD_LOG.
+- **Session 7 rules to keep:** a learner has at most one open session (every start ends the open
+  ones under the learner lock); `SESSION_IDLE_TIMEOUT_MINUTES` (default 120). Client code imports
+  `@/messages/groups/<group>.json` (run `pnpm messages:groups` after editing `en.json`), never the
+  whole `en.json`. Tests run on their own database (`*_test`, recreated by `pnpm test:db:prepare`)
+  and build beliefs through `apps/web/test/evidence.ts`; `pnpm verify` ends with the replay audit.
+- **Open:** see the Session 7 questions in BUILD_LOG.
 
 ## Phase I8 — simulator and evaluation harness (2026-12-05)
 

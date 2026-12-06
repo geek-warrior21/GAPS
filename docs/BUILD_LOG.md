@@ -3257,3 +3257,36 @@ Fast build mode (founder instruction); per-commit checks in each commit message;
 - Is a 2-hour idle timeout right for the pilot, or should it follow the session budget?
 - Staff-only copy now lives in `en.console.json`; should AGENTS.md say so, or should student pages stop importing the whole `en.json`?
 - The journeys-test learners that fail the replay audit: clean them up, or make that test seed through evidence?
+
+## 2026-12-06 — Session 7: Session 6 answers (one open session, per-group strings, beliefs from evidence, test database)
+
+Fast build mode (founder instruction); per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end.
+
+### Built
+
+- **`f4a2542` intel: one open session per learner.** Idle timeout is one named setting, `SESSION_IDLE_TIMEOUT_MINUTES` (default 120, validated whole minutes; `.env.example`, RUNBOOK), not tied to the session budget. Every session start (world, Daily Quest, Quick Check, boss) runs under the learner lock and ends every open session first (`abandonActiveSessions` no longer skips any mode), so pending tries settle before the new plan reads beliefs. An old tab: answer, help and continue all return 400 `SESSION_INACTIVE`; the session page and player show "This session has ended, and your answers are saved." with "Back to Home" (`en.json` `session`). Test: wrong first try → leave → new Quick Check 10 minutes later → only the new session is open, the belief counts the miss and equals a fresh replay; the old tab records nothing.
+- **`dc510f8` web: student routes load only the strings they use.** `en.json` stays the one source; `pnpm messages:groups` writes each group to `apps/web/messages/groups/<group>.json`; client code imports only the groups it renders; server code keeps reading `en.json`. copy:check fails on stale/missing/extra group files and on any client module importing the whole `en.json`. AGENTS.md updated. Route sizes in the commit message (e.g. `/login` 198.2 → 192.2 KB, `/session` 182.0 → 174.6 KB).
+- **`957978a` test: build beliefs from real answers.** `apps/web/test/evidence.ts` (`answerUntilBelief` through the session engine; `projectStoredEvidence` for fixtures the engine cannot serve; `rederiveFromRemainingEvidence` to put a seed learner back), used in journeys, worlds routes, class-assignments, class-join routes, student-journey and qa-audit specs. Tests have their own database (`TEST_DATABASE_URL`, default DATABASE_URL name + `_test`; `pnpm test:db:prepare` drops, recreates, migrates, seeds); `pnpm test:db:audit` (replay audit) is the last step of `pnpm verify`. `pnpm db:clean-test-learners [--apply]`.
+- **`2d35113` verify: keep the Mac awake** (`scripts/keep-awake.mjs`: `caffeinate -i` on macOS, plain elsewhere; `verify` runs `verify:steps`).
+- **`8f4be74` fix: two problems the fresh test database exposed.** `/console/intel` gate flags: `role="alert"` moved off the `<ul>` (axe listitem). `class-join-ai.spec` waits for the typed topic's course to be ready (it had relied on a course left in the dev database).
+
+### Checks + results
+
+- Final `pnpm verify` (test database): 129 Vitest files, 1061 tests; check:bundle 16 student routes within 200 KB; E2E 133/133; replay audit passed (3 learners left in the test database; most tests remove theirs).
+- First final `pnpm verify`: 3 E2E failures, both causes fixed in `8f4be74` (above).
+- Final `pnpm verify:intel` (dev database, `docs/eval/2026-12-06-both.md`, `2026-12-06-plan-clean.md`): 0 violations; rules 11891 attempts, plan 11851; golden rules 17/26, plan 21/26, system 4/4; fault-free run 0 violations, 11831 attempts, planner model runs 1372.
+- Dev database: 1004 test learners removed (markers: `.test` email domains; `stu_journey_test_`, `stu_sparks_iso_`, `stu_test_idemp_`, `stu_lock_test_`, `stu_asg_` ids; `rohit_<timestamp>`, `scope_/prov_/provb_/pin_/legacy_` usernames, each traced to a test file). 9 learners remain (8 seed + `jl9gwmw7t13f`, which matches no marker). Replay audit of the dev database: clean.
+- Mock only; no real model call; `pnpm ai:ping` never run. The `ai.isoquant.request_failed` lines in the Vitest log come from `packages/ai/src/isoquant.test.ts`, which stubs `fetch`.
+
+### Assumptions
+
+- "One named setting in the env schema": there is no central env schema, so the setting is a validated reader (`resolveSessionIdleTimeoutMs`) plus `.env.example`.
+- One open session is held by the learner lock, not a unique index: an index would make `learner-serialisation.test.ts`'s setup (two sessions racing from two devices) impossible.
+- `class-assignments.test` now prefers MATH-FRACTIONS as the assigned course, so its focus concept can be demonstrated by answering.
+- Left as they are (deliberate state, not unreachable learners): `replay-e2` and `worlds-migration` tests (pre-migration polluted input), `acceptance` and `intel-author` (shift timestamps of real rows), `intel-i7` (practice status for a learner it removes).
+
+### Open questions
+
+- `SCI-ELEC-CONDUCTORS` has one item instance and no templates, so no learner can reach "demonstrated" on it (needs 3 distinct items). Content gap?
+- `jl9gwmw7t13f` in the dev database matches no test marker; keep or remove?
+- The engine's "This world is still getting ready" message lives in engine.ts, not `en.json`.

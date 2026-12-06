@@ -7,11 +7,14 @@
   "faultRate": 0,
   "seed": 1,
   "concurrency": 12,
-  "runtimeMs": 178097,
+  "runtimeMs": 231715,
   "arms": [
     {
       "arm": "plan",
-      "modes": ["shadow", "on"],
+      "modes": [
+        "shadow",
+        "on"
+      ],
       "outcomes": {
         "sessionsStarted": 2000,
         "sessionsByKind": {
@@ -27,10 +30,10 @@
           "on": 1000
         },
         "sessionsByLearnerKind": {
-          "adult": 509,
           "child_no_class": 497,
-          "teen_no_class": 496,
-          "class": 498
+          "adult": 509,
+          "class": 498,
+          "teen_no_class": 496
         },
         "sessionsByPersona": {
           "P3": 248,
@@ -42,18 +45,18 @@
           "P7": 243,
           "P8": 251
         },
-        "attempts": 11834,
+        "attempts": 11831,
         "stepsToDemonstrated": {
           "n": 430,
           "mean": 3.5,
           "median": 3,
           "p95": 6
         },
-        "frustrationExits": 109,
-        "explanations": 2293,
-        "itemsSeen": 8115,
-        "escalations": 2244,
-        "hintsRequested": 854,
+        "frustrationExits": 111,
+        "explanations": 2295,
+        "itemsSeen": 8113,
+        "escalations": 2241,
+        "hintsRequested": 855,
         "plannerRuns": {
           "gated:under_13": 448,
           "model": 1372
@@ -66,9 +69,9 @@
         },
         "sessionMs": {
           "n": 2000,
-          "mean": 928.5,
-          "median": 807,
-          "p95": 1863
+          "mean": 1234,
+          "median": 1089,
+          "p95": 2424
         },
         "costMicroInr": 4465080,
         "solveThreads": 180,
@@ -76,7 +79,7 @@
         "solveGuided": 49,
         "unexpectedErrors": {},
         "leftMidItem": {
-          "persona_exit": 109
+          "persona_exit": 111
         },
         "faultFixtures": {}
       },
@@ -176,18 +179,19 @@
       "note": null
     },
     "trust": {
-      "courseId": "GEN-SIM-RZWXAQW",
+      "courseId": "GEN-SIM-RDFYBQW",
       "rightKeyItems": 10,
       "choiceItems": 3,
       "wrongKeyItems": 2,
       "learners": 40,
-      "graduated": 10,
-      "pulled": 2,
+      "graduated": 9,
+      "pulled": 3,
       "wronglyGraduated": 0,
-      "rightKeyNotGraduated": 0,
+      "rightKeyNotGraduated": 1,
       "outcomes": {
-        "right_key:graduated": 10,
-        "wrong_key:pulled": 2
+        "wrong_key:pulled": 2,
+        "right_key:pulled": 1,
+        "right_key:graduated": 9
       },
       "note": null
     }
