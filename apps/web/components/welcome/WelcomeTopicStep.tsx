@@ -163,7 +163,7 @@ export default function WelcomeTopicStep(props: WelcomeTopicStepProps) {
                 className="min-h-[104px] p-4 rounded-2xl border-2 border-line bg-surface-2 hover:border-primary text-left flex flex-col justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
               >
                 <div className="space-y-1">
-                  <span className="inline-block font-body text-xs font-bold text-primary uppercase tracking-wide">
+                  <span className="inline-block font-body text-xs font-bold text-primary tracking-wide">
                     {item.categoryTitle}
                   </span>
                   <h2 className="font-display font-bold text-lg text-ink leading-snug">
