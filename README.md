@@ -174,7 +174,7 @@ ISOQUANT hosts for Gaps: a writer and a checker from different model families).
 | `LLM_MODEL_WRITER` / `LLM_MODEL_CHECKER` (+ `_FAMILY`) | The writer and checker models; families must differ |
 | `PROVIDER_TERMS_*` | Written no-retention terms for the active provider; "ZDR confirmed" is derived from them (no separate switch) |
 | `AI_MONTHLY_BUDGET_INR` | Monthly AI cap (default ₹2,000); at the cap every model call is refused |
-| `LLM_PRICE_{WRITER,CHECKER}_{IN,OUT}_PER_MTOK_INR` | Prices per model, for cost per call and the budget |
+| `LLM_PRICE_{WRITER,CHECKER}_{INPUT,CACHED_INPUT,OUTPUT}_USD_PER_MTOK`, `USD_INR` | Prices per model in USD per million tokens (default: ISOQUANT's published prices) and the rupee rate (default 95), for cost per call and the budget |
 
 Student model calls also require the applicable consent, class setting, budget
 and kill-switch checks.

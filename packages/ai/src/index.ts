@@ -197,11 +197,16 @@ export {
   estimateInputTokens,
   istMonthStart,
   priceForPurpose,
+  DEFAULT_USD_INR,
+  PUBLISHED_PRICES_USD,
   readModelPrices,
   readMonthlyBudgetInr,
+  readUsdInr,
+  readUsdPrices,
   readTopicCostEstimateInr,
   worstCaseCostMicroInr,
   type ModelPrice,
+  type UsdPrices,
 } from "./cost";
 
 export {

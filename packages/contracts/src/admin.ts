@@ -366,6 +366,9 @@ export const AdminIntelMetricsResponseSchema = z.object({
           noTraining: z.boolean(),
           confirmedOn: z.string().nullable(),
           region: z.string().nullable(),
+          /** Session 11: the privacy policy the founders read, and when they checked it. */
+          privacyPolicyUrl: z.string().nullable(),
+          policyCheckedOn: z.string().nullable(),
           confirmed: z.boolean(),
         })
         .optional(),

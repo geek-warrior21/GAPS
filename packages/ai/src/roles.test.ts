@@ -127,7 +127,9 @@ describe("per-role settings (E2.2, H3)", () => {
       ISOQUANT_API_KEY: "iso-test-key-1234567890",
       LLM_MODEL_WRITER: "deepseek-v4.1-flash-1017-fast",
       LLM_MODEL_CHECKER: "glm-5.3-flash",
-      LLM_PRICE_CHECKER_OUT_PER_MTOK_INR: "10",
+      USD_INR: "1",
+      LLM_PRICE_CHECKER_INPUT_USD_PER_MTOK: "0",
+      LLM_PRICE_CHECKER_OUTPUT_USD_PER_MTOK: "10",
     };
     const solve = applyRoleSettings(req("solve_check", { maxOutputTokens: 1000 }), iso);
     expect(solve.reasoningEffort).toBe("low");

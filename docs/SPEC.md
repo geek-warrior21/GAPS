@@ -783,7 +783,7 @@ gaps/
 | LLM_MODEL_PARSE | Model for restating typed questions | same as LLM_MODEL_TUTOR |
 | LLM_TIMEOUT_MS | Per-call timeout | 8000 |
 | LLM_DAILY_CALLS_PER_STUDENT | Daily model-call cap per student | 40 |
-| LLM_PRICE_IN_PER_MTOK_INR / _OUT_ | Prices used to compute cost per call | 0 (set per provider) |
+| LLM_PRICE_{WRITER,CHECKER}_{INPUT,CACHED_INPUT,OUTPUT}_USD_PER_MTOK, USD_INR | Prices used to compute cost per call (Session 11: USD per million tokens × USD_INR; cached input at its own price) | ISOQUANT's published prices; USD_INR 95 |
 | AI_ZDR_CONFIRMED | Must be true before ai_free_text can activate | false |
 | FEATURE_SOLVE_WITH_ME | Show Solve With Me (guided mode when AI is off) | true |
 | CONTENT_SERVE_DRAFTS | Serve draft templates | true in dev, false in production |

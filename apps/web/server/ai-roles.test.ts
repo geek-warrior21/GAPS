@@ -131,7 +131,7 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
       }),
       moderate: async () => ({ ok: true, flagged: false, categories: [] }),
     };
-    const env = { ...ISO_ENV, LLM_PRICE_WRITER_OUT_PER_MTOK_INR: "10" };
+    const env = { ...ISO_ENV, USD_INR: "1", LLM_PRICE_WRITER_OUTPUT_USD_PER_MTOK: "10" };
     const caller = createModelCaller({ db, env, provider, now: () => now });
     const res = await caller.generate({
       purpose: "plan",
@@ -196,6 +196,8 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
       noTraining: false,
       confirmedOn: null,
       region: null,
+      privacyPolicyUrl: null,
+      policyCheckedOn: null,
       confirmed: false,
     });
     expect(
@@ -213,6 +215,8 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
       noTraining: true,
       confirmedOn: "2026-12-04",
       region: "India",
+      privacyPolicyUrl: null,
+      policyCheckedOn: null,
       confirmed: true,
     });
   });

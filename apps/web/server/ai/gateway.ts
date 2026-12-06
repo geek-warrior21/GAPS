@@ -823,6 +823,7 @@ export function createModelCaller(options: {
             result.usage.inTok,
             result.usage.outTok,
             priceForPurpose(req.purpose, env),
+            result.usage.cachedInTok ?? 0,
           )
         : result.reason === "timeout" || result.finishReason === "length"
           ? reserveMicroInr // billed though unusable: a timeout may be, a cut-off reply used it all

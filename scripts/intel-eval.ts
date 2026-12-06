@@ -152,8 +152,10 @@ async function main(): Promise<number> {
   setProviderTermsEnv(process.env, "mock", true);
   process.env.AI_MONTHLY_BUDGET_INR = "100000000";
   process.env.EXPLORE_GENERATIONS_PER_DAY = "100000";
-  delete process.env.LLM_PRICE_IN_PER_MTOK_INR;
-  delete process.env.LLM_PRICE_OUT_PER_MTOK_INR;
+  // Session 11: the eval runs at the published prices (the defaults), whatever the shell has.
+  for (const key of Object.keys(process.env)) {
+    if (/^LLM_PRICE_|^USD_INR$/.test(key)) delete process.env[key];
+  }
   const env: Record<string, string | undefined> = { ...process.env };
 
   const started = Date.now();

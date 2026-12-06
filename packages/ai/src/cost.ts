@@ -2,40 +2,98 @@ import { roleForPurpose, type ModelRole } from "./roles";
 import type { GenerateRequest, LlmPurpose } from "./types";
 
 /**
- * AI cost arithmetic (task E2.4, founder decisions H5, B4). Pure: no I/O, the clock is a parameter.
+ * AI cost arithmetic (task E2.4, founder decisions H5, B4; Session 11 prices). Pure: no I/O, the
+ * clock is a parameter.
  *
- * Prices are INR per million tokens, per model (role), from env. A price in INR per million tokens
- * is exactly micro-INR per token, so a call costs `inTok × inPrice + outTok × outPrice` micro-INR.
+ * Prices are set per model in USD per million tokens (input, cached input, output), defaulting to
+ * ISOQUANT's published prices for the model's family, and converted to rupees with USD_INR
+ * (default 95). The budget stays in rupees. A price in INR per million tokens is exactly micro-INR
+ * per token, so a call costs `uncachedIn × in + cachedIn × cachedIn + out × out` micro-INR.
+ * Reasoning tokens bill as output (they are part of the output count).
  */
 
 export interface ModelPrice {
   readonly inPerMtokInr: number;
+  /** Input tokens served from the prompt-prefix cache (cache hits bill at this rate). */
+  readonly cachedInPerMtokInr: number;
   readonly outPerMtokInr: number;
 }
 
-function price(raw: string | undefined, fallback: string | undefined): number {
-  const v = Number.parseFloat((raw ?? "").trim() || (fallback ?? "").trim() || "0");
-  return Number.isFinite(v) && v > 0 ? v : 0;
+export interface UsdPrices {
+  readonly input: number;
+  readonly cachedInput: number;
+  readonly output: number;
 }
 
 /**
- * Per-model prices: LLM_PRICE_WRITER_IN_PER_MTOK_INR, LLM_PRICE_WRITER_OUT_PER_MTOK_INR,
- * LLM_PRICE_CHECKER_IN_PER_MTOK_INR, LLM_PRICE_CHECKER_OUT_PER_MTOK_INR; each falls back to the
- * single LLM_PRICE_IN_PER_MTOK_INR / LLM_PRICE_OUT_PER_MTOK_INR, then 0.
+ * ISOQUANT's published prices, USD per million tokens (founders' compilation of the public docs,
+ * 6 Dec 2026), by model family. Confirm the account's prices on key day (INTEL_PLAN.md).
  */
+export const PUBLISHED_PRICES_USD: Readonly<Record<string, UsdPrices>> = {
+  deepseek: { input: 0.04, cachedInput: 0.005, output: 0.37 },
+  glm: { input: 0.07, cachedInput: 0.025, output: 0.15 },
+};
+
+export const DEFAULT_USD_INR = 95;
+
+function positive(raw: string | undefined): number | undefined {
+  const t = raw?.trim();
+  if (!t) return undefined;
+  const v = Number.parseFloat(t);
+  return Number.isFinite(v) && v >= 0 ? v : undefined;
+}
+
+/** USD_INR: rupees per US dollar (default 95). */
+export function readUsdInr(env: Record<string, string | undefined> = process.env): number {
+  const v = positive(env.USD_INR);
+  return v !== undefined && v > 0 ? v : DEFAULT_USD_INR;
+}
+
+/** The family of each role's model (the ISOQUANT labels; defaults deepseek and glm). */
+function roleFamilies(env: Record<string, string | undefined>): Record<ModelRole, string> {
+  return {
+    writer: (env.LLM_MODEL_WRITER_FAMILY?.trim() || "deepseek").toLowerCase(),
+    checker: (env.LLM_MODEL_CHECKER_FAMILY?.trim() || "glm").toLowerCase(),
+  };
+}
+
+/**
+ * Per-model prices in USD per million tokens: LLM_PRICE_<WRITER|CHECKER>_INPUT_USD_PER_MTOK,
+ * …_CACHED_INPUT_USD_PER_MTOK and …_OUTPUT_USD_PER_MTOK, each defaulting to the published price
+ * for that model's family (0 for a family without one).
+ */
+export function readUsdPrices(
+  env: Record<string, string | undefined> = process.env,
+): Readonly<Record<ModelRole, UsdPrices>> {
+  const families = roleFamilies(env);
+  const one = (role: ModelRole): UsdPrices => {
+    const published = PUBLISHED_PRICES_USD[families[role]] ?? {
+      input: 0,
+      cachedInput: 0,
+      output: 0,
+    };
+    const key = (part: string) => env[`LLM_PRICE_${role.toUpperCase()}_${part}_USD_PER_MTOK`];
+    return {
+      input: positive(key("INPUT")) ?? published.input,
+      cachedInput: positive(key("CACHED_INPUT")) ?? published.cachedInput,
+      output: positive(key("OUTPUT")) ?? published.output,
+    };
+  };
+  return { writer: one("writer"), checker: one("checker") };
+}
+
+/** Per-model prices in rupees per million tokens (USD prices × USD_INR). */
 export function readModelPrices(
   env: Record<string, string | undefined> = process.env,
 ): Readonly<Record<ModelRole, ModelPrice>> {
-  return {
-    writer: {
-      inPerMtokInr: price(env.LLM_PRICE_WRITER_IN_PER_MTOK_INR, env.LLM_PRICE_IN_PER_MTOK_INR),
-      outPerMtokInr: price(env.LLM_PRICE_WRITER_OUT_PER_MTOK_INR, env.LLM_PRICE_OUT_PER_MTOK_INR),
-    },
-    checker: {
-      inPerMtokInr: price(env.LLM_PRICE_CHECKER_IN_PER_MTOK_INR, env.LLM_PRICE_IN_PER_MTOK_INR),
-      outPerMtokInr: price(env.LLM_PRICE_CHECKER_OUT_PER_MTOK_INR, env.LLM_PRICE_OUT_PER_MTOK_INR),
-    },
-  };
+  const usd = readUsdPrices(env);
+  const rate = readUsdInr(env);
+  const inr = (p: UsdPrices): ModelPrice => ({
+    inPerMtokInr: p.input * rate,
+    cachedInPerMtokInr: p.cachedInput * rate,
+    outPerMtokInr: p.output * rate,
+  });
+  return { writer: inr(usd.writer), checker: inr(usd.checker) };
 }
 
 export function priceForPurpose(
@@ -45,9 +103,23 @@ export function priceForPurpose(
   return readModelPrices(env)[roleForPurpose(purpose)];
 }
 
-/** Cost of a call in micro-INR (rounded up). */
-export function callCostMicroInr(inTok: number, outTok: number, p: ModelPrice): number {
-  return Math.ceil(Math.max(0, inTok) * p.inPerMtokInr + Math.max(0, outTok) * p.outPerMtokInr);
+/**
+ * Cost of a call in micro-INR (rounded up). `cachedInTok` (part of `inTok`) bills at the
+ * cached-input price when the provider reports it.
+ */
+export function callCostMicroInr(
+  inTok: number,
+  outTok: number,
+  p: ModelPrice,
+  cachedInTok = 0,
+): number {
+  const input = Math.max(0, inTok);
+  const cached = Math.min(input, Math.max(0, cachedInTok));
+  return Math.ceil(
+    (input - cached) * p.inPerMtokInr +
+      cached * p.cachedInPerMtokInr +
+      Math.max(0, outTok) * p.outPerMtokInr,
+  );
 }
 
 /**

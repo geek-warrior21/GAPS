@@ -98,7 +98,12 @@ export async function runAiPing(
     const { res, latencyMs } = attempt;
     if (!res.ok && jsonMode === true && res.httpStatus === undefined) jsonMode = null;
     const cost = res.ok
-      ? callCostMicroInr(res.usage.inTok, res.usage.outTok, prices[role]) / 1_000_000
+      ? callCostMicroInr(
+          res.usage.inTok,
+          res.usage.outTok,
+          prices[role],
+          res.usage.cachedInTok ?? 0,
+        ) / 1_000_000
       : 0;
     rows.push({
       role,

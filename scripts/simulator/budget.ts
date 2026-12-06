@@ -44,9 +44,13 @@ export interface BudgetResult {
 const CAP_FLAG = "ai_monthly_budget_inr";
 /** Step 1 headroom: about two worst-case planner calls at the mock prices (one reserves ~₹0.28). */
 const HEADROOM_MICRO_INR = 600_000;
+// Session 11: prices are USD per million tokens × USD_INR; USD_INR 1 keeps the INR figures.
 const PRICED = {
-  LLM_PRICE_IN_PER_MTOK_INR: "15",
-  LLM_PRICE_OUT_PER_MTOK_INR: "60",
+  USD_INR: "1",
+  LLM_PRICE_WRITER_INPUT_USD_PER_MTOK: "15",
+  LLM_PRICE_WRITER_OUTPUT_USD_PER_MTOK: "60",
+  LLM_PRICE_CHECKER_INPUT_USD_PER_MTOK: "15",
+  LLM_PRICE_CHECKER_OUTPUT_USD_PER_MTOK: "60",
 } as const;
 
 async function readSpent(db: DbClient, monthKey: string): Promise<number> {
@@ -77,8 +81,7 @@ export async function runBudgetPhase(
   if (raised) await db.delete(featureFlags).where(eq(featureFlags.key, CAP_FLAG));
   const savedEnv = {
     AI_MONTHLY_BUDGET_INR: process.env.AI_MONTHLY_BUDGET_INR,
-    LLM_PRICE_IN_PER_MTOK_INR: process.env.LLM_PRICE_IN_PER_MTOK_INR,
-    LLM_PRICE_OUT_PER_MTOK_INR: process.env.LLM_PRICE_OUT_PER_MTOK_INR,
+    ...Object.fromEntries(Object.keys(PRICED).map((k) => [k, process.env[k]])),
   };
   try {
     for (let i = 0; i < 6; i++) {

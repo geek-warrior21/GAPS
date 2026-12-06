@@ -341,6 +341,8 @@ describe("provider terms (E2.3, H6)", () => {
       noTraining: true,
       confirmedOn: "2026-12-04",
       region: "India",
+      privacyPolicyUrl: null,
+      policyCheckedOn: null,
     });
     expect(readProviderTerms({})).toEqual({
       provider: null,
@@ -348,8 +350,27 @@ describe("provider terms (E2.3, H6)", () => {
       noTraining: false,
       confirmedOn: null,
       region: null,
+      privacyPolicyUrl: null,
+      policyCheckedOn: null,
     });
     expect(readProviderTerms({ PROVIDER_TERMS_CONFIRMED_ON: "soon" }).confirmedOn).toBeNull();
+    // Session 11: the privacy-policy URL the founders read (https only) and when they checked it.
+    expect(
+      readProviderTerms({
+        ...TERMS,
+        PROVIDER_TERMS_PRIVACY_URL: "https://isoquant.ai/privacy",
+        PROVIDER_TERMS_POLICY_CHECKED_ON: "2026-12-06",
+      }),
+    ).toMatchObject({
+      privacyPolicyUrl: "https://isoquant.ai/privacy",
+      policyCheckedOn: "2026-12-06",
+    });
+    expect(
+      readProviderTerms({
+        PROVIDER_TERMS_PRIVACY_URL: "http://isoquant.ai/privacy",
+        PROVIDER_TERMS_POLICY_CHECKED_ON: "last week",
+      }),
+    ).toMatchObject({ privacyPolicyUrl: null, policyCheckedOn: null });
   });
 
   it("ZDR is confirmed for ISOQUANT only by written no-retention and no-training terms with a date", () => {

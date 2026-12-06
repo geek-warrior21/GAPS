@@ -484,6 +484,16 @@ export function IntelConsoleClient() {
                 : C.providerTermsPending}
             </p>
           ) : null}
+          {data.models?.providerTerms ? (
+            <p className="font-body text-[14px] text-ink" data-testid="provider-policy">
+              {data.models.providerTerms.privacyPolicyUrl &&
+              data.models.providerTerms.policyCheckedOn
+                ? C.providerPolicyChecked
+                    .replace("{date}", data.models.providerTerms.policyCheckedOn)
+                    .replace("{url}", data.models.providerTerms.privacyPolicyUrl)
+                : C.providerPolicyNotRecorded}
+            </p>
+          ) : null}
           {data.models?.cutOffs ? (
             <section className="space-y-2" data-testid="cut-offs">
               <h2 className="font-body text-[15px] font-bold text-ink">{C.cutOffsHeading}</h2>

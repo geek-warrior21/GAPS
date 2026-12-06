@@ -25,6 +25,30 @@ export async function register(): Promise<void> {
     const { log } = await import("./server/log");
     log.error("ai.provider_terms_unconfirmed", { provider: ai.provider });
   }
+  // Session 11: what the founders recorded about the provider's terms (no secrets), at start-up.
+  if (isRealProvider(ai.provider)) {
+    const { readProviderTerms } = await import("@gaps/ai");
+    const terms = readProviderTerms(process.env);
+    const { log } = await import("./server/log");
+    log.info("ai.provider_terms", {
+      provider: terms.provider,
+      confirmed: ai.zdrConfirmed,
+      confirmedOn: terms.confirmedOn,
+      privacyPolicyUrl: terms.privacyPolicyUrl,
+      policyCheckedOn: terms.policyCheckedOn,
+    });
+  }
+  // Session 11: prices are USD per million tokens now; the old INR price settings are ignored.
+  const retiredPrices = Object.keys(process.env).filter((k) =>
+    /^LLM_PRICE_(?:(?:WRITER|CHECKER)_)?(?:IN|OUT)_PER_MTOK_INR$/.test(k),
+  );
+  if (retiredPrices.length > 0) {
+    const { log } = await import("./server/log");
+    log.warn("ai.retired_price_settings_ignored", {
+      settings: retiredPrices,
+      note: "Set LLM_PRICE_<WRITER|CHECKER>_<INPUT|CACHED_INPUT|OUTPUT>_USD_PER_MTOK and USD_INR",
+    });
+  }
   if (process.env.AI_ZDR_CONFIRMED || process.env.AI_DPA_NO_RETENTION) {
     const { log } = await import("./server/log");
     log.warn("ai.retired_switch_ignored", {

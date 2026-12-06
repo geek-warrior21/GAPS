@@ -185,6 +185,10 @@ export interface ProviderTerms {
   /** ISO date (YYYY-MM-DD) the written terms were confirmed. */
   readonly confirmedOn: string | null;
   readonly region: string | null;
+  /** Session 11: the provider's privacy-policy URL the founders read (https only). */
+  readonly privacyPolicyUrl: string | null;
+  /** Session 11: the ISO date (YYYY-MM-DD) the founders last checked that policy. */
+  readonly policyCheckedOn: string | null;
 }
 
 export function readProviderTerms(
@@ -195,6 +199,9 @@ export function readProviderTerms(
     return t && t.length > 0 ? t : null;
   };
   const date = text(env.PROVIDER_TERMS_CONFIRMED_ON);
+  const isoDate = (d: string | null) =>
+    d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) ? d : null;
+  const url = text(env.PROVIDER_TERMS_PRIVACY_URL);
   return {
     provider: text(env.PROVIDER_TERMS_PROVIDER)?.toLowerCase() ?? null,
     noRetention: env.PROVIDER_TERMS_NO_RETENTION === "true",
@@ -202,6 +209,8 @@ export function readProviderTerms(
     confirmedOn:
       date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) ? date : null,
     region: text(env.PROVIDER_TERMS_REGION),
+    privacyPolicyUrl: url && /^https:\/\/[^\s]+$/.test(url) ? url.slice(0, 300) : null,
+    policyCheckedOn: isoDate(text(env.PROVIDER_TERMS_POLICY_CHECKED_ON)),
   };
 }
 
