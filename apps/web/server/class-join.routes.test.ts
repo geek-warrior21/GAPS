@@ -358,38 +358,8 @@ afterAll(async () => {
   if (created.users.length > 0) {
     await db.delete(jobs).where(inArray(sql`${jobs.payload}->>'studentId'`, created.users));
     await db.delete(auditLog).where(inArray(auditLog.actorId, created.users));
-    await db.delete(flags).where(inArray(flags.studentId, created.users));
-    await db.delete(consentRecords).where(
-      sql`${consentRecords.studentId} IN (${sql.join(
-        created.users.map((u) => sql`${u}`),
-        sql`, `,
-      )}) OR ${consentRecords.recordedBy} IN (${sql.join(
-        created.users.map((u) => sql`${u}`),
-        sql`, `,
-      )}) OR ${consentRecords.revokedBy} IN (${sql.join(
-        created.users.map((u) => sql`${u}`),
-        sql`, `,
-      )})`,
-    );
-    await db.delete(users).where(inArray(users.id, created.users));
   }
-  if (created.items.length > 0)
-    await db.delete(itemInstances).where(inArray(itemInstances.id, created.items));
-  // Items the engine made on the test's generated concepts (F4 builds a real step).
-  if (created.concepts.length > 0)
-    await db.delete(itemInstances).where(inArray(itemInstances.conceptId, created.concepts));
-  if (created.packs.length > 0) {
-    await db.delete(packItems).where(inArray(packItems.packId, created.packs));
-    await db.delete(contentPacks).where(inArray(contentPacks.id, created.packs));
-  }
-  if (created.concepts.length > 0)
-    await db.delete(concepts).where(inArray(concepts.id, created.concepts));
-  if (created.chapters.length > 0)
-    await db.delete(chapters).where(inArray(chapters.id, created.chapters));
-  if (created.courses.length > 0)
-    await db.delete(courses).where(inArray(courses.id, created.courses));
-  await db.delete(cohorts).where(inArray(cohorts.id, created.cohorts));
-  await db.delete(organizations).where(inArray(organizations.id, created.orgs));
+  // Content the learners answered stays with them (the replay audit reads it).
 });
 
 describe("migration 0009: memberships backfill", () => {

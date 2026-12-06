@@ -8,7 +8,6 @@ import {
   eq,
   featureFlags,
   getDb,
-  inArray,
   seedDatabase,
   startMembership,
   studentState,
@@ -124,8 +123,6 @@ describe("Solve With Me eligibility (E4.1, B7)", () => {
 
   afterAll(async () => {
     process.env = savedEnv;
-    await db.delete(users).where(inArray(users.id, created));
-    await db.delete(cohorts).where(eq(cohorts.id, SOLVE_COHORT));
     await closeSqlClients();
   });
 

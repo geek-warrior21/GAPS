@@ -1,22 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import {
-  consentRecords,
-  decisionTraces,
-  eq,
-  events,
-  featureFlags,
-  flags,
-  getDb,
-  inArray,
-  learningSessions,
-  studentState,
-  users,
-  worlds,
-} from "@gaps/db";
+import { eq, featureFlags, getDb } from "@gaps/db";
 
 const STAFF_ID = "usr_01J00000000000000000000002";
-const createdEmails: string[] = [];
 
 async function assertNoSeriousOrCriticalAxe(page: Page, contextLabel: string) {
   const results = await new AxeBuilder({ page }).analyze();
@@ -38,7 +24,6 @@ async function signupLearnerViaUi(
   opts: { name: string; birthYear: number },
 ): Promise<string> {
   const email = `e2e.ai.${Date.now()}.${Math.random().toString(36).slice(2, 8)}@example.test`;
-  createdEmails.push(email);
 
   await page.goto("/signup");
   await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
@@ -85,36 +70,6 @@ test.describe("First-run AI opt-in, topic gate, and Profile toggle (dev mock AI)
         .update(featureFlags)
         .set({ value: prevIndividualAi, updatedBy: STAFF_ID })
         .where(eq(featureFlags.key, "individual_ai_enabled"));
-    }
-
-    if (createdEmails.length > 0) {
-      const rows = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(inArray(users.email, createdEmails));
-      const ids = rows.map((r) => r.id);
-      if (ids.length > 0) {
-        await db.delete(flags).where(inArray(flags.studentId, ids));
-        await db
-          .delete(decisionTraces)
-          .where(
-            inArray(
-              decisionTraces.sessionId,
-              db
-                .select({ id: learningSessions.id })
-                .from(learningSessions)
-                .where(inArray(learningSessions.studentId, ids)),
-            ),
-          );
-        await db.delete(events).where(inArray(events.studentId, ids));
-        await db.delete(learningSessions).where(inArray(learningSessions.studentId, ids));
-        await db.delete(worlds).where(inArray(worlds.studentId, ids));
-        await db.delete(consentRecords).where(inArray(consentRecords.studentId, ids));
-        await db.delete(studentState).where(inArray(studentState.studentId, ids));
-        for (const id of ids) {
-          await db.delete(users).where(eq(users.id, id));
-        }
-      }
     }
   });
 

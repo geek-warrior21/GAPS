@@ -8,7 +8,6 @@ import {
   eq,
   flags,
   getDb,
-  inArray,
   seedDatabase,
   solveThreads,
   startMembership,
@@ -167,9 +166,8 @@ describe("Solve With Me recall-first chat (E4.2, B7)", () => {
   });
 
   afterAll(async () => {
-    await db.delete(flags).where(inArray(flags.studentId, created));
-    await db.delete(users).where(inArray(users.id, created));
-    await db.delete(cohorts).where(eq(cohorts.id, COHORT));
+    // The seed teacher's link to this class would change other suites' rosters; learners stay.
+    await db.delete(teacherCohorts).where(eq(teacherCohorts.cohortId, COHORT));
     await closeSqlClients();
   });
 

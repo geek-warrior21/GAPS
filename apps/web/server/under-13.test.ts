@@ -144,8 +144,6 @@ describe("D-I3: under-13s get no AI lesson planning (I7 rev 2 Part 0.9)", () => 
   afterAll(async () => {
     await setFlag("individual_intel_mode", { mode: "off" });
     await setFlag("individual_ai_enabled", { enabled: false });
-    if (created.length > 0) await db.delete(users).where(inArray(users.id, created));
-    await db.delete(cohorts).where(eq(cohorts.id, cohortId));
     await closeSqlClients();
   });
 

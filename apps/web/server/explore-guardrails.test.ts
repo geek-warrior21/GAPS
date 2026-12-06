@@ -12,7 +12,6 @@ import {
   courses,
   eq,
   featureFlags,
-  flags,
   getDb,
   inArray,
   restrictedAlternatives,
@@ -109,10 +108,6 @@ describe("E3.2 guardrails with recommendations", () => {
       .delete(restrictedAlternatives)
       .where(eq(restrictedAlternatives.restrictedKey, "politics"));
     await db.delete(courses).where(eq(courses.id, genCourse));
-    if (created.length > 0) {
-      await db.delete(flags).where(inArray(flags.studentId, created));
-      await db.delete(users).where(inArray(users.id, created));
-    }
   });
 
   it("one guardrail reply with recommendations per outcome: restricted (staff course first), blocked (catalog), not_a_topic (screened suggestions); safety has none", async () => {

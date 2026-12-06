@@ -1,19 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import {
-  consentRecords,
-  eq,
-  events,
-  getDb,
-  inArray,
-  learningSessions,
-  quests,
-  studentState,
-  users,
-  worlds,
-} from "@gaps/db";
-
-const createdEmails: string[] = [];
+import { eq, getDb, quests, users } from "@gaps/db";
 
 async function assertNoSeriousOrCriticalAxe(page: Page, contextLabel: string) {
   const results = await new AxeBuilder({ page }).analyze();
@@ -60,7 +47,6 @@ async function assertInteractiveTargetsMin44(page: Page, label: string) {
 
 async function signupLearner(page: Page, name: string): Promise<{ email: string; userId: string }> {
   const email = `e2e.worlds.${Date.now()}.${Math.random().toString(36).slice(2, 7)}@example.test`;
-  createdEmails.push(email);
   const birthYear = new Date().getFullYear() - 14;
 
   await page.goto("/signup");
@@ -85,27 +71,6 @@ async function signupLearner(page: Page, name: string): Promise<{ email: string;
 }
 
 test.describe("Worlds Core Student Journeys (AI-off production build)", () => {
-  test.afterAll(async () => {
-    if (createdEmails.length === 0) return;
-    const db = getDb();
-    const rows = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(inArray(users.email, createdEmails));
-    const ids = rows.map((r) => r.id);
-    if (ids.length === 0) return;
-
-    await db.delete(quests).where(inArray(quests.studentId, ids));
-    await db.delete(events).where(inArray(events.studentId, ids));
-    await db.delete(learningSessions).where(inArray(learningSessions.studentId, ids));
-    await db.delete(worlds).where(inArray(worlds.studentId, ids));
-    await db.delete(consentRecords).where(inArray(consentRecords.studentId, ids));
-    await db.delete(studentState).where(inArray(studentState.studentId, ids));
-    for (const id of ids) {
-      await db.delete(users).where(eq(users.id, id));
-    }
-  });
-
   test("Multi-world shelf, mixed quest WorldChips, My Map islands + tap zoom, pause/put-away lifecycle, empty shelf, a11y, and reduced motion", async ({
     page,
   }) => {

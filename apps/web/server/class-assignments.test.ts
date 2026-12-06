@@ -155,14 +155,6 @@ describe("teachers assign worlds and focus concepts (E5, I6)", () => {
 
   afterAll(async () => {
     // Learners first (their consent rows name a teacher as recorder), then the teachers.
-    await db.delete(users).where(
-      inArray(
-        users.id,
-        createdUsers.filter((u) => u.startsWith("stu_")),
-      ),
-    );
-    await db.delete(users).where(inArray(users.id, [TEACHER_A, TEACHER_B]));
-    await db.delete(cohorts).where(inArray(cohorts.id, [COHORT_A, COHORT_B]));
     await db.delete(auditLog).where(inArray(auditLog.targetId, [COHORT_A, COHORT_B]));
     await db.delete(courses).where(inArray(courses.id, Object.values(LIST_COURSES)));
     await closeSqlClients();

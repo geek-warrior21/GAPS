@@ -77,7 +77,6 @@ test.afterAll(async () => {
     if (saved.has(key)) await setFlag(key, saved.get(key));
     else await db.delete(featureFlags).where(eq(featureFlags.key, key));
   }
-  if (created.length) await db.delete(users).where(inArray(users.id, created));
 });
 
 test("★ Solve With Me: recall first, two attempts, then the verified answer", async ({

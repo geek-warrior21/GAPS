@@ -3,7 +3,6 @@ import {
   auditLog,
   classMemberships,
   cohorts,
-  eq,
   getDb,
   inArray,
   lessonPlans,
@@ -123,9 +122,6 @@ describe("Plan ratings for the go-live check (§A17 line 4)", () => {
 
   afterAll(async () => {
     await db.delete(auditLog).where(inArray(auditLog.targetId, planIds));
-    await db.delete(users).where(inArray(users.id, [staffA, staffB, teacherA, studentA]));
-    await db.delete(cohorts).where(eq(cohorts.id, cohortA));
-    await db.delete(organizations).where(inArray(organizations.id, [orgA, orgB]));
   });
 
   const rate = (planId: string, cookie: string | null, body: unknown) =>

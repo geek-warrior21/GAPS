@@ -20,23 +20,17 @@ import {
   attempts,
   backfillGeneratedEvidenceAndReplay,
   categories,
-  chapters,
   classItemApprovals,
   classMemberships,
   cohorts,
   closeSqlClients,
-  comebackCards,
   conceptBeliefs,
-  conceptEdges,
-  concepts,
   consentRecords,
   contentPacks,
   courses,
   createOrUnarchiveWorld,
-  decisionTraces,
   disputes,
   eq,
-  events,
   featureFlags,
   flags,
   getDb,
@@ -47,8 +41,6 @@ import {
   learningSessions,
   packItems,
   packItemTrustEvents,
-  practiceStatus,
-  quests,
   reviewSchedule,
   seedDatabase,
   sparksLedger,
@@ -58,7 +50,6 @@ import {
   teacherCohorts,
   users,
   verifyStudentReplay,
-  worlds,
 } from "@gaps/db";
 import { POST as staffReportHandler } from "@/app/api/v1/admin/packs/[id]/items/[itemId]/report/route";
 import { POST as approveItemHandler } from "@/app/api/v1/teacher/flags/[id]/approve-item/route";
@@ -173,32 +164,6 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
       }
     }
 
-    if (createdUserIds.length > 0) {
-      const sessionRows = await db
-        .select({ id: learningSessions.id })
-        .from(learningSessions)
-        .where(inArray(learningSessions.studentId, createdUserIds));
-      const sessionIds = sessionRows.map((s) => s.id);
-      if (sessionIds.length > 0) {
-        await db.delete(decisionTraces).where(inArray(decisionTraces.sessionId, sessionIds));
-      }
-      await db.delete(flags).where(inArray(flags.studentId, createdUserIds));
-      await db.delete(disputes).where(inArray(disputes.studentId, createdUserIds));
-      await db.delete(comebackCards).where(inArray(comebackCards.studentId, createdUserIds));
-      await db.delete(quests).where(inArray(quests.studentId, createdUserIds));
-      await db.delete(reviewSchedule).where(inArray(reviewSchedule.studentId, createdUserIds));
-      await db.delete(attempts).where(inArray(attempts.studentId, createdUserIds));
-      await db.delete(events).where(inArray(events.studentId, createdUserIds));
-      await db.delete(practiceStatus).where(inArray(practiceStatus.studentId, createdUserIds));
-      await db.delete(conceptBeliefs).where(inArray(conceptBeliefs.studentId, createdUserIds));
-      await db.delete(sparksLedger).where(inArray(sparksLedger.studentId, createdUserIds));
-      await db.delete(learningSessions).where(inArray(learningSessions.studentId, createdUserIds));
-      await db.delete(worlds).where(inArray(worlds.studentId, createdUserIds));
-      await db.delete(consentRecords).where(inArray(consentRecords.studentId, createdUserIds));
-      await db.delete(studentState).where(inArray(studentState.studentId, createdUserIds));
-      await db.delete(users).where(inArray(users.id, createdUserIds));
-    }
-
     if (createdCourseIds.length > 0) {
       await db.delete(jobs).where(
         inArray(
@@ -206,28 +171,6 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
           createdCourseIds.map((cid) => `author:${cid}`),
         ),
       );
-      const chRows = await db
-        .select({ id: chapters.id })
-        .from(chapters)
-        .where(inArray(chapters.courseId, createdCourseIds));
-      const chIds = chRows.map((c) => c.id);
-      if (chIds.length > 0) {
-        const cRows = await db
-          .select({ id: concepts.id })
-          .from(concepts)
-          .where(inArray(concepts.chapterId, chIds));
-        const cIds = cRows.map((c) => c.id);
-        if (cIds.length > 0) {
-          await db.delete(attempts).where(inArray(attempts.conceptId, cIds));
-          await db.delete(itemInstances).where(inArray(itemInstances.conceptId, cIds));
-          await db.delete(practiceStatus).where(inArray(practiceStatus.conceptId, cIds));
-          await db.delete(conceptBeliefs).where(inArray(conceptBeliefs.conceptId, cIds));
-          await db.delete(conceptEdges).where(inArray(conceptEdges.conceptId, cIds));
-        }
-        await db.delete(concepts).where(inArray(concepts.chapterId, chIds));
-        await db.delete(chapters).where(inArray(chapters.courseId, createdCourseIds));
-      }
-      await db.delete(courses).where(inArray(courses.id, createdCourseIds));
     }
 
     await seedDatabase(db);
@@ -1311,7 +1254,6 @@ describe("E1: earned trust for AI-made items (§A20.14)", () => {
         .update(users)
         .set({ cohortId: null })
         .where(inArray(users.cohortId, createdCohortIds));
-      await db.delete(cohorts).where(inArray(cohorts.id, createdCohortIds));
     }
   });
 

@@ -1,20 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MockProvider, setProviderTermsEnv } from "@gaps/ai";
 import { todayInKolkata } from "@gaps/contracts";
-import {
-  attempts,
-  consentRecords,
-  decisionTraces,
-  eq,
-  events,
-  featureFlags,
-  getDb,
-  inArray,
-  learningSessions,
-  studentState,
-  users,
-  worlds,
-} from "@gaps/db";
+import { featureFlags, getDb } from "@gaps/db";
 import { POST as signupHandler } from "@/app/api/v1/auth/signup/route";
 import { POST as aiConsentHandler } from "@/app/api/v1/auth/ai-consent/route";
 import { GET as welcomeHandler } from "@/app/api/v1/welcome/route";
@@ -79,20 +66,6 @@ describe("A3: under-13s without a class get catalog search and no model call", (
     for (const k of ENV_KEYS) {
       if (saved[k] === undefined) delete process.env[k];
       else process.env[k] = saved[k];
-    }
-    if (userId) {
-      const sessions = db
-        .select({ id: learningSessions.id })
-        .from(learningSessions)
-        .where(eq(learningSessions.studentId, userId));
-      await db.delete(decisionTraces).where(inArray(decisionTraces.sessionId, sessions));
-      await db.delete(attempts).where(eq(attempts.studentId, userId));
-      await db.delete(events).where(eq(events.studentId, userId));
-      await db.delete(learningSessions).where(eq(learningSessions.studentId, userId));
-      await db.delete(worlds).where(eq(worlds.studentId, userId));
-      await db.delete(consentRecords).where(eq(consentRecords.studentId, userId));
-      await db.delete(studentState).where(eq(studentState.studentId, userId));
-      await db.delete(users).where(eq(users.id, userId));
     }
   });
 

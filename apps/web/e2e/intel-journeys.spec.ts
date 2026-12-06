@@ -10,11 +10,9 @@ import {
   createOrUnarchiveWorld,
   decisionTraces,
   eq,
-  eraseLearner,
   featureFlags,
   getDb,
   getItemInstance,
-  inArray,
   jobs,
   learningSessions,
   lessonPlans,
@@ -123,16 +121,6 @@ async function makeLearner(cohortId: string, scopes: readonly string[]) {
   return id;
 }
 
-async function cleanup(studentIds: string[], cohortIds: string[]) {
-  const db = getDb();
-  // Erase like production (learner lock first), so a plan job still writing cannot deadlock it.
-  for (const id of studentIds) await eraseLearner(db, id);
-  if (cohortIds.length) {
-    await db.delete(teacherCohorts).where(inArray(teacherCohorts.cohortId, cohortIds));
-    await db.delete(cohorts).where(inArray(cohorts.id, cohortIds));
-  }
-}
-
 const MOCK_ENV = { LLM_PROVIDER: "mock", ...providerTermsEnv("mock") };
 
 test.describe("I7 ★ journeys (production build)", () => {
@@ -217,7 +205,7 @@ test.describe("I7 ★ journeys (production build)", () => {
       expect([...positions].sort((a, b) => a - b)).toEqual(positions);
       await expectNoSeriousAxe(page, "planned session screen");
     } finally {
-      await cleanup([studentId], [cohortId]);
+      // Learners stay so the replay audit checks them.
     }
   });
 
@@ -266,7 +254,7 @@ test.describe("I7 ★ journeys (production build)", () => {
       await expect(page.getByTestId("teacher-review-queue")).toBeVisible();
       await expectNoSeriousAxe(page, "teacher class overview");
     } finally {
-      await cleanup([studentId], [cohortId]);
+      // Learners stay so the replay audit checks them.
     }
   });
 
@@ -398,7 +386,7 @@ test.describe("I7 ★ journeys (production build)", () => {
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
       }
-      await cleanup([studentId], [cohortId]);
+      // Learners stay so the replay audit checks them.
     }
   });
 

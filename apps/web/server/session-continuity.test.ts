@@ -82,9 +82,6 @@ describe("Batch 3 Regressions: Session Continuity (R5–R9)", () => {
   });
 
   afterAll(async () => {
-    for (const id of createdStudentIds) {
-      await db.delete(users).where(eq(users.id, id));
-    }
     await closeSqlClients();
   });
 

@@ -141,7 +141,6 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
     if (createdUserIds.length > 0) {
       for (const uid of createdUserIds) {
         await db.delete(auditLog).where(eq(auditLog.actorId, uid));
-        await db.delete(users).where(eq(users.id, uid));
       }
     }
     for (const [key, val] of Object.entries(savedEnv)) {

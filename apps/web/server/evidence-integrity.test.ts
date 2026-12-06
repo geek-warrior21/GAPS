@@ -171,9 +171,6 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
   });
 
   afterAll(async () => {
-    for (const id of createdStudentIds) {
-      await db.delete(users).where(eq(users.id, id));
-    }
     await closeSqlClients();
   });
 

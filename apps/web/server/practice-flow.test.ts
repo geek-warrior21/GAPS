@@ -154,9 +154,6 @@ describe("Practice Flow Regressions (R16, R18–R20, R22)", () => {
   });
 
   afterAll(async () => {
-    for (const id of createdStudentIds) {
-      await db.delete(users).where(eq(users.id, id));
-    }
     await closeSqlClients();
   });
 

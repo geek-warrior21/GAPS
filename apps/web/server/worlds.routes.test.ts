@@ -12,27 +12,19 @@ import {
   categories,
   chapters,
   closeSqlClients,
-  cohorts,
-  comebackCards,
-  conceptBeliefs,
   conceptEdges,
   concepts,
   consentRecords,
   courses,
-  decisionTraces,
   eq,
-  events,
   featureFlags,
-  flags,
   getDb,
   getItemInstance,
   inArray,
-  learningSessions,
   organizations,
   quests,
   reviewSchedule,
   seedDatabase,
-  sparksLedger,
   studentState,
   syncContent,
   teacherCohorts,
@@ -117,9 +109,7 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
   const db = getDb();
   const createdUserIds: string[] = [];
   const createdOrgIds: string[] = [];
-  const createdCohortIds: string[] = [];
   const createdCourseIds: string[] = [];
-  const createdWorldIds: string[] = [];
   const createdCheckIds: string[] = [];
 
   let origEnv: NodeJS.ProcessEnv;
@@ -163,67 +153,8 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
     }
 
     if (createdUserIds.length > 0) {
-      const userSessions = await db
-        .select({ id: learningSessions.id })
-        .from(learningSessions)
-        .where(inArray(learningSessions.studentId, createdUserIds));
-      const sessionIds = userSessions.map((s) => s.id);
-      if (sessionIds.length > 0) {
-        await db.delete(decisionTraces).where(inArray(decisionTraces.sessionId, sessionIds));
-      }
-      await db.delete(flags).where(inArray(flags.studentId, createdUserIds));
-      await db.delete(comebackCards).where(inArray(comebackCards.studentId, createdUserIds));
-      await db.delete(bossBattles).where(inArray(bossBattles.studentId, createdUserIds));
-      await db.delete(quests).where(inArray(quests.studentId, createdUserIds));
-      await db.delete(reviewSchedule).where(inArray(reviewSchedule.studentId, createdUserIds));
-      await db.delete(attempts).where(inArray(attempts.studentId, createdUserIds));
-      await db.delete(events).where(inArray(events.studentId, createdUserIds));
-      await db.delete(conceptBeliefs).where(inArray(conceptBeliefs.studentId, createdUserIds));
-      await db.delete(sparksLedger).where(inArray(sparksLedger.studentId, createdUserIds));
-      await db.delete(learningSessions).where(inArray(learningSessions.studentId, createdUserIds));
-      await db.delete(worlds).where(inArray(worlds.studentId, createdUserIds));
-      await db.delete(consentRecords).where(inArray(consentRecords.studentId, createdUserIds));
-      await db.delete(studentState).where(inArray(studentState.studentId, createdUserIds));
-    }
-
-    if (createdWorldIds.length > 0) {
-      await db.delete(worlds).where(inArray(worlds.id, createdWorldIds));
-    }
-
-    if (createdCourseIds.length > 0) {
-      const chRows = await db
-        .select({ id: chapters.id })
-        .from(chapters)
-        .where(inArray(chapters.courseId, createdCourseIds));
-      const chIds = chRows.map((c) => c.id);
-      if (chIds.length > 0) {
-        const cRows = await db
-          .select({ id: concepts.id })
-          .from(concepts)
-          .where(inArray(concepts.chapterId, chIds));
-        const cIds = cRows.map((c) => c.id);
-        if (cIds.length > 0) {
-          await db.delete(conceptEdges).where(inArray(conceptEdges.conceptId, cIds));
-          await db.delete(conceptBeliefs).where(inArray(conceptBeliefs.conceptId, cIds));
-          await db.delete(concepts).where(inArray(concepts.id, cIds));
-        }
-        await db.delete(chapters).where(inArray(chapters.id, chIds));
-      }
-      await db.delete(courses).where(inArray(courses.id, createdCourseIds));
-    }
-
-    if (createdUserIds.length > 0) {
+      // The seed teacher's links to test classes would change other suites' rosters.
       await db.delete(teacherCohorts).where(inArray(teacherCohorts.teacherId, createdUserIds));
-      await db.delete(users).where(inArray(users.id, createdUserIds));
-    }
-
-    if (createdCohortIds.length > 0) {
-      await db.delete(teacherCohorts).where(inArray(teacherCohorts.cohortId, createdCohortIds));
-      await db.delete(cohorts).where(inArray(cohorts.id, createdCohortIds));
-    }
-
-    if (createdOrgIds.length > 0) {
-      await db.delete(organizations).where(inArray(organizations.id, createdOrgIds));
     }
 
     await seedDatabase(db);

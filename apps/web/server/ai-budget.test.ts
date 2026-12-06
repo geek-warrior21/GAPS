@@ -140,8 +140,6 @@ describe("monthly AI budget and topic caps (E2.4)", () => {
     }
     process.env.AI_MONTHLY_BUDGET_INR = originalBudgetEnv;
     await db.delete(auditLog).where(eq(auditLog.targetId, CAP_FLAG));
-    await db.delete(consentRecords).where(eq(consentRecords.studentId, studentId));
-    await db.delete(users).where(eq(users.id, studentId));
     await closeSqlClients();
   });
 

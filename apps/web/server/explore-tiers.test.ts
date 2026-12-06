@@ -117,7 +117,6 @@ describe("E3.1 two topic tiers", () => {
   afterAll(async () => {
     if (checks.length > 0) await db.delete(topicChecks).where(inArray(topicChecks.id, checks));
     await db.delete(courses).where(eq(courses.id, adultCourseId));
-    if (created.length > 0) await db.delete(users).where(inArray(users.id, created));
   });
 
   it("sends each learner's tier and that tier's lists to the gate, and records the tier and prompt version", async () => {

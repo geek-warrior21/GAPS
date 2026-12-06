@@ -38,7 +38,6 @@ describe("Model-call accounting stores metadata only (I5, SPEC §21 step 7)", ()
   });
 
   afterAll(async () => {
-    await db.delete(users).where(eq(users.id, studentId));
     await closeSqlClients();
   });
 

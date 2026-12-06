@@ -97,7 +97,6 @@ describe("Per-learner write serialisation across worlds (SPEC §19.8, I7 Part 0.
   afterAll(async () => {
     // Session completion enqueues plan_ahead jobs; remove them so later suites see a clean queue.
     await db.delete(jobs).where(sql`${jobs.payload}->>'studentId' = ${studentId}`);
-    await db.delete(users).where(eq(users.id, studentId));
     await closeSqlClients();
   });
 

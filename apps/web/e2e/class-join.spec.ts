@@ -1,18 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import {
-  and,
-  classMemberships,
-  cohorts,
-  consentRecords,
-  eq,
-  events,
-  getDb,
-  inArray,
-  isNull,
-  studentState,
-  users,
-} from "@gaps/db";
+import { and, classMemberships, cohorts, eq, getDb, isNull, users } from "@gaps/db";
 import { createAuthSession } from "../server/auth/session";
 
 // Staff sign-in itself is covered by staff-signin.spec.ts; these tests sign staff in with a
@@ -38,9 +26,6 @@ const NOT_FOUND = "We couldn't find a class with that code. Check it with your t
 const NOTICE =
   "Your teacher will see how you're doing in school subjects like the ones your class learns. They won't see the topics you explore on your own. You can leave the class anytime in Profile.";
 
-const createdEmails: string[] = [];
-const cohortIds: string[] = [];
-
 function randomCode(): string {
   let out = "";
   for (let i = 0; i < 6; i++) out += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
@@ -65,7 +50,6 @@ async function makeClass(): Promise<{ id: string; code: string; name: string }> 
           inviteCode: code,
           selfJoinEnabled: true,
         });
-      cohortIds.push(id);
       return { id, code, name };
     } catch (err) {
       if (!String(err).includes("cohorts_invite_code_idx")) throw err;
@@ -92,7 +76,6 @@ async function expectTarget(locator: Locator) {
 
 async function signUpWithEmail(page: Page, name: string): Promise<string> {
   const email = `e2e.classjoin.${Date.now()}.${Math.random().toString(36).slice(2, 7)}@example.test`;
-  createdEmails.push(email);
   await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
   await page.selectOption("#birthDay", "10");
   await page.selectOption("#birthMonth", "8");
@@ -112,22 +95,6 @@ async function userIdFor(email: string): Promise<string> {
   if (!row) throw new Error("learner missing");
   return row.id;
 }
-
-test.afterAll(async () => {
-  const db = getDb();
-  if (createdEmails.length > 0) {
-    const ids = (
-      await db.select({ id: users.id }).from(users).where(inArray(users.email, createdEmails))
-    ).map((r) => r.id);
-    if (ids.length > 0) {
-      await db.delete(events).where(inArray(events.studentId, ids));
-      await db.delete(consentRecords).where(inArray(consentRecords.studentId, ids));
-      await db.delete(studentState).where(inArray(studentState.studentId, ids));
-      for (const id of ids) await db.delete(users).where(eq(users.id, id));
-    }
-  }
-  if (cohortIds.length > 0) await db.delete(cohorts).where(inArray(cohorts.id, cohortIds));
-});
 
 test.describe("Class join: link, sign-up, first run and Profile (email learner)", () => {
   test("a /join link survives sign-up, joins only on the tap, and preselects the class grade", async ({
@@ -293,7 +260,6 @@ test.describe("Class join: link, sign-up, first run and Profile (email learner)"
     const klass = await makeClass();
     const db = getDb();
     const email = `e2e.classjoin.pin.${Date.now()}.${Math.random().toString(36).slice(2, 6)}@example.test`;
-    createdEmails.push(email);
     const studentId = `stu_E2EPIN${Date.now().toString(36).toUpperCase()}`.slice(0, 30);
     await db.insert(users).values({
       id: studentId,

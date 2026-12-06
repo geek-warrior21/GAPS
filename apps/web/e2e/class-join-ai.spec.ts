@@ -329,14 +329,8 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
         await db.delete(featureFlags).where(eq(featureFlags.key, key));
       }
     }
-    // Erase like production (learner lock first): a plan job may still be writing (F6).
-    if (createdEmails.length > 0) {
-      const rows = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(inArray(users.email, createdEmails));
-      for (const row of rows) await eraseLearner(db, row.id);
-    }
+    // Learners who joined by email stay for the replay audit; the fixed PIN learner and class are
+    // erased so the next project can create them again.
     await db.delete(consentRecords).where(eq(consentRecords.studentId, PIN_STUDENT_ID));
     await eraseLearner(db, PIN_STUDENT_ID);
     await db.delete(teacherCohorts).where(eq(teacherCohorts.cohortId, CLASS_ID));

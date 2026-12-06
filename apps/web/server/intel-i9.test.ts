@@ -117,10 +117,6 @@ describe("Phase I9: kill switches and fault injection", () => {
     }
     await setFlag("llm_kill_switch", { enabled: false });
     await setFlag("intel_kill_switch", { enabled: false });
-    if (createdUserIds.length > 0) await db.delete(users).where(inArray(users.id, createdUserIds));
-    if (createdCohortIds.length > 0) {
-      await db.delete(cohorts).where(inArray(cohorts.id, createdCohortIds));
-    }
     await closeSqlClients();
   });
 

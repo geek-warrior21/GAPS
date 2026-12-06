@@ -92,7 +92,6 @@ describe("Solve With Me reveal policy reachability (SPEC §21, I6, I7 Part 0.4)"
       .insert(featureFlags)
       .values({ key: "solve_enabled_global", value: { enabled: true }, updatedBy: STAFF_ID })
       .onConflictDoUpdate({ target: featureFlags.key, set: { value: { enabled: true } } });
-    await db.delete(users).where(eq(users.id, noClassStudentId));
     await closeSqlClients();
   });
 

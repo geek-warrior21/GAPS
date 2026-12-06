@@ -3,15 +3,12 @@ import { MockProvider, readAiEnv, providerTermsEnv, setProviderTermsEnv } from "
 import { todayInKolkata } from "@gaps/contracts";
 import {
   and,
-  attempts,
   categories,
   closeSqlClients,
   cohorts,
-  conceptBeliefs,
   consentRecords,
   courses,
   createTeacherRepo,
-  decisionTraces,
   eq,
   events,
   featureFlags,
@@ -191,30 +188,9 @@ describe("First-run onboarding, AI gateway permissions, and topic safety check",
     if (createdCheckIds.length > 0) {
       await db.delete(topicChecks).where(inArray(topicChecks.id, createdCheckIds));
     }
-    if (createdUserIds.length > 0) {
-      await db.delete(flags).where(inArray(flags.studentId, createdUserIds));
-      await db
-        .delete(decisionTraces)
-        .where(
-          inArray(
-            decisionTraces.sessionId,
-            db
-              .select({ id: learningSessions.id })
-              .from(learningSessions)
-              .where(inArray(learningSessions.studentId, createdUserIds)),
-          ),
-        );
-      await db.delete(attempts).where(inArray(attempts.studentId, createdUserIds));
-      await db.delete(events).where(inArray(events.studentId, createdUserIds));
-      await db.delete(conceptBeliefs).where(inArray(conceptBeliefs.studentId, createdUserIds));
-      await db.delete(learningSessions).where(inArray(learningSessions.studentId, createdUserIds));
-      await db.delete(consentRecords).where(inArray(consentRecords.studentId, createdUserIds));
-      await db.delete(studentState).where(inArray(studentState.studentId, createdUserIds));
-      await db.delete(users).where(inArray(users.id, createdUserIds));
-    }
+    // The seed teacher's links to test classes would change other suites' rosters; learners stay.
     if (createdCohortIds.length > 0) {
       await db.delete(teacherCohorts).where(inArray(teacherCohorts.cohortId, createdCohortIds));
-      await db.delete(cohorts).where(inArray(cohorts.id, createdCohortIds));
     }
 
     await closeSqlClients();

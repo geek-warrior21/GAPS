@@ -21,7 +21,6 @@ import {
   getDb,
   getItemInstance,
   gte,
-  inArray,
   jobs,
   lessonPlans,
   listCourses,
@@ -125,12 +124,6 @@ describe("Phase I5: Intelligence planner pipeline, §A15 gates, shadow mode & be
     await setFlag("llm_kill_switch", { enabled: false }, db);
     await setFlag("intel_kill_switch", { enabled: false }, db);
     await setFlag("individual_intel_mode", { mode: "off" }, db);
-    if (createdUserIds.length > 0) {
-      await db.delete(users).where(inArray(users.id, createdUserIds));
-    }
-    if (createdCohortIds.length > 0) {
-      await db.delete(cohorts).where(inArray(cohorts.id, createdCohortIds));
-    }
     await closeSqlClients();
   });
 

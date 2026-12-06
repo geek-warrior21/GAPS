@@ -21,7 +21,6 @@ import {
   hashPasswordSalted,
   inArray,
   itemInstances,
-  learnerPrefs,
   learningSessions,
   lessonPlans,
   organizations,
@@ -171,55 +170,11 @@ describe("Intelligence Phase I7 APIs, E2 separation, v2 consent & RBAC", () => {
       .set({ value: prevIndivAi })
       .where(eq(featureFlags.key, "individual_ai_enabled"));
 
-    if (createdFlagIds.length > 0) {
-      await db.delete(flags).where(inArray(flags.id, createdFlagIds));
-    }
-    if (createdSessionIds.length > 0) {
-      await db.delete(learningSessions).where(inArray(learningSessions.id, createdSessionIds));
-    }
     if (createdPlanIds.length > 0) {
       await db.delete(lessonPlans).where(inArray(lessonPlans.id, createdPlanIds));
     }
-    if (createdWorldIds.length > 0) {
-      await db.delete(worlds).where(inArray(worlds.id, createdWorldIds));
-    }
-    if (createdCourseIds.length > 0) {
-      const chRows = await db
-        .select({ id: chapters.id })
-        .from(chapters)
-        .where(inArray(chapters.courseId, createdCourseIds));
-      const chIds = chRows.map((c) => c.id);
-      if (chIds.length > 0) {
-        const cRows = await db
-          .select({ id: concepts.id })
-          .from(concepts)
-          .where(inArray(concepts.chapterId, chIds));
-        const cIds = cRows.map((c) => c.id);
-        if (cIds.length > 0) {
-          await db.delete(practiceStatus).where(inArray(practiceStatus.conceptId, cIds));
-          await db.delete(itemInstances).where(inArray(itemInstances.conceptId, cIds));
-          await db.delete(contentPacks).where(inArray(contentPacks.conceptId, cIds));
-          await db.delete(concepts).where(inArray(concepts.id, cIds));
-        }
-        await db.delete(chapters).where(inArray(chapters.id, chIds));
-      }
-      await db.delete(courses).where(inArray(courses.id, createdCourseIds));
-    }
     if (createdUserIds.length > 0) {
-      await db.delete(flags).where(inArray(flags.resolvedBy, createdUserIds));
-      await db.delete(consentRecords).where(inArray(consentRecords.recordedBy, createdUserIds));
-      await db.delete(consentRecords).where(inArray(consentRecords.studentId, createdUserIds));
-      await db.delete(disputes).where(inArray(disputes.studentId, createdUserIds));
-      await db.delete(attempts).where(inArray(attempts.studentId, createdUserIds));
       await db.delete(auditLog).where(inArray(auditLog.actorId, createdUserIds));
-      await db.delete(learnerPrefs).where(inArray(learnerPrefs.studentId, createdUserIds));
-      await db.delete(users).where(inArray(users.id, createdUserIds));
-    }
-    if (createdCohortIds.length > 0) {
-      await db.delete(cohorts).where(inArray(cohorts.id, createdCohortIds));
-    }
-    if (createdOrgIds.length > 0) {
-      await db.delete(organizations).where(inArray(organizations.id, createdOrgIds));
     }
   });
 

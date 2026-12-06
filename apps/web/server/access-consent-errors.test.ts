@@ -115,12 +115,6 @@ describe("Batch 1 Regressions: Access, Consent, and Error Handling (R12–R15, R
   });
 
   afterAll(async () => {
-    await db.delete(users).where(eq(users.id, studentNoSolveId));
-    await db.delete(users).where(eq(users.id, teacherBId));
-    await db.delete(users).where(eq(users.id, adminBId));
-    await db.delete(cohorts).where(eq(cohorts.id, cohortNoSolveId));
-    await db.delete(cohorts).where(eq(cohorts.id, cohortBId));
-    await db.delete(organizations).where(eq(organizations.id, orgBId));
     await closeSqlClients();
   });
 
