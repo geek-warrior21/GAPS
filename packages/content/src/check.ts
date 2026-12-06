@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { CatalogPlanError, parseCatalogPlan } from "./catalog-plan";
 import { templateSourceManifestProblems } from "./template-source-manifest";
 import { type AnswerSpec, type Rational, type RichText, eq } from "@gaps/domain";
 import { CATEGORIES, type CategoryDefinition } from "./categories";
@@ -606,6 +609,18 @@ const isEntrypoint =
   process.argv[1] !== undefined &&
   import.meta.url === pathToFileURL(process.argv[1]).href;
 
+function catalogPlanFailures(): CheckFailure[] {
+  const file = path.resolve(import.meta.dirname, "../../../content/catalog/plan.csv");
+  try {
+    const topics = parseCatalogPlan(readFileSync(file, "utf8"));
+    process.stdout.write(`Catalog plan: ${topics.length} topics.\n`);
+    return [];
+  } catch (err) {
+    const problems = err instanceof CatalogPlanError ? err.problems : [String(err)];
+    return problems.map((message) => ({ check: "catalog-plan", message }));
+  }
+}
+
 if (isEntrypoint) {
   process.stdout.write("Running Gaps content:check validation...\n");
   const base = runContentCheck({ numSeeds: 500, verbose: true });
@@ -613,6 +628,8 @@ if (isEntrypoint) {
   const manifestFailures: CheckFailure[] = (
     await templateSourceManifestProblems(TEMPLATES.map((t) => t.id))
   ).map((message) => ({ check: "template-source-manifest", message }));
+  // Session 15: the premade topic catalog plan parses (known levels and subjects, no duplicates).
+  manifestFailures.push(...catalogPlanFailures());
   const result =
     manifestFailures.length === 0
       ? base

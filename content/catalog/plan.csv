@@ -1,0 +1,142 @@
+level,subject,topic_title,aliases,syllabus_ref,priority,status
+6,school-maths,Knowing Our Numbers,large numbers|place value,CBSE NCERT 2023-24 Class 6 Maths ch 1,2,draft
+6,school-maths,Whole Numbers,number line,CBSE NCERT 2023-24 Class 6 Maths ch 2,2,draft
+6,school-maths,Playing with Numbers,factors and multiples|prime time|divisibility,CBSE NCERT 2023-24 Class 6 Maths ch 3,1,draft
+6,school-maths,Basic Geometrical Ideas,points lines and angles,CBSE NCERT 2023-24 Class 6 Maths ch 4,2,draft
+6,school-maths,Understanding Elementary Shapes,measuring angles,CBSE NCERT 2023-24 Class 6 Maths ch 5,2,draft
+6,school-maths,Integers,the other side of zero|negative numbers,CBSE NCERT 2023-24 Class 6 Maths ch 6,1,draft
+6,school-maths,Fractions,fraction,CBSE NCERT 2023-24 Class 6 Maths ch 7,1,draft
+6,school-maths,Decimals,decimal numbers,CBSE NCERT 2023-24 Class 6 Maths ch 8,1,draft
+6,school-maths,Data Handling,pictographs|bar graphs,CBSE NCERT 2023-24 Class 6 Maths ch 9,2,draft
+6,school-maths,Mensuration,perimeter and area,CBSE NCERT 2023-24 Class 6 Maths ch 10,1,draft
+6,school-maths,Algebra,introduction to algebra|variables,CBSE NCERT 2023-24 Class 6 Maths ch 11,1,draft
+6,school-maths,Ratio and Proportion,ratio,CBSE NCERT 2023-24 Class 6 Maths ch 12,1,draft
+7,school-maths,Integers,operations on integers,CBSE NCERT 2023-24 Class 7 Maths ch 1,2,draft
+7,school-maths,Fractions and Decimals,multiplying fractions|dividing decimals,CBSE NCERT 2023-24 Class 7 Maths ch 2,1,draft
+7,school-maths,Data Handling,mean median mode,CBSE NCERT 2023-24 Class 7 Maths ch 3,2,draft
+7,school-maths,Simple Equations,equations,CBSE NCERT 2023-24 Class 7 Maths ch 4,1,draft
+7,school-maths,Lines and Angles,pairs of angles,CBSE NCERT 2023-24 Class 7 Maths ch 5,2,draft
+7,school-maths,The Triangle and its Properties,triangles|angle sum property,CBSE NCERT 2023-24 Class 7 Maths ch 6,1,draft
+7,school-maths,Comparing Quantities,percentage|profit and loss|simple interest,CBSE NCERT 2023-24 Class 7 Maths ch 7,1,draft
+7,school-maths,Rational Numbers,rationals,CBSE NCERT 2023-24 Class 7 Maths ch 8,1,draft
+7,school-maths,Perimeter and Area,area of parallelogram|circumference,CBSE NCERT 2023-24 Class 7 Maths ch 9,1,draft
+7,school-maths,Algebraic Expressions,like and unlike terms,CBSE NCERT 2023-24 Class 7 Maths ch 10,1,draft
+7,school-maths,Exponents and Powers,exponents|powers,CBSE NCERT 2023-24 Class 7 Maths ch 11,1,draft
+7,school-maths,Symmetry,lines of symmetry|rotational symmetry,CBSE NCERT 2023-24 Class 7 Maths ch 12,3,draft
+7,school-maths,Visualising Solid Shapes,3d shapes|nets,CBSE NCERT 2023-24 Class 7 Maths ch 13,3,draft
+8,school-maths,Rational Numbers,properties of rational numbers,CBSE NCERT 2023-24 Class 8 Maths ch 1,2,draft
+8,school-maths,Linear Equations in One Variable,linear equations,CBSE NCERT 2023-24 Class 8 Maths ch 2,1,draft
+8,school-maths,Understanding Quadrilaterals,polygons|quadrilaterals,CBSE NCERT 2023-24 Class 8 Maths ch 3,2,draft
+8,school-maths,Data Handling,pie charts|probability basics,CBSE NCERT 2023-24 Class 8 Maths ch 4,2,draft
+8,school-maths,Squares and Square Roots,square roots,CBSE NCERT 2023-24 Class 8 Maths ch 5,1,draft
+8,school-maths,Cubes and Cube Roots,cube roots,CBSE NCERT 2023-24 Class 8 Maths ch 6,2,draft
+8,school-maths,Comparing Quantities,compound interest|discount,CBSE NCERT 2023-24 Class 8 Maths ch 7,1,draft
+8,school-maths,Algebraic Expressions and Identities,algebraic identities,CBSE NCERT 2023-24 Class 8 Maths ch 8,1,draft
+8,school-maths,Mensuration,surface area|volume,CBSE NCERT 2023-24 Class 8 Maths ch 9,1,draft
+8,school-maths,Exponents and Powers,negative exponents|standard form,CBSE NCERT 2023-24 Class 8 Maths ch 10,2,draft
+8,school-maths,Direct and Inverse Proportions,direct proportion|inverse proportion,CBSE NCERT 2023-24 Class 8 Maths ch 11,1,draft
+8,school-maths,Factorisation,factorization,CBSE NCERT 2023-24 Class 8 Maths ch 12,1,draft
+8,school-maths,Introduction to Graphs,line graphs,CBSE NCERT 2023-24 Class 8 Maths ch 13,2,draft
+9,school-maths,Number Systems,irrational numbers|real numbers,CBSE NCERT 2023-24 Class 9 Maths ch 1,1,draft
+9,school-maths,Polynomials,polynomial,CBSE NCERT 2023-24 Class 9 Maths ch 2,1,draft
+9,school-maths,Coordinate Geometry,cartesian plane,CBSE NCERT 2023-24 Class 9 Maths ch 3,1,draft
+9,school-maths,Linear Equations in Two Variables,graph of a linear equation,CBSE NCERT 2023-24 Class 9 Maths ch 4,1,draft
+9,school-maths,Introduction to Euclid's Geometry,euclid|axioms and postulates,CBSE NCERT 2023-24 Class 9 Maths ch 5,3,draft
+9,school-maths,Lines and Angles,parallel lines and a transversal,CBSE NCERT 2023-24 Class 9 Maths ch 6,2,draft
+9,school-maths,Triangles,congruence of triangles,CBSE NCERT 2023-24 Class 9 Maths ch 7,1,draft
+9,school-maths,Quadrilaterals,parallelograms|mid-point theorem,CBSE NCERT 2023-24 Class 9 Maths ch 8,2,draft
+9,school-maths,Circles,chords and arcs,CBSE NCERT 2023-24 Class 9 Maths ch 9,2,draft
+9,school-maths,Heron's Formula,area of a triangle,CBSE NCERT 2023-24 Class 9 Maths ch 10,2,draft
+9,school-maths,Surface Areas and Volumes,cone sphere cylinder,CBSE NCERT 2023-24 Class 9 Maths ch 11,1,draft
+9,school-maths,Statistics,histograms|frequency polygons,CBSE NCERT 2023-24 Class 9 Maths ch 12,2,draft
+10,school-maths,Real Numbers,fundamental theorem of arithmetic|hcf and lcm,CBSE NCERT 2023-24 Class 10 Maths ch 1,1,draft
+10,school-maths,Polynomials,zeroes of a polynomial,CBSE NCERT 2023-24 Class 10 Maths ch 2,1,draft
+10,school-maths,Pair of Linear Equations in Two Variables,simultaneous equations,CBSE NCERT 2023-24 Class 10 Maths ch 3,1,draft
+10,school-maths,Quadratic Equations,quadratic formula,CBSE NCERT 2023-24 Class 10 Maths ch 4,1,draft
+10,school-maths,Arithmetic Progressions,ap|arithmetic sequence,CBSE NCERT 2023-24 Class 10 Maths ch 5,1,draft
+10,school-maths,Triangles,similar triangles,CBSE NCERT 2023-24 Class 10 Maths ch 6,1,draft
+10,school-maths,Coordinate Geometry,distance formula|section formula,CBSE NCERT 2023-24 Class 10 Maths ch 7,1,draft
+10,school-maths,Introduction to Trigonometry,trigonometric ratios|trigonometry,CBSE NCERT 2023-24 Class 10 Maths ch 8,1,draft
+10,school-maths,Some Applications of Trigonometry,heights and distances,CBSE NCERT 2023-24 Class 10 Maths ch 9,1,draft
+10,school-maths,Circles,tangents to a circle,CBSE NCERT 2023-24 Class 10 Maths ch 10,2,draft
+10,school-maths,Areas Related to Circles,sector and segment,CBSE NCERT 2023-24 Class 10 Maths ch 11,2,draft
+10,school-maths,Surface Areas and Volumes,combination of solids,CBSE NCERT 2023-24 Class 10 Maths ch 12,2,draft
+10,school-maths,Statistics,mean of grouped data,CBSE NCERT 2023-24 Class 10 Maths ch 13,1,draft
+10,school-maths,Probability,chance,CBSE NCERT 2023-24 Class 10 Maths ch 14,1,draft
+6,school-science,Components of Food,nutrients|balanced diet,CBSE NCERT 2023-24 Class 6 Science ch 1,1,draft
+6,school-science,Sorting Materials into Groups,properties of materials,CBSE NCERT 2023-24 Class 6 Science ch 2,2,draft
+6,school-science,Separation of Substances,methods of separation,CBSE NCERT 2023-24 Class 6 Science ch 3,1,draft
+6,school-science,Getting to Know Plants,parts of a plant,CBSE NCERT 2023-24 Class 6 Science ch 4,1,draft
+6,school-science,Body Movements,joints|skeleton,CBSE NCERT 2023-24 Class 6 Science ch 5,2,draft
+6,school-science,The Living Organisms: Characteristics and Habitats,habitats|living creatures,CBSE NCERT 2023-24 Class 6 Science ch 6,2,draft
+6,school-science,Motion and Measurement of Distances,measurement|types of motion,CBSE NCERT 2023-24 Class 6 Science ch 7,1,draft
+6,school-science,"Light, Shadows and Reflections",shadows,CBSE NCERT 2023-24 Class 6 Science ch 8,1,draft
+6,school-science,Electricity and Circuits,electric circuits,CBSE NCERT 2023-24 Class 6 Science ch 9,1,draft
+6,school-science,Fun with Magnets,magnets|exploring magnets,CBSE NCERT 2023-24 Class 6 Science ch 10,1,draft
+6,school-science,Air Around Us,air,CBSE NCERT 2023-24 Class 6 Science ch 11,2,draft
+7,school-science,Nutrition in Plants,photosynthesis,CBSE NCERT 2023-24 Class 7 Science ch 1,1,draft
+7,school-science,Nutrition in Animals,digestion,CBSE NCERT 2023-24 Class 7 Science ch 2,1,draft
+7,school-science,Heat,temperature|conduction convection radiation,CBSE NCERT 2023-24 Class 7 Science ch 3,1,draft
+7,school-science,"Acids, Bases and Salts",indicators|neutralisation,CBSE NCERT 2023-24 Class 7 Science ch 4,1,draft
+7,school-science,Physical and Chemical Changes,chemical changes,CBSE NCERT 2023-24 Class 7 Science ch 5,1,draft
+7,school-science,Respiration in Organisms,breathing,CBSE NCERT 2023-24 Class 7 Science ch 6,1,draft
+7,school-science,Transportation in Animals and Plants,circulatory system,CBSE NCERT 2023-24 Class 7 Science ch 7,2,draft
+7,school-science,Reproduction in Plants,pollination,CBSE NCERT 2023-24 Class 7 Science ch 8,2,draft
+7,school-science,Motion and Time,speed,CBSE NCERT 2023-24 Class 7 Science ch 9,1,draft
+7,school-science,Electric Current and its Effects,heating effect of current|electromagnet,CBSE NCERT 2023-24 Class 7 Science ch 10,1,draft
+7,school-science,Light,mirrors and lenses,CBSE NCERT 2023-24 Class 7 Science ch 11,1,draft
+7,school-science,Forests: Our Lifeline,forests,CBSE NCERT 2023-24 Class 7 Science ch 12,3,draft
+7,school-science,Wastewater Story,sewage treatment,CBSE NCERT 2023-24 Class 7 Science ch 13,3,draft
+8,school-science,Crop Production and Management,agriculture,CBSE NCERT 2023-24 Class 8 Science ch 1,2,draft
+8,school-science,Microorganisms: Friend and Foe,microbes,CBSE NCERT 2023-24 Class 8 Science ch 2,1,draft
+8,school-science,Coal and Petroleum,fossil fuels,CBSE NCERT 2023-24 Class 8 Science ch 3,2,draft
+8,school-science,Combustion and Flame,combustion,CBSE NCERT 2023-24 Class 8 Science ch 4,1,draft
+8,school-science,Conservation of Plants and Animals,biodiversity,CBSE NCERT 2023-24 Class 8 Science ch 5,2,draft
+8,school-science,Reproduction in Animals,fertilisation,CBSE NCERT 2023-24 Class 8 Science ch 6,2,draft
+8,school-science,Reaching the Age of Adolescence,puberty,CBSE NCERT 2023-24 Class 8 Science ch 7,3,draft
+8,school-science,Force and Pressure,pressure,CBSE NCERT 2023-24 Class 8 Science ch 8,1,draft
+8,school-science,Friction,friction force,CBSE NCERT 2023-24 Class 8 Science ch 9,1,draft
+8,school-science,Sound,vibration,CBSE NCERT 2023-24 Class 8 Science ch 10,1,draft
+8,school-science,Chemical Effects of Electric Current,electroplating,CBSE NCERT 2023-24 Class 8 Science ch 11,2,draft
+8,school-science,Some Natural Phenomena,lightning|earthquakes,CBSE NCERT 2023-24 Class 8 Science ch 12,2,draft
+8,school-science,Light,reflection of light,CBSE NCERT 2023-24 Class 8 Science ch 13,1,draft
+9,school-science,Matter in Our Surroundings,states of matter,CBSE NCERT 2023-24 Class 9 Science ch 1,1,draft
+9,school-science,Is Matter Around Us Pure?,mixtures and solutions,CBSE NCERT 2023-24 Class 9 Science ch 2,1,draft
+9,school-science,Atoms and Molecules,mole concept,CBSE NCERT 2023-24 Class 9 Science ch 3,1,draft
+9,school-science,Structure of the Atom,atomic structure,CBSE NCERT 2023-24 Class 9 Science ch 4,1,draft
+9,school-science,The Fundamental Unit of Life,cell|cell structure,CBSE NCERT 2023-24 Class 9 Science ch 5,1,draft
+9,school-science,Tissues,plant and animal tissues,CBSE NCERT 2023-24 Class 9 Science ch 6,2,draft
+9,school-science,Motion,equations of motion,CBSE NCERT 2023-24 Class 9 Science ch 7,1,draft
+9,school-science,Force and Laws of Motion,newton's laws,CBSE NCERT 2023-24 Class 9 Science ch 8,1,draft
+9,school-science,Gravitation,gravity,CBSE NCERT 2023-24 Class 9 Science ch 9,1,draft
+9,school-science,Work and Energy,work energy and power,CBSE NCERT 2023-24 Class 9 Science ch 10,1,draft
+9,school-science,Sound,waves,CBSE NCERT 2023-24 Class 9 Science ch 11,2,draft
+9,school-science,Improvement in Food Resources,food production,CBSE NCERT 2023-24 Class 9 Science ch 12,3,draft
+10,school-science,Chemical Reactions and Equations,balancing chemical equations,CBSE NCERT 2023-24 Class 10 Science ch 1,1,draft
+10,school-science,"Acids, Bases and Salts",ph scale,CBSE NCERT 2023-24 Class 10 Science ch 2,1,draft
+10,school-science,Metals and Non-metals,reactivity series,CBSE NCERT 2023-24 Class 10 Science ch 3,1,draft
+10,school-science,Carbon and its Compounds,organic chemistry,CBSE NCERT 2023-24 Class 10 Science ch 4,1,draft
+10,school-science,Life Processes,nutrition respiration transportation excretion,CBSE NCERT 2023-24 Class 10 Science ch 5,1,draft
+10,school-science,Control and Coordination,nervous system|hormones,CBSE NCERT 2023-24 Class 10 Science ch 6,1,draft
+10,school-science,How do Organisms Reproduce?,reproduction,CBSE NCERT 2023-24 Class 10 Science ch 7,1,draft
+10,school-science,Heredity,genetics|heredity and evolution,CBSE NCERT 2023-24 Class 10 Science ch 8,1,draft
+10,school-science,Light: Reflection and Refraction,refraction,CBSE NCERT 2023-24 Class 10 Science ch 9,1,draft
+10,school-science,The Human Eye and the Colourful World,human eye|dispersion,CBSE NCERT 2023-24 Class 10 Science ch 10,2,draft
+10,school-science,Electricity,ohm's law,CBSE NCERT 2023-24 Class 10 Science ch 11,1,draft
+10,school-science,Magnetic Effects of Electric Current,electromagnetism,CBSE NCERT 2023-24 Class 10 Science ch 12,1,draft
+10,school-science,Our Environment,ecosystem,CBSE NCERT 2023-24 Class 10 Science ch 13,2,draft
+6,school-maths,Patterns in Mathematics,number patterns,CBSE NCERT 2024-25 Class 6 Maths (Ganita Prakash) ch 1,2,draft
+6,school-maths,Number Play,number puzzles,CBSE NCERT 2024-25 Class 6 Maths (Ganita Prakash) ch 3,3,draft
+6,school-maths,Playing with Constructions,constructions with compass,CBSE NCERT 2024-25 Class 6 Maths (Ganita Prakash) ch 8,3,draft
+6,school-maths,Symmetry,lines of symmetry,CBSE NCERT 2024-25 Class 6 Maths (Ganita Prakash) ch 9,3,draft
+6,school-science,Diversity in the Living World,classification of plants and animals,CBSE NCERT 2024-25 Class 6 Science (Curiosity) ch 2,2,draft
+6,school-science,Temperature and its Measurement,thermometer,CBSE NCERT 2024-25 Class 6 Science (Curiosity) ch 7,2,draft
+6,school-science,A Journey through States of Water,water cycle|evaporation,CBSE NCERT 2024-25 Class 6 Science (Curiosity) ch 8,2,draft
+6,school-science,Nature's Treasures,natural resources,CBSE NCERT 2024-25 Class 6 Science (Curiosity) ch 11,3,draft
+6,school-science,Beyond Earth,solar system|stars and planets,CBSE NCERT 2024-25 Class 6 Science (Curiosity) ch 12,2,draft
+6,school-science,Fibre to Fabric,fibres,CBSE NCERT (removed in 2023-24 rationalisation),3,draft
+6,school-science,Water,water conservation,CBSE NCERT (removed in 2023-24 rationalisation),3,draft
+7,school-maths,Practical Geometry,constructing triangles,CBSE NCERT (removed in 2023-24 rationalisation),3,draft
+8,school-maths,Playing with Numbers,divisibility tests,CBSE NCERT (removed in 2023-24 rationalisation),3,draft
+9,school-science,Why Do We Fall Ill?,diseases|immunity,CBSE NCERT (removed in 2023-24 rationalisation),3,draft
+10,school-science,Sources of Energy,renewable energy,CBSE NCERT (removed in 2023-24 rationalisation),3,draft

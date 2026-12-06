@@ -12,6 +12,10 @@
       "types": "./src/catalog.ts",
       "default": "./src/catalog.ts"
     },
+    "./catalog-plan": {
+      "types": "./src/catalog-plan.ts",
+      "default": "./src/catalog-plan.ts"
+    },
     "./item-bank": {
       "types": "./src/item-bank.ts",
       "default": "./src/item-bank.ts"
