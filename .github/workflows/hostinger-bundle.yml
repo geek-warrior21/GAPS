@@ -1,0 +1,87 @@
+# Session 10: builds the Hostinger bundle and publishes it to the orphan branch `hostinger-deploy`.
+# Hostinger's Node.js web app deploys from that branch (framework "Other", entry server.js), so
+# Hostinger never builds the monorepo. See docs/DEPLOY.md.
+name: Hostinger bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hostinger-bundle
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    # Linux x64 with Node 22, like Hostinger, so native modules match the server.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Secret scan (repository, this workflow included)
+        run: pnpm check:secrets
+
+      - name: Typecheck and lint
+        run: pnpm typecheck && pnpm lint
+
+      - name: Build the standalone server
+        env:
+          NODE_ENV: production
+        run: pnpm --filter @gaps/web build
+
+      - name: Make the bundle
+        run: pnpm ops:bundle --out hostinger-bundle
+
+      - name: Secret scan (the bundle)
+        run: pnpm check:secrets --dir hostinger-bundle
+
+      - name: Publish to the hostinger-deploy branch
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git config --global user.name "gaps-bundle-bot"
+          git config --global user.email "gaps-bundle-bot@users.noreply.github.com"
+          remote="$(git remote get-url origin)"
+          auth="$(git config --get http.https://github.com/.extraheader || true)"
+          mkdir deploy
+          cd deploy
+          git init -q -b hostinger-deploy
+          git remote add origin "$remote"
+          if [ -n "$auth" ]; then git config http.https://github.com/.extraheader "$auth"; fi
+          # Keep the branch history: rolling back is redeploying an earlier bundle commit.
+          if git fetch -q --depth 20 origin hostinger-deploy; then
+            git checkout -q -B hostinger-deploy FETCH_HEAD
+            git rm -rq --ignore-unmatch .
+          fi
+          cp -a ../hostinger-bundle/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Bundle unchanged; nothing to publish."
+            exit 0
+          fi
+          git commit -q -m "bundle ${SOURCE_SHA}"
+          git push -q origin hostinger-deploy
+          echo "Published bundle for ${SOURCE_SHA} to hostinger-deploy."
