@@ -13,7 +13,7 @@ import {
   type Template,
 } from "@gaps/content";
 import { getBankItems, getItemReview, type BankItem } from "@gaps/content/item-bank";
-import templateSources from "@gaps/content/template-sources";
+import { TEMPLATE_SOURCE_MANIFEST } from "@gaps/content/template-sources";
 import { isReviewed } from "../runtime-policy";
 import { lessonItemSpec, serializeForDb, templateItemSpec } from "../session/curated-items";
 
@@ -53,13 +53,7 @@ export function stableStringify(value: unknown): string {
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** packages/content/src/templates/source-manifest.json (written by pnpm content:manifest). */
-interface TemplateSourceManifest {
-  readonly files: Record<string, string>;
-  readonly templates: Record<string, string>;
-}
-
-const SOURCE_MANIFEST = templateSources as TemplateSourceManifest;
+const SOURCE_MANIFEST = TEMPLATE_SOURCE_MANIFEST;
 
 /** The sha256 of the source file a template is defined in, from the shipped manifest (or null). */
 export function templateSourceHash(templateId: string): string | null {

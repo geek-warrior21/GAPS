@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { LESSON_REGISTRY, TEMPLATES } from "@gaps/content";
-import templateSources from "@gaps/content/template-sources";
+import { TEMPLATE_SOURCE_MANIFEST } from "@gaps/content/template-sources";
 import { sourceHash } from "../../../packages/content/src/template-source-manifest";
 import { and, auditLog, contentReviews, eq, getDb, getItemInstance } from "@gaps/db";
 import type { ContentReviewDetail, ContentReviewQueue } from "@gaps/contracts/content-review";
@@ -202,7 +202,8 @@ describe("Curated content review (Session 12)", () => {
 
     // The edit: a comment added to the template's source file. The 40-seed output, id and version
     // are untouched; only the source hash the build step writes to the manifest changes.
-    const manifest = templateSources as {
+    // The test edits the shipped manifest in place (its type is read-only for application code).
+    const manifest = TEMPLATE_SOURCE_MANIFEST as {
       files: Record<string, string>;
       templates: Record<string, string>;
     };

@@ -17,8 +17,8 @@
       "default": "./src/item-bank.ts"
     },
     "./template-sources": {
-      "types": "./src/templates/source-manifest.json",
-      "default": "./src/templates/source-manifest.json"
+      "types": "./src/templates/source-manifest.ts",
+      "default": "./src/templates/source-manifest.ts"
     }
   },
   "scripts": {
