@@ -14,6 +14,7 @@ import {
   worlds,
   type DbClient,
 } from "@gaps/db";
+import { conceptItemSupplies, queueAuthorJobIfNeeded } from "../worlds/item-supply";
 import type {
   AssignableCourseDto,
   ClassAssignmentDto,
@@ -97,12 +98,20 @@ export async function listAssignableCourses(db: DbClient): Promise<AssignableCou
   return Promise.all(
     rows.map(async (r) => {
       const graph = await loadCourseGraph(r.id, db);
+      const supplies = await conceptItemSupplies(
+        db,
+        graph.ownConcepts.map((c) => c.id),
+      );
       return {
         courseId: r.id,
         title: r.title,
         icon: r.icon,
         aiMade: r.kind === "generated",
-        concepts: graph.ownConcepts.map((c) => ({ id: c.id, title: c.studentTitle })),
+        concepts: graph.ownConcepts.map((c) => ({
+          id: c.id,
+          title: c.studentTitle,
+          needsMoreQuestions: supplies.get(c.id)?.demonstrable === false,
+        })),
       };
     }),
   );
@@ -198,6 +207,8 @@ export async function assignWorldToClass(
     if (!graph.ownConcepts.some((c) => c.id === focusConceptId)) {
       throw new AssignmentError("That skill isn't part of this world.", 400, "FOCUS_NOT_IN_COURSE");
     }
+    // A focus with too few questions gets one author job (the screen says so too).
+    await queueAuthorJobIfNeeded(db, focusConceptId, now);
   }
 
   const [existing] = await db

@@ -8,6 +8,7 @@
     "aiMadeNote": "Made by Gaps AI and checked by AI, not yet by a teacher.",
     "focusLabel": "Focus skill (optional)",
     "focusNone": "No focus skill",
+    "focusNeedsMoreQuestions": "This skill needs more questions before learners can show it. They practise what is there and move on, and more questions are on the way.",
     "assignButton": "Assign a world",
     "assigning": "Assigning…",
     "none": "No worlds assigned yet.",

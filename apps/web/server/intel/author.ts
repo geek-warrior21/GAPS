@@ -673,6 +673,127 @@ export async function isCourseMeetingA12Minimums(db: DbClient, courseId: string)
  * §A20.6: Re-authors pre-I6 generated courses when opened if their content lacks §A12 minimums.
  * Preserves existing conceptIds so open worlds and practice_status rows remain valid.
  */
+/**
+ * Authors and stores one pack for one concept (§I14: the input carries no learner data). Used by
+ * re-author on open and by the `author_concept` job. Returns whether a servable pack was stored.
+ */
+async function authorConceptPack(
+  db: DbClient,
+  params: {
+    readonly course: { readonly id: string; readonly title: string };
+    readonly concepts: ReadonlyArray<{
+      readonly id: string;
+      readonly title: string;
+      readonly studentTitle: string;
+      readonly objective: string | null;
+      readonly description: string;
+    }>;
+    readonly index: number;
+    readonly gradeBand: SnapshotGradeBand;
+    readonly locale: string;
+    readonly runner: AuthorPipelineRunner;
+  },
+): Promise<boolean> {
+  const { course, concepts: courseConcepts, index: idx, gradeBand, locale, runner } = params;
+  const c = courseConcepts[idx]!;
+  // Strictly §I14 zero-learner-data AuthorPackInput
+  const packInput: AuthorPackInput = {
+    gradeBand,
+    locale,
+    topicTitle: course.title,
+    conceptKey: `c${idx + 1}`,
+    conceptTitle: c.title,
+    studentTitle: c.studentTitle,
+    objective: c.objective ?? c.description,
+    earlierConcepts: courseConcepts.slice(0, idx).map((prev, pIdx) => ({
+      key: `c${pIdx + 1}`,
+      title: prev.title,
+    })),
+  };
+
+  const packRes = await runPackAuthorPipeline({
+    input: packInput,
+    authorRunner: runner,
+  });
+
+  let stored = false;
+  await db.transaction(async (tx) => {
+    const txDb = tx as unknown as DbClient;
+    const storedId = await persistConceptPackTx(txDb, {
+      courseId: course.id,
+      conceptId: c.id,
+      gradeBand,
+      locale,
+      result: packRes,
+    });
+    stored = Boolean(storedId);
+  });
+  return stored;
+}
+
+/**
+ * Background job handler for `kind: "author_concept"` (Session 8): more items for a concept that
+ * cannot be demonstrated yet. Runs under the staff model gate (kill switch, budget, provider
+ * terms); new items start in practice and earn E1 by the earned-trust rules. Does nothing once the
+ * concept can be demonstrated.
+ */
+export async function handleAuthorConceptJob(
+  db: DbClient,
+  job: JobRow,
+  options: {
+    readonly runner?: AuthorPipelineRunner;
+    readonly env?: Record<string, string | undefined>;
+  } = {},
+): Promise<void> {
+  const payload = (job.payload ?? {}) as Record<string, unknown>;
+  const conceptId = typeof payload.conceptId === "string" ? payload.conceptId : null;
+  if (!conceptId) throw new Error(`Invalid author_concept job payload for job ${job.id}`);
+
+  const { conceptItemSupply } = await import("../worlds/item-supply");
+  if ((await conceptItemSupply(db, conceptId)).demonstrable) return;
+
+  const env = options.env ?? process.env;
+  if (!options.runner && !(await checkStaffAiPermission(db, env))) {
+    log.info("intel.author_concept_skipped", { conceptId, reason: "model_gate" });
+    return;
+  }
+
+  const [row] = await db
+    .select({ courseId: chapters.courseId })
+    .from(concepts)
+    .innerJoin(chapters, eq(concepts.chapterId, chapters.id))
+    .where(eq(concepts.id, conceptId))
+    .limit(1);
+  if (!row) return;
+  const [courseRow] = await db.select().from(courses).where(eq(courses.id, row.courseId)).limit(1);
+  if (!courseRow) return;
+
+  const courseConcepts = await db
+    .select({
+      id: concepts.id,
+      title: concepts.title,
+      studentTitle: concepts.studentTitle,
+      objective: concepts.objective,
+      description: concepts.description,
+    })
+    .from(concepts)
+    .innerJoin(chapters, eq(concepts.chapterId, chapters.id))
+    .where(eq(chapters.courseId, courseRow.id))
+    .orderBy(asc(concepts.topoOrder), asc(concepts.id));
+  const index = courseConcepts.findIndex((c) => c.id === conceptId);
+  if (index < 0) return;
+
+  const stored = await authorConceptPack(db, {
+    course: { id: courseRow.id, title: courseRow.title },
+    concepts: courseConcepts,
+    index,
+    gradeBand: normalizeGradeBand(courseRow.gradeMin ?? "other"),
+    locale: "en-IN",
+    runner: options.runner ?? createModelCaller({ db, env }),
+  });
+  log.info("intel.author_concept_done", { conceptId, packStored: stored });
+}
+
 export async function ensureGeneratedCourseAuthoredOnOpen(
   db: DbClient,
   params: {
@@ -762,37 +883,18 @@ export async function ensureGeneratedCourseAuthoredOnOpen(
         .limit(1);
       if (hasValidPack.length > 0) continue;
 
-      // Strictly §I14 zero-learner-data AuthorPackInput
-      const packInput: AuthorPackInput = {
-        gradeBand,
-        locale,
-        topicTitle: courseRow.title,
-        conceptKey: `c${idx + 1}`,
-        conceptTitle: c.title,
-        studentTitle: c.studentTitle,
-        objective: c.objective ?? c.description,
-        earlierConcepts: existingConcepts.slice(0, idx).map((prev, pIdx) => ({
-          key: `c${pIdx + 1}`,
-          title: prev.title,
-        })),
-      };
-
-      const packRes = await runPackAuthorPipeline({
-        input: packInput,
-        authorRunner: runner,
-      });
-
-      await db.transaction(async (tx) => {
-        const txDb = tx as unknown as DbClient;
-        const storedId = await persistConceptPackTx(txDb, {
-          courseId: courseRow.id,
-          conceptId: c.id,
+      if (
+        await authorConceptPack(db, {
+          course: { id: courseRow.id, title: courseRow.title },
+          concepts: existingConcepts,
+          index: idx,
           gradeBand,
           locale,
-          result: packRes,
-        });
-        if (storedId) packsCreated += 1;
-      });
+          runner,
+        })
+      ) {
+        packsCreated += 1;
+      }
     }
 
     if (packsCreated > 0) {

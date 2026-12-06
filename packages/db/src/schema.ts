@@ -899,7 +899,7 @@ export const jobs = pgTable(
   "jobs",
   {
     id: text("id").primaryKey(),
-    kind: text("kind").notNull(), // plan_ahead | plan_refresh | author_topic | regrade | priors_rollup | trust_eval | trust_nightly | trust_recheck | topic_regate | account_erasure
+    kind: text("kind").notNull(), // plan_ahead | plan_refresh | author_topic | author_concept | regrade | priors_rollup | trust_eval | trust_nightly | trust_recheck | topic_regate | account_erasure
     dedupeKey: text("dedupe_key"),
     payload: jsonb("payload").default({}).notNull(),
     runAfter: timestamp("run_after", { withTimezone: true }).defaultNow().notNull(),

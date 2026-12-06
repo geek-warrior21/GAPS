@@ -138,12 +138,7 @@ import {
   storedSessionItemSeed,
   withSessionItemSeed,
 } from "./item-rng";
-import {
-  areDraftsServable,
-  isContentServable,
-  isPackItemServable,
-  isPackServable,
-} from "../runtime-policy";
+import { areDraftsServable, isContentServable, isPackServable } from "../runtime-policy";
 
 import { getCatalogSuggestions } from "../worlds/catalog";
 import {
@@ -158,9 +153,16 @@ import {
   type LoadedCourseGraph,
 } from "../worlds/course-graph";
 import { assignedFocusFor, questAssignedWorldsFirst } from "../worlds/assigned-focus";
+import {
+  metPracticeOnlyConcepts,
+  prefersPackItems,
+  queryServablePackItems,
+  queueAuthorJobIfNeeded,
+  withoutMetPracticeOnly,
+} from "../worlds/item-supply";
 import { getSolveWithMeAccess } from "../solve/eligibility";
 import { startSolveChat, type SolveChatDeps } from "../solve/chat";
-import { buildWorldSummaryDto, markWorldOpened } from "../worlds/service";
+import { buildWorldSummaryDto, markWorldOpened, metPracticeOnlyFor } from "../worlds/service";
 import {
   syncPracticeStatusOnAttemptTx,
   syncReflectPedagogyTx,
@@ -795,31 +797,6 @@ function extractPackClientInput(rawPrompt: unknown, itemKind: string): ItemViewD
   return { kind: "choice", choices: [] };
 }
 
-async function queryServablePackItems(
-  db: DbClient,
-  conceptId: string,
-  context: "learn" | "review" | "explore" | "quest" | "boss" | "quick_check" | "diagnostic",
-) {
-  const rows = await db
-    .select({
-      item: packItems,
-      packTier: contentPacks.tier,
-      packReviewStatus: contentPacks.reviewStatus,
-    })
-    .from(packItems)
-    .innerJoin(contentPacks, eq(packItems.packId, contentPacks.id))
-    .where(and(eq(packItems.conceptId, conceptId), eq(packItems.status, "active")))
-    .orderBy(desc(contentPacks.createdAt));
-
-  return rows
-    .filter(
-      (r) =>
-        isPackServable({ tier: r.packTier, reviewStatus: r.packReviewStatus }) &&
-        isPackItemServable({ tier: r.item.tier, status: r.item.status }, context),
-    )
-    .map((r) => r.item);
-}
-
 interface UnifiedVerifyResult {
   readonly outcome: "correct" | "incorrect" | "unparseable" | "not_simplified";
   readonly misconceptionId?: string | null;
@@ -975,9 +952,16 @@ export async function createStepFromItem(
     throw new EngineError("Boss battles require T1 exact or keyed items", 404, "NO_T1_BOSS_ITEMS");
   }
 
+  // AI-made items replace a fixed curated set (bank or lesson check) that cannot reach
+  // "demonstrated" (item-supply.ts), so a thin concept fills up as its pack items earn trust.
+  const packFirst = prefersPackItems(
+    conceptId,
+    (await queryServablePackItems(db, conceptId, context)).length,
+  );
+
   // Fallback 1: authored assessment items in item-bank (if servable under runtime policy)
   const bankItems = getBankItems(conceptId);
-  if (bankItems.length > 0 && areDraftsServable()) {
+  if (!packFirst && bankItems.length > 0 && areDraftsServable()) {
     const picked = rng.pick(bankItems);
     const choices = picked.choices.map((c) => ({
       id: c.id,
@@ -1043,7 +1027,7 @@ export async function createStepFromItem(
   // Fallback 2: authored lesson check activities mapped to this conceptId
   const matchingTopic = CURRICULUM_TOPICS.find((t) => t.conceptId === conceptId);
   const matchingLesson = matchingTopic ? LESSON_REGISTRY[matchingTopic.defaultLessonId] : undefined;
-  if (matchingLesson && isContentServable(matchingLesson.review)) {
+  if (!packFirst && matchingLesson && isContentServable(matchingLesson.review)) {
     const checkAct = matchingLesson.activities.find(
       (a) => a.config.type === "independent_check" && a.config.questionType === "choice",
     );
@@ -1433,6 +1417,12 @@ export async function getDailyQuest(
   const graphByWorld = new Map<string, LoadedCourseGraph>(graphs);
   const conceptTitles = new Map<string, string>();
   const worldMetaById = new Map(activeReadyWorlds.map((w) => [w.world.id, w]));
+  // A practice-only concept whose items the learner has met is never a quest focus again.
+  const metPracticeOnly = await metPracticeOnlyFor(
+    db,
+    studentId,
+    graphs.map(([, g]) => g),
+  );
 
   const worldInputs = activeReadyWorlds
     .map((w) => {
@@ -1450,14 +1440,14 @@ export async function getDailyQuest(
         startConceptId: w.world.startConceptId,
         lastOpenedAtMs: w.world.lastOpenedAt ? w.world.lastOpenedAt.getTime() : null,
         createdAtMs: w.world.createdAt.getTime(),
-        concepts: toDomainConcepts(graph),
+        concepts: toDomainConcepts(graph).filter((c) => !metPracticeOnly.has(c.id)),
         // E5: assigned worlds come first (config) and keep the teacher's focus until demonstrated.
         priority: assignedFirst && w.world.assignmentId !== null ? 1 : 0,
         focusConceptId:
           (assignedFocusFor(
             w.world,
             (id) => beliefMap[id as ConceptId]?.status,
-            new Set(graph.ownConcepts.map((c) => c.id)),
+            new Set(graph.ownConcepts.map((c) => c.id).filter((id) => !metPracticeOnly.has(id))),
           ) as ConceptId | null) ?? undefined,
       };
     })
@@ -2119,13 +2109,19 @@ async function startLearningSessionUnlocked(
     }
     focusConceptId = requestedConceptId;
   } else {
-    const domainConcepts = toDomainConcepts(graph);
+    // A practice-only concept whose items the learner has met is never the focus again.
+    const met = await metPracticeOnlyConcepts(
+      db,
+      studentId,
+      graph.ownConcepts.map((c) => c.id),
+    );
+    const domainConcepts = toDomainConcepts(graph).filter((c) => !met.has(c.id));
     const beliefMap = dbBeliefsToDomainMap(beliefRows);
     // E5: a teacher's focus concept leads until the learner demonstrates it.
     const assignedFocus = assignedFocusFor(
       worldRow.world,
       (id) => beliefMap[id as ConceptId]?.status,
-      new Set(graph.ownConcepts.map((c) => c.id)),
+      new Set(graph.ownConcepts.map((c) => c.id).filter((id) => !met.has(id))),
     );
     const computed =
       (assignedFocus as ConceptId | null) ??
@@ -2138,6 +2134,8 @@ async function startLearningSessionUnlocked(
   }
 
   await markWorldOpened(studentId, worldId, db);
+  // A concept with too few questions to be demonstrated gets one author job (item-supply.ts).
+  await queueAuthorJobIfNeeded(db, focusConceptId);
 
   const sessionId = generateDomainId("session");
 
@@ -3148,7 +3146,11 @@ export async function processSessionAttempt(
           remediationCount += 1;
         }
 
-        const isDone = decision.action === "ADVANCE" && !tryAgain;
+        // A practice-only concept (too few items to demonstrate, item-supply.ts): once the learner
+        // has met its items the session ends instead of looping on them.
+        const practiceOnlyMet =
+          !tryAgain && (await metPracticeOnlyConcepts(db, studentId, [conceptId])).has(conceptId);
+        const isDone = (decision.action === "ADVANCE" && !tryAgain) || practiceOnlyMet;
         sessionCompleted = isDone;
         const targetSeq = session.stepSeq + 1;
 
@@ -3324,7 +3326,7 @@ export async function processSessionAttempt(
             const next = focusConcept(
               { level: lvl, startConceptId: wRow?.world.startConceptId ?? null },
               dbBeliefsToDomainMap(latestBeliefs),
-              toDomainConcepts(graph),
+              await withoutMetPracticeOnly(db, studentId, toDomainConcepts(graph)),
             );
             return next === "COURSE_COMPLETE" ? conceptId : next;
           },
@@ -3870,7 +3872,12 @@ export async function processSessionAttempt(
           rng,
         );
 
-        if (adaptiveDecision.sessionCompleted || completedSteps >= 5) {
+        // A practice-only concept (too few items to demonstrate, item-supply.ts): once the learner
+        // has met its items the session moves on instead of looping on them.
+        const practiceOnlyMet = (await metPracticeOnlyConcepts(db, studentId, [conceptId])).has(
+          conceptId,
+        );
+        if (adaptiveDecision.sessionCompleted || completedSteps >= 5 || practiceOnlyMet) {
           teachingAction = "ADVANCE";
           sessionCompleted = true;
           nextStep = null;
@@ -4411,6 +4418,11 @@ export async function getWorldsHome(
     ),
   );
   const graphByCourse = new Map(graphs);
+  const metAll = await metPracticeOnlyFor(
+    db,
+    studentId,
+    graphs.map(([, g]) => g),
+  );
 
   const worldSummaries = worldRows.map((row) =>
     buildWorldSummaryDto(
@@ -4419,6 +4431,7 @@ export async function getWorldsHome(
       beliefRows,
       dueConceptSet,
       studentLevel,
+      metAll,
     ),
   );
 

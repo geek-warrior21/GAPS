@@ -82,6 +82,8 @@ export {
   type VerifyResult,
 } from "./verify";
 export {
+  DEMONSTRATED_MIN_DISTINCT_ITEMS,
+  DEMONSTRATED_MIN_DISTINCT_TEMPLATES,
   ELIGIBLE_BELIEF_MODES,
   beliefReducer,
   computeEffectiveReliability,

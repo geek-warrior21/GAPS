@@ -33,6 +33,14 @@ export function isBeliefEligibleAttemptMode(mode: string): boolean {
  * "E1", "E2" or "E3" becomes `null`, which the belief reducer and every other reader treat as
  * "not counted". Never default a missing grade to E1.
  */
+/**
+ * "Demonstrated" needs correct, independent answers on at least this many distinct items, and
+ * (when the concept has 2+ templates) on at least this many distinct templates. A concept whose
+ * items cannot meet this is practice-only (apps/web/server/worlds/item-supply.ts).
+ */
+export const DEMONSTRATED_MIN_DISTINCT_ITEMS = 3;
+export const DEMONSTRATED_MIN_DISTINCT_TEMPLATES = 2;
+
 export function parseEvidenceGrade(raw: unknown): EvidenceGrade | null {
   return raw === "E1" || raw === "E2" || raw === "E3" ? raw : null;
 }
@@ -188,11 +196,12 @@ export function beliefReducer(
   const repeatedMc = hasRepeatedMisconception(recentChecked);
   const okL4 = l4.filter((x) => x.outcome === "correct");
   const demonstratedCond =
-    okL4.length >= 3 &&
+    okL4.length >= DEMONSTRATED_MIN_DISTINCT_ITEMS &&
     l2.length === 2 &&
     l2.every((x) => x.outcome === "correct") &&
-    distinctCount(okL4.map((x) => x.itemInstanceId)) >= 3 &&
-    (ctx.templatesForConcept < 2 || distinctCount(okL4.map((x) => x.templateId)) >= 2);
+    distinctCount(okL4.map((x) => x.itemInstanceId)) >= DEMONSTRATED_MIN_DISTINCT_ITEMS &&
+    (ctx.templatesForConcept < DEMONSTRATED_MIN_DISTINCT_TEMPLATES ||
+      distinctCount(okL4.map((x) => x.templateId)) >= DEMONSTRATED_MIN_DISTINCT_TEMPLATES);
 
   let status = b.status;
   let demonstratedAt = b.demonstratedAt;

@@ -125,6 +125,14 @@ export function AssignWorldsPanel({ basePath }: { readonly basePath: string }) {
               ))}
             </select>
           </label>
+          {selected?.concepts.find((c) => c.id === focusId)?.needsMoreQuestions ? (
+            <p
+              className="font-body text-[13px] text-muted"
+              data-testid="assign-focus-needs-questions"
+            >
+              {T.focusNeedsMoreQuestions}
+            </p>
+          ) : null}
           <Button
             type="submit"
             variant="primary"

@@ -6,6 +6,7 @@ export const INTEL_JOB_KINDS = [
   "plan_ahead",
   "plan_refresh",
   "author_topic",
+  "author_concept",
   "regrade",
   "priors_rollup",
   "trust_eval",
@@ -126,6 +127,10 @@ const DEFAULT_STUB_HANDLERS: Readonly<Record<IntelJobKind, IntelJobHandler>> = {
   async author_topic({ db, job }) {
     const { handleAuthorTopicJob } = await import("./author");
     await handleAuthorTopicJob(db, job);
+  },
+  async author_concept({ db, job }) {
+    const { handleAuthorConceptJob } = await import("./author");
+    await handleAuthorConceptJob(db, job);
   },
   async regrade({ db, job }) {
     const { handleRegradeJob } = await import("./promotion");

@@ -8,6 +8,7 @@ import {
   runPlannerPipeline,
   type LLMProvider,
 } from "@gaps/ai";
+import { withoutMetPracticeOnly } from "../worlds/item-supply";
 import { TEMPLATES } from "@gaps/content";
 import { todayInKolkata } from "@gaps/contracts";
 import { LearnerSnapshotSchema, type PlannerMode } from "@gaps/contracts/intel";
@@ -203,7 +204,7 @@ export async function planForStudentWorld(
     const next = focusConcept(
       { level: studentLevel, startConceptId: worldRow.world.startConceptId },
       beliefsMap,
-      toDomainConcepts(graph),
+      await withoutMetPracticeOnly(db, params.studentId, toDomainConcepts(graph)),
     );
     targetConceptId = next === "COURSE_COMPLETE" ? graph.ownConcepts[0]!.id : next;
   }

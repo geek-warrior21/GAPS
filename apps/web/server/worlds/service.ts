@@ -1,5 +1,6 @@
 import enMessages from "@/messages/en.json" with { type: "json" };
 import messages from "../../messages/en.json" with { type: "json" };
+import { metPracticeOnlyConcepts } from "./item-supply";
 import { assignedFocusFor } from "./assigned-focus";
 import { TOPIC_GATE_PROMPT_VERSION, type LLMProvider } from "@gaps/ai";
 import { CATEGORIES, CATEGORIES_BY_ID, resolveCategorySlugFromGate } from "@gaps/content";
@@ -102,12 +103,27 @@ function newDomainId(entity: Parameters<typeof makeId>[0]): string {
 }
 
 /** Maps a world+course DB row together with loaded graph & beliefs to WorldSummaryDto. */
+/** The met practice-only concepts across these course graphs, for buildWorldSummaryDto. */
+export async function metPracticeOnlyFor(
+  db: DbClient,
+  studentId: string,
+  graphs: ReadonlyArray<{ readonly ownConcepts: ReadonlyArray<{ readonly id: string }> }>,
+): Promise<Set<string>> {
+  return metPracticeOnlyConcepts(
+    db,
+    studentId,
+    graphs.flatMap((g) => g.ownConcepts.map((c) => c.id)),
+  );
+}
+
 export function buildWorldSummaryDto(
   row: WorldWithCourse,
   graph: LoadedCourseGraph,
   beliefRows: Awaited<ReturnType<ReturnType<typeof createStudentRepo>["getConceptBeliefs"]>>,
   dueReviewConceptIds: ReadonlySet<string>,
   studentLevel: string,
+  /** Practice-only concepts whose items the learner has met (item-supply.ts): never the next step. */
+  metPracticeOnly: ReadonlySet<string> = new Set(),
 ): WorldSummaryDto {
   const domainConcepts = toDomainConcepts(graph);
   const beliefMap = dbBeliefsToDomainMap(beliefRows);
@@ -119,14 +135,14 @@ export function buildWorldSummaryDto(
     const assignedFocus = assignedFocusFor(
       row.world,
       (id) => beliefMap[id as ConceptId]?.status,
-      new Set(graph.ownConcepts.map((c) => c.id)),
+      new Set(graph.ownConcepts.map((c) => c.id).filter((id) => !metPracticeOnly.has(id))),
     );
     const focusId =
       (assignedFocus as ConceptId | null) ??
       focusConcept(
         { level: studentLevel, startConceptId: row.world.startConceptId },
         beliefMap,
-        domainConcepts,
+        domainConcepts.filter((c) => !metPracticeOnly.has(c.id)),
       );
     if (focusId !== "COURSE_COMPLETE") {
       const meta = graph.ownConcepts.find((c) => c.id === focusId);
@@ -192,6 +208,11 @@ export async function listMyWorlds(
     uniqueCourseIds.map(async (cid) => [cid, await loadCourseGraph(cid, db)] as const),
   );
   const graphByCourse = new Map(graphs);
+  const metAll = await metPracticeOnlyFor(
+    db,
+    studentId,
+    graphs.map(([, g]) => g),
+  );
 
   return {
     worlds: worldRows.map((row) =>
@@ -201,6 +222,7 @@ export async function listMyWorlds(
         beliefRows,
         dueConceptSet,
         studentLevel,
+        metAll,
       ),
     ),
   };
@@ -265,6 +287,7 @@ export async function getWorldDetail(
     beliefRows,
     dueConceptSet,
     studentLevel,
+    await metPracticeOnlyFor(db, studentId, [graph]),
   );
 
   const beliefByConcept = new Map(beliefRows.map((b) => [b.conceptId, b]));
@@ -353,6 +376,7 @@ export async function patchWorld(
     beliefRows,
     new Set(dueReviews.map((r) => r.conceptId)),
     studentLevel,
+    await metPracticeOnlyFor(db, studentId, [graph]),
   );
 }
 
@@ -584,6 +608,7 @@ export async function createWorldForStudent(
         beliefRows,
         new Set(dueReviews.map((r) => r.conceptId)),
         studentLevel,
+        await metPracticeOnlyFor(db, studentId, [graph]),
       ),
     };
   }
@@ -695,6 +720,7 @@ export async function createWorldForStudent(
         beliefRows,
         new Set(dueReviews.map((r) => r.conceptId)),
         studentLevel,
+        await metPracticeOnlyFor(db, studentId, [graph]),
       ),
     };
   }
