@@ -8,6 +8,7 @@ import {
   getDb,
   gt,
   isNull,
+  ne,
   users,
   type DbClient,
 } from "@gaps/db";
@@ -84,6 +85,8 @@ export async function verifySessionToken(
         isNull(authSessions.revokedAt),
         gt(authSessions.expiresAt, now),
         isNull(users.deletedAt),
+        // Session 13: a disabled account's sessions end at once, even one revocation missed.
+        ne(users.status, "disabled"),
       ),
     )
     .limit(1);

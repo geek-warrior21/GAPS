@@ -31,6 +31,7 @@ export {
   isNull,
   lt,
   lte,
+  ne,
   not,
   or,
   sql,

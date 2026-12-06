@@ -23,6 +23,8 @@ export const UserStatusSchema = z.enum([
   "locked",
   "deleted",
   "deletion_pending",
+  // Session 13: a staff account a staff admin disabled; cannot sign in, history kept.
+  "disabled",
 ]);
 export type UserStatus = z.infer<typeof UserStatusSchema>;
 

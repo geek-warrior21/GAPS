@@ -224,6 +224,10 @@ On the Mac, with `~/.gaps/ops.env` pointing at production:
 
    Every reset is in the audit log. Neither path ever shows a secret.
 
+   **Someone leaves:** in `/console/staff`, "Disable account" signs them out at once and blocks
+   sign-in; their account and history stay, and "Re-enable account" undoes it. Nobody can disable
+   themselves or the last active staff admin. Every change is in the audit log.
+
 3. **Invites:** `/console/invites` → new invite: a label (e.g. "Pilot wave 1"), how many uses, and
    how many days it is valid. The code is shown **once**: copy it, or the link
    `https://APP_DOMAIN/signup?invite=<code>`. Revoke an invite there at any time; accounts already

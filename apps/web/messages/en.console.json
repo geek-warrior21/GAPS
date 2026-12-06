@@ -274,11 +274,16 @@
     "navStaff": "Staff",
     "homeStaff": "Staff: authenticator resets",
     "staffHeading": "Staff",
-    "staffLead": "Staff admins sign in with a password and an authenticator code. If someone loses their phone, reset their authenticator here: they are signed out, and their next sign-in shows a new key to add. You cannot reset your own; ask another staff admin, or use pnpm ops:staff-reset-totp on the Mac.",
+    "staffLead": "Staff admins sign in with a password and an authenticator code. If someone loses their phone, reset their authenticator here: they are signed out, and their next sign-in shows a new key to add. You cannot reset your own; ask another staff admin, or use pnpm ops:staff-reset-totp on the Mac. You can also disable another staff account when someone leaves: they are signed out at once and cannot sign in; their history stays. You cannot disable yourself or the last active staff admin.",
     "staffColName": "Name",
     "staffColEmail": "Email",
     "staffColRole": "Role",
     "staffColAuthenticator": "Authenticator",
+    "staffColStatus": "Account",
+    "staffStatus": {
+      "active": "Active",
+      "disabled": "Disabled"
+    },
     "staffAuthenticator": {
       "enrolled": "Set up",
       "pending": "Not set up yet",
@@ -288,6 +293,14 @@
     "staffResetConfirm": "Reset the authenticator for {name}? They will be signed out and must add a new key at their next sign-in.",
     "staffResetDone": "Authenticator reset for {name}.",
     "staffResetError": "The reset did not go through. Try again.",
+    "staffDisable": "Disable account for",
+    "staffEnable": "Re-enable account for",
+    "staffDisableConfirm": "Disable {name}'s account? They are signed out now and cannot sign in until re-enabled. Their history stays.",
+    "staffEnableConfirm": "Re-enable {name}'s account? They can sign in again.",
+    "staffDisabled": "{name}'s account is disabled.",
+    "staffEnabled": "{name}'s account is enabled again.",
+    "staffLastAdmin": "That is the last active staff admin, so it stays enabled.",
+    "staffStatusError": "The change did not go through. Try again.",
     "staffYou": "You",
     "staffNone": "No staff accounts yet."
   }

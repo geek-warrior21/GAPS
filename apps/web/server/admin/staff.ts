@@ -1,7 +1,14 @@
-import type { StaffMember, StaffTotpResetResponse } from "@gaps/contracts/staff-admin";
+import type {
+  StaffMember,
+  StaffStatusRequest,
+  StaffStatusResponse,
+  StaffTotpResetResponse,
+} from "@gaps/contracts/staff-admin";
 import {
   and,
   asc,
+  auditLog,
+  authSessions,
   eq,
   getDb,
   inArray,
@@ -10,6 +17,8 @@ import {
   users,
   type DbClient,
 } from "@gaps/db";
+import { makeUlid } from "@gaps/domain";
+import { cryptoRng } from "../auth/learner";
 import { AuthError } from "../auth/service";
 import type { Principal } from "../auth/session";
 
@@ -17,11 +26,18 @@ import type { Principal } from "../auth/session";
  * Session 12: /console/staff. A staff admin sees the staff of their own organisation and can reset
  * another staff admin's authenticator (never their own): the target is signed out and re-enrols at
  * the next sign-in. The reset itself is shared with pnpm ops:staff-reset-totp (@gaps/db).
+ *
+ * Session 13: a staff admin can also disable and re-enable another staff account (teacher or staff
+ * admin), never their own and never the last active staff admin of the organisation. Disabling
+ * revokes every session at once and blocks sign-in; the account and its history stay.
  */
+
+export const STAFF_DISABLED = "disabled";
+export const STAFF_STATUS_ACTION = "staff.account_status";
 
 type StaffRow = Pick<
   typeof users.$inferSelect,
-  "id" | "displayName" | "email" | "role" | "totpSecretEnc" | "totpEnrolledAt"
+  "id" | "displayName" | "email" | "role" | "totpSecretEnc" | "totpEnrolledAt" | "status"
 >;
 
 function toMember(row: StaffRow, principal: Principal): StaffMember {
@@ -34,6 +50,7 @@ function toMember(row: StaffRow, principal: Principal): StaffMember {
     role: row.role as StaffMember["role"],
     authenticator,
     isSelf: row.id === principal.userId,
+    active: row.status !== STAFF_DISABLED,
   };
 }
 
@@ -47,6 +64,7 @@ const staffColumns = {
   role: users.role,
   totpSecretEnc: users.totpSecretEnc,
   totpEnrolledAt: users.totpEnrolledAt,
+  status: users.status,
 };
 
 export async function listStaff(
@@ -100,4 +118,81 @@ export async function resetStaffMemberTotp(
     member: toMember({ ...target, totpSecretEnc: null, totpEnrolledAt: null }, principal),
     sessionsRevoked: result?.sessionsRevoked ?? 0,
   };
+}
+
+export async function setStaffMemberStatus(
+  principal: Principal,
+  targetId: string,
+  req: StaffStatusRequest,
+  db: DbClient = getDb(),
+  now: Date = new Date(),
+): Promise<StaffStatusResponse> {
+  if (targetId === principal.userId) {
+    throw new AuthError(
+      "You cannot disable or re-enable your own account. Ask another staff admin.",
+      403,
+      "CANNOT_CHANGE_SELF",
+    );
+  }
+  return db.transaction(async (tx) => {
+    // Lock the organisation's staff admins, so two admins disabling each other at once cannot
+    // leave none active.
+    const admins = await tx
+      .select({ id: users.id, status: users.status })
+      .from(users)
+      .where(and(eq(users.role, "staff_admin"), isNull(users.deletedAt), sameOrg(principal)))
+      .for("update");
+    const [target] = await tx
+      .select(staffColumns)
+      .from(users)
+      .where(and(eq(users.id, targetId), isNull(users.deletedAt), sameOrg(principal)))
+      .limit(1);
+    if (!target || (target.role !== "teacher" && target.role !== "staff_admin")) {
+      throw new AuthError("Staff member not found", 404, "NOT_FOUND");
+    }
+    const disable = req.status === "disabled";
+    if (disable && target.role === "staff_admin") {
+      const othersActive = admins.filter((a) => a.id !== target.id && a.status !== STAFF_DISABLED);
+      if (othersActive.length === 0) {
+        throw new AuthError(
+          "This is the last active staff admin. Enable or create another first.",
+          409,
+          "LAST_ACTIVE_ADMIN",
+        );
+      }
+    }
+    const wasDisabled = target.status === STAFF_DISABLED;
+    let sessionsRevoked = 0;
+    if (disable !== wasDisabled) {
+      await tx
+        .update(users)
+        .set(
+          disable
+            ? { status: STAFF_DISABLED }
+            : { status: "active", failedLogins: 0, lockedUntil: null },
+        )
+        .where(eq(users.id, target.id));
+      if (disable) {
+        const revoked = await tx
+          .update(authSessions)
+          .set({ revokedAt: now })
+          .where(and(eq(authSessions.userId, target.id), isNull(authSessions.revokedAt)))
+          .returning({ id: authSessions.id });
+        sessionsRevoked = revoked.length;
+      }
+      await tx.insert(auditLog).values({
+        id: `aud_${makeUlid(now.getTime(), cryptoRng)}`,
+        actorId: principal.userId,
+        action: STAFF_STATUS_ACTION,
+        targetType: "user",
+        targetId: target.id,
+        metadata: { status: req.status, sessionsRevoked },
+        createdAt: now,
+      });
+    }
+    return {
+      member: toMember({ ...target, status: disable ? STAFF_DISABLED : "active" }, principal),
+      sessionsRevoked,
+    };
+  });
 }

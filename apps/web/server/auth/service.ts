@@ -320,6 +320,13 @@ export async function loginStaff(
     return staffSignInFailed();
   };
 
+  // A disabled account (Session 13) answers like any other failure; its password is not checked
+  // and a correct one never re-activates it.
+  if (user.status === "disabled") {
+    await verifyPasswordHash(req.password, await staffDummyHash());
+    throw staffSignInFailed();
+  }
+
   // A locked account answers like any other failure, and its password is not checked.
   if (user.status === "locked" && user.lockedUntil && user.lockedUntil > now) {
     await verifyPasswordHash(req.password, await staffDummyHash());
