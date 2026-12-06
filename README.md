@@ -187,6 +187,11 @@ reported, the `finish_reason`, and the cost. It sends no learner data, refuses i
 or tests. Set `ISOQUANT_JSON_MODE_WRITER` / `ISOQUANT_JSON_MODE_CHECKER` from its JSON mode column. Models are called only by background jobs (planning and
 authoring) through the AI gateway, never while handling an answer or a help request.
 
+**`pnpm ai:usage [--from YYYY-MM-DD] [--to YYYY-MM-DD]`.** Reads `llm_calls` (metadata only; no
+model call) and prints, per purpose and model over those IST days (default: the last 30): calls;
+p50, p95 and p99 reasoning tokens; p95 output tokens; truncation rate; cache hit rate; and average
+and worst ₹ per call. The key-day checklist sizes each role's reasoning allowance from it.
+
 ## Development commands
 
 | Command | Purpose |
