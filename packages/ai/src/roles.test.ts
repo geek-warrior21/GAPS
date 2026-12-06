@@ -8,6 +8,8 @@ import {
   checkModelPair,
   roleForPurpose,
   roleOutputCap,
+  REASONING_BY_FAMILY,
+  reasoningEffortProblems,
   roleReasoningAllowance,
   roleReasoningEffort,
   withModelNotes,
@@ -145,22 +147,79 @@ describe("per-role settings (E2.2, H3)", () => {
         LLM_REASONING_ALLOWANCE_CRITIC: "100",
       }).maxOutputTokens,
     ).toBe(2100);
-    // Effort "none" adds no allowance; neither does a provider without a reasoning control.
+    // Effort "none" (a DeepSeek role: the writer) adds no allowance.
+    expect(
+      applyRoleSettings(req("author", { maxOutputTokens: 9000 }), {
+        ...iso,
+        LLM_REASONING_EFFORT_AUTHOR: "none",
+      }),
+    ).toMatchObject({ maxOutputTokens: 6000, reasoningEffort: "none" });
+    // Session 11: GLM (the checker) always reasons; "none" is not one of its efforts, so the role
+    // default is used and the allowance stays.
     expect(
       applyRoleSettings(req("critic", { maxOutputTokens: 5000 }), {
         ...iso,
         LLM_REASONING_EFFORT_CRITIC: "none",
-      }).maxOutputTokens,
-    ).toBe(2000);
+      }),
+    ).toMatchObject({ maxOutputTokens: 2000 + 2048, reasoningEffort: "low" });
+    // With no effort sent (control "none") the model reasons at its own default, so the
+    // allowance still applies; a provider other than ISOQUANT gets none.
     expect(
       applyRoleSettings(req("critic", { maxOutputTokens: 5000 }), {
         ...iso,
         ISOQUANT_REASONING_CONTROL: "none",
       }).maxOutputTokens,
-    ).toBe(2000);
+    ).toBe(2000 + 2048);
     expect(applyRoleSettings(req("critic", { maxOutputTokens: 5000 })).maxOutputTokens).toBe(2000);
     expect(roleReasoningEffort("plan", { LLM_REASONING_EFFORT_PLAN: "turbo" })).toBe("low");
     expect(roleReasoningAllowance("plan", {})).toBe(2048);
+  });
+
+  it("validates each role's reasoning effort against its model family at start-up (Session 11)", () => {
+    const iso = {
+      LLM_PROVIDER: "isoquant",
+      ISOQUANT_BASE_URL: "https://isoquant.invalid/v1",
+      ISOQUANT_API_KEY: "iso-test-key-1234567890",
+      LLM_MODEL_WRITER: "deepseek-v4.1-flash-1017-fast",
+      LLM_MODEL_CHECKER: "glm-5.3-flash",
+    };
+    // Today's defaults ("low" everywhere) are valid for both models.
+    expect(reasoningEffortProblems(iso)).toEqual([]);
+    // DeepSeek roles may use none and max; GLM roles may use medium (= high) and max.
+    expect(
+      reasoningEffortProblems({
+        ...iso,
+        LLM_REASONING_EFFORT_PLAN: "none",
+        LLM_REASONING_EFFORT_AUTHOR: "max",
+        LLM_REASONING_EFFORT_CRITIC: "medium",
+        LLM_REASONING_EFFORT_SOLVE_CHECK: "max",
+      }),
+    ).toEqual([]);
+    // GLM refuses "none"; DeepSeek has no "medium"; unknown values are refused too.
+    const problems = reasoningEffortProblems({
+      ...iso,
+      LLM_REASONING_EFFORT_CRITIC: "none",
+      LLM_REASONING_EFFORT_TOPIC_MAP: "medium",
+      LLM_REASONING_EFFORT_PLAN: "turbo",
+    });
+    expect(problems.map((p) => [p.key, p.value, p.family])).toEqual([
+      ["LLM_REASONING_EFFORT_PLAN", "turbo", "deepseek"],
+      ["LLM_REASONING_EFFORT_TOPIC_MAP", "medium", "deepseek"],
+      ["LLM_REASONING_EFFORT_CRITIC", "none", "glm"],
+    ]);
+    expect(problems.find((p) => p.purpose === "critic")?.allowed).toEqual([
+      "low",
+      "medium",
+      "high",
+      "max",
+    ]);
+    // An invalid value is never sent: the role default is used at call time.
+    expect(roleReasoningEffort("critic", { ...iso, LLM_REASONING_EFFORT_CRITIC: "none" })).toBe(
+      "low",
+    );
+    expect(roleReasoningEffort("plan", { ...iso, LLM_REASONING_EFFORT_PLAN: "none" })).toBe("none");
+    expect(REASONING_BY_FAMILY.deepseek?.hostDefault).toBe("high");
+    expect(REASONING_BY_FAMILY.glm?.hostDefault).toBe("max");
   });
 
   it("applies the role's temperature and reasoning unless the call site sets them, and caps the timeout from the call site's env", () => {

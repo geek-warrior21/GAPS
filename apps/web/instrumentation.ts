@@ -31,6 +31,15 @@ export async function register(): Promise<void> {
       note: "AI_ZDR_CONFIRMED and AI_DPA_NO_RETENTION are ignored; set PROVIDER_TERMS_*",
     });
   }
+  // Session 11: a reasoning effort a role's model does not take (production refuses above).
+  const { reasoningEffortProblems } = await import("@gaps/ai");
+  const effortProblems = reasoningEffortProblems(process.env);
+  if (effortProblems.length > 0) {
+    const { log } = await import("./server/log");
+    log.error("ai.reasoning_effort_invalid", {
+      settings: effortProblems.map((p) => ({ key: p.key, value: p.value, family: p.family })),
+    });
+  }
   const pair = checkModelPair(process.env);
   if (!pair.ok) {
     const { reportSameFamilyPair } = await import("./server/ai/gateway");

@@ -66,6 +66,27 @@ describe("production settings (Session 10)", () => {
     expect(productionEnvRefusal({ ...GOOD, APP_BASE_URL: "http://127.0.0.1:3200" })).toEqual([]);
   });
 
+  it("refuses a reasoning effort a role's model does not take (Session 11)", () => {
+    const iso = {
+      ...GOOD,
+      LLM_PROVIDER: "isoquant",
+      ISOQUANT_BASE_URL: "https://api.isoquant.ai/v1",
+      ISOQUANT_API_KEY: "iso-live-key-not-real-1234567890",
+      LLM_MODEL_WRITER: "deepseek-v4.1-flash-1017-fast",
+      LLM_MODEL_CHECKER: "glm-5.3-flash",
+    };
+    expect(checkProductionEnv(iso)).toEqual([]);
+    expect(checkProductionEnv({ ...iso, LLM_REASONING_EFFORT_PLAN: "none" })).toEqual([]);
+    expect(checkProductionEnv({ ...iso, LLM_REASONING_EFFORT_CRITIC: "none" })).toEqual([
+      {
+        key: "LLM_REASONING_EFFORT_CRITIC",
+        reason: "invalid",
+        expected: "low | medium | high | max",
+      },
+    ]);
+    expect(productionEnvRefusal({ ...iso, LLM_REASONING_EFFORT_CRITIC: "none" })).toHaveLength(1);
+  });
+
   it("checks Google's secret only when Google sign-in is configured", () => {
     expect(
       productionEnvRefusal({ ...GOOD, GOOGLE_CLIENT_ID: "123-abc.apps.googleusercontent.com" }),

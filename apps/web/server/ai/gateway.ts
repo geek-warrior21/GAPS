@@ -29,6 +29,7 @@ import {
   readAuthorEnv,
   readPlannerEnv,
   resolveGroqModelForPurpose,
+  roleForPurpose,
   resolveOpenAiModel,
   resolveOpenAiModelForPurpose,
   priceForPurpose,
@@ -691,7 +692,26 @@ export function createModelCaller(options: {
         return { ok: false, reason: "budget_monthly", message: "Monthly AI budget reached" };
       }
       const started = Date.now();
-      const result = await activeProvider.generate(req);
+      const raw = await activeProvider.generate(req);
+      // Session 11: a reply cut off at max_tokens is a failed call whatever the provider parsed;
+      // partial output never reaches a caller, and the failure counts toward repair or fallback.
+      const result: GenerateResult<T> =
+        raw.ok && raw.finishReason === "length"
+          ? {
+              ok: false,
+              reason: "invalid_output",
+              finishReason: "length",
+              message: "Reply cut off at max_tokens (finish_reason length)",
+            }
+          : raw;
+      if (!result.ok && result.finishReason === "length") {
+        log.warn("ai.gateway.truncated", {
+          purpose: req.purpose,
+          role: roleForPurpose(req.purpose),
+          model: activeModel,
+          maxTokens: req.maxOutputTokens,
+        });
+      }
       const outcome = result.ok ? "ok" : result.reason;
       if (!result.ok) {
         log.warn("ai.gateway.call_failed", {
@@ -705,15 +725,15 @@ export function createModelCaller(options: {
           ...(result.providerErrorParam ? { providerErrorParam: result.providerErrorParam } : {}),
         });
       }
-      // A timed-out call may still have been billed: keep its worst-case reservation.
+      // A timed-out or cut-off call may have been billed: keep its worst-case reservation.
       const costMicroInr = result.ok
         ? callCostMicroInr(
             result.usage.inTok,
             result.usage.outTok,
             priceForPurpose(req.purpose, env),
           )
-        : result.reason === "timeout"
-          ? reserveMicroInr
+        : result.reason === "timeout" || result.finishReason === "length"
+          ? reserveMicroInr // billed though unusable: a timeout may be, a cut-off reply used it all
           : 0;
       spent += costMicroInr;
       try {

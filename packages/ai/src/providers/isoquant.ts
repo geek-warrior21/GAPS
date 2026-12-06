@@ -265,6 +265,16 @@ export class IsoquantProvider implements LLMProvider {
           message: "Model refused output due to safety policy",
         };
       }
+      // Session 11: a reply cut off at max_tokens (reasoning and answer share it) is a failed call.
+      // Its partial output is never parsed; the caller repairs or falls back as for invalid output.
+      if (first?.finish_reason === "length") {
+        return {
+          ok: false,
+          reason: "invalid_output",
+          ...fin,
+          message: "Reply cut off at max_tokens (finish_reason length)",
+        };
+      }
       const rawContent = first?.message?.content;
       if (!rawContent) {
         return {

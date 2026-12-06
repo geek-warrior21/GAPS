@@ -1,3 +1,4 @@
+import { reasoningEffortProblems } from "@gaps/ai";
 import { isLocalBrowserTestHarness, type SwitchEnv } from "@gaps/contracts/runtime-switches";
 
 /**
@@ -70,6 +71,11 @@ export function checkProductionEnv(env: SwitchEnv): ProductionEnvProblem[] {
       (url.protocol === "https:" || (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname)));
     if (!ok)
       problems.push({ key: "APP_BASE_URL", reason: "invalid", expected: "https://<domain>" });
+  }
+
+  // Session 11: each role's reasoning effort must be one its model takes (GLM never "none").
+  for (const p of reasoningEffortProblems(env)) {
+    problems.push({ key: p.key, reason: "invalid", expected: p.allowed.join(" | ") });
   }
 
   // Google sign-in is optional; when its client id is set the secret must be real too.

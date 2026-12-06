@@ -167,7 +167,12 @@ export {
   ROLE_SETTINGS,
   ROLE_SETTINGS_VERSION,
   DEFAULT_REASONING_ALLOWANCE_TOKENS,
+  REASONING_BY_FAMILY,
   applyRoleSettings,
+  callMayReason,
+  isEffortValidForFamily,
+  reasoningEffortProblems,
+  roleFamily,
   checkModelPair,
   reasoningIsSent,
   roleForPurpose,
@@ -180,6 +185,7 @@ export {
   type ModelNotes,
   type ModelPairCheck,
   type ModelRole,
+  type ReasoningEffortProblem,
   type RoleSettings,
 } from "./roles";
 

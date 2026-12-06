@@ -447,6 +447,24 @@ describe("ISOQUANT settings (zero data retention, finish reason, usage)", () => 
       finishReason: "length",
     });
     vi.unstubAllGlobals();
+    // Session 11: a cut-off reply is never parsed, even when what arrived happens to be valid JSON.
+    stubFetch(
+      () =>
+        new Response(
+          JSON.stringify({
+            choices: [{ finish_reason: "length", message: { content: '{"ok":true}' } }],
+            usage: { prompt_tokens: 10, completion_tokens: 200 },
+          }),
+          { status: 200 },
+        ),
+    );
+    expect(await getLlmProvider(ISO_ENV, undefined, "topic_gate").generate(REQ)).toEqual({
+      ok: false,
+      reason: "invalid_output",
+      finishReason: "length",
+      message: "Reply cut off at max_tokens (finish_reason length)",
+    });
+    vi.unstubAllGlobals();
     stubFetch(
       () =>
         new Response(

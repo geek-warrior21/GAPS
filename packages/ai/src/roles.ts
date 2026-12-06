@@ -42,11 +42,16 @@ export function roleForPurpose(purpose: LlmPurpose): ModelRole {
  *   LLM_MAX_OUTPUT_TOKENS_SOLVE_CHECK=300). A role with no default and no env value keeps the
  *   call site's number.
  * - `reasoningEffort` is sent where the host supports it (ISOQUANT_REASONING_CONTROL); default
- *   "low" for every role, configurable per role: LLM_REASONING_EFFORT_<PURPOSE> = none | low |
- *   medium | high.
- * - Reasoning tokens are assumed to count toward max_tokens until `pnpm ai:ping` shows otherwise,
- *   so when reasoning is sent the request's max_tokens = the visible budget + a reasoning allowance
- *   (LLM_REASONING_ALLOWANCE_TOKENS, default 2048; per role LLM_REASONING_ALLOWANCE_<PURPOSE>).
+ *   "low" for every role, configurable per role: LLM_REASONING_EFFORT_<PURPOSE>. The values a role
+ *   may use depend on its model's family (REASONING_BY_FAMILY): DeepSeek none | low | high | max,
+ *   GLM low | medium | high | max (reasoning is always on; "none" is invalid). Start-up checks each
+ *   role's setting against its model (`reasoningEffortProblems`); at call time an invalid setting
+ *   falls back to the role default, so an invalid value is never sent.
+ * - Session 11 (ISOQUANT docs): reasoning and the answer share one output allowance, max_tokens.
+ *   On ISOQUANT every call therefore sets max_tokens = the visible budget + a reasoning allowance
+ *   (LLM_REASONING_ALLOWANCE_TOKENS, default 2048; per role LLM_REASONING_ALLOWANCE_<PURPOSE>),
+ *   unless "none" is actually sent. With no effort sent (ISOQUANT_REASONING_CONTROL=none) the
+ *   model reasons at its own default (DeepSeek high, GLM max), so the allowance still applies.
  *   The budget reservation uses that full max_tokens.
  * - `temperature` applies when the call site does not set one; the timeout caps the call site's,
  *   from the same env variables the call sites read (`roleTimeoutMs`).
@@ -77,7 +82,68 @@ export const ROLE_SETTINGS: Readonly<Record<LlmPurpose, RoleSettings>> = {
   critic: { temperature: 0.1, maxOutputTokens: 2000, reasoningEffort: "low" },
 };
 
-const EFFORTS: readonly ReasoningEffort[] = ["none", "low", "medium", "high"];
+const EFFORTS: readonly ReasoningEffort[] = ["none", "low", "medium", "high", "max"];
+
+/**
+ * What each model family takes for reasoning_effort, and its default when none is sent (ISOQUANT
+ * docs, 6 Dec 2026). A family not listed here is not checked (any value above).
+ */
+export const REASONING_BY_FAMILY: Readonly<
+  Record<
+    string,
+    { readonly efforts: readonly ReasoningEffort[]; readonly hostDefault: ReasoningEffort }
+  >
+> = {
+  deepseek: { efforts: ["none", "low", "high", "max"], hostDefault: "high" },
+  glm: { efforts: ["low", "medium", "high", "max"], hostDefault: "max" },
+};
+
+/** The family label of the model that serves a purpose (ISOQUANT only; null otherwise). */
+export function roleFamily(
+  purpose: LlmPurpose,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  if (readAiEnv(env).provider !== "isoquant") return null;
+  const iso = readIsoquantEnv(env);
+  if (!iso) return null;
+  return roleForPurpose(purpose) === "checker" ? iso.checker.family : iso.writer.family;
+}
+
+/** Whether a family's model takes this effort (unknown families take any known value). */
+export function isEffortValidForFamily(effort: ReasoningEffort, family: string | null): boolean {
+  const spec = family ? REASONING_BY_FAMILY[family] : undefined;
+  return spec ? spec.efforts.includes(effort) : true;
+}
+
+export interface ReasoningEffortProblem {
+  readonly purpose: LlmPurpose;
+  readonly key: string;
+  readonly value: string;
+  readonly family: string | null;
+  readonly allowed: readonly ReasoningEffort[];
+}
+
+/**
+ * Start-up check (Session 11): every LLM_REASONING_EFFORT_<PURPOSE> must be a known effort that
+ * the role's model takes ("none" is refused for GLM). Names the setting and value, never a secret.
+ */
+export function reasoningEffortProblems(
+  env: Record<string, string | undefined> = process.env,
+): ReasoningEffortProblem[] {
+  const problems: ReasoningEffortProblem[] = [];
+  for (const purpose of Object.keys(ROLE_SETTINGS) as LlmPurpose[]) {
+    const key = envKey("LLM_REASONING_EFFORT", purpose);
+    const raw = env[key]?.trim().toLowerCase();
+    const family = roleFamily(purpose, env);
+    const allowed = (family && REASONING_BY_FAMILY[family]?.efforts) || EFFORTS;
+    const value = raw || ROLE_SETTINGS[purpose].reasoningEffort;
+    const known = EFFORTS.find((e) => e === value);
+    if (!known || !isEffortValidForFamily(known, family)) {
+      problems.push({ purpose, key, value, family, allowed });
+    }
+  }
+  return problems;
+}
 
 function envKey(prefix: string, purpose: LlmPurpose): string {
   return `${prefix}_${purpose.toUpperCase()}`;
@@ -101,13 +167,19 @@ export function roleOutputCap(
   );
 }
 
-/** A role's reasoning effort: LLM_REASONING_EFFORT_<PURPOSE>, else "low". */
+/**
+ * A role's reasoning effort: LLM_REASONING_EFFORT_<PURPOSE> when its model takes it, else the role
+ * default ("low"). Start-up reports the invalid setting (`reasoningEffortProblems`).
+ */
 export function roleReasoningEffort(
   purpose: LlmPurpose,
   env: Record<string, string | undefined> = process.env,
 ): ReasoningEffort {
   const raw = env[envKey("LLM_REASONING_EFFORT", purpose)]?.trim().toLowerCase();
-  return EFFORTS.find((e) => e === raw) ?? ROLE_SETTINGS[purpose].reasoningEffort;
+  const effort = EFFORTS.find((e) => e === raw);
+  return effort && isEffortValidForFamily(effort, roleFamily(purpose, env))
+    ? effort
+    : ROLE_SETTINGS[purpose].reasoningEffort;
 }
 
 /** Tokens added to max_tokens for reasoning: per role, else LLM_REASONING_ALLOWANCE_TOKENS, else 2048. */
@@ -127,6 +199,18 @@ export function reasoningIsSent(env: Record<string, string | undefined> = proces
   if (readAiEnv(env).provider !== "isoquant") return false;
   const iso = readIsoquantEnv(env);
   return iso !== null && iso.reasoningControl !== "none";
+}
+
+/**
+ * Whether a call may reason, so its max_tokens needs the reasoning allowance (Session 11). On
+ * ISOQUANT a model reasons unless "none" is actually sent; other providers get no allowance.
+ */
+export function callMayReason(
+  effort: ReasoningEffort,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (readAiEnv(env).provider !== "isoquant" || readIsoquantEnv(env) === null) return false;
+  return !(effort === "none" && reasoningIsSent(env));
 }
 
 /** A purpose's timeout, from the env variables its call site already reads. */
@@ -162,14 +246,19 @@ export function applyRoleSettings<T>(
   const s = ROLE_SETTINGS[req.purpose];
   const cap = roleOutputCap(req.purpose, env);
   const visible = cap !== undefined ? Math.min(req.maxOutputTokens, cap) : req.maxOutputTokens;
-  const effort = req.reasoningEffort ?? roleReasoningEffort(req.purpose, env);
-  const sent = reasoningIsSent(env);
+  const requested = req.reasoningEffort;
+  const effort =
+    requested && isEffortValidForFamily(requested, roleFamily(req.purpose, env))
+      ? requested
+      : roleReasoningEffort(req.purpose, env);
   return {
     ...req,
     temperature: req.temperature ?? s.temperature,
     reasoningEffort: effort,
-    maxOutputTokens:
-      sent && effort !== "none" ? visible + roleReasoningAllowance(req.purpose, env) : visible,
+    // One explicit max_tokens: the role's visible budget plus its reasoning allowance.
+    maxOutputTokens: callMayReason(effort, env)
+      ? visible + roleReasoningAllowance(req.purpose, env)
+      : visible,
     timeoutMs: Math.min(req.timeoutMs, roleTimeoutMs(req.purpose, env)),
   };
 }

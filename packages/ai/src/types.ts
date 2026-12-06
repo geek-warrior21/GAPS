@@ -34,12 +34,16 @@ export interface GenerateRequest<T> {
   temperature?: number;
   /**
    * Reasoning effort, where the host supports it (E2.2; ISOQUANT settings: "low" by default for
-   * every role). `none` switches reasoning off.
+   * every role). `none` switches reasoning off (DeepSeek only).
    */
   reasoningEffort?: ReasoningEffort;
 }
 
-export type ReasoningEffort = "none" | "low" | "medium" | "high";
+/**
+ * Reasoning effort (ISOQUANT `reasoning_effort`). Which values a model takes depends on its family:
+ * DeepSeek none | low | high | max; GLM low | medium (= high) | high | max (reasoning always on).
+ */
+export type ReasoningEffort = "none" | "low" | "medium" | "high" | "max";
 
 export interface GenerateUsage {
   inTok: number;

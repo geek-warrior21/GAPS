@@ -110,6 +110,54 @@ describe("gateway role map, settings and the family rule (E2.2)", () => {
     await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-03"));
   });
 
+  it("a cut-off reply is a failed call even from a provider that parsed it; logged with the role, and billed at the reservation (Session 11)", async () => {
+    const db = getDb();
+    const now = new Date("2025-04-10T06:00:00Z");
+    const from = new Date("2025-03-31T18:30:00Z"); // 1 April 2025, 00:00 IST
+    await db.delete(llmCalls).where(gte(llmCalls.createdAt, from));
+    await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-04"));
+    const warns = vi.spyOn(log, "warn");
+    // A provider that returns a parsed value with finish_reason length (the gateway's guard).
+    const provider = {
+      name: "isoquant" as const,
+      model: "deepseek-v4.1-flash",
+      family: "deepseek",
+      generate: async () => ({
+        ok: true as const,
+        value: { answer: "4" },
+        usage: { inTok: 5, outTok: 2348 },
+        finishReason: "length",
+      }),
+      moderate: async () => ({ ok: true, flagged: false, categories: [] }),
+    };
+    const env = { ...ISO_ENV, LLM_PRICE_WRITER_OUT_PER_MTOK_INR: "10" };
+    const caller = createModelCaller({ db, env, provider, now: () => now });
+    const res = await caller.generate({
+      purpose: "plan",
+      system: "S",
+      input: "I",
+      schema: z.object({ answer: z.string() }),
+      maxOutputTokens: 300,
+      timeoutMs: 15000,
+    });
+    expect(res).toEqual({
+      ok: false,
+      reason: "invalid_output",
+      finishReason: "length",
+      message: "Reply cut off at max_tokens (finish_reason length)",
+    });
+    expect(warns.mock.calls.find(([e]) => e === "ai.gateway.truncated")?.[1]).toMatchObject({
+      purpose: "plan",
+      role: "writer",
+      maxTokens: 300 + 2048,
+    });
+    const [row] = await db.select().from(llmCalls).where(gte(llmCalls.createdAt, from));
+    expect(row).toMatchObject({ outcome: "invalid_output", finishReason: "length" });
+    expect(Number(row!.costMicroInr)).toBeGreaterThanOrEqual((300 + 2048) * 10);
+    await db.delete(llmCalls).where(gte(llmCalls.createdAt, from));
+    await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-04"));
+  });
+
   it("refuses every model call when the writer and checker share a family, with one error log and a console warning", async () => {
     resetSameFamilyReportForTests();
     const bodies = fakeEndpoint("{}");
