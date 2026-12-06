@@ -5,14 +5,15 @@
  * throwaway local Docker PostgreSQL of the same major version, then checks every migration is
  * there and runs the replay audit (every learner's beliefs equal a fresh replay of their
  * evidence). Prints PASS or FAIL. The container and the decrypted file are always removed.
- * Default file: the newest backup in BACKUP_DIR. It never connects to the live database.
+ * Default file: the newest backup in BACKUP_DIR. It never connects to the live database. It also
+ * checks the review records came back: at least the content_reviews count ops:backup logged.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { decryptFileToFile } from "./backup-crypto";
-import { BACKUP_NAME_RE } from "./backup";
+import { BACKUP_NAME_RE, loggedContentReviews } from "./backup";
 import { expandHome, loadOpsEnv } from "./ops-env";
 
 function newestBackup(dir: string): string | null {
@@ -150,6 +151,29 @@ async function main(): Promise<boolean> {
       process.stdout.write(
         `  migrations ${mig?.n} (this checkout has ${journal.entries.length}); users ${counts?.users}, attempts ${counts?.attempts}, events ${counts?.events}\n`,
       );
+      // Session 13: the review records (content_reviews) came back. ops:backup logged how many
+      // rows there were just before the dump; rows are never deleted, so at least that many.
+      // A backup from before migration 0030 has no content_reviews table: 0 rows, nothing logged.
+      const [table] = (await db.execute(
+        sql`SELECT to_regclass('public.content_reviews') IS NOT NULL AS present`,
+      )) as unknown as Array<{ present: boolean }>;
+      let restoredReviews = 0;
+      if (table?.present) {
+        const [reviews] = (await db.execute(
+          sql`SELECT count(*)::int AS n FROM content_reviews`,
+        )) as unknown as Array<{ n: number }>;
+        restoredReviews = Number(reviews?.n ?? 0);
+      }
+      const logPath = path.join(path.dirname(file), "backup.log");
+      const expectedReviews = fs.existsSync(logPath)
+        ? loggedContentReviews(fs.readFileSync(logPath, "utf8"), path.basename(file))
+        : null;
+      const reviewsOk = expectedReviews === null || restoredReviews >= expectedReviews;
+      process.stdout.write(
+        expectedReviews === null
+          ? `  content reviews ${restoredReviews} (no count in backup.log for this file to compare)\n`
+          : `  content reviews ${restoredReviews} (backup.log: ${expectedReviews} at backup time) ${reviewsOk ? "ok" : "MISSING"}\n`,
+      );
       const learners = (await db.execute(sql`
         SELECT id FROM users WHERE role = 'student'
           AND (EXISTS (SELECT 1 FROM attempts a WHERE a.student_id = users.id)
@@ -163,7 +187,7 @@ async function main(): Promise<boolean> {
       process.stdout.write(
         `  replay audit: ${learners.length - failing} of ${learners.length} learners match a fresh replay\n`,
       );
-      return failing === 0 && Number(mig?.n ?? 0) > 0;
+      return failing === 0 && Number(mig?.n ?? 0) > 0 && reviewsOk;
     } finally {
       await closeSqlClients();
     }

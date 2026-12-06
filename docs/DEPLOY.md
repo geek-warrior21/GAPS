@@ -236,6 +236,12 @@ On the Mac, with `~/.gaps/ops.env` pointing at production:
    database against a hash of the content: `ops:migrate` re-syncing content keeps it, and content
    that changes in a release goes back to draft for another look. `ops:smoke` prints how many
    concepts have practice.
+
+   **Where reviews live:** the `content_reviews` row (reviewer, time, content hash) is the review
+   record; nothing is written back to the content files. Database backups carry it,
+   `ops:restore-check` confirms the rows came back (at least as many as `ops:backup` logged), and a
+   move to another database host (step 10) keeps it.
+
 5. **Cron (the tick):** hPanel → Advanced → **Cron jobs**, every 5 minutes:
 
    ```bash

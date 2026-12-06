@@ -44,15 +44,42 @@ export function dockerReachableUrl(url: string): string {
 }
 
 export async function serverMajorVersion(): Promise<number> {
+  return (await sourceFacts()).major;
+}
+
+/**
+ * The server's major version, and the content_reviews row count just before the dump (Session 13:
+ * the review records; rows are never deleted, so a restore must have at least this many).
+ */
+export async function sourceFacts(): Promise<{ major: number; contentReviews: number | null }> {
   const { closeSqlClients, getDb, sql } = await import("../../packages/db/src/index");
   try {
     const [row] = (await getDb().execute(
-      sql`SELECT current_setting('server_version_num')::int AS v`,
-    )) as unknown as Array<{ v: number }>;
-    return Math.floor(Number(row?.v ?? 0) / 10000);
+      sql`SELECT current_setting('server_version_num')::int AS v,
+                 to_regclass('public.content_reviews') IS NOT NULL AS has_reviews`,
+    )) as unknown as Array<{ v: number; has_reviews: boolean }>;
+    let contentReviews: number | null = null;
+    if (row?.has_reviews) {
+      const [c] = (await getDb().execute(
+        sql`SELECT count(*)::int AS n FROM content_reviews`,
+      )) as unknown as Array<{ n: number }>;
+      contentReviews = Number(c?.n ?? 0);
+    }
+    return { major: Math.floor(Number(row?.v ?? 0) / 10000), contentReviews };
   } finally {
     await closeSqlClients();
   }
+}
+
+/** The tab-separated `content_reviews=N` field ops:backup writes to backup.log for a backup. */
+export function loggedContentReviews(logText: string, backupName: string): number | null {
+  for (const line of logText.split("\n")) {
+    const fields = line.split("\t");
+    if (fields[1] !== backupName) continue;
+    const field = fields.find((f) => f.startsWith("content_reviews="));
+    if (field) return Number(field.slice("content_reviews=".length));
+  }
+  return null;
 }
 
 function backupDir(): string {
@@ -119,7 +146,7 @@ export async function runBackup(now: Date = new Date()): Promise<BackupResult> {
   const dir = backupDir();
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 
-  const major = await serverMajorVersion();
+  const { major, contentReviews } = await sourceFacts();
   if (major < 12) throw new Error(`unexpected server version ${major}`);
   const file = path.join(dir, `gaps-${stamp(now)}-pg${major}.dump.enc`);
   const ssl = process.env.DB_SSL?.trim();
@@ -190,7 +217,9 @@ export async function runBackup(now: Date = new Date()): Promise<BackupResult> {
   const removed = pruneOld(dir, keepDays, now);
   fs.appendFileSync(
     path.join(dir, "backup.log"),
-    `${now.toISOString()}\t${path.basename(file)}\t${bytes}\tsecond=${secondCopy}\tpruned=${removed.length}\n`,
+    `${now.toISOString()}\t${path.basename(file)}\t${bytes}\tsecond=${secondCopy}\tpruned=${removed.length}` +
+      (contentReviews === null ? "" : `\tcontent_reviews=${contentReviews}`) +
+      "\n",
   );
   return { file, bytes, serverMajor: major, secondCopy };
 }

@@ -80,7 +80,6 @@ export function entryView(entry: CuratedEntry, rows: readonly ReviewRow[]): Cont
     : null;
   let state: ContentReviewEntry["state"];
   if (entry.fileState === "retired") state = "retired";
-  else if (entry.fileState === "reviewed") state = "reviewed";
   else if (current?.status === "approved") state = "reviewed";
   else if (current?.status === "needs_changes") state = "needs_changes";
   else if (own.some((r) => r.status === "approved")) state = "changed";

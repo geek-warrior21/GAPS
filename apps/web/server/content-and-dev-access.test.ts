@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getDb, getItemInstance } from "@gaps/db";
+import { contentReviews, eq, getDb, getItemInstance } from "@gaps/db";
+import { loadContentApprovals, resetContentApprovalsCache } from "./content-review/approvals";
+import { lessonContentHash } from "./content-review/catalog";
 import { ContentReviewSchema, type ContentReview } from "@gaps/contracts";
 import { LESSON_REGISTRY, TEMPLATES } from "@gaps/content";
 import { ITEM_REVIEW_RECORDS, getBankItems, getItemReview } from "@gaps/content/item-bank";
@@ -159,8 +161,10 @@ describe("Practice under a production environment", () => {
   });
 
   // Ported from the deleted lesson-service tests ("refuses to start any unreviewed lesson … in
-  // production"): curated lesson content now reaches learners only through Fallback 2, and there it
-  // is served in production only once its review record is complete.
+  // production"): curated lesson content reaches learners only through Fallback 2, and there it is
+  // served in production only with a review. Session 13: the review record is a content_reviews
+  // approval for the lesson's current hash (made in /console/review); a "reviewed" status written in
+  // the content file no longer counts.
   it("curated lesson content is served in production only when its lesson is reviewed (Fallback 2)", async () => {
     const lesson = LESSON_REGISTRY["lesson-sci-circuits-1"]!;
     const original = lesson.review;
@@ -169,15 +173,31 @@ describe("Practice under a production environment", () => {
     try {
       await expect(createStepFromItem(db, "SCI-ELEC-CIRCUITS", 1)).rejects.toBeDefined();
 
+      // A review written in the content file alone is not a review record.
       lesson.review = reviewed;
+      await expect(createStepFromItem(db, "SCI-ELEC-CIRCUITS", 1)).rejects.toBeDefined();
+
+      // An approval in content_reviews for the lesson's current content is.
+      await db.insert(contentReviews).values({
+        kind: "lesson",
+        contentId: lesson.lessonId,
+        contentHash: lessonContentHash(lesson),
+        status: "approved",
+        reviewedBy: "usr_01J00000000000000000000002",
+        reviewedAt: new Date(),
+      });
+      await loadContentApprovals(db);
       const served = await createStepFromItem(db, "SCI-ELEC-CIRCUITS", 1);
       const inst = await getItemInstance(db, served.itemInstanceId);
       expect(inst?.templateId).toMatch(/^tpl_lesson_(check|predict)_SCI-ELEC-CIRCUITS$/);
 
+      // Retired in the files: never served, approval or not.
       lesson.review = { ...reviewed, status: "retired" };
       await expect(createStepFromItem(db, "SCI-ELEC-CIRCUITS", 1)).rejects.toBeDefined();
     } finally {
       lesson.review = original;
+      await db.delete(contentReviews).where(eq(contentReviews.contentId, lesson.lessonId));
+      resetContentApprovalsCache();
     }
   });
 });

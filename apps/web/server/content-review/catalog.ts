@@ -91,7 +91,10 @@ export interface CuratedEntry {
   readonly id: string;
   readonly title: string;
   readonly conceptId: string;
-  /** Review status recorded in the content files (a named educator's review), before any DB decision. */
+  /**
+   * Review status written in the content files. Only "retired" has an effect (never served); a
+   * "reviewed" here does not make content servable (Session 13: content_reviews is the record).
+   */
   readonly fileState: Extract<ContentReviewState, "reviewed" | "draft" | "retired">;
   readonly hash: () => string;
 }

@@ -15,12 +15,11 @@ import {
 } from "./catalog";
 
 /**
- * Non-negotiable 10 for curated content (Session 12). Served when:
- * - not retired, and
- * - reviewed in the content files (a named educator, a review time), or approved in the review
- *   queue for its current content hash, or drafts are servable here (local development, the test
- *   harness; never production).
- * The hash is computed only when it matters (production with no file review).
+ * Non-negotiable 10 for curated content (Session 13): served in production only with a
+ * content_reviews approval for its current content hash, made by staff in /console/review. A review
+ * status written in the content files does not count (the database row is the review record);
+ * "retired" in the files still means never. Outside production, drafts are served where
+ * runtime-policy allows (local development, the test harness).
  */
 
 export function isTemplateServable(
@@ -29,21 +28,21 @@ export function isTemplateServable(
 ): boolean {
   const state = templateFileState(template);
   if (state === "retired") return false;
-  if (state === "reviewed" || areDraftsServable(env)) return true;
+  if (areDraftsServable(env)) return true;
   return isApprovedInDb("template", template.id, templateContentHash(template));
 }
 
 export function isLessonServable(lesson: LessonPlan, env: RuntimeEnv = runtimeEnv()): boolean {
   const state = lessonFileState(lesson);
   if (state === "retired") return false;
-  if (state === "reviewed" || areDraftsServable(env)) return true;
+  if (areDraftsServable(env)) return true;
   return isApprovedInDb("lesson", lesson.lessonId, lessonContentHash(lesson));
 }
 
 export function isBankItemServable(item: BankItem, env: RuntimeEnv = runtimeEnv()): boolean {
   const state = bankItemFileState(item);
   if (state === "retired") return false;
-  if (state === "reviewed" || areDraftsServable(env)) return true;
+  if (areDraftsServable(env)) return true;
   return isApprovedInDb("bank_item", item.itemId, bankItemContentHash(item));
 }
 

@@ -29,10 +29,10 @@ export interface BankChoice {
  * agent and none has been reviewed by an educator, so none has an entry in
  * ITEM_REVIEW_RECORDS and each falls back to the draft record below.
  *
- * To record a genuine review, add the item's id to ITEM_REVIEW_RECORDS with
- * status "reviewed", the item's current version, the educator's name and the
- * review time. Changing an item's wording or choices invalidates its review:
- * bump the version and return it to "draft".
+ * Session 13: reviews are not recorded here. Staff approve items in
+ * /console/review, which stores a content_reviews row for the item's current
+ * content hash; any change to the item makes it a draft again. A "reviewed"
+ * record here has no effect on serving; only "retired" does (never served).
  */
 export const ITEM_DRAFT_REVIEW: ContentReview = {
   status: "draft",

@@ -57,7 +57,7 @@ docs/ SPEC.md, INTELLIGENCE.md, INTEL_PLAN.md, BUILD_PLAN.md, BUILD_LOG.md, AGEN
 7. The app must work end to end with LLM_PROVIDER=disabled. Every AI feature has a pre-authored fallback.
 8. Never send correct answers or misconception answers to the client before an item is resolved.
 9. Student copy says "not yet", never "wrong" or "failed". No ranking, no streak loss, no timers.
-10. In production, curated content must be reviewed. Generated (T3) content is served only where docs/INTELLIGENCE.md §A5 allows, always with the AI label and the dispute button.
+10. Curated content is served in production only with a content_reviews approval for its current hash, made by staff in /console/review. Generated (T3) content is served only where docs/INTELLIGENCE.md §A5 allows, always with the AI label and the dispute button.
 11. Build only what the spec asks for. No extra features, routes or dependencies without a logged reason.
 12. Never call a model while handling an attempt or help request. The runtime reads only stored, validated plans.
 13. Every model output goes through the validator before it is stored. Invalid → one repair → rules fallback.

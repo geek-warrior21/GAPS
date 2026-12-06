@@ -614,7 +614,7 @@ if (isEntrypoint) {
     );
     const lessons = summarizeLessonReview();
     process.stdout.write(
-      `  Lessons: ${lessons.reviewed.length} reviewed, ${lessons.unreviewed.length} awaiting educator review (served only where drafts are allowed)${
+      `  Lessons: ${lessons.reviewed.length} reviewed, ${lessons.unreviewed.length} marked draft in the files (production serves a lesson once approved in /console/review)${
         lessons.unreviewed.length > 0 ? `: ${lessons.unreviewed.join(", ")}` : ""
       }.\n`,
     );

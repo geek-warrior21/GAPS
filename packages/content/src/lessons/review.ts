@@ -3,10 +3,11 @@ import type { ContentReview } from "@gaps/contracts";
 /**
  * Review record for the fixed authored lessons.
  *
- * These lessons were drafted by an AI engineering agent and have NOT been
- * reviewed by an educator. They stay "draft" until a named educator reviews the
- * exact version; only then may status, reviewedBy and reviewedAt be set. Draft
- * lessons are served only where drafts are explicitly allowed (local demo).
+ * These lessons were drafted by an AI engineering agent. Session 13: reviews are
+ * not recorded in this file; staff approve lessons in /console/review, which
+ * stores a content_reviews row for the lesson's current content hash. Production
+ * serves a lesson only with that approval; elsewhere drafts are served where
+ * explicitly allowed (local demo).
  */
 export const LESSON_DRAFT_REVIEW: ContentReview = {
   status: "draft",
