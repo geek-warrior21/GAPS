@@ -11,10 +11,7 @@
   "arms": [
     {
       "arm": "plan",
-      "modes": [
-        "shadow",
-        "on"
-      ],
+      "modes": ["shadow", "on"],
       "outcomes": {
         "sessionsStarted": 2000,
         "sessionsByKind": {

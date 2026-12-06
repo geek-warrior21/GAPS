@@ -11,9 +11,7 @@
   "arms": [
     {
       "arm": "rules",
-      "modes": [
-        "off"
-      ],
+      "modes": ["off"],
       "outcomes": {
         "sessionsStarted": 2000,
         "sessionsByKind": {
@@ -185,10 +183,7 @@
     },
     {
       "arm": "plan",
-      "modes": [
-        "shadow",
-        "on"
-      ],
+      "modes": ["shadow", "on"],
       "outcomes": {
         "sessionsStarted": 2000,
         "sessionsByKind": {
@@ -604,9 +599,7 @@
         "id": "GS06",
         "arm": "rules",
         "passed": false,
-        "failures": [
-          "must {\"firstMoveVisual\":\"first_miss\"}"
-        ]
+        "failures": ["must {\"firstMoveVisual\":\"first_miss\"}"]
       },
       {
         "id": "GS06",
@@ -666,9 +659,7 @@
         "id": "GS11",
         "arm": "rules",
         "passed": false,
-        "failures": [
-          "must {\"field\":{\"path\":\"pacing.breakAfterMisses\",\"equals\":3}}"
-        ]
+        "failures": ["must {\"field\":{\"path\":\"pacing.breakAfterMisses\",\"equals\":3}}"]
       },
       {
         "id": "GS11",
@@ -737,17 +728,13 @@
         "id": "GS16",
         "arm": "rules",
         "passed": false,
-        "failures": [
-          "must {\"field\":{\"path\":\"pacing.breakAfterMisses\",\"equals\":3}}"
-        ]
+        "failures": ["must {\"field\":{\"path\":\"pacing.breakAfterMisses\",\"equals\":3}}"]
       },
       {
         "id": "GS16",
         "arm": "plan",
         "passed": false,
-        "failures": [
-          "must {\"field\":{\"path\":\"pacing.breakAfterMisses\",\"equals\":3}}"
-        ]
+        "failures": ["must {\"field\":{\"path\":\"pacing.breakAfterMisses\",\"equals\":3}}"]
       },
       {
         "id": "GS17",
@@ -785,9 +772,7 @@
         "id": "GS19",
         "arm": "plan",
         "passed": false,
-        "failures": [
-          "must {\"withinFirstBeats\":{\"action\":\"RETRIEVAL_REVIEW\",\"n\":3}}"
-        ]
+        "failures": ["must {\"withinFirstBeats\":{\"action\":\"RETRIEVAL_REVIEW\",\"n\":3}}"]
       },
       {
         "id": "GS20",
@@ -837,9 +822,7 @@
         "id": "GS23",
         "arm": "plan",
         "passed": false,
-        "failures": [
-          "must {\"arcHasAction\":\"RETRIEVAL_REVIEW\"}"
-        ]
+        "failures": ["must {\"arcHasAction\":\"RETRIEVAL_REVIEW\"}"]
       },
       {
         "id": "GS24",
