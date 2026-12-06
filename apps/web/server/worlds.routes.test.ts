@@ -19,7 +19,6 @@ import {
   concepts,
   consentRecords,
   courses,
-  createStudentRepo,
   decisionTraces,
   eq,
   events,
@@ -67,6 +66,7 @@ import { extractItemViewFromStep } from "./intel/runtime-helper";
 import { isSummaryStep, offeredHelp, summaryNote } from "./step-shape";
 import { createWorldForStudent, whenCourseGenerationSettled } from "./worlds";
 
+import { answerUntilBelief } from "@/test/evidence";
 const ORG_ID = "org_01J00000000000000000000001";
 const TEACHER_ID = "usr_01J00000000000000000000001";
 const STAFF_ID = "usr_01J00000000000000000000002";
@@ -758,17 +758,11 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
     expect(c2Body.created).toBe(false);
     expect(c2Body.world.id).toBe(w1.id);
 
-    // Record belief + archive + re-add preserves row & evidence
-    const repo = createStudentRepo(student1.studentId, db);
-    await repo.upsertConceptBelief({
-      studentId: student1.studentId,
+    // Record belief (real answers through the session engine) + archive + re-add preserves row & evidence
+    await answerUntilBelief(db, student1.studentId, {
+      worldId: w1.id,
       conceptId: "SCI-ELEC-CIRCUITS",
-      status: "developing",
-      reliability: "low",
-      independentN: 1,
-      independentCorrectN: 1,
-      lastEvidenceAt: new Date(),
-      policyVersion: "policy-1.0",
+      target: "developing",
     });
 
     const archRes = await patchWorldHandler(
@@ -1399,17 +1393,11 @@ describe("Worlds API, multi-world engine, mixed quests, and authorization", () =
     expect(((await genBossesRes.json()) as { bosses: unknown[] }).bosses).toEqual([]);
 
     // Unlock unit A (>= ceil(7/2) = 4 developing/demonstrated concepts) and defeat with 6/8 correct, 0 hints
-    const repo = createStudentRepo(student.studentId, db);
     for (const cid of ["MATH-FRAC-PART", "MATH-FRAC-NUMLINE", "MATH-NUM-HCF", "MATH-FRAC-EQUIV"]) {
-      await repo.upsertConceptBelief({
-        studentId: student.studentId,
+      await answerUntilBelief(db, student.studentId, {
+        worldId: wFrac,
         conceptId: cid,
-        status: "developing",
-        reliability: "low",
-        independentN: 2,
-        independentCorrectN: 2,
-        lastEvidenceAt: new Date(),
-        policyVersion: "policy-1.0",
+        target: "developing",
       });
     }
 

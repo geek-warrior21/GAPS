@@ -3,7 +3,6 @@ import {
   auditLog,
   cohorts,
   closeSqlClients,
-  conceptBeliefs,
   consentRecords,
   courses,
   courseTopics,
@@ -27,6 +26,7 @@ import { listAssignableCourses } from "./classes/assignments";
 import { provisionMembership } from "./classes/membership";
 import { listMyWorlds, patchWorld } from "./worlds/service";
 
+import { answerUntilBelief } from "@/test/evidence";
 /**
  * E5 (founder decision I6): teachers assign worlds and focus concepts to their class. Assignment,
  * late joiner, focus until demonstrated, unassign, and scoping (another teacher's class → 404).
@@ -144,7 +144,11 @@ describe("teachers assign worlds and focus concepts (E5, I6)", () => {
       { teacherId: TEACHER_B, cohortId: COHORT_B },
     ]);
     const assignable = await listAssignableCourses(db);
-    const picked = assignable.find((c) => c.concepts.length >= 2);
+    // The focus concept (concepts[1]) must be one a learner can demonstrate by answering (three
+    // distinct items): curated fractions. Some science concepts have a single item today.
+    const picked =
+      assignable.find((c) => c.courseId === "MATH-FRACTIONS" && c.concepts.length >= 2) ??
+      assignable.find((c) => c.concepts.length >= 2);
     expect(picked).toBeDefined();
     course = picked!;
   });
@@ -197,9 +201,11 @@ describe("teachers assign worlds and focus concepts (E5, I6)", () => {
 
     // Focus concept leads until demonstrated.
     expect(freshWorld?.next?.conceptId).toBe(focus);
-    await db
-      .insert(conceptBeliefs)
-      .values({ studentId: fresh, conceptId: focus, status: "demonstrated" });
+    await answerUntilBelief(db, fresh, {
+      worldId: freshWorld!.id,
+      conceptId: focus,
+      target: "demonstrated",
+    });
     expect((await worldFor(fresh, course.courseId))?.next?.conceptId).not.toBe(focus);
 
     // A break is fine; putting it away is not while assigned.

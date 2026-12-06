@@ -29,6 +29,7 @@ import {
   studentState,
   users,
 } from "@gaps/db";
+import { answerUntilBelief } from "@/test/evidence";
 
 describe("Phase 8 Student Journeys — Unit Tests", () => {
   const db = getDb();
@@ -205,19 +206,18 @@ describe("Phase 8 Student Journeys — Unit Tests", () => {
     if (!bossA.unlocked) {
       await expect(startUnitBossBattle(testStudentId, "A", worldId, db)).rejects.toThrow(/locked/i);
 
-      // Now satisfy unlock condition: give test student 4 developing concepts
+      // Now satisfy unlock condition: the test student reaches developing on 4 concepts by
+      // answering (real evidence through the session engine, not written beliefs).
       for (const cid of [
         "MATH-FRAC-PART",
         "MATH-FRAC-NUMLINE",
         "MATH-NUM-HCF",
         "MATH-FRAC-EQUIV",
       ]) {
-        await studentRepo.upsertConceptBelief({
-          studentId: testStudentId,
+        await answerUntilBelief(db, testStudentId, {
+          worldId,
           conceptId: cid,
-          status: "developing",
-          reliability: "supported",
-          lastEvidenceAt: new Date(),
+          target: "developing",
         });
       }
     }

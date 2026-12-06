@@ -101,6 +101,7 @@ import messages from "@/messages/en.json" with { type: "json" };
 import { createStepFromItem, deserializeAnswerSpec } from "./session/engine";
 import { getItemInstance } from "@gaps/db";
 
+import { projectStoredEvidence } from "@/test/evidence";
 /**
  * Class join (Part 1): memberships, invite codes, join and leave, the stricter AI rule for
  * self-joined learners, and the teacher's school-subject scope.
@@ -1342,16 +1343,55 @@ describe("teacher scope: school-subject worlds only", () => {
         contentTier: "T3",
         mode: "explore",
       });
-      await db.insert(conceptBeliefs).values({
+      // An unaided first-try answer on a checked item gives the explore concept a belief too, so
+      // the leak check covers a belief and a practice status. Both are derived from the stored
+      // attempts, never written by hand.
+      const exploreE1Attempt = id("att");
+      exploreIds.push(exploreE1Attempt);
+      await db.insert(attempts).values({
+        id: exploreE1Attempt,
+        sessionId: exploreSession,
         studentId: learner,
+        worldId: exploreWorld,
+        clientAttemptId: crypto.randomUUID(),
+        stepSeq: 2,
+        itemInstanceId: itemId,
         conceptId: exploreConcept,
-        status: "developing",
+        rawAnswer: "a",
+        outcome: "correct",
+        assistanceLevel: 0,
+        tryNo: 1,
+        evidenceGrade: "E1",
+        contentTier: "T3",
+        mode: "explore",
       });
-      await db.insert(practiceStatus).values({
-        studentId: learner,
-        conceptId: exploreConcept,
-        status: "practising",
-      });
+      await projectStoredEvidence(db, learner, [exploreConcept]);
+      expect(
+        (
+          await db
+            .select()
+            .from(conceptBeliefs)
+            .where(
+              and(
+                eq(conceptBeliefs.studentId, learner),
+                eq(conceptBeliefs.conceptId, exploreConcept),
+              ),
+            )
+        ).length,
+      ).toBe(1);
+      expect(
+        (
+          await db
+            .select()
+            .from(practiceStatus)
+            .where(
+              and(
+                eq(practiceStatus.studentId, learner),
+                eq(practiceStatus.conceptId, exploreConcept),
+              ),
+            )
+        ).length,
+      ).toBe(1);
       const exploreFlag = id("flg");
       exploreIds.push(exploreFlag);
       await db.insert(flags).values([

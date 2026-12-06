@@ -1,5 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadRootEnv } from "../../packages/db/src/env";
+import { testDatabaseUrl } from "../../scripts/test-db-url";
 import { E2E_DEV_DIST_DIR, E2E_DIST_DIR } from "./e2e/build-dirs";
+
+// Tests have their own database (pnpm test:db:prepare), never the one used to try the app. The web
+// servers and the spec workers inherit this.
+loadRootEnv();
+process.env.DATABASE_URL = testDatabaseUrl(process.env);
 
 const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai)\.spec\.ts/;
 // The class-join journey runs whole on the production build (F5): staff sign in at /staff-login,

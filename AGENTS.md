@@ -81,6 +81,10 @@ docs/ SPEC.md, INTELLIGENCE.md, INTEL_PLAN.md, BUILD_PLAN.md, BUILD_LOG.md, AGEN
   imports `@/messages/groups/<group>.json` (generated from en.json by `pnpm messages:groups`), never
   the whole en.json; server components translate on the server. copy:check enforces both.
 - Tests sit next to code (*.test.ts). packages/domain needs >= 90% line coverage.
+- Tests use their own database (TEST_DATABASE_URL, default: the DATABASE_URL name + `_test`;
+  `pnpm test:db:prepare` recreates it), never the one used to try the app. Tests build a learner's
+  beliefs from answers (apps/web/test/evidence.ts), never by writing concept_beliefs; `pnpm verify`
+  ends with a replay audit of the test database.
 
 ## Workflow
 

@@ -81,6 +81,10 @@ describe("Phase 3 Schema & Migrations & Repositories", () => {
     });
     expect(duplicate.id).toBe(first.id);
     expect(duplicate.rawAnswer).toBe("1/2");
+
+    // The attempt went in below the engine (no belief projection), so the learner is not one the
+    // product can reach: remove it, or the replay audit (pnpm verify) fails on it.
+    await db.delete(users).where(eq(users.id, testStudentId));
   });
 
   it("cascades student deletion to all student-owned records", async () => {

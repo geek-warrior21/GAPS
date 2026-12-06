@@ -23,6 +23,7 @@ import {
 } from "@gaps/db";
 import { createRng, makeId, type ConceptId } from "@gaps/domain";
 
+import { reachBeliefs, rederiveBeliefs } from "./evidence";
 const AARAV_ID = "stu_01J00000000000000000000003";
 const RAVI_ID = "stu_01J00000000000000000000008";
 const RAVI_SEED_SESSION_ID = "ses_01J00000000000000000000002";
@@ -81,22 +82,8 @@ async function restoreRavi() {
         not(eq(learningSessions.id, RAVI_SEED_SESSION_ID)),
       ),
     );
-  await db
-    .update(conceptBeliefs)
-    .set({
-      status: "developing",
-      estimate: "0.7500",
-      reliability: "early",
-      independentN: 2,
-      independentCorrectN: 2,
-      demonstratedAt: null,
-    })
-    .where(
-      and(
-        eq(conceptBeliefs.studentId, RAVI_ID),
-        eq(conceptBeliefs.conceptId, "MATH-FRAC-ADDUNLIKE"),
-      ),
-    );
+  // Back to the seeded state: re-derived from the seed evidence that remains.
+  await rederiveBeliefs(RAVI_ID);
 }
 
 async function assertNoSeriousOrCriticalAxe(page: Page, contextLabel: string) {
@@ -526,34 +513,7 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     await assertNoSeriousOrCriticalAxe(page, "Session feedback.correct");
 
     // 6. Escalate (R8 after repeated incorrect attempts on MATH-FRAC-COMPARE with demonstrated prereq)
-    await getDb()
-      .insert(conceptBeliefs)
-      .values({
-        studentId: AARAV_ID,
-        conceptId: "MATH-FRAC-EQUIV",
-        status: "demonstrated",
-        estimate: "0.9000",
-        reliability: "supported",
-        independentN: 3,
-        independentCorrectN: 3,
-        demonstratedAt: new Date(),
-        lastEvidenceAt: new Date(),
-        activeMisconceptionIds: [],
-        policyVersion: "rules-1.0",
-        version: 1,
-      })
-      .onConflictDoUpdate({
-        target: [conceptBeliefs.studentId, conceptBeliefs.conceptId],
-        set: {
-          status: "demonstrated",
-          estimate: "0.9000",
-          reliability: "supported",
-          independentN: 3,
-          independentCorrectN: 3,
-          demonstratedAt: new Date(),
-          lastEvidenceAt: new Date(),
-        },
-      });
+    await reachBeliefs(AARAV_ID, "MATH-FRACTIONS", ["MATH-FRAC-EQUIV"], "demonstrated");
     await page.goto("/session?conceptId=MATH-FRAC-COMPARE&mode=learn");
     const submitWrongCompare = async () => {
       const fracs = page.locator(".paper-on-white span[role='img'][aria-label*=' over ']");
@@ -643,21 +603,12 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
     // 9. Boss item + Boss exit modal + Boss defeated + Boss retreated
     const db = getDb();
     await resetAarav();
-    for (const cid of ["MATH-FRAC-PART", "MATH-FRAC-NUMLINE", "MATH-NUM-HCF", "MATH-FRAC-EQUIV"]) {
-      await db.insert(conceptBeliefs).values({
-        studentId: AARAV_ID,
-        conceptId: cid,
-        status: "developing",
-        estimate: "0.7000",
-        reliability: "early",
-        independentN: 2,
-        independentCorrectN: 2,
-        lastEvidenceAt: new Date(),
-        activeMisconceptionIds: [],
-        policyVersion: "rules-1.0",
-        version: 1,
-      });
-    }
+    await reachBeliefs(
+      AARAV_ID,
+      "MATH-FRACTIONS",
+      ["MATH-FRAC-PART", "MATH-FRAC-NUMLINE", "MATH-NUM-HCF", "MATH-FRAC-EQUIV"],
+      "developing",
+    );
     await signIn(page, "aarav", "121212");
     await page.goto("/session?conceptId=MATH-FRAC-PART&mode=boss");
     await page.getByTestId("boss-hp-bar").waitFor({ state: "visible" });
@@ -1008,22 +959,12 @@ test.describe("QA, Accessibility, Performance & Visual Regression Audit", () => 
 
     // 3. Boss Exit modal focus trap & focus return
     await resetAarav();
-    const db = getDb();
-    for (const cid of ["MATH-FRAC-PART", "MATH-FRAC-NUMLINE", "MATH-NUM-HCF", "MATH-FRAC-EQUIV"]) {
-      await db.insert(conceptBeliefs).values({
-        studentId: AARAV_ID,
-        conceptId: cid,
-        status: "developing",
-        estimate: "0.7000",
-        reliability: "early",
-        independentN: 2,
-        independentCorrectN: 2,
-        lastEvidenceAt: new Date(),
-        activeMisconceptionIds: [],
-        policyVersion: "rules-1.0",
-        version: 1,
-      });
-    }
+    await reachBeliefs(
+      AARAV_ID,
+      "MATH-FRACTIONS",
+      ["MATH-FRAC-PART", "MATH-FRAC-NUMLINE", "MATH-NUM-HCF", "MATH-FRAC-EQUIV"],
+      "developing",
+    );
     await signIn(page, "aarav", "121212");
     await page.goto("/session?conceptId=MATH-FRAC-PART&mode=boss");
     await page.getByTestId("boss-hp-bar").waitFor({ state: "visible" });

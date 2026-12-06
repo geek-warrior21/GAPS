@@ -27,6 +27,7 @@ import {
 import AxeBuilder from "@axe-core/playwright";
 import { createAuthSession } from "../server/auth/session";
 
+import { reachBeliefs, rederiveBeliefs } from "./evidence";
 // Staff sign-in itself is covered by staff-signin.spec.ts; the teacher here gets a session cookie.
 const DEMO_TEACHER_ID = "usr_01J00000000000000000000001";
 const DEMO_COHORT_ID = "coh_01J00000000000000000000001";
@@ -876,27 +877,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
       "MATH-FRAC-EQUIV",
     ] as const;
     try {
-      for (const cid of chAConcepts) {
-        await db
-          .insert(conceptBeliefs)
-          .values({
-            studentId: aaravId,
-            conceptId: cid,
-            status: "developing",
-            estimate: "0.7000",
-            reliability: "early",
-            independentN: 2,
-            independentCorrectN: 2,
-            lastEvidenceAt: new Date(),
-            activeMisconceptionIds: [],
-            policyVersion: "rules-1.0",
-            version: 1,
-          })
-          .onConflictDoUpdate({
-            target: [conceptBeliefs.studentId, conceptBeliefs.conceptId],
-            set: { status: "developing", independentN: 2, independentCorrectN: 2 },
-          });
-      }
+      await reachBeliefs(aaravId, "MATH-FRACTIONS", chAConcepts, "developing");
 
       await page.goto("/session?conceptId=MATH-FRAC-PART&mode=boss");
       await expect(page.getByText("The Equal Splitter")).toBeVisible();
@@ -974,34 +955,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     // 2. Escalation (R8): 2 consecutive resolved misses on MATH-FRAC-COMPARE (prereq MATH-FRAC-EQUIV already demonstrated)
     const aaravNeedsTeacher = and(eq(flags.studentId, aaravId), eq(flags.kind, "needs_teacher"));
     await getDb().delete(flags).where(aaravNeedsTeacher);
-    await getDb()
-      .insert(conceptBeliefs)
-      .values({
-        studentId: aaravId,
-        conceptId: "MATH-FRAC-EQUIV",
-        status: "demonstrated",
-        estimate: "0.9000",
-        reliability: "supported",
-        independentN: 3,
-        independentCorrectN: 3,
-        demonstratedAt: new Date(),
-        lastEvidenceAt: new Date(),
-        activeMisconceptionIds: [],
-        policyVersion: "rules-1.0",
-        version: 1,
-      })
-      .onConflictDoUpdate({
-        target: [conceptBeliefs.studentId, conceptBeliefs.conceptId],
-        set: {
-          status: "demonstrated",
-          estimate: "0.9000",
-          reliability: "supported",
-          independentN: 3,
-          independentCorrectN: 3,
-          demonstratedAt: new Date(),
-          lastEvidenceAt: new Date(),
-        },
-      });
+    await reachBeliefs(aaravId, "MATH-FRACTIONS", ["MATH-FRAC-EQUIV"], "demonstrated");
     await page.goto("/session?conceptId=MATH-FRAC-COMPARE&mode=learn");
     const submitWrongCompare = async () => {
       const fracs = page.locator(".paper-on-white span[role='img'][aria-label*=' over ']");
@@ -1166,22 +1120,8 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
             not(eq(learningSessions.id, raviSeedSessionId)),
           ),
         );
-      await db
-        .update(conceptBeliefs)
-        .set({
-          status: "developing",
-          estimate: "0.7500",
-          reliability: "early",
-          independentN: 2,
-          independentCorrectN: 2,
-          demonstratedAt: null,
-        })
-        .where(
-          and(
-            eq(conceptBeliefs.studentId, raviId),
-            eq(conceptBeliefs.conceptId, "MATH-FRAC-ADDUNLIKE"),
-          ),
-        );
+      // Back to the seeded state: re-derived from the seed evidence that remains.
+      await rederiveBeliefs(raviId);
     }
   });
 
@@ -1289,21 +1229,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
         "MATH-FRAC-EQUIV",
         "MATH-FRAC-DEC",
       ] as const;
-      for (const cid of chABeliefs) {
-        await db.insert(conceptBeliefs).values({
-          studentId: aaravId,
-          conceptId: cid,
-          status: "developing",
-          estimate: "0.7000",
-          reliability: "early",
-          independentN: 2,
-          independentCorrectN: 2,
-          lastEvidenceAt: new Date(),
-          activeMisconceptionIds: [],
-          policyVersion: "rules-1.0",
-          version: 1,
-        });
-      }
+      await reachBeliefs(aaravId, "MATH-FRACTIONS", chABeliefs, "developing");
 
       await db.insert(bossBattles).values({
         id: "bos_01TESTC0000000000000000001",
