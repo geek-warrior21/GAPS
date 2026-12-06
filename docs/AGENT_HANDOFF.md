@@ -17,10 +17,15 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-07, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 11 (ISOQUANT alignment: reasoning caps, json_schema,
-  request hygiene, error handling, published prices, ping, cost table) on 2026-12-07 and stopped
-  for the founder's review.** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`.
-  Nothing pushed or deployed. `pnpm ai:ping` not run (founder only).
+- **Status: AVAILABLE — Clau finished Session 14 (usage report, credit resume, test cleanup) on
+  2026-12-07 and stopped for the founder's review.** Workspace `/Users/gyan/Desktop/GAPS-Gem` on
+  branch `feat/intel`. Nothing pushed or deployed. `pnpm ai:ping` not run (founder only). Final
+  `pnpm verify` and `pnpm verify:intel` green.
+- **Session 14 rules to keep:**
+  - Tests delete and read only rows they created (their own ids, or their own fake month or
+    week). Test files run one at a time against one test database, so a wider cleanup deletes
+    rows that earlier files left.
+  - A provider-credit pause is cleared only through `resumeProviderCredit` (audit-logged).
 - **Session 11 rules to keep:**
   - Prices are `LLM_PRICE_<WRITER|CHECKER>_<INPUT|CACHED_INPUT|OUTPUT>_USD_PER_MTOK` × `USD_INR`
     (defaults: the published prices, 95). Tests that need exact rupee figures set `USD_INR: "1"`.

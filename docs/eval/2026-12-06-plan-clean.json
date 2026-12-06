@@ -7,7 +7,7 @@
   "faultRate": 0,
   "seed": 1,
   "concurrency": 12,
-  "runtimeMs": 1222377,
+  "runtimeMs": 215065,
   "arms": [
     {
       "arm": "plan",
@@ -18,8 +18,8 @@
           "learn": 904,
           "quest": 173,
           "explore": 368,
-          "review": 375,
-          "solve": 180
+          "solve": 180,
+          "review": 375
         },
         "sessionsNotStarted": {},
         "sessionsByMode": {
@@ -29,13 +29,13 @@
         "sessionsByLearnerKind": {
           "child_no_class": 497,
           "adult": 509,
-          "teen_no_class": 496,
-          "class": 498
+          "class": 498,
+          "teen_no_class": 496
         },
         "sessionsByPersona": {
-          "P2": 256,
-          "P3": 248,
           "P1": 261,
+          "P3": 248,
+          "P2": 256,
           "P4": 248,
           "P5": 245,
           "P6": 248,
@@ -66,9 +66,9 @@
         },
         "sessionMs": {
           "n": 2000,
-          "mean": 6713.8,
-          "median": 1027,
-          "p95": 2523
+          "mean": 1142.3,
+          "median": 1001,
+          "p95": 2336
         },
         "costMicroInr": 4465080,
         "solveThreads": 180,
@@ -155,28 +155,28 @@
         "rules_fallback": 4,
         "model": 2
       },
-      "capMicroInr": 13910232,
-      "spentMicroInr": 13314942,
+      "capMicroInr": 20538427,
+      "spentMicroInr": 19943137,
       "maxCallMicroInr": 2355,
       "atCapPlanner": "rules_fallback",
       "atCapSpentDeltaMicroInr": 0,
       "nextStepSource": "rules",
       "observations": [
         {
-          "capMicroInr": 13910232,
-          "spentMicroInr": 13314942,
+          "capMicroInr": 20538427,
+          "spentMicroInr": 19943137,
           "maxCallMicroInr": 2355
         },
         {
-          "capMicroInr": 13314942,
-          "spentMicroInr": 13314942,
+          "capMicroInr": 19943137,
+          "spentMicroInr": 19943137,
           "maxCallMicroInr": 2355
         }
       ],
       "note": null
     },
     "trust": {
-      "courseId": "GEN-SIM-RVCDHQW",
+      "courseId": "GEN-SIM-REMSHQW",
       "rightKeyItems": 10,
       "choiceItems": 3,
       "wrongKeyItems": 2,

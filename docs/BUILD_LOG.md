@@ -3584,3 +3584,48 @@ Fast build mode; per-commit checks in each commit message; one full `pnpm verify
 - Should `EXPLORE_TOPIC_COST_ESTIMATE_INR` move to ₹9.50 now, or wait for measured topic costs from the first real topics?
 - Is a 2,048-token reasoning allowance on every role right? It sets most of the worst case. The checker roles at effort low may need far less; key day will show actual reasoning tokens.
 - ai-roles.test.ts still cleans up every llm_calls row from March 2025 on, the same cross-file pattern fixed in ai-errors. It is harmless today, but it should be bounded too.
+
+## 2026-12-07 — Session 14: Session 11 answers (usage report, credit resume, test cleanup)
+
+Fast build mode; per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end. Nothing pushed, merged or deployed; no real model call; `pnpm ai:ping` not run.
+
+### Built
+
+- **`eebfb70` ai: usage report.**
+  - `pnpm ai:usage [--from] [--to]` reads `llm_calls` per purpose and model over IST days (default: the last 30).
+  - It prints: calls; p50/p95/p99 reasoning tokens (with how many calls reported them); p95 output tokens; truncation rate; cache hit rate; average and worst ₹ per call.
+  - Allowances stay 2,048 and `EXPLORE_TOPIC_COST_ESTIMATE_INR` stays ₹10.
+  - The key-day checklist adds two steps:
+    - after 50+ real calls per role, set `LLM_REASONING_ALLOWANCE_<PURPOSE>` to p99 × 1.25, rounded up, never below 512;
+    - set the topic estimate to the key-day topics' average × 1.5, rounded up.
+- **`3857635` console: resume after provider credit top-up.**
+  - The 30-minute pause and the probe call stay.
+  - The alert tells staff to add credit on ISOQUANT's Billing page.
+  - The "Credit added, resume now" button (`POST /api/v1/admin/intel/credit`, staff only) clears the pause at once:
+    - audit row `staff.ai_credit.resume`;
+    - 409 when nothing is paused;
+    - a new 402 pauses again.
+  - RUNBOOK updated.
+- **`7e500b2` test: tests clean up only their own rows.**
+  - `ai-roles` (asked for) and `ai-request-shape` now delete and read only their own fake month.
+  - `ops-speed-size` no longer wipes `step_timings`. Its rows go in a fake week (new optional timestamp on `recordStepTiming`), and the 7-day window now ends at `now`.
+  - `content-review.routes` no longer deletes every approval after each test, only the content it reviewed.
+  - `/console/intel` cut-offs end at the month's end.
+
+### Checks + results
+
+- Final `pnpm verify`: 148 Vitest files, 1,171 tests; check:bundle 16 routes within 200 KB; E2E 133/133; replay audit 161 learners. Green on the first run.
+- Final `pnpm verify:intel`: 0 violations. Rules 11,891 attempts, plan 11,851. Golden rules 17/26, plan 21/26, system 4/4. Fault-free 0 violations, 11,838 attempts.
+
+### Assumptions
+
+- Truncation rate is over replies (calls with a finish_reason); calls that failed before a reply are counted as calls but not in it. Reasoning percentiles cover only calls that reported reasoning tokens.
+- The credit resume route is open to any staff console user, like raising the budget cap.
+
+### Corrections
+
+- Session 11 (b17616b, e674fb6) said other files wrote rows "in parallel". Vitest runs test files one at a time (`fileParallelism: false`). The rows were left by earlier files in the shared test database, and unbounded reads counted them. The fixes stand; only the explanation was wrong.
+
+### Open questions
+
+- None new.

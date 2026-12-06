@@ -2,7 +2,7 @@ Simulated learners and mock models. This proves the harness and the safety rules
 
 # Intelligence evaluation, 2026-12-06 (plan)
 
-Provider mock; 2000 sessions per arm; fault rate 0; seed 1; 12 workers; runtime 1222.4 s.
+Provider mock; 2000 sessions per arm; fault rate 0; seed 1; 12 workers; runtime 215.1 s.
 
 The rules arm runs with intel mode off. The plan arm runs half its sessions in shadow and half on. Learner kinds rotate: class learner (12, class AI on), 15-year-old without a class (AI help on), 12-year-old without a class, adult.
 
@@ -42,7 +42,7 @@ The rules arm runs with intel mode off. The plan arm runs half its sessions in s
 | Model calls                              | 2682 (plan 1372, moderation 786, solve_parse 131, solve_step 393) |
 | Solve threads (chat / guided)            | 180 (131 / 49)                                                    |
 | Cost per session, mock profile (INR)     | 0.0022                                                            |
-| Latency per session, ms (mean / p95)     | 6713.8 / 2523                                                     |
+| Latency per session, ms (mean / p95)     | 1142.3 / 2336                                                     |
 | Sessions left with a retry open          | persona_exit 109                                                  |
 | Unexpected errors                        | 0                                                                 |
 
@@ -62,10 +62,10 @@ Per item: wrong_key:pulled 2, right_key:graduated 10.
 
 ## Budget
 
-Cap set ₹13.9102 (this month's spend plus about two worst-case planner calls); six learners planned at once with mock prices on (step 1).
+Cap set ₹20.5384 (this month's spend plus about two worst-case planner calls); six learners planned at once with mock prices on (step 1).
 
 - Planner: rules_fallback 4, model 2
-- Spend after: ₹13.3149; overshoot ₹0.0000; largest call ₹0.0024
+- Spend after: ₹19.9431; overshoot ₹0.0000; largest call ₹0.0024
 - Cap then lowered to the spend so far: a fresh learner's planner rules_fallback; spend added ₹0.0000; their next session step ran on: rules
 - The phase's own llm_calls rows were removed and the month counter restored.
 
