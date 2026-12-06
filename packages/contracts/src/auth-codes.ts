@@ -9,6 +9,7 @@ export const GOOGLE_AUTH_RESULTS = [
   "failed",
   "no_account",
   "staff_account",
+  "invite_needed",
 ] as const;
 
 export type GoogleAuthResultCode = (typeof GOOGLE_AUTH_RESULTS)[number];

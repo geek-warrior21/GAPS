@@ -183,6 +183,33 @@
     "joiningOff": "Off",
     "manage": "Manage",
     "noClasses": "No classes yet.",
-    "membersHeading": "Members"
+    "membersHeading": "Members",
+    "navInvites": "Invites",
+    "homeInvites": "Invites: who may create an account during the pilot",
+    "invitesHeading": "Sign-up invites",
+    "invitesLead": "While sign-up is invite-only, a new account needs one of these codes or a class code. Each code is shown once, when you make it.",
+    "invitesModeInvite": "Sign-up is invite-only (SIGNUP_MODE=invite).",
+    "invitesModeOpen": "Sign-up is open to anyone (SIGNUP_MODE=open); codes are not needed.",
+    "inviteLabel": "Who it is for",
+    "inviteMaxUses": "Uses",
+    "inviteExpiresInDays": "Days until it expires",
+    "inviteCreate": "Make invite code",
+    "inviteCreating": "Making…",
+    "inviteNewCode": "New code (copy it now; it is not shown again):",
+    "inviteLink": "Invite link:",
+    "inviteCreateError": "Could not make the code. Check the fields and try again.",
+    "inviteNone": "No invites yet.",
+    "inviteColLabel": "For",
+    "inviteColCode": "Code ends",
+    "inviteColUses": "Used",
+    "inviteColExpires": "Expires",
+    "inviteColStatus": "Status",
+    "inviteRevoke": "Revoke",
+    "inviteStatus": {
+      "active": "Active",
+      "used_up": "Used up",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    }
   }
 }

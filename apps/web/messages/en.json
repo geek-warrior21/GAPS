@@ -515,7 +515,8 @@
     "solveDisabled": "Solve With Me is currently disabled.",
     "solveClassDisabled": "Solve With Me is not enabled for your class.",
     "solveNeedsAiConsent": "Turn on AI help in Profile to use Solve With Me.",
-    "worldNotFound": "World not found."
+    "worldNotFound": "World not found.",
+    "inviteCodeNeeded": "Gaps is invite-only for now. Enter the invite or class code you were given."
   },
   "serverText": {
     "answerCarefully": "Answer the question carefully.",
@@ -535,5 +536,11 @@
     "tutorTurnsUsed": "You have used your tutoring turns for this session. Take your best shot on the AnswerPad!",
     "restatedProblem": "Let's work through: \"{text}\"",
     "restatedConcept": "Let's understand: {title}"
+  },
+  "signupInvite": {
+    "label": "Invite or class code",
+    "hint": "Gaps is invite-only for now. Your school or the Gaps team gives you this code.",
+    "missing": "Enter your invite or class code.",
+    "googleNeeded": "Gaps is invite-only for now. Enter your invite or class code, then continue with Google."
   }
 }

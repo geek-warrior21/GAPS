@@ -52,5 +52,6 @@
   "solveDisabled": "Solve With Me is currently disabled.",
   "solveClassDisabled": "Solve With Me is not enabled for your class.",
   "solveNeedsAiConsent": "Turn on AI help in Profile to use Solve With Me.",
-  "worldNotFound": "World not found."
+  "worldNotFound": "World not found.",
+  "inviteCodeNeeded": "Gaps is invite-only for now. Enter the invite or class code you were given."
 }

@@ -138,6 +138,10 @@ export type SignupOutcome =
 export function resolveSignupOutcome(status: number, error?: ApiErrorBody): SignupOutcome {
   if (status === 201) return { kind: "created" };
   if (error?.code === "PARENT_CONSENT_REQUIRED") return { kind: "under_18" };
+  // Session 10: invite-only sign-up without a usable invite or class code.
+  if (error?.code === "INVITE_REQUIRED") {
+    return { kind: "message", message: serverErrorText(error, SIGNUP_COPY.genericMessage) };
+  }
   if (status === 409) {
     return { kind: "message", message: SIGNUP_COPY.emailTakenMessage, offerSignIn: true };
   }

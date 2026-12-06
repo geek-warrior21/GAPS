@@ -81,13 +81,19 @@ describe("Learner sign-up and email login", () => {
     const openRes = await signupPolicyHandler();
     expect(openRes.status).toBe(200);
     expect(openRes.headers.get("Cache-Control")).toBe("no-store");
-    expect(await openRes.json()).toEqual({ policy: "open" });
+    expect(await openRes.json()).toEqual({ policy: "open", signupMode: "open" });
 
     process.env.LEARNER_AGE_POLICY = "adult_only";
-    expect(await (await signupPolicyHandler()).json()).toEqual({ policy: "adult_only" });
+    expect(await (await signupPolicyHandler()).json()).toEqual({
+      policy: "adult_only",
+      signupMode: "open",
+    });
 
     process.env.LEARNER_AGE_POLICY = "invalid_policy";
-    expect(await (await signupPolicyHandler()).json()).toEqual({ policy: "adult_only" });
+    expect(await (await signupPolicyHandler()).json()).toEqual({
+      policy: "adult_only",
+      signupMode: "open",
+    });
   });
 
   it("under adult_only or unknown policy, refuses learners under 18 without storing anything", async () => {

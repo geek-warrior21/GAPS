@@ -1,5 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import {
+  consumeSignupPass,
+  readSignupMode,
+  recordSignupPass,
+  type SignupPass,
+} from "../signup-pass";
+import {
   and,
   auditLog,
   authSessions,
@@ -17,6 +23,7 @@ import {
   GoogleStartRequestSchema,
   todayInKolkata,
   type SignupAgePolicy,
+  type SignupMode,
 } from "@gaps/contracts";
 import { makeUlid } from "@gaps/domain";
 import { log } from "../../log";
@@ -71,6 +78,7 @@ export interface GoogleServiceDeps {
   readonly oidcClient?: GoogleOidcClient;
   readonly config?: GoogleConfig | null;
   readonly policy?: SignupAgePolicy;
+  readonly signupMode?: SignupMode;
 }
 
 function safeStateEqual(a: string, b: string): boolean {
@@ -110,6 +118,7 @@ export function startGoogleAuth(
     nonce,
     intent: input.intent,
     ...(birth ? { birth } : {}),
+    ...(input.intent === "signup" && input.inviteCode ? { inviteCode: input.inviteCode } : {}),
     deviceKind: input.deviceKind,
     issuedAt: now.getTime(),
   };
@@ -200,6 +209,7 @@ async function settleGoogleIdentityTx(
   payload: OAuthStatePayload,
   policy: SignupAgePolicy,
   now: Date,
+  mode: SignupMode,
 ): Promise<
   | { readonly kind: "signed_in"; readonly sessionCookie: string; readonly onboarded: boolean }
   | { readonly kind: "redirect"; readonly path: string; readonly reason?: string }
@@ -323,6 +333,17 @@ async function settleGoogleIdentityTx(
     return { kind: "redirect", path: "/login?google=failed", reason: "BIRTH_VERIFICATION_FAILED" };
   }
 
+  // Session 10: invite-only sign-up takes a use of the code with the account (same transaction).
+  let pass: SignupPass;
+  try {
+    pass = await consumeSignupPass(tx, payload.inviteCode, now, mode);
+  } catch (err) {
+    if (err instanceof AuthError && err.code === "INVITE_REQUIRED") {
+      return { kind: "redirect", path: "/signup?google=invite_needed", reason: "INVITE_REQUIRED" };
+    }
+    throw err;
+  }
+
   const created = await insertSelfSignupLearnerWithConsent(tx, {
     displayName: claims.displayName,
     email: claims.email,
@@ -333,6 +354,8 @@ async function settleGoogleIdentityTx(
     agePolicy: policy,
     now,
   });
+
+  await recordSignupPass(tx, created.id, pass, now);
 
   await tx.insert(userIdentities).values({
     id: `idn_${makeUlid(now.getTime(), cryptoRng)}`,
@@ -402,10 +425,11 @@ export async function completeGoogleAuth(
     return confirmDeletionWithGoogle(db, claims, payload, now, clearOAuth);
   }
   const policy = deps.policy ?? getLearnerAgePolicy();
+  const mode = deps.signupMode ?? readSignupMode();
   try {
     const settled = await runWithUniqueRetry(() =>
       db.transaction((tx) =>
-        settleGoogleIdentityTx(tx as unknown as DbClient, claims, payload, policy, now),
+        settleGoogleIdentityTx(tx as unknown as DbClient, claims, payload, policy, now, mode),
       ),
     );
 

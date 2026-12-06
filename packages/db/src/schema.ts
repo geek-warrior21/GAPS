@@ -1145,3 +1145,29 @@ export const opsHeartbeat = pgTable("ops_heartbeat", {
   tickCount: integer("tick_count").default(0).notNull(),
   lastResult: jsonb("last_result").default({}).notNull(),
 });
+
+// Sign-up invites (Session 10): with SIGNUP_MODE=invite a new account needs one of these, or a
+// class code. Staff create and revoke them in the console. Only the code's sha-256 is stored; the
+// code itself is shown once, when it is made.
+export const signupInvites = pgTable(
+  "signup_invites",
+  {
+    id: text("id").primaryKey(), // inv_
+    codeHash: text("code_hash").notNull().unique(),
+    codeHint: text("code_hint").notNull(), // last 4 characters, to tell codes apart
+    label: text("label").notNull(),
+    maxUses: integer("max_uses").notNull(),
+    usedCount: integer("used_count").default(0).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("signup_invites_max_uses_check", sql`${t.maxUses} >= 1`),
+    check(
+      "signup_invites_used_count_check",
+      sql`${t.usedCount} >= 0 AND ${t.usedCount} <= ${t.maxUses}`,
+    ),
+  ],
+);

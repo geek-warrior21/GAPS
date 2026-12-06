@@ -179,3 +179,30 @@ export function readSignupAgePolicy(body: unknown): SignupAgePolicy {
     ? (policy as SignupAgePolicy)
     : "adult_only";
 }
+
+/**
+ * Session 10: who may create an account. invite = a staff invite code or a class code is needed
+ * (the pilot); open = anyone. Production defaults to invite.
+ */
+export const SIGNUP_MODES = ["invite", "open"] as const;
+export type SignupMode = (typeof SIGNUP_MODES)[number];
+
+/** Invite codes: 10 characters from the class-code alphabet, shown as two groups of 5. */
+export const INVITE_CODE_LENGTH = 10;
+
+/** Upper-case, without spaces or dashes: what a learner typed, as the server compares it. */
+export function normalizeSignupCode(raw: string): string {
+  return raw
+    .replace(/[\s-]+/g, "")
+    .toUpperCase()
+    .slice(0, 16);
+}
+
+/** The signup-policy response's mode; anything unreadable is treated as invite (fail closed). */
+export function readSignupMode(body: unknown): SignupMode {
+  const mode =
+    typeof body === "object" && body !== null
+      ? (body as { signupMode?: unknown }).signupMode
+      : undefined;
+  return mode === "open" ? "open" : "invite";
+}

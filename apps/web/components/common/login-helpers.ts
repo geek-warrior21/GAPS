@@ -111,6 +111,8 @@ export function resolveGoogleLoginFeedback(search: string): LoginFeedback | null
     case "staff_account":
       return { kind: "google_notice", message: LOGIN_COPY.googleStaffAccountMessage };
     case "no_account":
+    // Session 10: shown on /signup, where the callback sends it.
+    case "invite_needed":
       return null;
   }
 }

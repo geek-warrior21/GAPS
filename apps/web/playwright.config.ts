@@ -101,6 +101,9 @@ export default defineConfig({
       env: {
         PLAYWRIGHT_TEST: "1",
         APP_BASE_URL: "http://127.0.0.1:3100",
+        // Production defaults to invite-only sign-up (Session 10); journeys sign up freely here.
+        // The invite path has its own route tests and the production-run check (docs/DEPLOY.md).
+        SIGNUP_MODE: process.env.SIGNUP_MODE ?? "open",
         // Dummy E2E-only Google OAuth values so Google buttons and redirects can be tested
         // against a stubbed consent endpoint; Playwright never contacts Google.
         GOOGLE_CLIENT_ID: "e2e-dummy-client-id.apps.googleusercontent.com",
@@ -137,6 +140,7 @@ export default defineConfig({
       env: {
         PLAYWRIGHT_TEST: "1",
         APP_BASE_URL: "http://127.0.0.1:3102",
+        SIGNUP_MODE: process.env.SIGNUP_MODE ?? "open",
         // Dummy E2E-only Google OAuth values so Google buttons and redirects can be tested
         // against a stubbed consent endpoint; Playwright never contacts Google.
         GOOGLE_CLIENT_ID: "e2e-dummy-client-id.apps.googleusercontent.com",

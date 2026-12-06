@@ -5,7 +5,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 // Zod-free subpath: the schema library stays off this route's first load (Session 10).
-import { readSignupAgePolicy, type CalendarDate, type SignupAgePolicy } from "@gaps/contracts/age";
+import {
+  readSignupAgePolicy,
+  readSignupMode,
+  type CalendarDate,
+  type SignupAgePolicy,
+  type SignupMode,
+} from "@gaps/contracts/age";
+import signupInviteMessages from "@/messages/groups/signupInvite.json";
 import { Button } from "@/components/ui/Button";
 import { Mascot } from "@/components/ui/Mascot";
 import { GoogleSignInButton } from "@/components/common/GoogleSignInButton";
@@ -22,6 +29,10 @@ import {
 } from "@/components/common/signup-helpers";
 
 type Step = "birth" | "under_18" | "details";
+
+const INVITE = signupInviteMessages;
+/** Class codes are 6 characters; staff invite codes 10 (Session 10). */
+const CLASS_CODE_CHARS = 6;
 
 // "Have a class code?" loads as its own small chunk after the page.
 const SignupClassCodeField = dynamic(
@@ -40,6 +51,8 @@ export default function SignupPage() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("birth");
   const [policy, setPolicy] = useState<SignupAgePolicy | null>(null);
+  const [signupMode, setSignupMode] = useState<SignupMode | null>(null);
+  const [inviteCode, setInviteCode] = useState("");
   const [day, setDay] = useState("");
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
@@ -62,8 +75,19 @@ export default function SignupPage() {
     void Promise.resolve().then(() => {
       if (!active) return;
       const url = new URL(window.location.href);
+      // Session 10: an invite link (/signup?invite=CODE) fills the code in.
+      const invited = url.searchParams.get("invite");
+      if (invited) setInviteCode(invited.slice(0, 16));
+      else
+        void import("@/components/classes/class-join-helpers").then((m) => {
+          const pending = m.peekPendingClassCode();
+          if (active && pending) setInviteCode((current) => current || pending);
+        });
       if (url.searchParams.has("google")) {
-        const googleBanner = resolveGoogleSignupBanner(url.search);
+        const googleBanner =
+          url.searchParams.get("google") === "invite_needed"
+            ? INVITE.googleNeeded
+            : resolveGoogleSignupBanner(url.search);
         url.searchParams.delete("google");
         const cleaned = url.searchParams.toString();
         window.history.replaceState(
@@ -91,14 +115,13 @@ export default function SignupPage() {
       .catch(() => {});
 
     fetch("/api/v1/auth/signup/policy")
-      .then(async (res) => {
-        if (!res.ok) return "adult_only" as const;
-        const body: unknown = await res.json().catch(() => null);
-        return readSignupAgePolicy(body);
-      })
-      .catch(() => "adult_only" as const)
-      .then((resolved) => {
-        if (active) setPolicy(resolved);
+      .then(async (res) => (res.ok ? ((await res.json().catch(() => null)) as unknown) : null))
+      .catch(() => null)
+      .then((body) => {
+        if (!active) return;
+        // Both fail closed: adult_only, and invite-only.
+        setPolicy(readSignupAgePolicy(body));
+        setSignupMode(readSignupMode(body));
       });
     return () => {
       active = false;
@@ -134,6 +157,8 @@ export default function SignupPage() {
     if (isLoading || !birth) return;
     const problem = firstDetailsProblem({ displayName, email, password, agreeToTerms: agree });
     if (problem) return showMessage(problem);
+    const code = inviteCode.trim();
+    if (signupMode !== "open" && !code) return showMessage(INVITE.missing);
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       return showMessage(SIGNUP_COPY.offlineMessage);
     }
@@ -153,6 +178,7 @@ export default function SignupPage() {
           birthDay: birth.day,
           agreeToTerms: true,
           deviceKind: isPersonalDevice ? "personal" : "shared",
+          ...(signupMode !== "open" && code ? { inviteCode: code } : {}),
         }),
       });
       const data =
@@ -163,6 +189,11 @@ export default function SignupPage() {
             } | null);
       const outcome = resolveSignupOutcome(res.status, data?.error);
       if (outcome.kind === "created") {
+        // A class code let them in: offer to join that class next, as the class-code field does.
+        if (signupMode !== "open" && code.replace(/[\s-]/g, "").length === CLASS_CODE_CHARS) {
+          const helpers = await import("@/components/classes/class-join-helpers");
+          helpers.savePendingClassCode(code);
+        }
         router.push("/welcome");
         router.refresh();
         return;
@@ -324,6 +355,28 @@ export default function SignupPage() {
 
           {step === "details" ? (
             <div className="flex flex-col gap-4">
+              {signupMode !== "open" ? (
+                <div>
+                  <label htmlFor="inviteCode" className={LABEL_CLASS}>
+                    {INVITE.label}
+                  </label>
+                  <input
+                    id="inviteCode"
+                    data-testid="signup-invite-code"
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value.slice(0, 16))}
+                    aria-describedby="inviteCodeHint"
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    maxLength={16}
+                    className={`${FIELD_CLASS} font-display font-bold tracking-[0.15em]`}
+                  />
+                  <p id="inviteCodeHint" className="mt-1.5 font-body text-[14px] text-muted">
+                    {INVITE.hint}
+                  </p>
+                </div>
+              ) : null}
               <section
                 aria-labelledby="noticeHeading"
                 className="rounded-[14px] border-2 border-line bg-surface-2 px-3.5 py-3"
@@ -379,6 +432,8 @@ export default function SignupPage() {
                 birth={birth}
                 deviceKind={isPersonalDevice ? "personal" : "shared"}
                 agreed={agree}
+                {...(signupMode !== "open" ? { inviteCode: inviteCode.trim() } : {})}
+                inviteMissingMessage={INVITE.googleNeeded}
                 onErrorMessage={(msg) => showMessage(msg)}
                 onUnder18={() => {
                   setDay("");
@@ -467,7 +522,7 @@ export default function SignupPage() {
           ) : null}
         </div>
 
-        {step !== "under_18" ? (
+        {step !== "under_18" && signupMode === "open" ? (
           <div className="mt-4 flex justify-center">
             <SignupClassCodeField />
           </div>

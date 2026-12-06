@@ -39,6 +39,8 @@ const notoSerifDevanagari = localFont({
 export const metadata: Metadata = {
   title: `${messages.appName} — ${messages.appSubtitle}`,
   description: messages.tagline,
+  // Session 10: the pilot is invite-only; no page should appear in search results.
+  robots: { index: false, follow: false, nocache: true },
 };
 
 export const viewport: Viewport = {

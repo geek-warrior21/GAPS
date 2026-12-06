@@ -16,6 +16,9 @@ export interface GoogleSignInButtonProps {
   readonly onUnder18?: () => void;
   readonly onAvailabilityChange?: (enabled: boolean) => void;
   readonly navigate?: (url: string) => void;
+  /** Session 10: invite-only sign-up sends the invite or class code; shown when it is refused. */
+  readonly inviteCode?: string;
+  readonly inviteMissingMessage?: string;
 }
 
 function GoogleSpinner() {
@@ -58,6 +61,8 @@ export function GoogleSignInButton({
   onUnder18,
   onAvailabilityChange,
   navigate,
+  inviteCode,
+  inviteMissingMessage,
 }: GoogleSignInButtonProps) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -126,6 +131,7 @@ export function GoogleSignInButton({
               birthDay: birth!.day,
               agreeToTerms: true as const,
               deviceKind,
+              ...(inviteCode ? { inviteCode } : {}),
             }
           : {
               intent: "signin" as const,
@@ -155,6 +161,12 @@ export function GoogleSignInButton({
         url?: string;
         error?: { code?: string; message?: string };
       };
+
+      if (res.status === 403 && data.error?.code === "INVITE_REQUIRED") {
+        setIsLoading(false);
+        onErrorMessage(inviteMissingMessage ?? LOGIN_COPY.googleNotAvailableMessage);
+        return;
+      }
 
       if (res.status === 403 && data.error?.code === "PARENT_CONSENT_REQUIRED") {
         setIsLoading(false);

@@ -1,4 +1,10 @@
 import { SERVER_ERRORS } from "../server-errors";
+import {
+  checkSignupPass,
+  consumeSignupPass,
+  readSignupMode,
+  recordSignupPass,
+} from "./signup-pass";
 import { randomInt } from "node:crypto";
 import {
   and,
@@ -22,6 +28,7 @@ import {
   type ConsentScope,
   type LearnerLoginRequest,
   type SignupAgePolicy,
+  type SignupMode,
   type SignupRequest,
   type UserProfileDto,
   type UserRole,
@@ -197,9 +204,13 @@ export async function signupLearner(
   db: DbClient = getDb(),
   now: Date = new Date(),
   policy: SignupAgePolicy = getLearnerAgePolicy(),
+  mode: SignupMode = readSignupMode(),
 ): Promise<AuthResult> {
   const birth = { year: req.birthYear, month: req.birthMonth, day: req.birthDay };
   assertSignupBirthAllowed(birth, policy, now);
+  // Session 10: invite-only sign-up checks the code first (so no code, no hint whether an email
+  // has an account), and takes a use in the same transaction as the account below.
+  await checkSignupPass(db, req.inviteCode, now, mode);
 
   const [existing] = await db
     .select({ id: users.id })
@@ -212,8 +223,10 @@ export async function signupLearner(
 
   let created: typeof users.$inferSelect | undefined;
   try {
-    created = await db.transaction(async (tx) =>
-      insertSelfSignupLearnerWithConsent(tx as unknown as DbClient, {
+    created = await db.transaction(async (tx) => {
+      const txDb = tx as unknown as DbClient;
+      const pass = await consumeSignupPass(txDb, req.inviteCode, now, mode);
+      const row = await insertSelfSignupLearnerWithConsent(txDb, {
         displayName: req.displayName,
         email: req.email,
         passwordHash,
@@ -222,8 +235,10 @@ export async function signupLearner(
         emailVerifiedAt: null,
         agePolicy: policy,
         now,
-      }),
-    );
+      });
+      await recordSignupPass(txDb, row.id, pass, now);
+      return row;
+    });
   } catch (err) {
     if (isUniqueViolation(err)) throw emailTaken();
     throw err;

@@ -234,5 +234,6 @@ export * from "./worlds";
 export * from "./profile";
 export * from "./teacher";
 export * from "./classes";
+export * from "./invites";
 export * from "./admin";
 export * from "./lesson";

@@ -27,6 +27,8 @@ export const OAuthStatePayloadSchema = z
     /** G3 (E4.3): the signed-in learner who asked to delete their account (confirm_delete only). */
     userId: z.string().min(1).optional(),
     deviceKind: z.enum(["personal", "shared"]),
+    /** Session 10: the invite or class code a sign-up started with (used on the callback). */
+    inviteCode: z.string().max(32).optional(),
     issuedAt: z.number().int(),
   })
   .refine((p) => p.intent !== "signup" || p.birth !== undefined, {

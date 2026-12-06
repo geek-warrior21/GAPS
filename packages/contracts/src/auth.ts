@@ -9,6 +9,7 @@ import {
   todayInKolkata,
   type CalendarDate,
   type SignupAgePolicy,
+  SIGNUP_MODES,
 } from "./age";
 
 export * from "./age";
@@ -83,6 +84,8 @@ export const SignupAgePolicySchema = z.enum(SIGNUP_AGE_POLICIES);
 
 export const SignupPolicyResponseSchema = z.object({
   policy: SignupAgePolicySchema,
+  /** Session 10: invite = a sign-up needs an invite or class code. */
+  signupMode: z.enum(SIGNUP_MODES),
 });
 export type SignupPolicyResponse = z.infer<typeof SignupPolicyResponseSchema>;
 
@@ -121,6 +124,8 @@ const signupBirthFields = {
   birthDay: z.number().int().min(1).max(31),
   agreeToTerms: z.literal(true, "serverErrors.agreeToNotice"),
   deviceKind: deviceKindSchema,
+  /** Session 10: an invite or class code; required when sign-up is invite-only. */
+  inviteCode: z.string().trim().max(32).optional(),
 };
 
 function hasRealBirthDate(d: { birthYear: number; birthMonth: number; birthDay: number }): boolean {
