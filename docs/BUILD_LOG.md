@@ -3349,3 +3349,73 @@ Fast build mode (founder instruction); per-commit checks in each commit message;
 - `server/tutor/policy.ts` holds authored fraction fallbacks (subject content) in server code; move to packages/content, or retire with the pre-intel tutor (INTEL_PLAN)?
 - /welcome is at 195.1 KB of the 200 KB student budget.
 - Should the graduation thresholds be staff-editable at runtime (a feature flag in the Pilot Console) rather than environment settings?
+
+## 2026-12-06 — Session 10: retire the old tutor, slimmer /welcome, and a ₹0 pilot deploy path
+
+Fast build mode (founder instruction); per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end. Nothing pushed, merged or deployed; no production service touched.
+
+### Built
+
+- **`95c09b6` tutor: retire the old tutor.** Deleted the pre-intel tutor (service, context, policy, route, TutorPanel, contract). Solve With Me covers its cases: when the model is off (disabled, kill switch, budget) the chat drops to guided practice with the en.json notice `solve.chat.modelOff`. Every tutor test was ported, none dropped. The response-text exemptions for the tutor are gone.
+- **`060362e` web: welcome loads each step when it opens.** The age and level helpers moved to the zod-free `@gaps/contracts/age`. The topic and AI steps load on demand. Route sizes: /welcome 194.9 → 142.2 KB, /signup 194.0 → 146.2 KB, /login 193.5 → 145.3 KB. Every student route is now ≤ ~182 KB.
+- **`71c225a` console: show trust thresholds.** `/console/intel` lists the live graduation settings, their defaults and any invalid value.
+- **`8f24a2c` ops: tick endpoint.** `POST /api/ops/tick` with a Bearer `OPS_TICK_TOKEN` (header only; rate-limited). Each tick:
+  - requeues stale jobs;
+  - schedules the nightly trust run and topic regates;
+  - ends idle sessions;
+  - erases due accounts;
+  - runs jobs for up to 50 s;
+  - applies retention;
+  - writes the `ops_heartbeat`;
+  - pings `HEALTHCHECK_TICK_URL`.
+- **`e24c791` ops: Hostinger bundle in CI.** `pnpm ops:bundle` makes a self-contained Next standalone bundle. `.github/workflows/hostinger-bundle.yml` builds it on Linux and Node 22, secret-scans it, and publishes it to the orphan branch `hostinger-deploy`.
+- **`7b12b7f` ops: database settings for any managed PostgreSQL.** New settings `DB_SSL`, `DB_POOL_MAX`, `DB_CONNECT_TIMEOUT_SECONDS`, `DB_TIMEOUTS_VIA` (startup or role, for poolers that refuse startup parameters) and `DB_SIZE_LIMIT_MB`. Migration `0026` revokes Supabase's `anon`/`authenticated` grants. `pnpm ops:db-check`. Retention for sign-in sessions, finished jobs and model-call logs.
+- **`43bf40c` web: welcome topic labels follow the no-uppercase rule.**
+- **`43b9962` ops: production settings.** A production server refuses to start when a secret is missing, short or a placeholder, or when `APP_BASE_URL` is not https; the message names the setting, never the value. The demo seed refuses to run in production. `.env.production.example` covers every key.
+- **`e96f6dd` auth: invite-only sign-up.** `SIGNUP_MODE` is invite by default in production. Email and Google sign-up need a staff invite (hashed, with use count, expiry and revoke; one use is taken atomically in the account transaction) or the code of a class with joining on. New `/console/invites`. The site is `noindex` and `robots.txt` disallows all.
+- **`41948e6` ops: migrate, backup and restore scripts.** `ops:migrate` takes a backup first. `ops:first-staff` creates the first staff admin, whose first sign-in enrols TOTP (`users.totp_enrolled_at`). Encrypted backups (RSA-OAEP + AES-256-GCM, streaming) with a second copy, plus `ops:backup:keygen`, `ops:backup:schedule` (launchd), `ops:restore-check` (restore plus replay audit) and `ops:smoke`.
+- **`55b18c0` console: database size and step speed.** Database size against `DB_SIZE_LIMIT_MB` (amber 70%, red 85%; the tick warns past 70%). Answer-to-next-step p50/p95 from `step_timings` (no learner id; budget p95 ≤ 800 ms).
+- **`882f859` ops: migrate syncs curated content.** Found by the local production run: a fresh production database had no lessons, because only the demo seed synced content. `e2e/welcome.spec.ts` can sign up with `E2E_INVITE_CODE`.
+- **`08da97f`** lint and format skip the local `hostinger-bundle/`.
+- **`105117d` docs: deploy runbook.** `docs/DEPLOY.md` steps 0–10 and what the founder must provide.
+
+### Local production run (B9)
+
+The bundle was run with `node server.js`, `NODE_ENV=production`, `DB_SSL=disable`, against a fresh database on local PostgreSQL 17.12.
+
+- A missing `OPS_TICK_TOKEN` stops start-up with exit 1 and `Gaps will not start: OPS_TICK_TOKEN missing`.
+- `ops:migrate` on the empty database: no backup needed; 30 migrations; content synced (2 courses, 16 concepts, 42 templates).
+- `ops:first-staff` created the admin. First sign-in returned 409 with an enrolment key; the first code signed in (200 → /console); a later sign-in without a code got 401 and no key.
+- An invite was created (201). `/console/invites` returned 200.
+- A learner signed up with the invite. The used-up invite showed the invite-only message.
+- `ops:smoke --allow-http` passed (health db=ok, /login, noindex, tick 401).
+- Tick: no token, a wrong token, and a token in the URL all got 401. With the header token it returned 200 (dbSize 10.1 MB, 2%).
+- Finishing a lesson in pure production mode stops at "Practice for this topic is not available yet". All curated lessons and templates are `draft` and production serves only reviewed content (non-negotiable 10), so this is correct.
+- With the loopback test exemption (`PLAYWRIGHT_TEST=1 CONTENT_SERVE_DRAFTS=true`, still invite mode), the same bundle completed the lesson:
+  - session `completed`, 3 answers, 3 step timings;
+  - welcome.spec 2/2 email-signup journeys passed (the seeded-class journey needs the demo seed, so it does not apply);
+  - `ops:backup` 0.15 MB with a second copy;
+  - `ops:restore-check` PASS (migrations 30/30, 1/1 learners replay).
+- actionlint is not installed; not run.
+
+### Checks + results
+
+- Final `pnpm verify` (test database): 137 Vitest files, 1101 tests; check:bundle 16 student routes within 200 KB (/welcome 142.2, /signup 146.2, /login 145.3 KB); E2E 133/133; replay audit passed with 161 learners.
+- Final `pnpm verify:intel` (dev database, migrated to 30): 0 violations; rules 11870 attempts, plan 11867; golden rules 17/26, plan 21/26, system 4/4; fault-free run 0 violations, 11838 attempts.
+- The final gates found three problems, each fixed in its own commit:
+  - `70f9706`: `signupMode` was required in the policy response, which broke 2 contract tests.
+  - The E2E harness servers needed `DB_SSL=disable`: production builds now default to `require` and the local test database has no TLS.
+  - The regenerated eval reports needed formatting.
+- Mock only; no real model call; `pnpm ai:ping` never run. Nothing pushed or deployed; no production service contacted. `jl9gwmw7t13f` untouched.
+
+### Assumptions
+
+- "Essential test → finish one lesson" used the loopback test exemption, because production correctly refuses draft content. A temporary spec reused the acceptance helpers and was deleted after the run.
+- Supabase's direct host is IPv6-only on the free plan, so the runbook uses the session pooler with `DB_TIMEOUTS_VIA=role`.
+- Backups run on the founder's Mac (launchd) because Hostinger shared hosting has no `pg_dump` matching the server version.
+
+### Open questions
+
+- **Content review blocks launch:** every curated lesson and template is `draft`. Who reviews them, and should the runbook carry a review checklist?
+- TOTP key rotation and staff TOTP reset are not built. A lost `TOTP_SECRET_KEY` (or phone) locks staff admins out until someone clears their enrolment in the database. Add an `ops:staff-reset-totp` script?
+- Supabase free or Azure B1MS for the pilot? Azure's free year ends 12 months after sign-up.

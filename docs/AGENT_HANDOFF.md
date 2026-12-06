@@ -17,11 +17,23 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-06, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 9 (graduation thresholds as settings, success
-  messages as en.json keys) on 2026-12-06 and stopped for the founder's review (STOP report).**
-  Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed. `pnpm ai:ping`
-  is founder-only and was never run. Final `pnpm verify` and `pnpm verify:intel` green. Details in
-  BUILD_LOG (2026-12-06 Session 9 entry).
+- **Status: AVAILABLE — Clau finished Session 10 (old tutor retired, slimmer /welcome, trust
+  thresholds in the console, and the ₹0 pilot deploy path: tick endpoint, Hostinger bundle,
+  managed-database settings, production settings check, invite-only sign-up, ops scripts, console
+  size/speed, docs/DEPLOY.md) on 2026-12-06 and stopped for the founder's review (STOP report).**
+  Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed or deployed.
+  `pnpm ai:ping` is founder-only and was never run. Final `pnpm verify` and `pnpm verify:intel`
+  green. Details in BUILD_LOG (2026-12-06 Session 10 entry).
+- **Session 10 rules to keep:**
+  - Production builds default to `DB_SSL=require`. Local production runs and the E2E harness set
+    `DB_SSL=disable`.
+  - Production refuses to start with a missing or placeholder secret
+    (`server/ops/production-env.ts`).
+  - `SIGNUP_MODE` is invite in production.
+  - Curated content reaches production only through `pnpm ops:migrate` (`syncContent`); the demo
+    seed refuses production.
+  - `hostinger-bundle/` is local build output (gitignored, lint/format-ignored). Deploy only
+    CI-built bundles (Linux native modules).
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
