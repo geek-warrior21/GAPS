@@ -1,4 +1,9 @@
-import { TRUST_RULES, type GraduationThresholds, type TrustRules } from "@gaps/intelligence";
+import {
+  TRUST_RULES,
+  trustRuleVersionFor,
+  type GraduationThresholds,
+  type TrustRules,
+} from "@gaps/intelligence";
 
 /**
  * The graduation thresholds (E1.3) are settings (D-I5): each one is an environment variable that
@@ -64,4 +69,44 @@ export function resolveTrustRules(
     );
   }
   return { ...TRUST_RULES, graduation };
+}
+
+export interface TrustSettingsView {
+  /** The graduation rule version in force, or null when a setting is invalid. */
+  readonly ruleVersion: string | null;
+  /** The validation error when a setting is invalid (the worker refuses to graduate then). */
+  readonly invalid: string | null;
+  readonly graduation: Array<{
+    readonly key: keyof GraduationThresholds;
+    readonly setting: string;
+    readonly value: number | null;
+    readonly defaultValue: number;
+  }>;
+}
+
+/**
+ * Session 10: the graduation thresholds and rule version for the Pilot Console, read-only. They
+ * change only through the environment settings (a restart applies them), never in the console.
+ */
+export function describeTrustSettings(
+  env: Record<string, string | undefined> = process.env,
+): TrustSettingsView {
+  const keys = Object.keys(GRADUATION_SETTINGS) as Array<keyof GraduationThresholds>;
+  let rules: TrustRules | null = null;
+  let invalid: string | null = null;
+  try {
+    rules = resolveTrustRules(env);
+  } catch (err) {
+    invalid = err instanceof Error ? err.message : String(err);
+  }
+  return {
+    ruleVersion: rules ? trustRuleVersionFor(rules) : null,
+    invalid,
+    graduation: keys.map((key) => ({
+      key,
+      setting: GRADUATION_SETTINGS[key],
+      value: rules ? rules.graduation[key] : null,
+      defaultValue: TRUST_RULES.graduation[key],
+    })),
+  };
 }

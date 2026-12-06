@@ -190,6 +190,48 @@ const GATE_OUTCOME_COLUMNS = [
 ] as const;
 
 /** E3.2: topic gate outcomes per day by tier, flagged above 3× the 7-day average. */
+/** Session 10: the graduation thresholds and rule version, read-only (they are settings). */
+function TrustThresholdsTile({
+  trust,
+}: {
+  readonly trust: NonNullable<AdminIntelMetricsResponse["trust"]>;
+}) {
+  return (
+    <section className="space-y-2" data-testid="trust-thresholds">
+      <h2 className="font-body text-[15px] font-bold text-ink">{C.trustHeading}</h2>
+      <p className="font-body text-[14px] text-ink">{C.trustLead}</p>
+      {trust.invalid ? (
+        <p
+          role="alert"
+          className="font-body text-[14px] font-bold text-orange-ink"
+          data-testid="trust-invalid"
+        >
+          {C.trustInvalid} {trust.invalid}
+        </p>
+      ) : (
+        <p className="font-body text-[14px] text-ink">
+          {C.trustRuleVersion}: <code data-testid="trust-rule-version">{trust.ruleVersion}</code>
+        </p>
+      )}
+      <DataTable
+        caption={C.trustHeading}
+        headers={[C.trustColThreshold, C.trustColValue, C.trustColDefault, C.trustColSetting]}
+      >
+        {trust.graduation.map((g) => (
+          <tr key={g.key} className="border-t border-line align-top" data-testid={`trust-${g.key}`}>
+            <td className="px-3 py-2">{C.trustLabels[g.key]}</td>
+            <td className="px-3 py-2 font-bold">{g.value ?? "—"}</td>
+            <td className="px-3 py-2">{g.defaultValue}</td>
+            <td className="px-3 py-2">
+              <code>{g.setting}</code>
+            </td>
+          </tr>
+        ))}
+      </DataTable>
+    </section>
+  );
+}
+
 function GateMonitoringTile({
   monitoring,
 }: {
@@ -355,6 +397,7 @@ export function IntelConsoleClient() {
       {data ? (
         <div className="space-y-6">
           {data.budget ? <BudgetTile budget={data.budget} onRaised={reload} /> : null}
+          {data.trust ? <TrustThresholdsTile trust={data.trust} /> : null}
           {data.gateMonitoring ? <GateMonitoringTile monitoring={data.gateMonitoring} /> : null}
           <RestrictedAlternativesPanel />
           {data.models?.sameFamily ? (

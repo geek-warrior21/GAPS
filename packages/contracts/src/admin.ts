@@ -290,6 +290,21 @@ export const AdminIntelMetricsResponseSchema = z.object({
       }),
     })
     .optional(),
+  /** Session 10: graduation thresholds (environment settings) and the rule version, read-only. */
+  trust: z
+    .object({
+      ruleVersion: z.string().nullable(),
+      invalid: z.string().nullable(),
+      graduation: z.array(
+        z.object({
+          key: z.enum(["minAnswers", "minDistinctLearners", "minDiscrimination", "minP", "maxP"]),
+          setting: z.string(),
+          value: z.number().nullable(),
+          defaultValue: z.number(),
+        }),
+      ),
+    })
+    .optional(),
   /** E3.2: topic gate outcomes per IST day by tier (last 7 days), flagged above 3× the 7-day average. */
   gateMonitoring: z
     .object({

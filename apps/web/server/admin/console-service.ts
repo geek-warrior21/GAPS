@@ -65,6 +65,7 @@ import type { Principal } from "@/server/auth/session";
 import { computeGoLiveGate, readLatestEvalSummary } from "@/server/intel/go-live-gate";
 import { makeIntelId } from "@/server/intel/ids";
 import { planRatingSummary } from "@/server/intel/plan-ratings";
+import { describeTrustSettings } from "@/server/intel/trust-settings";
 import { buildResolvedItemPayload } from "@/server/intel/runtime-helper";
 import {
   resolveScreenStep,
@@ -1315,6 +1316,7 @@ export async function getAdminIntelMetrics(
     individualIntelMode,
     models: { ...describeModelPair(), cutOffs: await describeCutOffs(db) },
     budget: await describeBudget(db),
+    trust: describeTrustSettings(),
     gateMonitoring: await describeGateMonitoring(db),
   };
 }

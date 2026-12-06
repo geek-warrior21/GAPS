@@ -6,7 +6,7 @@ import {
   trustRuleVersionFor,
   type ItemTrustStats,
 } from "@gaps/intelligence";
-import { GRADUATION_SETTINGS, resolveTrustRules } from "./trust-settings";
+import { GRADUATION_SETTINGS, describeTrustSettings, resolveTrustRules } from "./trust-settings";
 
 const STATS: ItemTrustStats = {
   ruleVersion: "trust-1.0",
@@ -48,5 +48,38 @@ describe("graduation thresholds are settings", () => {
     expect(() =>
       resolveTrustRules({ [GRADUATION_SETTINGS.minP]: "0.9", [GRADUATION_SETTINGS.maxP]: "0.5" }),
     ).toThrow("p range");
+  });
+});
+
+/** Session 10: the Pilot Console shows the thresholds and rule version, read-only. */
+describe("describeTrustSettings (console readout)", () => {
+  it("shows the defaults and trust-1.0 when nothing is set", () => {
+    const view = describeTrustSettings({});
+    expect(view.ruleVersion).toBe(TRUST_RULE_VERSION);
+    expect(view.invalid).toBeNull();
+    expect(view.graduation.map((g) => g.setting)).toEqual(Object.values(GRADUATION_SETTINGS));
+    for (const g of view.graduation) {
+      expect(g.value).toBe(TRUST_RULES.graduation[g.key]);
+      expect(g.defaultValue).toBe(TRUST_RULES.graduation[g.key]);
+    }
+  });
+
+  it("shows a changed setting and the rule version it records", () => {
+    const view = describeTrustSettings({ [GRADUATION_SETTINGS.minAnswers]: "40" });
+    expect(view.graduation.find((g) => g.key === "minAnswers")).toMatchObject({
+      value: 40,
+      defaultValue: TRUST_RULES.graduation.minAnswers,
+    });
+    expect(view.ruleVersion).toBe(
+      trustRuleVersionFor(resolveTrustRules({ [GRADUATION_SETTINGS.minAnswers]: "40" })),
+    );
+    expect(view.ruleVersion).not.toBe(TRUST_RULE_VERSION);
+  });
+
+  it("an invalid setting is shown as invalid, with no values, instead of failing the console", () => {
+    const view = describeTrustSettings({ [GRADUATION_SETTINGS.minP]: "2" });
+    expect(view.ruleVersion).toBeNull();
+    expect(view.invalid).toContain(GRADUATION_SETTINGS.minP);
+    expect(view.graduation.every((g) => g.value === null)).toBe(true);
   });
 });
