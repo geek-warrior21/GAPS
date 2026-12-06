@@ -2,7 +2,10 @@
 
 import React, { useState } from "react";
 import type { SolveRevealResponse, SolveTurnResponse } from "@gaps/contracts";
-import messages from "@/messages/en.json";
+import solveMessages from "@/messages/groups/solve.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { solve: solveMessages };
 
 const T = messages.solve.chat;
 

@@ -4,10 +4,13 @@ import React, { useState } from "react";
 import type { WorldDetailResponse } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import messages from "@/messages/en.json";
+import worldsMessages from "@/messages/groups/worlds.json";
 import { ProgressRing } from "./ProgressRing";
 import { WorldIcon } from "./WorldIcon";
 import { resolveCategoryTone, resolveWorldFocusSubtitle } from "./world-tokens";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { worlds: worldsMessages };
 
 export interface WorldHeaderProps {
   detail: WorldDetailResponse;

@@ -23,7 +23,10 @@ import { Mascot } from "@/components/ui/Mascot";
 import { SparkIcon } from "@/components/ui/SparksStar";
 import type { ScreenRenderContext } from "../types";
 import { VisualInline } from "./VisualInline";
-import messages from "@/messages/en.json";
+import screenMessages from "@/messages/groups/screen.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { screen: screenMessages };
 
 export interface FeedbackPanelContent {
   readonly variant:

@@ -9,7 +9,7 @@ import {
   type GuardrailRecommendation,
   type LearnerLevel,
 } from "@gaps/contracts";
-import messages from "@/messages/en.json";
+import audienceMessages from "@/messages/groups/audience.json";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Mascot } from "@/components/ui/Mascot";
@@ -28,6 +28,9 @@ import {
   formatAiDailyLimitLine,
   pickInitialLevel,
 } from "@/components/welcome/welcome-helpers";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { audience: audienceMessages };
 
 type Step = "class" | "level" | "topic" | "ai";
 

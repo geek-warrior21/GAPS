@@ -6,8 +6,11 @@ import { ConsoleFrame, DataTable, useApi } from "@/components/console/ConsoleUi"
 import { InvitePanel } from "@/components/teacher/InvitePanel";
 import { RemoveStudentButton } from "@/components/teacher/RemoveStudentButton";
 import { Button } from "@/components/ui/Button";
-import messages from "@/messages/en.json";
+import teacherMessages from "@/messages/groups/teacher.json";
 import consoleMessages from "@/messages/en.console.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { teacher: teacherMessages };
 
 const C = consoleMessages.console;
 const T = messages.teacher;

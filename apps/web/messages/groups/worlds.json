@@ -1,0 +1,30 @@
+{
+  "fromTeacher": "From your teacher",
+  "assignedStays": "This world is from your teacher, so it stays. You can take a break from it.",
+  "catalogSearch": {
+    "heading": "What do you want to learn?",
+    "subheading": "Search the lessons in Gaps. Each one is written by the Gaps team.",
+    "label": "Search lessons",
+    "placeholder": "Type a word or two",
+    "submit": "Search",
+    "none": "No lesson matches that yet. Try another word, or pick one below.",
+    "error": "Search didn't work just now. Try again in a moment.",
+    "resultsLabel": "Lessons that match"
+  },
+  "guardrail": {
+    "heading": "You could try one of these:",
+    "staffWritten": "Written by the Gaps team"
+  },
+  "title": "Worlds",
+  "subtitle": "Switch focus anytime. Your progress stays across every world.",
+  "newWorld": "+ New world",
+  "preparing": "Getting your world ready…",
+  "preparingSub": "We'll put it here when it's ready.",
+  "takeBreak": "Take a break from this world",
+  "resumeWorld": "Resume world",
+  "putAway": "Put away",
+  "putAwayConfirm": "Put away this world?",
+  "putAwayStay": "You can bring it back anytime. Your progress stays.",
+  "bringBack": "Bring back",
+  "budgetExceeded": "You've explored a lot today — come back tomorrow"
+}

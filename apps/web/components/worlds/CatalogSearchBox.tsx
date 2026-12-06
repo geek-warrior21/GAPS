@@ -3,8 +3,11 @@
 import React, { useState } from "react";
 import type { CatalogSearchResponse } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
-import messages from "@/messages/en.json";
+import worldsMessages from "@/messages/groups/worlds.json";
 import { WorldIcon } from "./WorldIcon";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { worlds: worldsMessages };
 
 const S = messages.worlds.catalogSearch;
 

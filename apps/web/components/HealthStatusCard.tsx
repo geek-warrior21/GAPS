@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { HealthResponseSchema, type HealthResponse } from "@gaps/contracts";
-import messages from "@/messages/en.json";
+import healthMessages from "@/messages/groups/health.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { health: healthMessages };
 
 interface HealthStatusCardProps {
   readonly initialHealth: HealthResponse;

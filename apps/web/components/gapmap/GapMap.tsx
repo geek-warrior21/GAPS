@@ -6,7 +6,10 @@ import { Mascot } from "@/components/ui/Mascot";
 import { Sheet } from "@/components/ui/Sheet";
 import { STATUS_LABELS, StatusIcon } from "@/components/ui/StatusIcon";
 import { type ConceptEvidencePayload } from "./gapmap-helpers";
-import messages from "@/messages/en.json";
+import mapMessages from "@/messages/groups/map.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { map: mapMessages };
 
 const PRACTICE_LABEL = {
   explored: messages.map.practiceExplored,

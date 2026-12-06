@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import messages from "@/messages/en.json";
+import accountMessages from "@/messages/groups/account.json";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -16,6 +16,9 @@ import {
   resolveLoginFeedback,
   sanitizePinInput,
 } from "@/components/common/login-helpers";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { account: accountMessages };
 
 const PIN_SLOTS = [0, 1, 2, 3, 4, 5] as const;
 const LOGIN_TABS = ["email", "class"] as const;

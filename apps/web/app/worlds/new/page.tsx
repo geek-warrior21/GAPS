@@ -18,7 +18,7 @@ import type {
 import { StudentShell } from "@/components/common/StudentShell";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import messages from "@/messages/en.json";
+import worldsMessages from "@/messages/groups/worlds.json";
 import {
   CatalogSearchBox,
   CategoryTile,
@@ -26,6 +26,9 @@ import {
   GuardrailRecommendations,
   SuggestionRow,
 } from "@/components/worlds";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { worlds: worldsMessages };
 
 function formatSuggestionLevelLabel(level?: string | null): string {
   switch (level) {

@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/Card";
 import { LearningPrefsCard } from "@/components/profile/LearningPrefsCard";
 import { MyClassCard, type MyClassInfo } from "@/components/classes/MyClassCard";
 import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
-import messages from "@/messages/en.json";
+import accountMessages from "@/messages/groups/account.json";
 import { SparksStar } from "@/components/ui/SparksStar";
 import {
   WELCOME_COPY,
@@ -19,6 +19,9 @@ import {
   describeProfileAiUnavailable,
   formatAiDailyLimitLine,
 } from "@/components/welcome/welcome-helpers";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { account: accountMessages };
 
 /** Authenticated learner's private self-view only (no public profiles or external sharing). */
 interface MeUser {

@@ -3,10 +3,13 @@
 import React from "react";
 import Link from "next/link";
 import type { WorldSummaryDto } from "@gaps/contracts";
-import messages from "@/messages/en.json";
+import worldsMessages from "@/messages/groups/worlds.json";
 import { ProgressRing } from "./ProgressRing";
 import { WorldIcon } from "./WorldIcon";
 import { resolveCategoryTone } from "./world-tokens";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { worlds: worldsMessages };
 
 export interface WorldCardProps {
   world: WorldSummaryDto;

@@ -76,7 +76,10 @@ docs/ SPEC.md, INTELLIGENCE.md, INTEL_PLAN.md, BUILD_PLAN.md, BUILD_LOG.md, AGEN
 - Time: store UTC timestamptz. "Today" for quests and weekly rhythm uses Asia/Kolkata.
 - Logging: structured JSON through apps/web/server/log.ts. Never log PINs, passwords, tokens,
   TOTP secrets or student free text.
-- UI strings live in apps/web/messages/en.json.
+- UI strings: student copy lives in apps/web/messages/en.json, staff-only copy in
+  apps/web/messages/en.console.json. Student routes load only the groups they use: client code
+  imports `@/messages/groups/<group>.json` (generated from en.json by `pnpm messages:groups`), never
+  the whole en.json; server components translate on the server. copy:check enforces both.
 - Tests sit next to code (*.test.ts). packages/domain needs >= 90% line coverage.
 
 ## Workflow

@@ -1,0 +1,17 @@
+{
+  "title": "System readiness",
+  "endpointLabel": "GET /api/v1/health",
+  "refreshButton": "Check health",
+  "checking": "Checking…",
+  "statusLabels": {
+    "ok": "Healthy",
+    "degraded": "Degraded (database offline)",
+    "error": "Unreachable"
+  },
+  "fields": {
+    "status": "App status",
+    "db": "PostgreSQL 16",
+    "llm": "AI provider",
+    "version": "Build version"
+  }
+}

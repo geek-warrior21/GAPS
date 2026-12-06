@@ -4,7 +4,10 @@ import React from "react";
 import Link from "next/link";
 import type { TeacherCohortsResponse } from "@gaps/contracts";
 import { DataTable, useApi } from "@/components/console/ConsoleUi";
-import messages from "@/messages/en.json";
+import teacherMessages from "@/messages/groups/teacher.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { teacher: teacherMessages };
 
 const T = messages.teacher;
 

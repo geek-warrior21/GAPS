@@ -1,4 +1,7 @@
-import messages from "@/messages/en.json";
+import classJoinMessages from "@/messages/groups/classJoin.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { classJoin: classJoinMessages };
 
 // Kept here rather than imported from @gaps/contracts so student pages do not load every schema
 // for two constants; class-join-helpers.test.ts pins them to the contract.

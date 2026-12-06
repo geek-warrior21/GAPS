@@ -2,8 +2,11 @@
 
 import React from "react";
 import type { GuardrailRecommendation } from "@gaps/contracts";
-import messages from "@/messages/en.json";
+import worldsMessages from "@/messages/groups/worlds.json";
 import { WorldIcon } from "./WorldIcon";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { worlds: worldsMessages };
 
 const G = messages.worlds.guardrail;
 

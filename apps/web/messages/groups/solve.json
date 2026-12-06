@@ -1,0 +1,24 @@
+{
+  "chat": {
+    "confirmPrompt": "Is this your question?",
+    "confirmYes": "Yes, that's it",
+    "confirmNo": "No, let me type it again",
+    "tutorLabel": "Gaps",
+    "youLabel": "You",
+    "replyLabel": "Your reply",
+    "replyPlaceholder": "Type your thinking or your next step",
+    "send": "Send",
+    "sending": "Thinking…",
+    "showAnswer": "Show me the answer",
+    "showAnswerHint": "Have a go first. The answer opens after you have tried a couple of steps.",
+    "revealLine": "The answer is {value}. Compare it with your working.",
+    "noVerifiedAnswer": "Gaps can't check a final number for this one. Look over your last step again, or check it with your teacher or a trusted adult.",
+    "fallbackRecallHint": "Which idea does this question need? Think about the rule you learned for questions like this, and tell me what you remember.",
+    "fallbackStepHint": "Take the next small step on your own and tell me what you get.",
+    "offTopic": "Let's stay with your question. Try typing it another way.",
+    "notSent": "That message couldn't be checked just now, so it wasn't sent. Here is a guided explanation instead.",
+    "guidedNow": "Let's carry on with a guided explanation.",
+    "closed": "That's the end of this question. Ready to try one like it?",
+    "error": "That didn't work. Please try again."
+  }
+}

@@ -4,7 +4,10 @@ import React, { useEffect, useState } from "react";
 import type { LearnerPrefsResponse } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import messages from "@/messages/en.json";
+import profileMessages from "@/messages/groups/profile.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { profile: profileMessages };
 
 const MAX_INTERESTS = 3;
 const COPY = messages.profile;

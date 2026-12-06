@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { checkMessages, checkUiSource, type CopyViolation } from "./guards/copy";
+import { checkGroupFiles } from "./messages-groups";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const MESSAGES_PATH = path.join(ROOT, "apps/web/messages/en.json");
@@ -56,6 +57,33 @@ for (const file of tsxFiles) {
   errors.push(...checkUiSource(rel, fs.readFileSync(file, "utf8")));
 }
 
+// Student routes load only the message groups they render: the per-group files must match en.json,
+// and no client module (or module a client page imports) may import the whole en.json.
+for (const problem of checkGroupFiles()) {
+  errors.push({
+    location: "apps/web/messages/groups",
+    message: `${problem} (run pnpm messages:groups)`,
+  });
+}
+const clientFiles: string[] = [];
+for (const rel of ["apps/web/app", "apps/web/components"])
+  collectTsx(path.join(ROOT, rel), clientFiles);
+for (const file of clientFiles) {
+  const src = fs.readFileSync(file, "utf8");
+  const isClient = /^\s*["']use client["']/.test(src);
+  const rel = path.relative(ROOT, file).split(path.sep).join("/");
+  if (
+    (isClient || rel.startsWith("apps/web/components/")) &&
+    src.includes('"@/messages/en.json"')
+  ) {
+    errors.push({
+      location: rel,
+      message:
+        'imports the whole en.json; import only the groups it renders ("@/messages/groups/<group>.json")',
+    });
+  }
+}
+
 if (errors.length > 0) {
   process.stderr.write(`copy:check found ${errors.length} copy violation(s):\n`);
   for (const e of errors) process.stderr.write(`  ${e.location}: ${e.message}\n`);
@@ -63,5 +91,5 @@ if (errors.length > 0) {
 }
 
 process.stdout.write(
-  `copy:check passed across en.json, en.console.json and ${tsxFiles.length} Worlds UI source files.\n`,
+  `copy:check passed across en.json, en.console.json, the message groups and ${tsxFiles.length} Worlds UI source files.\n`,
 );

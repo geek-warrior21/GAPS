@@ -1,0 +1,13 @@
+{
+  "title": "Profile",
+  "learnHeading": "How I like to learn",
+  "learnLead": "Optional. Pick up to 3 things you like, and Gaps can use them in examples.",
+  "learnInterests": "Things I like",
+  "learnInterestsMax": "You can pick up to 3.",
+  "learnReading": "Reading level",
+  "learnReadingStandard": "Standard",
+  "learnReadingSimpler": "Simpler words",
+  "learnSave": "Save",
+  "learnSaved": "Saved",
+  "learnError": "Something did not save. Please try again."
+}

@@ -1,0 +1,13 @@
+{
+  "heading": "Teacher and staff sign-in",
+  "lead": "Learners sign in on the main sign-in page.",
+  "emailLabel": "Email",
+  "passwordLabel": "Password",
+  "codeLabel": "Code from your authenticator app",
+  "codeHint": "Staff admins only. Teachers can leave this empty.",
+  "submit": "Sign in",
+  "submitting": "Signing in…",
+  "tooMany": "Too many tries. Please wait a few minutes and try again.",
+  "networkError": "Could not reach Gaps. Check your connection and try again.",
+  "failed": "Email, password or code not recognised."
+}

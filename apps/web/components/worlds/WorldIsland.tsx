@@ -4,7 +4,10 @@ import React from "react";
 import type { MyMapWorldDto } from "@gaps/contracts";
 import { WorldIcon } from "./WorldIcon";
 import { resolveCategoryTone } from "./world-tokens";
-import messages from "@/messages/en.json";
+import mapMessages from "@/messages/groups/map.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { map: mapMessages };
 
 export interface WorldIslandProps {
   world: MyMapWorldDto;

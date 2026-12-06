@@ -7,7 +7,10 @@ import type { SolveInitResponse, WorldsHomeResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { RichTextViewer } from "@/components/math/RichTextViewer";
 import { SolveChat } from "@/components/solve/SolveChat";
-import messages from "@/messages/en.json";
+import solveMessages from "@/messages/groups/solve.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { solve: solveMessages };
 
 export default function SolvePage() {
   const router = useRouter();

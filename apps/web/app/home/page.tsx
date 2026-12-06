@@ -14,7 +14,8 @@ import { ConsentPendingScreen } from "@/components/common/ConsentPendingScreen";
 import { StudentShell } from "@/components/common/StudentShell";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import messages from "@/messages/en.json";
+import audienceMessages from "@/messages/groups/audience.json";
+import homeMessages from "@/messages/groups/home.json";
 import { Mascot } from "@/components/ui/Mascot";
 import { Sprinkles } from "@/components/ui/Sprinkles";
 import { StatusChip } from "@/components/ui/StatusIcon";
@@ -27,6 +28,9 @@ import {
   WorldChip,
   resolveWorldFocusSubtitle,
 } from "@/components/worlds";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { audience: audienceMessages, home: homeMessages };
 
 export default function HomePage() {
   const router = useRouter();

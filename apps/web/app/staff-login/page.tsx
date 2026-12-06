@@ -4,7 +4,10 @@ import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import messages from "@/messages/en.json";
+import staffLoginMessages from "@/messages/groups/staffLogin.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { staffLogin: staffLoginMessages };
 
 const C = messages.staffLogin;
 const FIELD_CLASS =

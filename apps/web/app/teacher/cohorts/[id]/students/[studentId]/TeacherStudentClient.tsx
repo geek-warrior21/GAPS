@@ -4,7 +4,10 @@ import React from "react";
 import type { TeacherStudentDetailResponse } from "@gaps/contracts";
 import { useApi } from "@/components/console/ConsoleUi";
 import { STATUS_LABELS } from "@/components/ui/StatusIcon";
-import messages from "@/messages/en.json";
+import teacherMessages from "@/messages/groups/teacher.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { teacher: teacherMessages };
 
 const T = messages.teacher;
 

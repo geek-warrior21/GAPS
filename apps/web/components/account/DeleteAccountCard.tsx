@@ -3,9 +3,12 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AccountDeletionStatusDto } from "@gaps/contracts";
-import messages from "@/messages/en.json";
+import accountMessages from "@/messages/groups/account.json";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { account: accountMessages };
 
 const D = messages.account.delete;
 const CONFIRM_WORD = "DELETE";

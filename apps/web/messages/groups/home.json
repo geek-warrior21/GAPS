@@ -1,0 +1,17 @@
+{
+  "continueEyebrow": "Pick up where you left off",
+  "continueCta": "Continue",
+  "resumeCta": "Resume session",
+  "emptyTitle": "Start your first world",
+  "emptySubtitle": "Every topic becomes its own world with a map and calm practice steps.",
+  "typedTopicLabel": "What do you want to learn?",
+  "browseCta": "Browse worlds",
+  "myWorldsHeading": "My worlds",
+  "allWorldsLink": "All worlds",
+  "suggestedHeading": "Suggested for you",
+  "questHeading": "Today's quest",
+  "aiNoticeV2Heading": "Let Gaps plan your lessons too?",
+  "aiNoticeV2Body": "Gaps also uses how you answer, never your name, to plan your next lesson.",
+  "aiNoticeV2Yes": "Yes, plan my lessons",
+  "aiNoticeV2Later": "Not now"
+}

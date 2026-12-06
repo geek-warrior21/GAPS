@@ -8,7 +8,10 @@ import { STATUS_CONFIG, STATUS_LABELS, StatusIcon } from "@/components/ui/Status
 import { WorldChip } from "./WorldChip";
 import { computeConceptMapLayout } from "./concept-map-layout";
 import { resolveCategoryTone } from "./world-tokens";
-import messages from "@/messages/en.json";
+import mapMessages from "@/messages/groups/map.json";
+
+// Only the message groups this file renders (student routes ship only these).
+const messages = { map: mapMessages };
 
 export interface ConceptMapProps {
   map: WorldMapResponse;
