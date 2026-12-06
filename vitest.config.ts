@@ -24,6 +24,9 @@ export default defineConfig({
       DATABASE_URL: TEST_DATABASE_URL,
       EXPLORE_GENERATIONS_PER_DAY: "100000",
       AI_MONTHLY_BUDGET_INR: "100000000",
+      // The suite was written against a pool of 5 (db-pool-timeout.test.ts exhausts exactly that);
+      // production defaults to 10 (DB_POOL_MAX, Session 10).
+      DB_POOL_MAX: "5",
     },
     fileParallelism: false,
     setupFiles: ["./apps/web/test/setup-next-dynamic.ts", "./apps/web/test/lock-watchdog-setup.ts"],

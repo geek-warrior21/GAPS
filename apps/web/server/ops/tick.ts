@@ -11,6 +11,7 @@ import {
 import { ensureTrustNightlyScheduled } from "../intel/trust-eval";
 import { log } from "../log";
 import { abandonIdleSessions } from "../session/pending-tries";
+import { pruneByRetention, type RetentionResult } from "./retention";
 
 /** A tick stops claiming new jobs after this long (hPanel cron calls it every 5 minutes). */
 export const TICK_BUDGET_MS = 50_000;
@@ -25,6 +26,7 @@ export interface TickResult {
   readonly jobsRun: number;
   readonly jobsByKind: Readonly<Partial<Record<IntelJobKind, number>>>;
   readonly stoppedAtDeadline: boolean;
+  readonly retention: RetentionResult;
   readonly tickCount: number;
 }
 
@@ -69,6 +71,7 @@ export async function runTick(options: TickOptions = {}): Promise<TickResult> {
     ...(options.handlers ? { handlers: options.handlers } : {}),
   });
   const stoppedAtDeadline = Date.now() >= deadline.getTime();
+  const retention = await pruneByRetention(db, started);
   const durationMs = Math.max(0, clock().getTime() - started.getTime());
 
   const summary = {
@@ -78,6 +81,7 @@ export async function runTick(options: TickOptions = {}): Promise<TickResult> {
     jobsRun: batch.processedCount,
     jobsByKind: batch.byKind,
     stoppedAtDeadline,
+    retention,
     durationMs,
   };
   const [beat] = await db

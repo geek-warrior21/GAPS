@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { closeSqlClients, getDb } from "./client";
 import { loadRootEnv } from "./env";
+import { applyRoleTimeouts, revokeSupabaseApiRoles } from "./managed-db";
 import { backfillGeneratedEvidenceAndReplay } from "./replay-e2";
 import { encryptTotpSecret, isEncryptedTotpSecret, resolveTotpKey } from "./totp";
 import { users } from "./schema";
@@ -78,6 +79,10 @@ export async function runMigrations(databaseUrl?: string): Promise<EvidenceGrade
   const nullsBeforeMigration = await countNullGradesBeforeMigration(db);
   await migrate(db, { migrationsFolder });
   await encryptPlaintextTotpSecrets(db);
+  // Session 10: any managed PostgreSQL. Supabase's Data API roles never see Gaps' tables, and
+  // behind a pooler that refuses startup parameters the timeouts are the role's defaults.
+  await revokeSupabaseApiRoles(db);
+  await applyRoleTimeouts(db);
 
   const [counts] = (await db.execute(sql`
     SELECT

@@ -5,6 +5,7 @@ import {
   resolvePoolAcquireTimeoutMs,
   timeoutConnectionParams,
 } from "./db-timeouts";
+import { postgresSslOption, resolveDbConnectionSettings } from "./connection-settings";
 import { loadRootEnv } from "./env";
 import * as schema from "./schema";
 
@@ -28,14 +29,21 @@ export function getSqlClient(databaseUrl?: string): Sql {
   if (existing) {
     return existing;
   }
+  // Session 10: SSL, pool size and connect timeout are settings (connection-settings.ts).
+  const settings = resolveDbConnectionSettings();
+  const ssl = postgresSslOption(settings.ssl);
   const sql = postgres(resolvedUrl, {
-    max: 5,
-    connect_timeout: 2,
+    max: settings.poolMax,
+    connect_timeout: settings.connectTimeoutSeconds,
     idle_timeout: 20,
+    ...(ssl === undefined ? {} : { ssl }),
     // Wait at most DB_POOL_ACQUIRE_TIMEOUT_MS for a free connection (QUEUE_TIMEOUT -> 503).
     queue_timeout: resolvePoolAcquireTimeoutMs() / 1000,
-    // lock_timeout + statement_timeout on every connection (db-timeouts.ts).
-    connection: timeoutConnectionParams(resolveDbTimeouts()),
+    // lock_timeout + statement_timeout on every connection (db-timeouts.ts), or, behind a pooler
+    // that refuses startup parameters, as the role's defaults (DB_TIMEOUTS_VIA=role, migrate.ts).
+    ...(settings.timeoutsVia === "startup"
+      ? { connection: timeoutConnectionParams(resolveDbTimeouts()) }
+      : {}),
   });
   sqlClients.set(resolvedUrl, sql);
   return sql;

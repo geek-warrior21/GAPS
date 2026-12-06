@@ -1,12 +1,14 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { todayInKolkata } from "@gaps/contracts";
 import {
+  authSessions,
   closeSqlClients,
   consentRecords,
   deletionRequests,
   eq,
   getDb,
   jobs,
+  llmCalls,
   opsHeartbeat,
   studentState,
   users,
@@ -14,6 +16,7 @@ import {
 import { POST as tickHandler } from "@/app/api/ops/tick/route";
 import { requestSelfDeletion } from "./account/deletion";
 import { enqueueJob, requeueStaleJobs, STALE_JOB_MS, type IntelJobHandlers } from "./intel/jobs";
+import { pruneByRetention } from "./ops/retention";
 import { runTick } from "./ops/tick";
 import { isTickAuthorized, pingHealthcheck, tickLimiter } from "./ops/tick-auth";
 
@@ -203,5 +206,91 @@ describe("ops tick (Session 10)", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.init?.method).toBe("GET");
     expect(calls[0]!.init?.body).toBeUndefined();
+  });
+
+  it("retention prunes old sign-in sessions, finished jobs and model-call logs, never recent ones", async () => {
+    const now = new Date();
+    const old = new Date(now.getTime() - 400 * 24 * HOUR);
+    const learner = `stu_ret_${stamp}`;
+    await db.insert(users).values({
+      id: learner,
+      role: "student",
+      displayName: "Retention Learner",
+      email: `ret-${stamp}@example.test`,
+      passwordHash: "scrypt$test",
+      status: "active",
+      birthYear: todayInKolkata().year - 20,
+      birthMonth: 1,
+    });
+    await db.insert(authSessions).values([
+      { id: `ses_old_${stamp}`, userId: learner, expiresAt: old, createdAt: old },
+      { id: `ses_new_${stamp}`, userId: learner, expiresAt: new Date(now.getTime() + HOUR) },
+    ]);
+    const oldJob = await enqueueJob(db, {
+      kind: "priors_rollup",
+      payload: {},
+      dedupeKey: `ret-old:${stamp}`,
+    });
+    const newJob = await enqueueJob(db, {
+      kind: "priors_rollup",
+      payload: {},
+      dedupeKey: `ret-new:${stamp}`,
+    });
+    await db.update(jobs).set({ status: "done", completedAt: old }).where(eq(jobs.id, oldJob.id));
+    await db.update(jobs).set({ status: "done", completedAt: now }).where(eq(jobs.id, newJob.id));
+    await db.insert(llmCalls).values([
+      {
+        id: `llm_old_${stamp}`,
+        purpose: "tutor",
+        provider: "mock",
+        model: "mock",
+        outcome: "ok",
+        createdAt: old,
+      },
+      { id: `llm_new_${stamp}`, purpose: "tutor", provider: "mock", model: "mock", outcome: "ok" },
+    ]);
+
+    const result = await pruneByRetention(db, now, {});
+    expect(result.authSessions).toBeGreaterThanOrEqual(1);
+    expect(result.jobs).toBeGreaterThanOrEqual(1);
+    expect(result.llmCalls).toBeGreaterThanOrEqual(1);
+    const sessionIds = (
+      await db
+        .select({ id: authSessions.id })
+        .from(authSessions)
+        .where(eq(authSessions.userId, learner))
+    ).map((r) => r.id);
+    expect(sessionIds).toEqual([`ses_new_${stamp}`]);
+    expect(await db.select().from(jobs).where(eq(jobs.id, oldJob.id))).toEqual([]);
+    expect(await db.select().from(jobs).where(eq(jobs.id, newJob.id))).toHaveLength(1);
+    expect(
+      await db
+        .select()
+        .from(llmCalls)
+        .where(eq(llmCalls.id, `llm_old_${stamp}`)),
+    ).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(llmCalls)
+        .where(eq(llmCalls.id, `llm_new_${stamp}`)),
+    ).toHaveLength(1);
+
+    // LLM_CALLS_RETENTION_DAYS=0 keeps every model-call log.
+    await db.insert(llmCalls).values({
+      id: `llm_keep_${stamp}`,
+      purpose: "tutor",
+      provider: "mock",
+      model: "mock",
+      outcome: "ok",
+      createdAt: old,
+    });
+    expect((await pruneByRetention(db, now, { LLM_CALLS_RETENTION_DAYS: "0" })).llmCalls).toBe(0);
+    expect(
+      await db
+        .select()
+        .from(llmCalls)
+        .where(eq(llmCalls.id, `llm_keep_${stamp}`)),
+    ).toHaveLength(1);
   });
 });
