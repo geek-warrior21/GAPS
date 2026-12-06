@@ -8,6 +8,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./age": {
+      "types": "./src/age.ts",
+      "default": "./src/age.ts"
+    },
     "./auth-codes": {
       "types": "./src/auth-codes.ts",
       "default": "./src/auth-codes.ts"

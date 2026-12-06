@@ -41,6 +41,11 @@ describe("welcome onboarding helpers", () => {
   it("keeps welcome, profile, and open-topic files free of raw hex colours and forbidden words", () => {
     const files = [
       path.resolve(import.meta.dirname, "./welcome-helpers.ts"),
+      path.resolve(import.meta.dirname, "./welcome-copy.ts"),
+      path.resolve(import.meta.dirname, "./welcome-topic-copy.ts"),
+      path.resolve(import.meta.dirname, "./welcome-ai-copy.ts"),
+      path.resolve(import.meta.dirname, "./WelcomeTopicStep.tsx"),
+      path.resolve(import.meta.dirname, "./WelcomeAiStep.tsx"),
       path.resolve(import.meta.dirname, "../../app/welcome/page.tsx"),
       path.resolve(import.meta.dirname, "../../app/profile/page.tsx"),
     ];

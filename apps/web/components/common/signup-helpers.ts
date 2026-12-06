@@ -5,7 +5,7 @@ import {
   todayInKolkata,
   type CalendarDate,
   type SignupAgePolicy,
-} from "@gaps/contracts";
+} from "@gaps/contracts/age";
 
 export const SIGNUP_COPY = {
   wordmark: "gaps",

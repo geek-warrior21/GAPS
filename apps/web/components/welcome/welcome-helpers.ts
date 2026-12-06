@@ -1,4 +1,7 @@
 import type { CatalogSuggestionItem, LearnerLevel, SignupAgePolicy } from "@gaps/contracts";
+import { WELCOME_AI_COPY } from "./welcome-ai-copy";
+import { WELCOME_BASE_COPY } from "./welcome-copy";
+import { WELCOME_TOPIC_COPY } from "./welcome-topic-copy";
 
 export interface WelcomeAiStatus {
   readonly allowed: boolean;
@@ -46,41 +49,8 @@ export interface WelcomePayload {
   readonly aiAllowed?: boolean;
 }
 
-export const WELCOME_COPY = {
-  eyebrow: "Welcome to Gaps",
-  skipButton: "Skip for now",
-  levelHeading: "What are you learning at?",
-  levelSubheading: "This picks examples at the right level. You can change it later.",
-  levelContinue: "Continue",
-  savingLevel: "Saving…",
-  levelMissing: "Pick a level to continue, or skip for now.",
-  topicHeading: "What do you want to learn first?",
-  topicSubheading: "Start with one of these lessons — no extra setup needed.",
-  topicSubheadingWithAi: "Pick a ready lesson below, or type any topic you want to learn.",
-  backToLevel: "Change level",
-  suggestionStarting: "Opening lesson…",
-  customTopicLabel: "Type any topic",
-  customTopicPlaceholder: "Type any topic or skill you want to learn",
-  customTopicSubmit: "Start topic",
-  customTopicStarting: "Checking topic…",
-  aiPromptCardHeading: "Want to type your own topic?",
-  aiPromptCardBody:
-    "Turn on AI help to build a custom step-by-step practice lesson on any topic you pick.",
-  aiPromptCardButton: "Use AI help",
-  aiStepHeading: "Use AI help?",
-  aiStepLead:
-    "With AI help turned on, you can type any topic you want to learn and get extra hints when you get stuck.",
-  aiStepWhatSent:
-    "Only your topic and practice answers go to the AI service so it can make your lesson and hints. Your name, email, and birth date are never sent.",
-  // ai-notice-v2 (INTELLIGENCE §A20.4); omitted for learners under 13 (D-I3).
-  aiStepPlanning: "Gaps also uses how you answer, never your name, to plan your next lesson.",
-  aiStepControlHeading: "You stay in control:",
-  aiStepYes: "Yes, use AI help",
-  aiStepNo: "No thanks",
-  aiSaving: "Saving…",
-  genericError: "Something did not load cleanly. Please try again.",
-  retryButton: "Try again",
-  openSolveButton: "Open Solve with me",
+/** Profile's AI-help strings (the profile page shares WELCOME_COPY). */
+const PROFILE_AI_COPY = {
   profileAiHeading: "AI help",
   profileAiClassManaged: "AI help for class accounts is managed by your school.",
   profileAiOnStatus: "AI help is on for your account.",
@@ -97,24 +67,16 @@ export const WELCOME_COPY = {
   profileAiUnavailablePaused: "AI help is temporarily paused right now.",
 } as const;
 
-export function pickInitialLevel(
-  learnerLevel: LearnerLevel | null,
-  cohortGrade: number | null,
-): LearnerLevel | null {
-  if (learnerLevel) return learnerLevel;
-  if (cohortGrade === 6) return "6";
-  if (cohortGrade === 7) return "7";
-  if (cohortGrade === 8) return "8";
-  if (cohortGrade === 9) return "9";
-  if (cohortGrade === 10) return "10";
-  if (cohortGrade === 11) return "11";
-  if (cohortGrade === 12) return "12";
-  return null;
-}
+/** All welcome and profile copy in one object, for the profile page and the copy tests. */
+export const WELCOME_COPY = {
+  ...WELCOME_BASE_COPY,
+  ...WELCOME_TOPIC_COPY,
+  ...WELCOME_AI_COPY,
+  ...PROFILE_AI_COPY,
+} as const;
 
-export function formatAiDailyLimitLine(limit: number): string {
-  return `Includes up to ${limit} AI steps a day. You can switch it off any time on your Profile page.`;
-}
+export { pickInitialLevel } from "./welcome-level";
+export { formatAiDailyLimitLine } from "./welcome-ai-copy";
 
 export function describeProfileAiUnavailable(denialReason?: string | null): string {
   if (denialReason === "minor_policy") return WELCOME_COPY.profileAiUnavailableMinor;

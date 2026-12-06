@@ -5,32 +5,28 @@ import { messageText } from "@/components/common/message-text";
 import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  LEARNER_LEVEL_OPTIONS,
-  type CatalogSuggestionItem,
-  type CreateWorldResponse,
-  type GuardrailRecommendation,
-  type LearnerLevel,
-} from "@gaps/contracts";
+import type { CatalogSuggestionItem, CreateWorldResponse, LearnerLevel } from "@gaps/contracts";
+// Zod-free subpath: the schema library stays off this route's first load (Session 10).
+import { LEARNER_LEVEL_OPTIONS } from "@gaps/contracts/age";
 import audienceMessages from "@/messages/groups/audience.json";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Mascot } from "@/components/ui/Mascot";
 import { ClassCodeEntryLazy } from "@/components/classes/ClassCodeEntryLazy";
-import { CatalogSearchBox } from "@/components/worlds/CatalogSearchBox";
-import { GuardrailRecommendations } from "@/components/worlds/GuardrailRecommendations";
 import {
   CLASS_JOIN_COPY,
   fillTemplate,
   joinPathFor,
   takePendingClassCode,
 } from "@/components/classes/class-join-helpers";
-import {
-  WELCOME_COPY,
-  type WelcomePayload,
-  formatAiDailyLimitLine,
-  pickInitialLevel,
-} from "@/components/welcome/welcome-helpers";
+import type { WelcomePayload } from "@/components/welcome/welcome-helpers";
+import { WELCOME_BASE_COPY as WELCOME_COPY } from "@/components/welcome/welcome-copy";
+import { pickInitialLevel } from "@/components/welcome/welcome-level";
+import { WelcomeAiStepLazy, WelcomeTopicStepLazy } from "@/components/welcome/WelcomeStepsLazy";
+import type {
+  WelcomeSuggestionPick,
+  WelcomeTopicMessage,
+} from "@/components/welcome/WelcomeTopicStep";
 
 // Only the message groups this file renders (student routes ship only these).
 const messages = { audience: audienceMessages, openTopic: openTopicMessages };
@@ -51,12 +47,7 @@ export default function WelcomePage() {
   const [isBusy, setIsBusy] = useState(false);
 
   const [customTopic, setCustomTopic] = useState("");
-  const [topicMessage, setTopicMessage] = useState<{
-    text: string;
-    retryable: boolean;
-    offerSolveWithMe?: boolean;
-    recommendations?: readonly GuardrailRecommendation[];
-  } | null>(null);
+  const [topicMessage, setTopicMessage] = useState<WelcomeTopicMessage | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -225,11 +216,7 @@ export default function WelcomePage() {
     router.refresh();
   };
 
-  const handleSuggestionPick = async (
-    item:
-      | Pick<Extract<CatalogSuggestionItem, { kind: "course" }>, "kind" | "courseId">
-      | { readonly kind: "explore_topic"; readonly topicText: string },
-  ) => {
+  const handleSuggestionPick = async (item: WelcomeSuggestionPick) => {
     if (isBusy) return;
     setIsBusy(true);
     setTopicMessage(null);
@@ -529,226 +516,34 @@ export default function WelcomePage() {
         )}
 
         {step === "topic" && (
-          <div data-testid="welcome-step-topic" className="space-y-6">
-            <Card tone="surface" className="space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1.5">
-                  <h1 className="font-display font-bold text-[28px] sm:text-[34px] leading-[1.12] text-ink">
-                    {student.audience === "adult"
-                      ? messages.audience.adultWelcomeTopicHeading
-                      : WELCOME_COPY.topicHeading}
-                  </h1>
-                  <p className="font-body text-sm sm:text-base text-muted">
-                    {aiAllowed ? WELCOME_COPY.topicSubheadingWithAi : WELCOME_COPY.topicSubheading}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => setStep("level")}
-                  className="min-h-[44px] px-3 py-2 rounded-xl border border-line bg-surface-2 hover:bg-line font-body text-xs sm:text-sm font-bold text-ink cursor-pointer ui-focus-ring"
-                >
-                  {WELCOME_COPY.backToLevel}
-                </button>
-              </div>
-
-              {aiAllowed ? (
-                <form
-                  className="flex flex-col sm:flex-row gap-3 sm:items-end pt-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void handleCustomTopicStart();
-                  }}
-                >
-                  <label className="flex-1 space-y-1.5">
-                    <span className="font-body text-sm font-semibold text-ink">
-                      {WELCOME_COPY.customTopicLabel}
-                    </span>
-                    <input
-                      type="text"
-                      data-testid="welcome-topic-input"
-                      value={customTopic}
-                      maxLength={120}
-                      onChange={(e) => setCustomTopic(e.target.value)}
-                      placeholder={WELCOME_COPY.customTopicPlaceholder}
-                      className="w-full min-h-[48px] px-4 py-3 bg-surface-2 border-2 border-line rounded-xl text-ink font-body font-bold text-base focus:border-primary ui-focus-ring"
-                    />
-                  </label>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="lg"
-                    disabled={isBusy || customTopic.trim().length < 2}
-                    data-testid="welcome-topic-submit"
-                  >
-                    {isBusy ? WELCOME_COPY.customTopicStarting : WELCOME_COPY.customTopicSubmit}
-                  </Button>
-                </form>
-              ) : student.ai.catalogSearchOnly ? (
-                <div className="pt-2">
-                  <CatalogSearchBox
-                    testIdPrefix="welcome-search"
-                    disabled={isBusy}
-                    onPick={(courseId) => void handleSuggestionPick({ kind: "course", courseId })}
-                  />
-                </div>
-              ) : (
-                <p className="font-body text-sm text-muted">
-                  Typing your own topic needs AI help — pick any starter world below to begin.
-                </p>
-              )}
-
-              {topicMessage && (
-                <div
-                  data-testid="welcome-topic-message"
-                  role="status"
-                  className="p-4 bg-feedback-bg border border-feedback-line text-orange-ink rounded-2xl text-sm font-bold flex flex-wrap items-center justify-between gap-3"
-                >
-                  <span>{topicMessage.text}</span>
-                  {topicMessage.recommendations && topicMessage.recommendations.length > 0 ? (
-                    <div className="w-full">
-                      <GuardrailRecommendations
-                        recommendations={topicMessage.recommendations}
-                        disabled={isBusy}
-                        onPick={(rec) =>
-                          void handleSuggestionPick(
-                            rec.kind === "course"
-                              ? { kind: "course", courseId: rec.courseId }
-                              : { kind: "explore_topic", topicText: rec.title },
-                          )
-                        }
-                      />
-                    </div>
-                  ) : null}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {topicMessage.offerSolveWithMe && (
-                      <Button
-                        variant="primary"
-                        size="md"
-                        disabled={isBusy}
-                        onClick={() => void handleOpenSolveAfterSetup()}
-                      >
-                        {WELCOME_COPY.openSolveButton}
-                      </Button>
-                    )}
-                    {topicMessage.retryable && (
-                      <Button
-                        variant="secondary"
-                        size="md"
-                        disabled={isBusy}
-                        onClick={() => void handleCustomTopicStart()}
-                      >
-                        {WELCOME_COPY.retryButton}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                {suggestions.map((item) => {
-                  const needsAi = item.kind === "explore_topic" && !aiAllowed;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-testid={`welcome-suggestion-${item.id}`}
-                      disabled={isBusy || needsAi}
-                      onClick={() => void handleSuggestionPick(item)}
-                      className="min-h-[104px] p-4 rounded-2xl border-2 border-line bg-surface-2 hover:border-primary text-left flex flex-col justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
-                    >
-                      <div className="space-y-1">
-                        <span className="inline-block font-body text-xs font-bold text-primary uppercase tracking-wide">
-                          {item.categoryTitle}
-                        </span>
-                        <h2 className="font-display font-bold text-lg text-ink leading-snug">
-                          {item.title}
-                        </h2>
-                      </div>
-                      <p className="font-body text-xs text-muted">
-                        {needsAi ? "Needs AI help" : item.description}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-
-            {canShowAiStep && !aiAllowed && (
-              <Card tone="honey" className="flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1 max-w-xl">
-                  <h2 className="font-display font-bold text-lg text-ink">
-                    {WELCOME_COPY.aiPromptCardHeading}
-                  </h2>
-                  <p className="font-body text-sm text-text">{WELCOME_COPY.aiPromptCardBody}</p>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  disabled={isBusy}
-                  onClick={() => {
-                    setTopicMessage(null);
-                    setStep("ai");
-                  }}
-                  data-testid="welcome-open-ai-step"
-                >
-                  {WELCOME_COPY.aiPromptCardButton}
-                </Button>
-              </Card>
-            )}
-          </div>
+          <WelcomeTopicStepLazy
+            adultVoice={student.audience === "adult"}
+            aiAllowed={aiAllowed}
+            catalogSearchOnly={student.ai.catalogSearchOnly === true}
+            showAiPromptCard={canShowAiStep && !aiAllowed}
+            isBusy={isBusy}
+            suggestions={suggestions}
+            topicMessage={topicMessage}
+            customTopic={customTopic}
+            onCustomTopicChange={setCustomTopic}
+            onBack={() => setStep("level")}
+            onCustomTopicStart={() => void handleCustomTopicStart()}
+            onSuggestionPick={(item) => void handleSuggestionPick(item)}
+            onOpenSolve={() => void handleOpenSolveAfterSetup()}
+            onOpenAiStep={() => {
+              setTopicMessage(null);
+              setStep("ai");
+            }}
+          />
         )}
 
         {step === "ai" && canShowAiStep && (
-          <Card tone="surface" data-testid="welcome-step-ai" className="space-y-6">
-            <div className="space-y-2">
-              <h1 className="font-display font-bold text-[28px] sm:text-[34px] leading-[1.12] text-ink">
-                {WELCOME_COPY.aiStepHeading}
-              </h1>
-              <p className="font-body text-sm sm:text-base text-text leading-relaxed">
-                {WELCOME_COPY.aiStepLead}
-              </p>
-            </div>
-
-            <div className="p-4 sm:p-5 rounded-2xl bg-surface-2 border border-line space-y-3">
-              <p className="font-body text-sm text-ink leading-relaxed">
-                {WELCOME_COPY.aiStepWhatSent}
-              </p>
-              {student.ai.personalizationEligible ? (
-                <p
-                  className="font-body text-sm text-ink leading-relaxed"
-                  data-testid="welcome-ai-planning-sentence"
-                >
-                  {WELCOME_COPY.aiStepPlanning}
-                </p>
-              ) : null}
-              <p className="font-body text-sm font-semibold text-text leading-relaxed">
-                {WELCOME_COPY.aiStepControlHeading}{" "}
-                {formatAiDailyLimitLine(student.ai.dailyCallsLimit)}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="primary"
-                size="lg"
-                disabled={isBusy}
-                onClick={() => void handleAiDecision(true)}
-                data-testid="welcome-ai-yes"
-              >
-                {isBusy ? WELCOME_COPY.aiSaving : WELCOME_COPY.aiStepYes}
-              </Button>
-              <Button
-                variant="quiet"
-                size="md"
-                disabled={isBusy}
-                onClick={() => void handleAiDecision(false)}
-                data-testid="welcome-ai-no"
-              >
-                {WELCOME_COPY.aiStepNo}
-              </Button>
-            </div>
-          </Card>
+          <WelcomeAiStepLazy
+            personalizationEligible={student.ai.personalizationEligible === true}
+            dailyCallsLimit={student.ai.dailyCallsLimit}
+            isBusy={isBusy}
+            onDecision={(enabled) => void handleAiDecision(enabled)}
+          />
         )}
       </main>
     </div>

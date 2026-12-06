@@ -4,11 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  SignupPolicyResponseSchema,
-  type CalendarDate,
-  type SignupAgePolicy,
-} from "@gaps/contracts";
+// Zod-free subpath: the schema library stays off this route's first load (Session 10).
+import { readSignupAgePolicy, type CalendarDate, type SignupAgePolicy } from "@gaps/contracts/age";
 import { Button } from "@/components/ui/Button";
 import { Mascot } from "@/components/ui/Mascot";
 import { GoogleSignInButton } from "@/components/common/GoogleSignInButton";
@@ -97,8 +94,7 @@ export default function SignupPage() {
       .then(async (res) => {
         if (!res.ok) return "adult_only" as const;
         const body: unknown = await res.json().catch(() => null);
-        const parsed = SignupPolicyResponseSchema.safeParse(body);
-        return parsed.success ? parsed.data.policy : ("adult_only" as const);
+        return readSignupAgePolicy(body);
       })
       .catch(() => "adult_only" as const)
       .then((resolved) => {

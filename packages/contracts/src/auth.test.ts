@@ -15,7 +15,10 @@ import {
   SignupPolicyResponseSchema,
   SignupRequestSchema,
   todayInKolkata,
+  LearnerLevelSchema,
+  LEARNER_LEVEL_OPTIONS,
 } from "./auth";
+import { LEARNER_LEVELS, SIGNUP_AGE_POLICIES, readSignupAgePolicy } from "./age";
 
 const validSignup = {
   displayName: "  Riya Sen ",
@@ -244,5 +247,30 @@ describe("Google start and status contracts", () => {
       expect(GoogleAuthResultSchema.parse(v)).toBe(v);
     }
     expect(GoogleAuthResultSchema.safeParse("unknown").success).toBe(false);
+  });
+});
+
+describe("zod-free age subpath (Session 10)", () => {
+  it("readSignupAgePolicy agrees with SignupPolicyResponseSchema, failing closed to adult_only", () => {
+    const bodies: unknown[] = [
+      { policy: "open" },
+      { policy: "adult_only" },
+      { policy: "OPEN" },
+      { policy: 1 },
+      {},
+      null,
+      "open",
+      undefined,
+    ];
+    for (const body of bodies) {
+      const parsed = SignupPolicyResponseSchema.safeParse(body);
+      expect(readSignupAgePolicy(body)).toBe(parsed.success ? parsed.data.policy : "adult_only");
+    }
+  });
+
+  it("the schemas are built from the zod-free constants", () => {
+    expect(LearnerLevelSchema.options).toEqual([...LEARNER_LEVELS]);
+    expect(SignupAgePolicySchema.options).toEqual([...SIGNUP_AGE_POLICIES]);
+    expect(LEARNER_LEVEL_OPTIONS.map((o) => o.value)).toEqual([...LEARNER_LEVELS]);
   });
 });
