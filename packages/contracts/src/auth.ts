@@ -84,8 +84,12 @@ export const SignupAgePolicySchema = z.enum(SIGNUP_AGE_POLICIES);
 
 export const SignupPolicyResponseSchema = z.object({
   policy: SignupAgePolicySchema,
-  /** Session 10: invite = a sign-up needs an invite or class code. */
-  signupMode: z.enum(SIGNUP_MODES),
+  /**
+   * Session 10: invite = a sign-up needs an invite or class code. The server always sends it;
+   * optional so the age policy still reads from a response without it (the client treats a
+   * missing mode as invite: readSignupMode).
+   */
+  signupMode: z.enum(SIGNUP_MODES).optional(),
 });
 export type SignupPolicyResponse = z.infer<typeof SignupPolicyResponseSchema>;
 
