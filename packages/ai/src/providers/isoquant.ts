@@ -22,8 +22,11 @@ import type {
  *   that still needs the founder's PROVIDER_TERMS_* from ISOQUANT's written terms.
  * - Reasoning: the role's effort is sent through the configured control (`reasoning_effort` by
  *   default, per the founder; `chat_template_kwargs` maps it to enable_thinking).
- * - finish_reason and token usage (with any reasoning-token count) are returned for accounting
- *   and `pnpm ai:ping`.
+ * - finish_reason and token usage (reasoning and cached-input counts too) and the x-request-id are
+ *   returned for accounting (llm_calls) and `pnpm ai:ping`.
+ * - Session 11 hygiene: `include_reasoning: false` on every call (the reasoning text is never
+ *   returned, read, stored or logged; it is still billed), and `Tag: gaps_<purpose>` (never a
+ *   learner, session or class id).
  * - The API key never appears in logs or error messages.
  */
 
@@ -107,13 +110,28 @@ function reasoningFields(
   return { reasoning_effort: effort };
 }
 
+/**
+ * The Tag header for a call (Session 11): `gaps_<purpose>`, at most 64 printable ASCII characters.
+ * It names the kind of call only, never a learner, session or class.
+ */
+export function isoquantTag(purpose: string): string {
+  return `gaps_${purpose}`.replace(/[^\x21-\x7e]/g, "_").slice(0, 64);
+}
+
 /** The request headers (exported for request-shape tests). The ZDR header is always present. */
-export function isoquantHeaders(apiKey: string): Record<string, string> {
+export function isoquantHeaders(apiKey: string, purpose?: string): Record<string, string> {
   return {
     "Content-Type": "application/json",
     Authorization: `Bearer ${apiKey}`,
     [ISOQUANT_ZDR_HEADER.name]: ISOQUANT_ZDR_HEADER.value,
+    ...(purpose ? { Tag: isoquantTag(purpose) } : {}),
   };
+}
+
+/** The provider's request id from x-request-id (a short token), or undefined. */
+function requestIdOf(headers: Headers): string | undefined {
+  const raw = headers.get("x-request-id")?.trim();
+  return raw && /^[\x21-\x7e]{1,128}$/.test(raw) ? raw : undefined;
 }
 
 export class IsoquantProvider implements LLMProvider {
@@ -145,6 +163,8 @@ export class IsoquantProvider implements LLMProvider {
       max_tokens: req.maxOutputTokens,
       temperature: req.temperature ?? 0.2,
       stream: false,
+      // Session 11: reasoning text is never returned (it is still billed as output tokens).
+      include_reasoning: false,
       // Session 11: the role's response_format (json_schema from its contract, or json_object);
       // otherwise json_object only when the model's JSON-mode flag is on.
       ...(req.responseFormat
@@ -162,11 +182,13 @@ export class IsoquantProvider implements LLMProvider {
     try {
       const response = await fetch(`${this.baseUrl}/chat/completions`, {
         method: "POST",
-        headers: isoquantHeaders(this.apiKey),
+        headers: isoquantHeaders(this.apiKey, req.purpose),
         body: JSON.stringify(this.buildBody(req)),
         signal: controller.signal,
       });
       clearTimeout(timeoutId);
+      const requestId = requestIdOf(response.headers);
+      const rid = requestId ? { requestId } : {};
 
       if (!response.ok) {
         let errorPayload: ProviderErrorPayload | null = null;
@@ -187,6 +209,7 @@ export class IsoquantProvider implements LLMProvider {
             ok: false,
             reason: "rate_limited",
             httpStatus: 429,
+            ...rid,
             ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
             ...(retryAfterHuman ? { retryAfterHuman } : {}),
             message: "Rate limit reached (429).",
@@ -212,6 +235,7 @@ export class IsoquantProvider implements LLMProvider {
             ok: false,
             reason: "refused",
             httpStatus: response.status,
+            ...rid,
             providerErrorCode: "zdr_not_honoured",
             message: "ISOQUANT could not honour zero data retention for this request",
           };
@@ -237,6 +261,7 @@ export class IsoquantProvider implements LLMProvider {
           ok: false,
           reason: refused ? "refused" : "error",
           httpStatus: response.status,
+          ...rid,
           ...(providerErrorCode ? { providerErrorCode } : {}),
           ...(providerErrorType ? { providerErrorType } : {}),
           ...(providerErrorParam ? { providerErrorParam } : {}),
@@ -254,12 +279,15 @@ export class IsoquantProvider implements LLMProvider {
           completion_tokens?: number;
           reasoning_tokens?: number;
           completion_tokens_details?: { reasoning_tokens?: number };
+          prompt_tokens_details?: { cached_tokens?: number };
+          prompt_cache_hit_tokens?: number;
         };
       };
       const first = body.choices?.[0];
       const finishReason =
         typeof first?.finish_reason === "string" ? first.finish_reason : undefined;
-      const fin = finishReason ? { finishReason } : {};
+      // The request id travels with every outcome from here on (fin is spread into each).
+      const fin = { ...(finishReason ? { finishReason } : {}), ...rid };
       if (
         first?.finish_reason === "content_filter" ||
         (typeof first?.message?.refusal === "string" && first.message.refusal.trim().length > 0)
@@ -315,6 +343,8 @@ export class IsoquantProvider implements LLMProvider {
       const u = body.usage;
       const reasoningTok =
         u?.completion_tokens_details?.reasoning_tokens ?? u?.reasoning_tokens ?? undefined;
+      const cachedInTok =
+        u?.prompt_tokens_details?.cached_tokens ?? u?.prompt_cache_hit_tokens ?? undefined;
       return {
         ok: true,
         value: schemaResult.data,
@@ -323,6 +353,7 @@ export class IsoquantProvider implements LLMProvider {
           inTok: u?.prompt_tokens ?? 0,
           outTok: u?.completion_tokens ?? 0,
           ...(typeof reasoningTok === "number" ? { reasoningTok } : {}),
+          ...(typeof cachedInTok === "number" ? { cachedInTok } : {}),
           reported:
             typeof u?.prompt_tokens === "number" && typeof u?.completion_tokens === "number",
         },

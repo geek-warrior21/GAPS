@@ -170,6 +170,13 @@ export async function settleModelCall(
     readonly latencyMs: number;
     readonly outcome: string;
     readonly finishReason?: string;
+    /** Session 11 metadata (never content): provider request id, HTTP status, error code, etc. */
+    readonly requestId?: string;
+    readonly httpStatus?: number;
+    readonly errorCode?: string;
+    readonly reasoningTokens?: number;
+    readonly cachedInputTokens?: number;
+    readonly retryDecision?: string;
   },
 ): Promise<void> {
   await db.transaction(async (tx) => {
@@ -182,6 +189,12 @@ export async function settleModelCall(
         latencyMs: actual.latencyMs,
         outcome: actual.outcome,
         finishReason: actual.finishReason?.slice(0, 32) ?? null,
+        requestId: actual.requestId?.slice(0, 128) ?? null,
+        httpStatus: actual.httpStatus ?? null,
+        errorCode: actual.errorCode?.slice(0, 64) ?? null,
+        reasoningTokens: actual.reasoningTokens ?? null,
+        cachedInputTokens: actual.cachedInputTokens ?? null,
+        retryDecision: actual.retryDecision?.slice(0, 32) ?? null,
       })
       .where(eq(llmCalls.id, reservation.callId));
     const delta = actual.costMicroInr - reservation.reservedMicroInr;

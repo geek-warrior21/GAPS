@@ -128,6 +128,7 @@ describe("ISOQUANT provider (E2.1)", () => {
       "Content-Type": "application/json",
       Authorization: "Bearer iso-test-key-1234567890",
       "Isoquant-ZDR": "required",
+      Tag: "gaps_topic_gate",
     });
     expect(captured[0]!.body).toEqual({
       model: "deepseek-v4.1-flash",
@@ -138,6 +139,7 @@ describe("ISOQUANT provider (E2.1)", () => {
       max_tokens: 200,
       temperature: 0,
       stream: false,
+      include_reasoning: false,
     });
   });
 

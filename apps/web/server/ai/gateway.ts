@@ -603,6 +603,44 @@ export function resetSameFamilyReportForTests(): void {
   sameFamilyReported = false;
 }
 
+/**
+ * Session 11: what llm_calls keeps about a call besides tokens and cost: the provider's request id,
+ * the HTTP status, its error code, reasoning and cached-input tokens, and the retry decision.
+ * Metadata only: never the prompt, the output or reasoning text.
+ */
+export function callMetadata(
+  result: GenerateResult<unknown>,
+  providerName: string,
+  retryDecision = "none",
+): {
+  requestId?: string;
+  httpStatus?: number;
+  errorCode?: string;
+  reasoningTokens?: number;
+  cachedInputTokens?: number;
+  retryDecision: string;
+} {
+  const remote = providerName !== "mock" && providerName !== "disabled";
+  return {
+    ...(result.requestId ? { requestId: result.requestId } : {}),
+    ...(result.ok
+      ? remote
+        ? { httpStatus: 200 }
+        : {}
+      : result.httpStatus !== undefined
+        ? { httpStatus: result.httpStatus }
+        : {}),
+    ...(!result.ok && result.providerErrorCode ? { errorCode: result.providerErrorCode } : {}),
+    ...(result.ok && result.usage.reasoningTok !== undefined
+      ? { reasoningTokens: result.usage.reasoningTok }
+      : {}),
+    ...(result.ok && result.usage.cachedInTok !== undefined
+      ? { cachedInputTokens: result.usage.cachedInTok }
+      : {}),
+    retryDecision,
+  };
+}
+
 export interface ModelCaller {
   readonly providerName: string;
   readonly model: string;
@@ -744,6 +782,7 @@ export function createModelCaller(options: {
           latencyMs: Date.now() - started,
           outcome,
           ...(result.finishReason ? { finishReason: result.finishReason } : {}),
+          ...callMetadata(result, activeProvider.name),
         });
         if (options.studentId && req.purpose !== "plan_repair") {
           await options.db.insert(events).values({

@@ -794,6 +794,15 @@ export const llmCalls = pgTable(
     // E2 follow-ups: the provider's finish_reason ("length" = cut off by the output cap), counted
     // per role on /console/intel.
     finishReason: text("finish_reason"),
+    // Session 11 (ISOQUANT request hygiene): metadata only, never prompt, output or reasoning text.
+    // The provider's x-request-id, the HTTP status, its error code, the tokens it reported for
+    // reasoning and for cached input, and what the gateway decided about retrying.
+    requestId: text("request_id"),
+    httpStatus: integer("http_status"),
+    errorCode: text("error_code"),
+    reasoningTokens: integer("reasoning_tokens"),
+    cachedInputTokens: integer("cached_input_tokens"),
+    retryDecision: text("retry_decision"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [

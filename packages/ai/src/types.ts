@@ -58,6 +58,8 @@ export interface GenerateUsage {
   outTok: number;
   /** Reasoning tokens, when the provider reports them separately (part of `outTok`). */
   reasoningTok?: number;
+  /** Input tokens served from the provider's prompt-prefix cache (part of `inTok`), when reported. */
+  cachedInTok?: number;
   /** False when the provider's reply carried no usage block (tokens then read as 0). */
   reported?: boolean;
 }
@@ -74,9 +76,17 @@ export type GenerateFailureReason =
   | "budget_monthly";
 
 export type GenerateResult<T> =
-  | { ok: true; value: T; usage: GenerateUsage; finishReason?: string }
+  | {
+      ok: true;
+      value: T;
+      usage: GenerateUsage;
+      finishReason?: string;
+      /** The provider's request id (x-request-id), for support and llm_calls. */
+      requestId?: string;
+    }
   | {
       ok: false;
+      requestId?: string;
       reason: GenerateFailureReason;
       /** The provider's finish_reason when a reply arrived (`length` = cut off by max_tokens). */
       finishReason?: string;
