@@ -7,7 +7,7 @@
   "faultRate": 0.1,
   "seed": 1,
   "concurrency": 12,
-  "runtimeMs": 379149,
+  "runtimeMs": 359796,
   "arms": [
     {
       "arm": "rules",
@@ -15,9 +15,9 @@
       "outcomes": {
         "sessionsStarted": 2000,
         "sessionsByKind": {
-          "learn": 879,
           "quest": 174,
           "explore": 384,
+          "learn": 879,
           "review": 376,
           "solve": 187
         },
@@ -26,14 +26,14 @@
           "off": 2000
         },
         "sessionsByLearnerKind": {
-          "child_no_class": 500,
           "adult": 505,
+          "child_no_class": 500,
           "class": 497,
           "teen_no_class": 498
         },
         "sessionsByPersona": {
-          "P1": 256,
           "P3": 251,
+          "P1": 256,
           "P2": 259,
           "P4": 253,
           "P5": 251,
@@ -41,18 +41,18 @@
           "P7": 241,
           "P8": 244
         },
-        "attempts": 11891,
+        "attempts": 11870,
         "stepsToDemonstrated": {
           "n": 534,
           "mean": 3.6,
           "median": 3,
           "p95": 6
         },
-        "frustrationExits": 105,
-        "explanations": 2201,
+        "frustrationExits": 98,
+        "explanations": 2191,
         "itemsSeen": 8158,
-        "escalations": 2242,
-        "hintsRequested": 849,
+        "escalations": 2241,
+        "hintsRequested": 853,
         "plannerRuns": {},
         "modelCallsByPurpose": {
           "moderation": 648,
@@ -61,9 +61,9 @@
         },
         "sessionMs": {
           "n": 2000,
-          "mean": 754.8,
-          "median": 654,
-          "p95": 1538
+          "mean": 708.9,
+          "median": 614,
+          "p95": 1417
         },
         "costMicroInr": 1004355,
         "solveThreads": 187,
@@ -71,7 +71,7 @@
         "solveGuided": 68,
         "unexpectedErrors": {},
         "leftMidItem": {
-          "persona_exit": 105
+          "persona_exit": 98
         },
         "faultFixtures": {
           "timeout": {
@@ -187,8 +187,8 @@
       "outcomes": {
         "sessionsStarted": 2000,
         "sessionsByKind": {
-          "learn": 920,
           "explore": 360,
+          "learn": 920,
           "quest": 172,
           "review": 376,
           "solve": 172
@@ -205,27 +205,27 @@
           "class": 500
         },
         "sessionsByPersona": {
-          "P3": 252,
-          "P2": 250,
           "P1": 256,
+          "P2": 250,
+          "P3": 252,
           "P4": 250,
           "P5": 250,
           "P6": 250,
           "P7": 252,
           "P8": 240
         },
-        "attempts": 11851,
+        "attempts": 11867,
         "stepsToDemonstrated": {
           "n": 444,
           "mean": 3.4,
           "median": 3,
           "p95": 5
         },
-        "frustrationExits": 100,
-        "explanations": 2310,
-        "itemsSeen": 8104,
-        "escalations": 2192,
-        "hintsRequested": 934,
+        "frustrationExits": 97,
+        "explanations": 2317,
+        "itemsSeen": 8124,
+        "escalations": 2182,
+        "hintsRequested": 947,
         "plannerRuns": {
           "gated:under_13": 460,
           "model": 1227,
@@ -241,9 +241,9 @@
         },
         "sessionMs": {
           "n": 2000,
-          "mean": 1227.1,
-          "median": 1089,
-          "p95": 2401
+          "mean": 1172,
+          "median": 1042,
+          "p95": 2304
         },
         "costMicroInr": 4320795,
         "solveThreads": 172,
@@ -251,7 +251,7 @@
         "solveGuided": 56,
         "unexpectedErrors": {},
         "leftMidItem": {
-          "persona_exit": 100
+          "persona_exit": 97
         },
         "faultFixtures": {
           "out_of_envelope": {
@@ -336,20 +336,20 @@
             },
             "unexpected": 0
           },
-          "invalid_json": {
-            "count": 15,
-            "outcomes": {
-              "turn_chat": 4,
-              "repaired": 11
-            },
-            "unexpected": 0
-          },
           "timeout": {
             "count": 21,
             "outcomes": {
               "turn_guided": 5,
               "rules_fallback": 14,
               "init_guided": 2
+            },
+            "unexpected": 0
+          },
+          "invalid_json": {
+            "count": 15,
+            "outcomes": {
+              "turn_chat": 4,
+              "repaired": 11
             },
             "unexpected": 0
           },
@@ -498,7 +498,7 @@
       "note": null
     },
     "trust": {
-      "courseId": "GEN-SIM-RVTQCQW",
+      "courseId": "GEN-SIM-RCDZEQW",
       "rightKeyItems": 10,
       "choiceItems": 3,
       "wrongKeyItems": 2,
@@ -508,8 +508,8 @@
       "wronglyGraduated": 0,
       "rightKeyNotGraduated": 0,
       "outcomes": {
-        "right_key:graduated": 10,
-        "wrong_key:pulled": 2
+        "wrong_key:pulled": 2,
+        "right_key:graduated": 10
       },
       "note": null
     }
@@ -887,10 +887,10 @@
     ],
     "errors": 0,
     "learnerIds": [
-      "stu_sim_RVTQCQWJWFAAA",
-      "stu_sim_RVTQCQWKWFAAA",
-      "stu_sim_RVTQCQWMWFAAA",
-      "stu_sim_RVTQCQWNWFAAA"
+      "stu_sim_RCDZEQWJWFAAA",
+      "stu_sim_RCDZEQWKWFAAA",
+      "stu_sim_RCDZEQWMWFAAA",
+      "stu_sim_RCDZEQWNWFAAA"
     ]
   }
 }
