@@ -70,6 +70,13 @@ describe("Model-call accounting stores metadata only (I5, SPEC §21 step 7)", ()
         "outputTokens",
         "provider",
         "purpose",
+        // Session 11: request metadata from ISOQUANT (ids, status, codes, counts), never text.
+        "requestId",
+        "httpStatus",
+        "errorCode",
+        "reasoningTokens",
+        "cachedInputTokens",
+        "retryDecision",
       ].sort(),
     );
     // finish_reason is a short provider code, never model text.

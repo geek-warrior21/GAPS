@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { aiBudgetMonths, eq, featureFlags, getDb, gte, llmCalls } from "@gaps/db";
+import { aiBudgetMonths, and, eq, featureFlags, getDb, gte, llmCalls, lt } from "@gaps/db";
 import { describeBudget } from "./admin/console-service";
 import { createModelCaller } from "./ai/gateway";
 import { isModelOffReason } from "./solve/chat";
@@ -22,6 +22,9 @@ const ISO_ENV = {
 const db = getDb();
 const NOW = new Date("2025-06-10T06:00:00Z");
 const FROM = new Date("2025-05-31T18:30:00Z"); // 1 June 2025, 00:00 IST
+const TO = new Date("2025-06-30T18:30:00Z"); // 1 July 2025, 00:00 IST
+/** Only this file's rows (the fake clock's June 2025), never other files' real-time rows. */
+const OURS = and(gte(llmCalls.createdAt, FROM), lt(llmCalls.createdAt, TO));
 
 type Reply = { status: number; headers?: Record<string, string>; error?: Record<string, string> };
 
@@ -72,12 +75,12 @@ function caller(now: Date = NOW, env: Record<string, string> = ISO_ENV) {
 }
 
 async function lastRow() {
-  const rows = await db.select().from(llmCalls).where(gte(llmCalls.createdAt, FROM));
+  const rows = await db.select().from(llmCalls).where(OURS);
   return rows.at(-1)!;
 }
 
 async function clean() {
-  await db.delete(llmCalls).where(gte(llmCalls.createdAt, FROM));
+  await db.delete(llmCalls).where(OURS);
   await db.delete(aiBudgetMonths).where(eq(aiBudgetMonths.month, "2025-06"));
   await db.delete(featureFlags).where(eq(featureFlags.key, "ai_provider_credit"));
 }
