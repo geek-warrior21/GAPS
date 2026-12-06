@@ -19,7 +19,7 @@ import { createRng } from "../../packages/domain/src/index";
 import { authorCourseTopic } from "../../apps/web/server/intel/author";
 import { replayStudentConceptsTx } from "../../apps/web/server/intel/promotion";
 import { evaluatePackItemTrust, recheckPackItemKey } from "../../apps/web/server/intel/trust-eval";
-import { inContext } from "./instrument";
+import { countAuthoredTopic, inContext } from "./instrument";
 import { letterTag } from "./learners";
 import type { TrustObservation } from "./violations";
 
@@ -136,17 +136,20 @@ export async function authorSimCourse(
     generatedTopicRef: slug,
     contentVersion: 1,
   });
-  const res = await inContext({ studentId: null, learnerKind: null, path: "other" }, () =>
-    authorCourseTopic(db, {
-      courseId,
-      canonicalTitle: title,
-      slug,
-      gradeBand: 7,
-      createdFrom: "catalog",
-      fallbackCategoryId: "earth-space",
-      fallbackIcon: "flame",
-      runner: new MockProvider(),
-    }),
+  countAuthoredTopic();
+  const res = await inContext(
+    { studentId: null, learnerKind: null, path: "other", topicAuthoring: true },
+    () =>
+      authorCourseTopic(db, {
+        courseId,
+        canonicalTitle: title,
+        slug,
+        gradeBand: 7,
+        createdFrom: "catalog",
+        fallbackCategoryId: "earth-space",
+        fallbackIcon: "flame",
+        runner: new MockProvider(),
+      }),
   );
   return res.status;
 }

@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { BudgetResult } from "./budget";
+import { formatCostTable, type CostTable } from "./cost-table";
 import type { GoldenSummary } from "./golden";
 import type { ArmOutcomes } from "./run";
 import type { TrustResult } from "./trust";
@@ -33,6 +34,8 @@ export interface EvalReport {
     readonly trust: Omit<TrustResult, "observations"> | null;
   } | null;
   readonly golden: GoldenSummary | null;
+  /** Session 11: worst-case ₹ per call, session and topic (absent in older reports). */
+  readonly costTable?: CostTable | null;
 }
 
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -167,6 +170,27 @@ export function renderMarkdown(r: EvalReport): string {
       `- Cap then lowered to the spend so far: a fresh learner's planner ${b.atCapPlanner}; spend added ₹${(b.atCapSpentDeltaMicroInr / 1e6).toFixed(4)}; their next session step ran on: ${b.nextStepSource}`,
       ...(b.note ? [`- ${b.note}`] : []),
       "- The phase's own llm_calls rows were removed and the month counter restored.",
+      "",
+    );
+  }
+  if (r.costTable) {
+    const c = r.costTable;
+    const inr = (n: number) => `₹${n.toFixed(4)}`;
+    L.push(
+      "## Cost per call, session and topic (worst case)",
+      "",
+      `Every call uses its whole max_tokens (the role's visible cap plus the reasoning allowance), priced at ISOQUANT's published prices (or the LLM_PRICE_* settings) × USD_INR ${c.usdInr}. Prompt sizes are the largest this run built per purpose. "Cached prefix" bills the system prompt at the cached-input price.`,
+      "",
+      "| Purpose | Role | Calls | Input tok | Prefix tok | max_tokens | Worst | Cached prefix |",
+      "|---|---|---:|---:|---:|---:|---:|---:|",
+      ...c.rows.map(
+        (row) =>
+          `| ${row.purpose} | ${row.role} | ${row.calls} | ${row.inputTokens} | ${row.prefixTokens} | ${row.maxTokens} | ${inr(row.worstInr)} | ${inr(row.worstCachedInr)} |`,
+      ),
+      "",
+      ...formatCostTable(c)
+        .slice(2 + c.rows.length)
+        .map((line) => `- ${line}`),
       "",
     );
   }

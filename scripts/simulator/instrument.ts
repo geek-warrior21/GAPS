@@ -6,6 +6,7 @@ import type {
   ModerationResult,
 } from "../../packages/ai/src/types";
 import type { Rng } from "../../packages/domain/src/index";
+import { observeSize, type SizeMap } from "./cost-table";
 import type { LearnerKind, ModelCallObservation } from "./violations";
 
 /**
@@ -20,6 +21,8 @@ export interface CallContext {
   readonly studentId: string | null;
   readonly learnerKind: LearnerKind | null;
   readonly path: "answer" | "help" | "other";
+  /** Session 11: calls made while authoring one generated topic (the cost table's topic mix). */
+  readonly topicAuthoring?: boolean;
   /** Faults injected into calls made in this context, in order (for per-fixture outcomes). */
   readonly faults: string[];
 }
@@ -76,6 +79,10 @@ export interface Recorder {
   readonly calls: ModelCallObservation[];
   costMicroInr: number;
   modelLatencyMs: number;
+  /** Session 11: the largest prompt and request per purpose, kept across arms (cost table). */
+  readonly sizes?: SizeMap;
+  /** Session 11: calls per purpose made while authoring topics, and how many topics. */
+  readonly topicAuthoring?: { topics: number; calls: Record<string, number> };
 }
 
 let installed: { recorder: Recorder; faultRate: number; rng: Rng } | null = null;
@@ -120,6 +127,11 @@ export function installInstrumentation(opts: {
         fault,
       });
       state.recorder.modelLatencyMs += Date.now() - started;
+      if (state.recorder.sizes) observeSize(state.recorder.sizes, req);
+      if (ctx?.topicAuthoring && state.recorder.topicAuthoring) {
+        const calls = state.recorder.topicAuthoring.calls;
+        calls[req.purpose] = (calls[req.purpose] ?? 0) + 1;
+      }
       if (result.ok) {
         state.recorder.costMicroInr += Math.ceil(
           result.usage.inTok * MOCK_PROFILE_PRICE.inPerMtokInr +
@@ -169,4 +181,9 @@ export function uninstallInstrumentation(): void {
 /** Switches fault mixing off (or back on) without dropping the recorder. */
 export function setFaultRate(rate: number): void {
   if (installed) installed.faultRate = rate;
+}
+
+/** Session 11: counts one authored topic for the cost table (calls are counted as they happen). */
+export function countAuthoredTopic(): void {
+  if (installed?.recorder.topicAuthoring) installed.recorder.topicAuthoring.topics += 1;
 }

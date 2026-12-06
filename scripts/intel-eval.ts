@@ -36,6 +36,7 @@ import {
   purgeSimLearners,
   type SimLearner,
 } from "./simulator/learners";
+import { buildCostTable, formatCostTable } from "./simulator/cost-table";
 import { writeReport, type ArmReport, type EvalReport } from "./simulator/report";
 import {
   buildLearnerSpecs,
@@ -177,7 +178,13 @@ async function main(): Promise<number> {
   const date = new Date().toISOString().slice(0, 10);
   const runTag = `R${letterTag(Math.floor(Date.now() / 1000))}`.slice(0, 7);
   const rng = createRng(args.seed >>> 0);
-  const recorder: Recorder = { calls: [], costMicroInr: 0, modelLatencyMs: 0 };
+  const recorder: Recorder = {
+    calls: [],
+    costMicroInr: 0,
+    modelLatencyMs: 0,
+    sizes: new Map(),
+    topicAuthoring: { topics: 0, calls: {} },
+  };
   installInstrumentation({ recorder, faultRate: args.faultRate, rng });
 
   const savedFlags = await db
@@ -357,6 +364,15 @@ async function main(): Promise<number> {
           trust: trust ? withoutObservations(trust) : null,
         },
     golden,
+    // Priced for production: the default ₹2,000 budget (the eval raises its own cap) and the
+    // published prices (LLM_PRICE_* and USD_INR were cleared above).
+    costTable: recorder.sizes
+      ? buildCostTable(
+          recorder.sizes,
+          { ...env, AI_MONTHLY_BUDGET_INR: undefined },
+          recorder.topicAuthoring ?? null,
+        )
+      : null,
   };
   const out = writeReport(report, ROOT);
   const totalViolations =
@@ -364,6 +380,7 @@ async function main(): Promise<number> {
     (args.goldenOnly ? 0 : sharedViolations.total);
   say(`Report: ${out.md}`);
   say(`Violations: ${totalViolations}`);
+  if (report.costTable) for (const line of formatCostTable(report.costTable)) say(line);
   if (golden) {
     for (const [arm, s] of Object.entries(golden.byArm))
       say(`Golden ${arm}: ${s.passed}/${s.total}`);
