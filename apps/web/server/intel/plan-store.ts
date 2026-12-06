@@ -63,6 +63,7 @@ import { getLearnerClassContext, stricterIntelMode } from "../classes/context";
 import { isPackItemServable, isPackServable } from "../runtime-policy";
 import type { LoadedCourseGraph } from "../worlds/course-graph";
 import { deriveStudentLevel, isTemplateServable } from "../worlds/course-graph";
+import { ensureContentApprovals } from "../content-review/approvals";
 import { withLearnerLock } from "../session/learner-lock";
 import { makeIntelId } from "./ids";
 import { log } from "../log";
@@ -237,6 +238,7 @@ export async function buildSessionSnapshot(
   db: DbClient,
   params: BuildSessionSnapshotParams,
 ): Promise<LearnerSnapshot> {
+  await ensureContentApprovals(); // Session 12: servable templates below include review approvals
   const now = params.now ?? new Date();
   const focusNode = params.graph.allConcepts.find((c) => c.id === params.conceptId);
   if (!focusNode) {

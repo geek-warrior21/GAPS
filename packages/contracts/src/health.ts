@@ -25,6 +25,13 @@ export const HealthResponseSchema = z.object({
    * reach the provider; "pending" means it never does. Absent for mock or disabled.
    */
   aiProviderTerms: z.enum(["confirmed", "pending"]).optional(),
+  /**
+   * Session 12: curated concepts a learner can practise here (reviewed or approved content; any
+   * content where drafts are served). Absent when the database is down.
+   */
+  practice: z
+    .object({ concepts: z.number().int().min(0), total: z.number().int().min(0) })
+    .optional(),
 });
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;

@@ -1,5 +1,4 @@
 import { CURRICULUM_TOPICS, LESSON_REGISTRY, TEMPLATES } from "@gaps/content";
-import { getBankItems } from "@gaps/content/item-bank";
 import {
   and,
   contentPacks,
@@ -15,13 +14,14 @@ import { DEMONSTRATED_MIN_DISTINCT_ITEMS, DEMONSTRATED_MIN_DISTINCT_TEMPLATES } 
 import { E1_TRUST_STATUSES, isTrustStatus } from "@gaps/intelligence";
 import { enqueueJob } from "../intel/jobs";
 import { log } from "../log";
+import { isPackItemServable, isPackServable } from "../runtime-policy";
+import { ensureContentApprovals } from "../content-review/approvals";
 import {
-  areDraftsServable,
-  isContentServable,
-  isPackItemServable,
-  isPackServable,
-} from "../runtime-policy";
-import { isTemplateServable } from "./course-graph";
+  isLessonServable,
+  isTemplateServable,
+  servableBankItems,
+} from "../content-review/servable";
+import { lessonItemSpec } from "../session/curated-items";
 
 /**
  * Where a concept's items come from, and whether a learner can ever reach "demonstrated" on it.
@@ -86,8 +86,8 @@ export function fixedCuratedItems(conceptId: string): {
   readonly items: number;
   readonly templates: number;
 } | null {
-  const bank = getBankItems(conceptId);
-  if (bank.length > 0 && areDraftsServable()) {
+  const bank = servableBankItems(conceptId);
+  if (bank.length > 0) {
     return {
       source: "bank",
       items: new Set(bank.map((b) => `${b.templateId}:${b.seed}`)).size,
@@ -96,13 +96,9 @@ export function fixedCuratedItems(conceptId: string): {
   }
   const topic = CURRICULUM_TOPICS.find((t) => t.conceptId === conceptId);
   const lesson = topic ? LESSON_REGISTRY[topic.defaultLessonId] : undefined;
-  if (lesson && isContentServable(lesson.review)) {
-    const hasItem = lesson.activities.some(
-      (a) =>
-        (a.config.type === "independent_check" && a.config.questionType === "choice") ||
-        a.config.type === "predict_and_observe",
-    );
-    if (hasItem) return { source: "lesson", items: 1, templates: 1 };
+  // The same item the engine would serve (session/curated-items.ts).
+  if (lesson && isLessonServable(lesson) && lessonItemSpec(lesson, conceptId)) {
+    return { source: "lesson", items: 1, templates: 1 };
   }
   return null;
 }
@@ -125,6 +121,7 @@ export async function conceptItemSupplies(
   db: DbClient,
   conceptIds: readonly string[],
 ): Promise<Map<string, ConceptItemSupply>> {
+  await ensureContentApprovals();
   const out = new Map<string, ConceptItemSupply>();
   const needPacks: string[] = [];
   for (const conceptId of new Set(conceptIds)) {

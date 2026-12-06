@@ -216,7 +216,15 @@ On the Mac, with `~/.gaps/ops.env` pointing at production:
    how many days it is valid. The code is shown **once**: copy it, or the link
    `https://APP_DOMAIN/signup?invite=<code>`. Revoke an invite there at any time; accounts already
    made stay. A class code with joining on also lets its learners sign up.
-4. **Cron (the tick):** hPanel → Advanced → **Cron jobs**, every 5 minutes:
+4. **Review the content:** `/console/review` lists every curated lesson, question template and
+   question by course and concept. Each entry shows what a learner sees, the correct answer and
+   what the answer checker says about it (templates show 5 samples). **Approve** it, or choose
+   **Needs changes** with a note. Production serves only approved content, so until this is done
+   learners see "Practice for this topic is not available yet". An approval is stored in the
+   database against a hash of the content: `ops:migrate` re-syncing content keeps it, and content
+   that changes in a release goes back to draft for another look. `ops:smoke` prints how many
+   concepts have practice.
+5. **Cron (the tick):** hPanel → Advanced → **Cron jobs**, every 5 minutes:
 
    ```bash
    curl -fsS -m 60 -X POST -H "Authorization: Bearer <OPS_TICK_TOKEN>" https://APP_DOMAIN/api/ops/tick > /dev/null
@@ -227,16 +235,17 @@ On the Mac, with `~/.gaps/ops.env` pointing at production:
    only works in the header (never in the URL, so it stays out of access logs). The cron line holds
    the token: only hPanel users can read it.
 
-5. **Smoke check:**
+6. **Smoke check:**
 
    ```bash
    pnpm ops:smoke https://APP_DOMAIN
    ```
 
    It checks https, `health` (`db=ok`), that `/login` renders, `noindex` and `robots.txt`, and that the
-   tick refuses a call without the token. All lines must say `PASS`.
+   tick refuses a call without the token. All lines must say `PASS`. A `NOTE` line says how many
+   curated concepts have practice learners can be served (0 until content is approved).
 
-6. Make one invite for yourself and sign up as a learner. Finish one lesson. Check
+7. Make one invite for yourself and sign up as a learner. Finish one lesson. Check
    `/console/intel`: the "Database size" and "Step speed" tiles fill in, and "last tick" is recent.
 
 ## Step 8. Everyday operations
@@ -316,7 +325,6 @@ Create or decide (nothing here can be done by an agent):
    - How many invites for the first wave, and how long each is valid.
    - `LEARNER_AGE_POLICY`: `open`, or `adult_only` until parental consent is in place.
    - When to look at the database host again (Azure's free year ends 12 months after sign-up).
-10. **Content review:** the curated lessons are AI-drafted and marked draft. Production serves only
-    content an educator has reviewed (non-negotiable 10). Until a named educator signs off the
-    lessons and templates (`packages/content`), learners in production see "Practice for this topic
-    is not available yet." **This blocks a useful launch.**
+10. **Content review:** the curated lessons and questions are AI-drafted and start as drafts.
+    Production serves only reviewed content (non-negotiable 10). The founders review them in
+    `/console/review` (step 7) before learners arrive. **Until then there is nothing to practise.**

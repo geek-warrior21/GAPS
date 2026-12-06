@@ -2,7 +2,8 @@
  * Session 10: pnpm ops:smoke https://APP_DOMAIN [--allow-http]
  *
  * After a deploy: the address is HTTPS; GET /api/v1/health answers 200 with the database ok;
- * /login loads; the noindex rule is on; POST /api/ops/tick without a token answers 401.
+ * /login loads; the noindex rule is on; POST /api/ops/tick without a token answers 401. Also prints
+ * how many curated concepts have practice learners can be served (Session 12: content review).
  * Prints PASS/FAIL per check; exits 1 on any failure. Sends no credentials and writes nothing.
  * (--allow-http is for a local production run only.)
  */
@@ -10,6 +11,7 @@ import { hasFlag } from "./ops-env";
 
 const base = process.argv.slice(2).find((a) => !a.startsWith("--"));
 const results: Array<[string, boolean, string]> = [];
+const notes: string[] = [];
 
 async function check(name: string, fn: () => Promise<[boolean, string]>): Promise<void> {
   try {
@@ -32,7 +34,17 @@ async function main(): Promise<void> {
   ]);
   await check("health", async () => {
     const res = await get("/api/v1/health");
-    const body = (await res.json().catch(() => ({}))) as { db?: string; status?: string };
+    const body = (await res.json().catch(() => ({}))) as {
+      db?: string;
+      status?: string;
+      practice?: { concepts: number; total: number };
+    };
+    notes.push(
+      body.practice
+        ? `practice: ${body.practice.concepts} of ${body.practice.total} curated concepts have practice learners can be served` +
+            (body.practice.concepts === 0 ? " (approve content in /console/review)" : "")
+        : "practice: not reported",
+    );
     return [res.status === 200 && body.db === "ok", `${res.status} db=${body.db ?? "?"}`];
   });
   await check("/login", async () => {
@@ -64,6 +76,7 @@ main()
     for (const [name, ok, detail] of results) {
       process.stdout.write(`${ok ? "PASS" : "FAIL"}  ${name.padEnd(28)} ${detail}\n`);
     }
+    for (const note of notes) process.stdout.write(`NOTE  ${note}\n`);
     const failed = results.filter((r) => !r[1]).length;
     process.stdout.write(failed === 0 ? "ops:smoke passed.\n" : `ops:smoke: ${failed} failed.\n`);
     process.exitCode = failed === 0 ? 0 : 1;

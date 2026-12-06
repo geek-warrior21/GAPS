@@ -7,12 +7,10 @@ import {
   EXPLANATIONS,
   LESSON_REGISTRY,
   TEMPLATES,
-  generateItem,
   getConceptHeuristicMisconceptions,
   matchCuratedConceptByProblemText,
   type Template,
 } from "@gaps/content";
-import { getBankItems } from "@gaps/content/item-bank";
 import {
   type AnswerSpec,
   type Belief,
@@ -141,7 +139,16 @@ import {
   storedSessionItemSeed,
   withSessionItemSeed,
 } from "./item-rng";
-import { areDraftsServable, isContentServable, isPackServable } from "../runtime-policy";
+import { isPackServable } from "../runtime-policy";
+import { ensureContentApprovals } from "../content-review/approvals";
+import { isLessonServable, servableBankItems } from "../content-review/servable";
+import {
+  bankItemSpec,
+  curatedItemView,
+  lessonItemSpec,
+  serializeForDb,
+  templateItemSpec,
+} from "./curated-items";
 
 import { getCatalogSuggestions } from "../worlds/catalog";
 import {
@@ -519,19 +526,7 @@ async function readSessionItemSeed(db: DbClient, sessionId: string): Promise<num
   return storedSessionItemSeed(sessionId, row?.counters ?? null);
 }
 
-export function serializeForDb(obj: unknown): unknown {
-  if (obj === null || obj === undefined) return obj;
-  if (typeof obj === "bigint") return obj.toString();
-  if (Array.isArray(obj)) return obj.map(serializeForDb);
-  if (typeof obj === "object") {
-    const res: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(obj)) {
-      res[k] = serializeForDb(v);
-    }
-    return res;
-  }
-  return obj;
-}
+export { serializeForDb };
 
 export function deserializeAnswerSpec(raw: unknown): AnswerSpec {
   if (!raw || typeof raw !== "object") return raw as AnswerSpec;
@@ -578,7 +573,7 @@ export function deserializeMisconceptions(raw: unknown): MisconceptionMap {
 function findStaticTemplatesForConcept(conceptId: string): readonly Template<unknown>[] {
   const all = TEMPLATES.filter((t) => t.conceptId === conceptId);
   if (all.length === 0) return [];
-  const servable = all.filter(isTemplateServable);
+  const servable = all.filter((t) => isTemplateServable(t));
   if (servable.length === 0) {
     throw new EngineError(SERVER_ERRORS.practiceNotAvailable, 404);
   }
@@ -808,7 +803,7 @@ interface UnifiedVerifyResult {
   readonly isPackOrKeyed: boolean;
 }
 
-function verifyStoredItemAnswer(
+export function verifyStoredItemAnswer(
   rawAnswerSpec: unknown,
   rawInput: string,
   misconceptions: MisconceptionMap,
@@ -893,6 +888,8 @@ export async function createStepFromItem(
     readonly title?: string;
   },
 ): Promise<{ itemInstanceId: string; step: StepDto }> {
+  // Session 12: review-queue approvals decide which curated content production may serve.
+  await ensureContentApprovals(db);
   // Seeded item selection: every draw below comes from the session's item seed (item-rng.ts).
   const rng = nextItemRng(stepSeq);
   const staticTemplates = findStaticTemplatesForConcept(conceptId);
@@ -916,21 +913,19 @@ export async function createStepFromItem(
     }
 
     const seed = rng.int(1, 100000);
-    const gen = generateItem(template, seed);
-    const itemId = generateDomainId("itemInstance");
-
+    const spec = templateItemSpec(template, seed);
     const createdItem = await findOrCreateItemInstance(db, {
-      id: itemId,
-      templateId: template.id,
-      templateVersion: template.version,
+      id: generateDomainId("itemInstance"),
+      templateId: spec.templateId,
+      templateVersion: spec.templateVersion,
       seed,
       conceptId,
-      prompt: serializeForDb(gen.prompt),
-      answer: serializeForDb(gen.answer),
-      misconceptionAnswers: serializeForDb(gen.misconceptions) as Record<string, unknown>,
-      hints: serializeForDb(gen.hints),
-      workedExample: serializeForDb(gen.workedExample),
-      visual: serializeForDb(gen.visual) ?? null,
+      prompt: spec.prompt,
+      answer: serializeForDb(spec.answer),
+      misconceptionAnswers: spec.misconceptionAnswers,
+      hints: spec.hints,
+      workedExample: spec.workedExample,
+      visual: spec.visual,
     });
 
     return {
@@ -938,13 +933,15 @@ export async function createStepFromItem(
       step: buildRulesItemScreenStep({
         stepSeq,
         context,
-        item: {
-          id: createdItem.id,
+        item: curatedItemView(
+          {
+            ...spec,
+            prompt: createdItem.prompt as RichTextDto,
+            visual: (createdItem.visual as VisualSpecDto | null) ?? null,
+          },
+          createdItem.id,
           conceptId,
-          prompt: createdItem.prompt as RichTextDto,
-          input: serializeForDb(gen.input) as ItemViewDto["input"],
-          ...(createdItem.visual ? { visual: createdItem.visual as VisualSpecDto } : {}),
-        },
+        ),
         ...progressMeta,
       }),
     };
@@ -962,52 +959,31 @@ export async function createStepFromItem(
     (await queryServablePackItems(db, conceptId, context)).length,
   );
 
-  // Fallback 1: authored assessment items in item-bank (if servable under runtime policy)
-  const bankItems = getBankItems(conceptId);
-  if (!packFirst && bankItems.length > 0 && areDraftsServable()) {
-    const picked = rng.pick(bankItems);
-    const choices = picked.choices.map((c) => ({
-      id: c.id,
-      label: [{ t: "text" as const, v: c.text }],
-    }));
-    const answerSpec: AnswerSpec = {
-      kind: "choice",
-      value: picked.correctChoiceId,
-      options: choices,
-    };
-    const itemId = generateDomainId("itemInstance");
-    let createdItem = await findOrCreateItemInstance(db, {
-      id: itemId,
-      templateId: picked.templateId,
-      templateVersion: 1,
-      seed: picked.seed,
+  // Fallback 1: authored assessment items in the item bank (each servable under runtime policy)
+  const bankItems = servableBankItems(conceptId);
+  if (!packFirst && bankItems.length > 0) {
+    const spec = bankItemSpec(rng.pick(bankItems));
+    const fields = {
+      seed: spec.seed,
       conceptId,
-      prompt: [{ t: "text", v: picked.prompt }],
-      answer: serializeForDb(answerSpec),
-      misconceptionAnswers: {},
-      hints: [[{ t: "text", v: picked.explanation }]],
-      workedExample: {
-        steps: [[{ t: "text", v: picked.explanation }]],
-        result: [{ t: "text", v: SERVER_TEXT.lookAtParts }],
-      },
+      prompt: spec.prompt,
+      answer: serializeForDb(spec.answer),
+      misconceptionAnswers: spec.misconceptionAnswers,
+      hints: spec.hints,
+      workedExample: spec.workedExample,
       visual: null,
+      templateVersion: spec.templateVersion,
+    };
+    let createdItem = await findOrCreateItemInstance(db, {
+      ...fields,
+      id: generateDomainId("itemInstance"),
+      templateId: spec.templateId,
     });
     if (!VALID_ITM_ULID_RE.test(createdItem.id) || !Array.isArray(createdItem.prompt)) {
       createdItem = await findOrCreateItemInstance(db, {
+        ...fields,
         id: generateDomainId("itemInstance"),
-        templateId: `ses_${picked.templateId}`,
-        templateVersion: 1,
-        seed: picked.seed,
-        conceptId,
-        prompt: [{ t: "text", v: picked.prompt }],
-        answer: serializeForDb(answerSpec),
-        misconceptionAnswers: {},
-        hints: [[{ t: "text", v: picked.explanation }]],
-        workedExample: {
-          steps: [[{ t: "text", v: picked.explanation }]],
-          result: [{ t: "text", v: SERVER_TEXT.lookAtParts }],
-        },
-        visual: null,
+        templateId: `ses_${spec.templateId}`,
       });
     }
 
@@ -1016,115 +992,50 @@ export async function createStepFromItem(
       step: buildRulesItemScreenStep({
         stepSeq,
         context,
-        item: {
-          id: createdItem.id,
+        item: curatedItemView(
+          { ...spec, prompt: createdItem.prompt as RichTextDto },
+          createdItem.id,
           conceptId,
-          prompt: createdItem.prompt as RichTextDto,
-          input: { kind: "choice", choices },
-        },
+        ),
         ...progressMeta,
       }),
     };
   }
 
-  // Fallback 2: authored lesson check activities mapped to this conceptId
+  // Fallback 2: the authored lesson for this concept: its check, else its predict question
   const matchingTopic = CURRICULUM_TOPICS.find((t) => t.conceptId === conceptId);
   const matchingLesson = matchingTopic ? LESSON_REGISTRY[matchingTopic.defaultLessonId] : undefined;
-  if (!packFirst && matchingLesson && isContentServable(matchingLesson.review)) {
-    const checkAct = matchingLesson.activities.find(
-      (a) => a.config.type === "independent_check" && a.config.questionType === "choice",
-    );
-    const predictAct = matchingLesson.activities.find(
-      (a) => a.config.type === "predict_and_observe",
-    );
-    if (checkAct && checkAct.config.type === "independent_check" && checkAct.config.choices) {
-      const cfg = checkAct.config;
-      const choices = cfg.choices!.map((c) => ({
-        id: c.id,
-        label: [{ t: "text" as const, v: c.text }],
-      }));
-      const answerSpec: AnswerSpec = {
-        kind: "choice",
-        value: cfg.correctAnswer,
-        options: choices,
-      };
-      const itemId = generateDomainId("itemInstance");
-      const createdItem = await findOrCreateItemInstance(db, {
-        id: itemId,
-        templateId: `tpl_lesson_check_${conceptId}`,
-        templateVersion: 1,
-        seed: 1,
-        conceptId,
-        prompt: [{ t: "text", v: cfg.prompt }],
-        answer: serializeForDb(answerSpec),
-        misconceptionAnswers: {},
-        hints: [[{ t: "text", v: cfg.explanation }]],
-        workedExample: {
-          steps: [[{ t: "text", v: cfg.explanation }]],
-          result: [{ t: "text", v: SERVER_TEXT.useRuleToCheck }],
-        },
-        visual: null,
-      });
-      return {
-        itemInstanceId: createdItem.id,
-        step: buildRulesItemScreenStep({
-          stepSeq,
-          context,
-          item: {
-            id: createdItem.id,
-            conceptId,
-            prompt: createdItem.prompt as RichTextDto,
-            input: { kind: "choice", choices },
-          },
-          ...progressMeta,
-        }),
-      };
-    }
-    if (predictAct && predictAct.config.type === "predict_and_observe") {
-      const cfg = predictAct.config;
-      const expectedChoice =
-        cfg.predictionChoices.find((c) => c.isExpected) ?? cfg.predictionChoices[0]!;
-      const choices = cfg.predictionChoices.map((c) => ({
-        id: c.id,
-        label: [{ t: "text" as const, v: c.text }],
-      }));
-      const answerSpec: AnswerSpec = {
-        kind: "choice",
-        value: expectedChoice.id,
-        options: choices,
-      };
-      const itemId = generateDomainId("itemInstance");
-      const createdItem = await findOrCreateItemInstance(db, {
-        id: itemId,
-        templateId: `tpl_lesson_predict_${conceptId}`,
-        templateVersion: 1,
-        seed: 1,
-        conceptId,
-        prompt: [{ t: "text", v: cfg.prompt }],
-        answer: serializeForDb(answerSpec),
-        misconceptionAnswers: {},
-        hints: [[{ t: "text", v: cfg.observationReveal.explanation }]],
-        workedExample: {
-          steps: [[{ t: "text", v: cfg.observationReveal.explanation }]],
-          result: [{ t: "text", v: SERVER_TEXT.observeCauseEffect }],
-        },
-        visual: null,
-      });
-      return {
-        itemInstanceId: createdItem.id,
-        step: buildRulesItemScreenStep({
-          stepSeq,
-          context,
-          item: {
-            id: createdItem.id,
-            conceptId,
-            prompt: createdItem.prompt as RichTextDto,
-            input: { kind: "choice", choices },
-          },
-          ...progressMeta,
-        }),
-      };
-    }
+  const lessonSpec =
+    !packFirst && matchingLesson && isLessonServable(matchingLesson)
+      ? lessonItemSpec(matchingLesson, conceptId)
+      : null;
+  if (lessonSpec) {
+    const createdItem = await findOrCreateItemInstance(db, {
+      id: generateDomainId("itemInstance"),
+      templateId: lessonSpec.templateId,
+      templateVersion: lessonSpec.templateVersion,
+      seed: lessonSpec.seed,
+      conceptId,
+      prompt: lessonSpec.prompt,
+      answer: serializeForDb(lessonSpec.answer),
+      misconceptionAnswers: lessonSpec.misconceptionAnswers,
+      hints: lessonSpec.hints,
+      workedExample: lessonSpec.workedExample,
+      visual: null,
+    });
+    return {
+      itemInstanceId: createdItem.id,
+      step: buildRulesItemScreenStep({
+        stepSeq,
+        context,
+        item: curatedItemView(
+          { ...lessonSpec, prompt: createdItem.prompt as RichTextDto },
+          createdItem.id,
+          conceptId,
+        ),
+        ...progressMeta,
+      }),
+    };
   }
 
   // Fallback 3: DB concept — select from active servable pack_items (§A12 / §A20.2 / §A20.6)
@@ -2453,6 +2364,8 @@ export async function processSessionAttempt(
 ): Promise<SubmitAttemptResponse> {
   // Seeded item selection: the session's stored item seed (set once at creation, so it is read
   // before the locks).
+  // Session 12: review approvals, loaded before the locks (servability checks read them).
+  await ensureContentApprovals();
   const itemSeed = await readSessionItemSeed(rootDb, sessionId);
   return withSessionItemSeed(itemSeed, () =>
     rootDb.transaction(async (tx) => {

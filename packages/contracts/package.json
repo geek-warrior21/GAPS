@@ -24,6 +24,10 @@
       "types": "./src/plan-ratings.ts",
       "default": "./src/plan-ratings.ts"
     },
+    "./content-review": {
+      "types": "./src/content-review.ts",
+      "default": "./src/content-review.ts"
+    },
     "./plan-schema-exporter": {
       "types": "./src/plan-schema-exporter.ts",
       "default": "./src/plan-schema-exporter.ts"

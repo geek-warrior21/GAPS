@@ -233,6 +233,43 @@
       "advance": "Next to next step"
     },
     "opsWithinBudget": "Within",
-    "opsOverBudget": "Over"
+    "opsOverBudget": "Over",
+    "navReview": "Review",
+    "homeReview": "Review: approve curated lessons and questions before learners see them",
+    "reviewHeading": "Content review",
+    "reviewLead": "Production serves only reviewed content. Each entry shows exactly what a learner sees, with the correct answer and what the answer checker says about it. Approve it, or say what needs to change. If the content changes after approval, it goes back to draft.",
+    "reviewCounts": "{reviewed} reviewed, {draft} to review",
+    "reviewState": {
+      "reviewed": "Reviewed",
+      "draft": "Draft",
+      "needs_changes": "Needs changes",
+      "changed": "Changed since approval",
+      "retired": "Retired"
+    },
+    "reviewKind": {
+      "lesson": "Lesson",
+      "template": "Question template",
+      "bank_item": "Question"
+    },
+    "reviewColKind": "Kind",
+    "reviewColTitle": "Content",
+    "reviewColState": "Status",
+    "reviewOpen": "Review",
+    "reviewBack": "Back to the review queue",
+    "reviewConcept": "Concept: {concept}",
+    "reviewHash": "Content hash: {hash}",
+    "reviewSamplesHeading": "As a learner sees it",
+    "reviewSample": "Sample: {label}",
+    "reviewCorrectAnswer": "Correct answer: {answer}",
+    "reviewVerifier": "Answer checker on that answer: {outcome} ({version})",
+    "reviewDecision": "{state} by {name} on {date}",
+    "reviewDecisionNote": "Note: {note}",
+    "reviewApprove": "Approve",
+    "reviewNeedsChanges": "Needs changes",
+    "reviewNote": "What needs to change",
+    "reviewSaving": "Saving",
+    "reviewSaved": "Saved.",
+    "reviewChanged": "This content changed after the page loaded. Reload it and review again.",
+    "reviewSaveError": "The decision was not saved. Try again."
   }
 }

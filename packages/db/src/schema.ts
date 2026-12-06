@@ -1191,3 +1191,27 @@ export const stepTimings = pgTable(
     check("step_timings_kind_check", sql`${t.kind} IN ('attempt', 'advance')`),
   ],
 );
+
+// Session 12: educator review of curated content (lessons, templates, item-bank items), which lives
+// in packages/content as code and data. A decision is keyed by the content's id and a hash of the
+// content (server/content-review/catalog.ts), so it survives ops:migrate re-syncing content, and
+// content that changes after approval (a new hash) is a draft again. Every decision is also an
+// audit_log row (staff.content.review).
+export const contentReviews = pgTable(
+  "content_reviews",
+  {
+    kind: text("kind").notNull(), // lesson | template | bank_item
+    contentId: text("content_id").notNull(),
+    contentHash: text("content_hash").notNull(), // sha256 hex
+    status: text("status").notNull(), // approved | needs_changes
+    note: text("note"),
+    reviewedBy: text("reviewed_by").notNull(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kind, t.contentId, t.contentHash] }),
+    check("content_reviews_kind_check", sql`${t.kind} IN ('lesson', 'template', 'bank_item')`),
+    check("content_reviews_status_check", sql`${t.status} IN ('approved', 'needs_changes')`),
+  ],
+);

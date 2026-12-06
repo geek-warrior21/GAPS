@@ -1,6 +1,10 @@
 import type { StepDto } from "@gaps/contracts";
 import { createStudentRepo, getItemInstance, sql, type DbClient } from "@gaps/db";
-import { format, type AnswerSpec, type ConceptId } from "@gaps/domain";
+import {
+  correctAnswerText as domainCorrectAnswerText,
+  type AnswerSpec,
+  type ConceptId,
+} from "@gaps/domain";
 import { syncPracticeStatusOnAttemptTx } from "@/server/intel/pedagogy-sync";
 import { replayStudentConceptsTx } from "@/server/intel/promotion";
 import { extractItemViewFromStep } from "@/server/intel/runtime-helper";
@@ -28,25 +32,8 @@ const RANK: Record<string, number> = {
   retained: 3,
 };
 
-/** The key, typed the way a learner would type it. */
-export function correctAnswerText(spec: AnswerSpec): string {
-  switch (spec.kind) {
-    case "rational":
-      return format(spec.value, spec.form === "mixed" ? "mixed" : "improper");
-    case "integer":
-      return spec.value.toString();
-    case "decimal": {
-      const { n, d } = spec.value;
-      if (n % d === 0n) return (n / d).toString();
-      return String(Number(n) / Number(d));
-    }
-    case "comparison":
-    case "choice":
-      return spec.value;
-    case "order":
-      return spec.value.map((r) => format(r, "improper")).join(", ");
-  }
-}
+/** The key, typed the way a learner would type it (one implementation: @gaps/domain). */
+export const correctAnswerText = (spec: AnswerSpec): string => domainCorrectAnswerText(spec);
 
 let answerSeq = 0;
 function nextClientAttemptId(): string {

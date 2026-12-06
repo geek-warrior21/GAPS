@@ -1,4 +1,4 @@
-import { UNIT_BOSS_PERSONAS, generateItem, TEMPLATES, type Template } from "@gaps/content";
+import { UNIT_BOSS_PERSONAS, generateItem, TEMPLATES } from "@gaps/content";
 import type { UnitBossInfoDto } from "@gaps/contracts";
 import {
   and,
@@ -23,7 +23,7 @@ import {
   type ConceptNode,
   type MisconceptionId,
 } from "@gaps/domain";
-import { areDraftsServable } from "../runtime-policy";
+import { isTemplateServable } from "../content-review/servable";
 import { resolveLearnerSchool } from "../classes/school";
 
 export interface LoadedCourseUnit {
@@ -60,13 +60,8 @@ export interface LoadedCourseGraph {
   readonly conceptIds: ReadonlySet<string>;
 }
 
-/** Non-negotiable 10: outside draft-enabled environments, only reviewed templates are servable. */
-export function isTemplateServable(template: Template<unknown>): boolean {
-  const { status, by, at } = template.review;
-  if (status === "retired") return false;
-  if (status === "reviewed" && Boolean(by) && Boolean(at)) return true;
-  return areDraftsServable();
-}
+/** Non-negotiable 10 (one rule for all curated content: content-review/servable.ts). */
+export { isTemplateServable };
 
 /** Resolves display persona for a unit boss without hardcoding unit IDs in server code. */
 export function resolveUnitBossPersona(

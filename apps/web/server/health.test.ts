@@ -6,6 +6,7 @@ describe("GET /api/v1/health snapshot", () => {
     const result = await getHealthSnapshot({
       checkDb: async () => ({ ok: true, latencyMs: 3 }),
       checkLlm: () => "disabled",
+      countPractice: async () => ({ concepts: 2, total: 16 }),
       version: "0.1.0",
     });
 
@@ -16,6 +17,8 @@ describe("GET /api/v1/health snapshot", () => {
       llm: "disabled",
       version: "0.1.0",
       staffTotp: "dev_key",
+      // Session 12: curated concepts with servable practice (ops:smoke prints it).
+      practice: { concepts: 2, total: 16 },
     });
   });
 

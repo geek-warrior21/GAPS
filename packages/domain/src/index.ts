@@ -197,3 +197,4 @@ export {
   type AdaptiveSelectionInput,
 } from "./policy/adaptive-selector";
 export { buildComebackCard, type ComebackCardData } from "./comeback";
+export { correctAnswerText, decimalText } from "./answer-text";

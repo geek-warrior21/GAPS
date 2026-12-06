@@ -4,9 +4,22 @@ import { checkDatabaseHealth, loadRootEnv, type DatabaseHealthResult } from "@ga
 import { APP_VERSION } from "./env";
 import { staffTotpHealth } from "./auth/totp-key";
 import { log } from "./log";
+import { ensureContentApprovals } from "./content-review/approvals";
+import { ALL_CURATED_CONCEPTS } from "./content-review/catalog";
+import { curatedConceptHasPractice } from "./content-review/servable";
+
+/** Session 12: how many curated concepts have practice a learner can be served (ops:smoke). */
+async function countCuratedPractice(): Promise<{ concepts: number; total: number }> {
+  await ensureContentApprovals();
+  return {
+    concepts: ALL_CURATED_CONCEPTS.filter((c) => curatedConceptHasPractice(c.id)).length,
+    total: ALL_CURATED_CONCEPTS.length,
+  };
+}
 
 export interface HealthDependencies {
   readonly checkDb?: () => Promise<DatabaseHealthResult>;
+  readonly countPractice?: () => Promise<{ concepts: number; total: number }>;
   readonly checkLlm?: () => LlmHealthStatus;
   readonly env?: Record<string, string | undefined>;
   readonly version?: string;
@@ -34,6 +47,14 @@ export async function getHealthSnapshot(
 
   const dbResult = await checkDb();
   const llm = checkLlm();
+  let practice: { concepts: number; total: number } | undefined;
+  if (dbResult.ok) {
+    try {
+      practice = await (deps.countPractice ?? countCuratedPractice)();
+    } catch {
+      practice = undefined;
+    }
+  }
 
   const body = HealthResponseSchema.parse({
     status: dbResult.ok ? "ok" : "degraded",
@@ -42,6 +63,7 @@ export async function getHealthSnapshot(
     version,
     staffTotp: staffTotpHealth(),
     ...providerTermsField(deps.env ?? process.env),
+    ...(practice ? { practice } : {}),
   });
 
   if (!dbResult.ok) {
