@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import { randomInt } from "node:crypto";
 import {
   CLASS_CODE_ALPHABET,
@@ -61,8 +62,7 @@ export class ClassJoinError extends Error {
 }
 
 /** One answer for an unknown, disabled, rotated or malformed code. */
-export const CLASS_NOT_FOUND_MESSAGE =
-  "We couldn't find a class with that code. Check it with your teacher.";
+export const CLASS_NOT_FOUND_MESSAGE = SERVER_ERRORS.classNotFound;
 
 const DEFAULT_CLASS_MAX_LEARNERS = 60;
 
@@ -103,11 +103,7 @@ async function loadSelfSignupLearner(db: DbClient, studentId: string) {
     throw new ClassJoinError("Learner not found", 404, "NOT_FOUND");
   }
   if (!learner.email || learner.username) {
-    throw new ClassJoinError(
-      "This is for learners who signed up themselves. Your class is set up by your school.",
-      403,
-      "NOT_SELF_SIGNUP",
-    );
+    throw new ClassJoinError(SERVER_ERRORS.notSelfSignup, 403, "NOT_SELF_SIGNUP");
   }
   return learner;
 }
@@ -171,12 +167,12 @@ export async function joinClass(
   return withLearnerLock(db, studentId, async (tx) => {
     await loadSelfSignupLearner(tx, studentId);
     if (await getActiveMembership(tx, studentId)) {
-      throw new ClassJoinError("You're already in a class.", 409, "ALREADY_IN_CLASS");
+      throw new ClassJoinError(SERVER_ERRORS.alreadyInClass, 409, "ALREADY_IN_CLASS");
     }
     const cohort = await findJoinableCohort(tx, code, true);
     if (!cohort) throw notFound();
     if ((await countActiveMembers(tx, cohort.id)) >= readClassMaxLearners(env)) {
-      throw new ClassJoinError("This class is full. Ask your teacher about it.", 409, "CLASS_FULL");
+      throw new ClassJoinError(SERVER_ERRORS.classFull, 409, "CLASS_FULL");
     }
 
     const membership = await startMembership(tx, {
@@ -309,21 +305,13 @@ export async function leaveClass(
         .where(eq(users.id, studentId))
         .limit(1);
       if (user?.cohortId) {
-        throw new ClassJoinError(
-          "Your class is set up by your school, so it stays.",
-          403,
-          "NOT_SELF_JOINED",
-        );
+        throw new ClassJoinError(SERVER_ERRORS.classStays, 403, "NOT_SELF_JOINED");
       }
-      throw new ClassJoinError("You're not in a class.", 404, "NOT_IN_CLASS");
+      throw new ClassJoinError(SERVER_ERRORS.notInClass, 404, "NOT_IN_CLASS");
     }
     if (active.source !== "self_join") {
       // Provisioned learners sign in with their class code, so leaving would lock them out.
-      throw new ClassJoinError(
-        "Your class is set up by your school, so it stays.",
-        403,
-        "NOT_SELF_JOINED",
-      );
+      throw new ClassJoinError(SERVER_ERRORS.classStays, 403, "NOT_SELF_JOINED");
     }
     await endWithEffects(tx, {
       membershipId: active.id,
@@ -363,11 +351,7 @@ export async function removeFromClass(
     }
     const selfJoined = active !== null && active.source !== "provisioned";
     if (!selfJoined && principal.role !== "staff_admin") {
-      throw new ClassJoinError(
-        "Only Gaps staff can remove a student whose account the school set up.",
-        403,
-        "PROVISIONED_STAFF_ONLY",
-      );
+      throw new ClassJoinError(SERVER_ERRORS.staffOnlyRemove, 403, "PROVISIONED_STAFF_ONLY");
     }
     const membershipId =
       active?.id ??
@@ -435,7 +419,7 @@ async function generateInviteCode(db: DbClient): Promise<string> {
       .limit(1);
     if (!clash) return code;
   }
-  throw new ClassJoinError("Could not make a new code. Please try again.", 503, "CODE_UNAVAILABLE");
+  throw new ClassJoinError(SERVER_ERRORS.codeUnavailable, 503, "CODE_UNAVAILABLE");
 }
 
 async function inviteView(

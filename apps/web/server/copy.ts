@@ -1,3 +1,4 @@
+import { TOPIC_GATE_EXAMPLE_TOPICS } from "@gaps/content";
 import messages from "@/messages/en.json" with { type: "json" };
 
 /**
@@ -5,6 +6,18 @@ import messages from "@/messages/en.json" with { type: "json" };
  * (AGENTS.md conventions); server modules read it here instead of hard-coding English.
  */
 export const SCREEN_COPY = messages.screen;
+
+/**
+ * Learner-facing lines for the blocked, not_a_topic and safety outcomes of the topic gate (§A13).
+ * The restricted line depends on the audience band (`audience.restrictedTopicLine`).
+ */
+export const TOPIC_GATE_MESSAGES: Readonly<
+  Record<"blocked" | "not_a_topic" | "safety_concern", string>
+> = {
+  blocked: messages.openTopic.gateBlocked,
+  not_a_topic: messages.openTopic.gateNotATopic.replace("{examples}", TOPIC_GATE_EXAMPLE_TOPICS),
+  safety_concern: messages.openTopic.gateSafetyConcern,
+};
 
 /** Teacher-facing copy that the server stores (flag summaries). */
 export const TEACHER_COPY = messages.teacher;

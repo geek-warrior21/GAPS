@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import { AuthError } from "./service";
 
 /**
@@ -78,8 +79,7 @@ export const staffLoginLimiter = createRateLimiter({ limit: 20, windowMs: 15 * 6
 export const classCodeLearnerLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 });
 export const classCodeAddressLimiter = createRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
 
-export const CLASS_CODE_RATE_LIMITED_MESSAGE =
-  "Let's take a short break from codes. Please try again in a little while.";
+export const CLASS_CODE_RATE_LIMITED_MESSAGE = SERVER_ERRORS.classCodeRateLimited;
 
 /** Refuses a class-code request when the learner or their address has used up its tries. */
 export function assertClassCodeTriesLeft(studentId: string, req: Request): void {
@@ -100,10 +100,6 @@ export function recordFailedClassCode(studentId: string, req: Request): void {
 export function enforceRateLimit(limiter: RateLimiter, req: Request): void {
   const result = limiter.hit(clientAddress(req));
   if (!result.allowed) {
-    throw new AuthError(
-      "Too many tries from this network. Please wait a few minutes and try again.",
-      429,
-      "RATE_LIMITED",
-    );
+    throw new AuthError(SERVER_ERRORS.networkRateLimited, 429, "RATE_LIMITED");
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -170,10 +171,13 @@ export default function NewWorldPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = (await res.json()) as CreateWorldResponse | { error?: { message?: string } };
+      const json = (await res.json()) as CreateWorldResponse | { error?: ApiErrorBody };
       if (!res.ok || !("gated" in json)) {
-        const msg = "error" in json ? json.error?.message : undefined;
-        setError(msg || "Could not create this world.");
+        const msg = serverErrorText(
+          "error" in json ? json.error : undefined,
+          "Could not create this world.",
+        );
+        setError(msg);
         return;
       }
       if (json.gated) {

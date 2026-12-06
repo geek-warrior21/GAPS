@@ -1,5 +1,6 @@
 "use client";
 
+import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import type {
@@ -372,14 +373,14 @@ export function SessionPlayer({
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as {
-          error?: { code?: string; message?: string };
+          error?: ApiErrorBody;
         };
         if (err.error?.code === "SESSION_INACTIVE") {
           // An old tab: this session ended (a newer one started, or the idle timeout).
           setSessionEnded(true);
           return;
         }
-        throw new Error(err.error?.message || "Could not load help right now.");
+        throw new Error(serverErrorText(err.error, "Could not load help right now."));
       }
       const data = (await res.json()) as RequestHelpResponse;
       if (forNotYet && data.kind === "hint" && Array.isArray(data.content)) {
@@ -446,14 +447,14 @@ export function SessionPlayer({
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as {
-          error?: { message?: string };
+          error?: ApiErrorBody;
         };
         setDisputedItemIds((prev) => {
           const next = new Set(prev);
           next.delete(itemInstanceId);
           return next;
         });
-        setErrorMsg(err.error?.message || "Could not send feedback right now.");
+        setErrorMsg(serverErrorText(err.error, "Could not send feedback right now."));
       }
     } catch {
       setDisputedItemIds((prev) => {
@@ -490,14 +491,14 @@ export function SessionPlayer({
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as {
-          error?: { code?: string; message?: string };
+          error?: ApiErrorBody;
         };
         if (err.error?.code === "SESSION_INACTIVE") {
           // An old tab: this session ended (a newer one started, or the idle timeout).
           setSessionEnded(true);
           return;
         }
-        throw new Error(err.error?.message || "Could not continue session");
+        throw new Error(serverErrorText(err.error, "Could not continue session"));
       }
       const data = (await res.json()) as {
         step?: StepDto | null;
@@ -571,14 +572,14 @@ export function SessionPlayer({
 
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as {
-          error?: { code?: string; message?: string };
+          error?: ApiErrorBody;
         };
         if (err.error?.code === "SESSION_INACTIVE") {
           // An old tab: this session ended (a newer one started, or the idle timeout).
           setSessionEnded(true);
           return;
         }
-        throw new Error(err.error?.message || "Could not check your answer");
+        throw new Error(serverErrorText(err.error, "Could not check your answer"));
       }
 
       const data = (await res.json()) as SubmitAttemptResponse;

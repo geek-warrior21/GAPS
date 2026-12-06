@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import { getAppBaseUrl } from "../env";
 import { AuthError } from "./service";
 
@@ -19,6 +20,6 @@ export function assertSameOrigin(req: Request, appBaseUrl: string = getAppBaseUr
   if (!origin) return;
   const allowed = new Set([originOf(req.url), originOf(appBaseUrl)].filter(Boolean));
   if (!allowed.has(origin)) {
-    throw new AuthError("This request came from another site.", 403, "ORIGIN_NOT_ALLOWED");
+    throw new AuthError(SERVER_ERRORS.otherSiteRequest, 403, "ORIGIN_NOT_ALLOWED");
   }
 }

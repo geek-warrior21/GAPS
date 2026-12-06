@@ -1,3 +1,4 @@
+import { TOPIC_GATE_MESSAGES } from "../copy";
 import {
   buildTopicGatePrompt,
   type LLMProvider,
@@ -9,7 +10,6 @@ import {
   CONCEPTS,
   EXPLORE_CATEGORIES,
   readTierPolicyOptions,
-  TOPIC_GATE_MESSAGES,
   TOPIC_GATE_REASON_CODES,
   topicPolicyForTier,
 } from "@gaps/content";

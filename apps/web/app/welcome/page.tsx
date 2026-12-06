@@ -1,5 +1,6 @@
 "use client";
 
+import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -245,9 +246,9 @@ export default function WelcomePage() {
         return;
       }
       if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        const err = (await res.json().catch(() => null)) as { error?: ApiErrorBody } | null;
         setTopicMessage({
-          text: err?.error?.message ?? WELCOME_COPY.genericError,
+          text: serverErrorText(err?.error, WELCOME_COPY.genericError),
           retryable: false,
         });
         return;
@@ -289,10 +290,10 @@ export default function WelcomePage() {
       }
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as {
-          error?: { message?: string };
+          error?: ApiErrorBody;
         } | null;
         setTopicMessage({
-          text: body?.error?.message ?? WELCOME_COPY.genericError,
+          text: serverErrorText(body?.error, WELCOME_COPY.genericError),
           retryable: false,
         });
         return;
@@ -352,10 +353,10 @@ export default function WelcomePage() {
       }
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as {
-          error?: { message?: string };
+          error?: ApiErrorBody;
         } | null;
         setTopicMessage({
-          text: body?.error?.message ?? WELCOME_COPY.genericError,
+          text: serverErrorText(body?.error, WELCOME_COPY.genericError),
           retryable: false,
         });
         setStep("topic");

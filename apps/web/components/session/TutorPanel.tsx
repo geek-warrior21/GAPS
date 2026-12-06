@@ -1,5 +1,6 @@
 "use client";
 
+import { serverErrorText } from "@/components/common/server-error-text";
 import React, { useEffect, useRef, useState } from "react";
 import type { TutorIntent, TutorMessageDto } from "@gaps/contracts";
 import { VisualViewer } from "../visuals/VisualViewer";
@@ -87,7 +88,7 @@ export function TutorPanel({ sessionId, isOpen, onToggle, lastOutcome }: TutorPa
         }
       } else {
         const errData = await res.json().catch(() => ({}));
-        setError(errData.error?.message ?? "Could not get response from tutor.");
+        setError(serverErrorText(errData.error, "Could not get response from tutor."));
       }
     } catch {
       setError("Network error communicating with tutor.");

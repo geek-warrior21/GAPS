@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import { randomInt } from "node:crypto";
 import {
   and,
@@ -94,8 +95,7 @@ export function toProfile(
   };
 }
 
-const emailTaken = () =>
-  new AuthError("An account with this email already exists. Try signing in.", 409, "EMAIL_TAKEN");
+const emailTaken = () => new AuthError(SERVER_ERRORS.emailTaken, 409, "EMAIL_TAKEN");
 
 /** Validates an explicit date of birth against the active age policy before touching the DB. */
 export function assertSignupBirthAllowed(
@@ -105,7 +105,7 @@ export function assertSignupBirthAllowed(
 ): void {
   const today = todayInKolkata(now);
   if (birth.year > today.year || birth.year < today.year - 120) {
-    throw new AuthError("Enter a real date of birth", 400, "VALIDATION_ERROR");
+    throw new AuthError(SERVER_ERRORS.enterRealDob, 400, "VALIDATION_ERROR");
   }
   const decision = decideSignupAge({
     birthYear: birth.year,
@@ -115,11 +115,7 @@ export function assertSignupBirthAllowed(
     policy,
   });
   if (!decision.allowed) {
-    throw new AuthError(
-      "Learners under 18 need a parent or guardian to set up their account.",
-      403,
-      "PARENT_CONSENT_REQUIRED",
-    );
+    throw new AuthError(SERVER_ERRORS.under18NeedsParent, 403, "PARENT_CONSENT_REQUIRED");
   }
 }
 
@@ -249,7 +245,7 @@ export async function signupLearner(
 }
 
 const invalidCredentials = () =>
-  new AuthError("That email and password didn't match.", 401, "INVALID_CREDENTIALS");
+  new AuthError(SERVER_ERRORS.emailPasswordMismatch, 401, "INVALID_CREDENTIALS");
 
 /** Email + password sign-in for learners who created their own account. */
 export async function loginLearner(
@@ -277,11 +273,7 @@ export async function loginLearner(
 
   const lockActive = user.lockedUntil !== null && user.lockedUntil > now;
   if (lockActive) {
-    throw new AuthError(
-      "Too many tries. Please wait 15 minutes and try again.",
-      423,
-      "ACCOUNT_LOCKED",
-    );
+    throw new AuthError(SERVER_ERRORS.tooManyTriesWait15, 423, "ACCOUNT_LOCKED");
   }
   // A lock that has run out starts the count again.
   const lockExpired = user.status === "locked" || user.lockedUntil !== null;
@@ -301,11 +293,7 @@ export async function loginLearner(
           lockedUntil: new Date(now.getTime() + PASSWORD_LOCK_MS),
         })
         .where(eq(users.id, user.id));
-      throw new AuthError(
-        "Too many tries. Please wait 15 minutes and try again.",
-        423,
-        "ACCOUNT_LOCKED",
-      );
+      throw new AuthError(SERVER_ERRORS.tooManyTriesWait15, 423, "ACCOUNT_LOCKED");
     }
     await db
       .update(users)

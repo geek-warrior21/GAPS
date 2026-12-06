@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import {
   CONCEPTS_BY_ID,
   CURRICULUM_TOPICS,
@@ -577,7 +578,7 @@ function findStaticTemplatesForConcept(conceptId: string): readonly Template<unk
   if (all.length === 0) return [];
   const servable = all.filter(isTemplateServable);
   if (servable.length === 0) {
-    throw new EngineError("Practice for this topic is not available yet.", 404);
+    throw new EngineError(SERVER_ERRORS.practiceNotAvailable, 404);
   }
   return servable;
 }
@@ -1145,7 +1146,7 @@ export async function createStepFromItem(
   }
 
   if (servablePackItems.length === 0) {
-    throw new EngineError("Practice for this topic is not available yet.", 404, "NO_PACK_ITEMS");
+    throw new EngineError(SERVER_ERRORS.practiceNotAvailable, 404, "NO_PACK_ITEMS");
   }
 
   const freshPool = servablePackItems.filter((p) => !avoidSet.has(`pack:${p.id}`));
@@ -1269,7 +1270,7 @@ async function startUnitBossBattleUnlocked(
     throw new WorldNotFoundEngineError();
   }
   if (worldRow.world.status === "archived") {
-    throw new EngineError("World is archived", 409, "WORLD_ARCHIVED");
+    throw new EngineError(SERVER_ERRORS.worldArchived, 409, "WORLD_ARCHIVED");
   }
 
   const bosses = await getWorldBosses(studentId, worldId, db);
@@ -1538,7 +1539,7 @@ async function startDailyQuestSessionUnlocked(
   const quest = await getDailyQuest(studentId, db);
 
   if (!quest || quest.slots.length === 0) {
-    throw new EngineError("Add a world to get your daily quest.", 400, "NO_ACTIVE_WORLDS");
+    throw new EngineError(SERVER_ERRORS.addWorldForQuest, 400, "NO_ACTIVE_WORLDS");
   }
 
   // Resume active quest session if today's quest is already in progress.
@@ -1684,10 +1685,10 @@ async function startWorldQuickCheckUnlocked(
     throw new WorldNotFoundEngineError();
   }
   if (worldRow.world.status === "archived") {
-    throw new EngineError("World is archived", 409, "WORLD_ARCHIVED");
+    throw new EngineError(SERVER_ERRORS.worldArchived, 409, "WORLD_ARCHIVED");
   }
   if (worldRow.course.status !== "ready") {
-    throw new EngineError("World is not ready yet", 409, "COURSE_NOT_READY");
+    throw new EngineError(SERVER_ERRORS.worldNotReady, 409, "COURSE_NOT_READY");
   }
 
   const graph = await loadCourseGraph(worldRow.course.id, db);
@@ -1968,11 +1969,7 @@ async function startLearningSessionUnlocked(
       (options.worldId ? await getStudentWorld(db, studentId, options.worldId) : undefined) ??
       studentWorlds.find((w) => w.world.status === "active" && w.course.status === "ready");
     if (!targetWorld) {
-      throw new EngineError(
-        "Add a world first to run a diagnostic check.",
-        400,
-        "NO_ACTIVE_WORLDS",
-      );
+      throw new EngineError(SERVER_ERRORS.addWorldForCheck, 400, "NO_ACTIVE_WORLDS");
     }
 
     const [graph, existingBeliefsList, studentLevel] = await Promise.all([
@@ -2064,13 +2061,13 @@ async function startLearningSessionUnlocked(
     throw new WorldNotFoundEngineError();
   }
   if (worldRow.world.status === "archived") {
-    throw new EngineError("World is archived", 409, "WORLD_ARCHIVED");
+    throw new EngineError(SERVER_ERRORS.worldArchived, 409, "WORLD_ARCHIVED");
   }
   if (worldRow.course.status !== "ready") {
     throw new EngineError(
       worldRow.course.status === "preparing"
-        ? "This world is still getting ready. Check back in a moment."
-        : "This world is currently unavailable.",
+        ? SERVER_ERRORS.worldGettingReady
+        : SERVER_ERRORS.worldUnavailable,
       409,
       "COURSE_NOT_READY",
     );
@@ -2093,7 +2090,7 @@ async function startLearningSessionUnlocked(
   const graph = await loadCourseGraph(worldRow.course.id, db);
 
   if (graph.ownConcepts.length === 0) {
-    throw new EngineError("This world has no concepts yet", 400, "EMPTY_COURSE");
+    throw new EngineError(SERVER_ERRORS.worldNoConcepts, 400, "EMPTY_COURSE");
   }
 
   const requestedConceptId = options.conceptId ?? options.focusConceptId;
@@ -2498,7 +2495,7 @@ export async function processSessionAttempt(
       }
 
       if (session.status !== "active") {
-        throw new EngineError("Learning session is no longer active", 400, "SESSION_INACTIVE");
+        throw new EngineError(SERVER_ERRORS.sessionInactive, 400, "SESSION_INACTIVE");
       }
 
       const currentCounters = (session.counters as Record<string, unknown> | null) ?? {};
@@ -2553,7 +2550,7 @@ export async function processSessionAttempt(
       ).length;
       const maxTries = isDiagnostic || isBoss || isQuickCheck ? 1 : 2;
       if (priorSubstantiveIncorrect >= maxTries) {
-        throw new EngineError("This item has already been resolved", 409, "ITEM_ALREADY_RESOLVED");
+        throw new EngineError(SERVER_ERRORS.itemAlreadyResolved, 409, "ITEM_ALREADY_RESOLVED");
       }
       const effectiveTryNo: 1 | 2 = priorSubstantiveIncorrect === 0 ? 1 : 2;
 
@@ -4080,11 +4077,11 @@ export async function requestSessionHelp(
       }
       if (session.status !== "active") {
         // An old tab on an ended session (the client shows a short line and a way Home).
-        throw new EngineError("Learning session is no longer active", 400, "SESSION_INACTIVE");
+        throw new EngineError(SERVER_ERRORS.sessionInactive, 400, "SESSION_INACTIVE");
       }
       // SPEC §26 S16: a Boss Battle serves no hints, explanations or worked examples.
       if (session.mode === "boss") {
-        throw new EngineError("Help is not available in a Boss Battle", 409, "HELP_NOT_AVAILABLE");
+        throw new EngineError(SERVER_ERRORS.helpNotInBoss, 409, "HELP_NOT_AVAILABLE");
       }
 
       const counters = (session.counters as Record<string, unknown>) ?? {};
@@ -4531,7 +4528,7 @@ export async function advanceLearningSessionStep(
       }
       if (session.status !== "active") {
         // An old tab on an ended session (the client shows a short line and a way Home).
-        throw new EngineError("Learning session is no longer active", 400, "SESSION_INACTIVE");
+        throw new EngineError(SERVER_ERRORS.sessionInactive, 400, "SESSION_INACTIVE");
       }
 
       let conceptId = session.focusConceptId;

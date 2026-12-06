@@ -23,5 +23,8 @@
   "endedHeading": "This lesson session has ended",
   "endedBody": "This session is no longer active, so it cannot accept more answers. Return to Worlds to start a fresh lesson.",
   "endedAction": "Return to Worlds",
-  "openSolveWithMe": "Open Solve With Me"
+  "openSolveWithMe": "Open Solve With Me",
+  "gateBlocked": "Let's pick a different topic.",
+  "gateNotATopic": "Try a topic, like {examples}.",
+  "gateSafetyConcern": "It sounds like you might be going through a difficult time. Please talk to a teacher or a trusted adult about this."
 }

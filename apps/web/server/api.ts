@@ -1,3 +1,4 @@
+import { messageKeyFor, textForKey } from "./server-errors";
 import { NextResponse } from "next/server";
 import { acquiringStackFrames, dbTimeoutKind, isPoolAcquireTimeout } from "@gaps/db";
 import { ZodError } from "zod";
@@ -84,10 +85,19 @@ export function sanitizeErrorForLog(err: unknown): Record<string, unknown> {
   };
 }
 
+/** An error body; learner copy from en.json also carries its key for the screen to render. */
+function errorBody(
+  code: string,
+  message: string,
+): { code: string; message: string; messageKey?: string } {
+  const messageKey = messageKeyFor(message);
+  return messageKey ? { code, message, messageKey } : { code, message };
+}
+
 export function errorResponse(err: unknown): NextResponse {
   if (err instanceof AuthError) {
     return NextResponse.json(
-      { error: { code: err.code, message: err.message } },
+      { error: errorBody(err.code, err.message) },
       { status: err.statusCode },
     );
   }
@@ -105,12 +115,26 @@ export function errorResponse(err: unknown): NextResponse {
       );
     }
     return NextResponse.json(
-      { error: { code: err.code, message: err.message } },
+      { error: errorBody(err.code, err.message) },
       { status: err.statusCode },
     );
   }
 
   if (err instanceof ZodError) {
+    // Contracts name learner copy by en.json key; the first such issue is what the learner sees.
+    const keyed = err.issues.find((i) => textForKey(i.message) !== null);
+    if (keyed) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: textForKey(keyed.message),
+            messageKey: keyed.message,
+          },
+        },
+        { status: 400 },
+      );
+    }
     const message = err.issues.map((i) => i.message).join("; ");
     return NextResponse.json(
       { error: { code: "VALIDATION_ERROR", message: message || "Invalid input" } },

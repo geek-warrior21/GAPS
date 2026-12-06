@@ -1,5 +1,6 @@
 "use client";
 
+import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -171,8 +172,8 @@ export default function WorldDetailPage({ params }: { params: Promise<{ worldId:
         return;
       }
       if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-        setError(errData.error?.message || "Could not start Quick Check.");
+        const errData = (await res.json().catch(() => ({}))) as { error?: ApiErrorBody };
+        setError(serverErrorText(errData.error, "Could not start Quick Check."));
         return;
       }
       const data = (await res.json()) as StartSessionResponse;
@@ -195,8 +196,8 @@ export default function WorldDetailPage({ params }: { params: Promise<{ worldId:
         body: JSON.stringify({ worldId: bossWorldId }),
       });
       if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-        setError(errData.error?.message || "Could not start boss battle.");
+        const errData = (await res.json().catch(() => ({}))) as { error?: ApiErrorBody };
+        setError(serverErrorText(errData.error, "Could not start boss battle."));
         return;
       }
       const data = (await res.json()) as StartSessionResponse;

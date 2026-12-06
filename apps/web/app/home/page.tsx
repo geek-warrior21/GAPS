@@ -1,5 +1,6 @@
 "use client";
 
+import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -198,10 +199,13 @@ export default function HomePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topicText: trimmed, origin: "typed" }),
       });
-      const json = (await res.json()) as CreateWorldResponse | { error?: { message?: string } };
+      const json = (await res.json()) as CreateWorldResponse | { error?: ApiErrorBody };
       if (!res.ok || !("gated" in json)) {
-        const msg = "error" in json ? json.error?.message : undefined;
-        setCreateMessage({ text: msg || "Could not start this world right now." });
+        const msg = serverErrorText(
+          "error" in json ? json.error : undefined,
+          "Could not start this world right now.",
+        );
+        setCreateMessage({ text: msg });
         return;
       }
       if (json.gated) {
@@ -234,10 +238,13 @@ export default function HomePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = (await res.json()) as CreateWorldResponse | { error?: { message?: string } };
+      const json = (await res.json()) as CreateWorldResponse | { error?: ApiErrorBody };
       if (!res.ok || !("gated" in json)) {
-        const msg = "error" in json ? json.error?.message : undefined;
-        setCreateMessage({ text: msg || "Could not add this suggestion." });
+        const msg = serverErrorText(
+          "error" in json ? json.error : undefined,
+          "Could not add this suggestion.",
+        );
+        setCreateMessage({ text: msg });
         return;
       }
       if (json.gated) {

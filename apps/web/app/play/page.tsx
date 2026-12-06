@@ -1,5 +1,6 @@
 "use client";
 
+import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -110,8 +111,8 @@ export default function PlayPage() {
         return;
       }
       if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-        setError(errData.error?.message || "Could not start boss challenge.");
+        const errData = (await res.json().catch(() => ({}))) as { error?: ApiErrorBody };
+        setError(serverErrorText(errData.error, "Could not start boss challenge."));
         return;
       }
       const data = (await res.json()) as { session: { id: string } };

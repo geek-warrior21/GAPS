@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import type { UserRole } from "@gaps/contracts";
 import { and, cohorts, createTeacherRepo, eq, getDb, isNull, users, type DbClient } from "@gaps/db";
 import { AuthError } from "./service";
@@ -48,7 +49,7 @@ export async function requirePrincipal(
 
   // G3 (E4.3): during the 72-hour cool-down an account can only read /me, restore or sign out.
   if (principal.status === "deletion_pending" && !options.allowDeletionPending) {
-    throw new AuthError("This account is waiting to be deleted.", 403, "ACCOUNT_DELETION_PENDING");
+    throw new AuthError(SERVER_ERRORS.accountDeletionPending, 403, "ACCOUNT_DELETION_PENDING");
   }
 
   if (allowedRoles && !allowedRoles.includes(principal.role)) {
@@ -68,11 +69,7 @@ export async function requireStaffConsole(req: Request): Promise<Principal> {
 
 export function requireCoreConsent(principal: Principal): void {
   if (principal.role === "student" && !principal.consents.includes("core_learning")) {
-    throw new AuthError(
-      "Waiting for parent or guardian consent before learning sessions can start.",
-      403,
-      "CONSENT_REQUIRED",
-    );
+    throw new AuthError(SERVER_ERRORS.consentRequired, 403, "CONSENT_REQUIRED");
   }
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { serverErrorText } from "@/components/common/server-error-text";
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type {
@@ -129,7 +130,7 @@ function SessionContent() {
 
           if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
-            throw new Error(errData.error?.message || "Could not resume learning session");
+            throw new Error(serverErrorText(errData.error, "Could not resume learning session"));
           }
 
           const data = (await res.json()) as {
@@ -178,7 +179,7 @@ function SessionContent() {
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error?.message || "Could not start learning session");
+          throw new Error(serverErrorText(errData.error, "Could not start learning session"));
         }
 
         const data: StartSessionResponse = await res.json();

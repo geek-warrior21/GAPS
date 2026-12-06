@@ -1,3 +1,4 @@
+import { serverErrorText, type ApiErrorBody } from "./server-error-text";
 import {
   decideSignupAge,
   isRealCalendarDate,
@@ -134,17 +135,16 @@ export type SignupOutcome =
   | { readonly kind: "message"; readonly message: string; readonly offerSignIn?: boolean };
 
 /** Maps the sign-up response to what the page should do next. */
-export function resolveSignupOutcome(
-  status: number,
-  error?: { readonly code?: string; readonly message?: string },
-): SignupOutcome {
+export function resolveSignupOutcome(status: number, error?: ApiErrorBody): SignupOutcome {
   if (status === 201) return { kind: "created" };
   if (error?.code === "PARENT_CONSENT_REQUIRED") return { kind: "under_18" };
   if (status === 409) {
     return { kind: "message", message: SIGNUP_COPY.emailTakenMessage, offerSignIn: true };
   }
   if (status === 429) return { kind: "message", message: SIGNUP_COPY.rateLimitedMessage };
-  if (status === 400 && error?.message) return { kind: "message", message: error.message };
+  if (status === 400 && (error?.messageKey || error?.message)) {
+    return { kind: "message", message: serverErrorText(error, SIGNUP_COPY.genericMessage) };
+  }
   return { kind: "message", message: SIGNUP_COPY.genericMessage };
 }
 

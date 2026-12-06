@@ -272,7 +272,7 @@ const signupBirthFields = {
   birthYear: z.number().int().min(1900).max(2100),
   birthMonth: z.number().int().min(1).max(12),
   birthDay: z.number().int().min(1).max(31),
-  agreeToTerms: z.literal(true, "Agree to the notice to create an account"),
+  agreeToTerms: z.literal(true, "serverErrors.agreeToNotice"),
   deviceKind: deviceKindSchema,
 };
 
@@ -282,16 +282,16 @@ function hasRealBirthDate(d: { birthYear: number; birthMonth: number; birthDay: 
 
 export const SignupRequestSchema = z
   .object({
-    displayName: z.string().trim().min(1, "Enter your name").max(64),
+    displayName: z.string().trim().min(1, "serverErrors.enterYourName").max(64),
     email: emailSchema,
     password: z
       .string()
-      .min(8, "Password must be at least 8 characters")
-      .max(128, "Password must be at most 128 characters"),
+      .min(8, "serverErrors.passwordTooShort")
+      .max(128, "serverErrors.passwordTooLong"),
     ...signupBirthFields,
   })
   .refine(hasRealBirthDate, {
-    message: "Enter a real date of birth",
+    message: "serverErrors.enterRealDob",
     path: ["birthDay"],
   });
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;
@@ -314,7 +314,7 @@ const GoogleStartSignupSchema = z
     ...signupBirthFields,
   })
   .refine(hasRealBirthDate, {
-    message: "Enter a real date of birth",
+    message: "serverErrors.enterRealDob",
     path: ["birthDay"],
   });
 

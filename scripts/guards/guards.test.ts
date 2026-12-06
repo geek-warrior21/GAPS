@@ -31,6 +31,20 @@ describe("check:no-hardcoded-content guard (I7 rev 2 Part 0.7)", () => {
     expect(failing.map((v) => v.line).sort()).toEqual([1, 2]);
   });
 
+  it("fails a learner sentence in a server error and passes the en.json key", () => {
+    const failing = checkSourceForHardcodedContent(
+      "apps/web/server/worlds/example.ts",
+      'throw new WorldServiceError(\n  "This world is resting. Come back soon.",\n  409,\n);\n',
+    );
+    expect(failing).toMatchObject([{ kind: "server-learner-text", line: 1 }]);
+    expect(
+      checkSourceForHardcodedContent(
+        "apps/web/server/worlds/example.ts",
+        'throw new WorldServiceError(SERVER_ERRORS.worldResting, 409);\nthrow new EngineError("worldId is required", 400);\n',
+      ),
+    ).toEqual([]);
+  });
+
   it("passes the same text in content, tests and comments, and generic code without it", () => {
     expect(
       checkSourceForHardcodedContent(

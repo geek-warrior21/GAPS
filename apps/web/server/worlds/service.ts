@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import enMessages from "@/messages/en.json" with { type: "json" };
 import messages from "../../messages/en.json" with { type: "json" };
 import { metPracticeOnlyConcepts } from "./item-supply";
@@ -626,7 +627,7 @@ export async function createWorldForStudent(
       .limit(1);
     if (!cohortRow?.exploreEnabled || !cohortRow?.exploreRequestsEnabled) {
       throw new WorldServiceError(
-        "Asking for new topics isn't turned on for your class yet.",
+        SERVER_ERRORS.exploreRequestsOff,
         403,
         "EXPLORE_REQUESTS_DISABLED",
       );
@@ -642,18 +643,10 @@ export async function createWorldForStudent(
   });
 
   if (gateRes.kind === "denied") {
-    throw new WorldServiceError(
-      "Typing your own topic requires AI help to be turned on.",
-      403,
-      "AI_NOT_AVAILABLE",
-    );
+    throw new WorldServiceError(SERVER_ERRORS.typedTopicNeedsAi, 403, "AI_NOT_AVAILABLE");
   }
   if (gateRes.kind === "provider_error") {
-    throw new WorldServiceError(
-      "AI topic check is temporarily unavailable. Try picking a suggested world instead.",
-      503,
-      "AI_UNAVAILABLE",
-    );
+    throw new WorldServiceError(SERVER_ERRORS.aiTopicCheckUnavailable, 503, "AI_UNAVAILABLE");
   }
   if (gateRes.outcome !== "allowed") {
     return {
@@ -736,16 +729,12 @@ export async function createWorldForStudent(
     }
     if (budgetCheck.reason === "explore_requests_disabled") {
       throw new WorldServiceError(
-        "Asking for new topics isn't turned on for your class yet.",
+        SERVER_ERRORS.exploreRequestsOff,
         403,
         "EXPLORE_REQUESTS_DISABLED",
       );
     }
-    throw new WorldServiceError(
-      "AI help is not available for this learner.",
-      403,
-      "AI_NOT_AVAILABLE",
-    );
+    throw new WorldServiceError(SERVER_ERRORS.aiNotForLearner, 403, "AI_NOT_AVAILABLE");
   }
 
   // Otherwise create preparing course + course_topics + world immediately and run author_topic job.

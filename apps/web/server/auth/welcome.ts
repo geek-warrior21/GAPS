@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import {
   AI_PERSONALIZATION_MIN_AGE,
   formatAiNoticeV2ConsentRef,
@@ -231,14 +232,10 @@ export async function setSelfLearnerAiConsent(
     .limit(1);
 
   if (!student || student.role !== "student") {
-    throw new AuthError("Student account not found.", 404, "NOT_FOUND");
+    throw new AuthError(SERVER_ERRORS.studentAccountNotFound, 404, "NOT_FOUND");
   }
   if ((await getLearnerClassContext(studentId, db)).kind === "provisioned") {
-    throw new AuthError(
-      "AI help for class accounts is managed by your school.",
-      403,
-      "CLASS_MANAGED_CONSENT",
-    );
+    throw new AuthError(SERVER_ERRORS.classManagedAi, 403, "CLASS_MANAGED_CONSENT");
   }
 
   if (enabled) {
@@ -248,18 +245,14 @@ export async function setSelfLearnerAiConsent(
       todayInKolkata(now),
     );
     if (isMinor && policy !== "open") {
-      throw new AuthError(
-        "Learners under 18 need a parent or guardian for AI features under this policy.",
-        403,
-        "PARENT_CONSENT_REQUIRED",
-      );
+      throw new AuthError(SERVER_ERRORS.under18NeedsParentAi, 403, "PARENT_CONSENT_REQUIRED");
     }
     if (
       !isAiRuntimeEnabled(env) ||
       (await isKillSwitchEnabled(db)) ||
       !(await isIndividualAiEnabled(db))
     ) {
-      throw new AuthError("AI help isn't available right now.", 403, "AI_NOT_AVAILABLE");
+      throw new AuthError(SERVER_ERRORS.aiNotAvailableNow, 403, "AI_NOT_AVAILABLE");
     }
 
     const [existingUser] = await db
@@ -381,7 +374,7 @@ export async function dismissSelfLearnerAiNoticeV2(
     .limit(1);
 
   if (!student || student.role !== "student") {
-    throw new AuthError("Student account not found.", 404, "NOT_FOUND");
+    throw new AuthError(SERVER_ERRORS.studentAccountNotFound, 404, "NOT_FOUND");
   }
   if ((await getLearnerClassContext(studentId, db)).kind !== "provisioned") {
     const prevSettings =

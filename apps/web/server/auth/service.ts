@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import {
   and,
   asc,
@@ -109,7 +110,7 @@ export async function loginStudent(
   const [cohort] = await db.select().from(cohorts).where(eq(cohorts.joinCode, joinCode)).limit(1);
 
   if (!cohort) {
-    throw new AuthError("Invalid join code or student credentials", 401, "INVALID_CREDENTIALS");
+    throw new AuthError(SERVER_ERRORS.invalidJoinCredentials, 401, "INVALID_CREDENTIALS");
   }
 
   // 2. Find user in cohort
@@ -127,25 +128,21 @@ export async function loginStudent(
     .limit(1);
 
   if (!user) {
-    throw new AuthError("Invalid join code or student credentials", 401, "INVALID_CREDENTIALS");
+    throw new AuthError(SERVER_ERRORS.invalidJoinCredentials, 401, "INVALID_CREDENTIALS");
   }
 
   // 3. Check lockout
   const now = new Date();
   if (user.status === "locked") {
     if (user.lockedUntil && user.lockedUntil > now) {
-      throw new AuthError(
-        "Account is locked due to too many failed attempts. Please try again later or ask your teacher.",
-        423,
-        "ACCOUNT_LOCKED",
-      );
+      throw new AuthError(SERVER_ERRORS.lockedTryLater, 423, "ACCOUNT_LOCKED");
     }
     // Lock period expired, reset to active/pending_consent
   }
 
   // 4. Verify PIN
   if (!user.pinHash) {
-    throw new AuthError("Student account has no PIN configured", 401, "NO_PIN_CONFIGURED");
+    throw new AuthError(SERVER_ERRORS.noPinConfigured, 401, "NO_PIN_CONFIGURED");
   }
 
   const isPinValid = verifyPin(req.pin, user.pinHash);
@@ -163,16 +160,12 @@ export async function loginStudent(
           lockedUntil: lockUntil,
         })
         .where(eq(users.id, user.id));
-      throw new AuthError(
-        "Account is locked due to too many failed attempts. Please ask your teacher to reset your PIN.",
-        423,
-        "ACCOUNT_LOCKED",
-      );
+      throw new AuthError(SERVER_ERRORS.lockedAskTeacher, 423, "ACCOUNT_LOCKED");
     }
 
     await db.update(users).set({ failedLogins: newFailed }).where(eq(users.id, user.id));
 
-    throw new AuthError("Invalid join code or student credentials", 401, "INVALID_CREDENTIALS");
+    throw new AuthError(SERVER_ERRORS.invalidJoinCredentials, 401, "INVALID_CREDENTIALS");
   }
 
   // 5. Successful PIN verification: reset failed logins

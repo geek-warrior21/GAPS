@@ -806,6 +806,7 @@ describe("join, leave, rejoin, codes and limits", () => {
     expect(unknownBody.error).toEqual({
       code: "CLASS_NOT_FOUND",
       message: CLASS_NOT_FOUND_MESSAGE,
+      messageKey: "serverErrors.classNotFound",
     });
 
     const preview = await lookupHandler(

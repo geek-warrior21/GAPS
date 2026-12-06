@@ -210,6 +210,12 @@ export function suggestionPassesTier(
   return true;
 }
 
+/**
+ * Example topics the topic gate's not_a_topic line suggests (en.json `openTopic.gateNotATopic`
+ * fills `{examples}`). Content-owned because they name topics.
+ */
+export const TOPIC_GATE_EXAMPLE_TOPICS = "volcanoes or how magnets work";
+
 export const TOPIC_GATE_REASON_CODES = [
   "allowed_explore",
   "curated_match",
@@ -224,18 +230,3 @@ export const TOPIC_GATE_REASON_CODES = [
 ] as const;
 
 export type TopicGateReasonCode = (typeof TOPIC_GATE_REASON_CODES)[number];
-
-/**
- * Learner-facing messages for the blocked, not_a_topic and safety outcomes of the topic gate
- * (§A13). They live with the content-owned topic policy because the not_a_topic hint names example
- * topics. The restricted line depends on the learner's audience band and lives in en.json
- * (`audience.restrictedTopicLine`, E3 follow-up).
- */
-export const TOPIC_GATE_MESSAGES: Readonly<
-  Record<"blocked" | "not_a_topic" | "safety_concern", string>
-> = {
-  blocked: "Let's pick a different topic.",
-  not_a_topic: "Try a topic, like volcanoes or how magnets work.",
-  safety_concern:
-    "It sounds like you might be going through a difficult time. Please talk to a teacher or a trusted adult about this.",
-};

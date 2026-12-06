@@ -1,5 +1,6 @@
 "use client";
 
+import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -130,9 +131,9 @@ export default function ProfilePage() {
       }
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as {
-          error?: { message?: string };
+          error?: ApiErrorBody;
         } | null;
-        setAiError(body?.error?.message ?? WELCOME_COPY.genericError);
+        setAiError(serverErrorText(body?.error, WELCOME_COPY.genericError));
         return;
       }
       const json = (await res.json()) as { status: { ai: WelcomeAiStatus } };

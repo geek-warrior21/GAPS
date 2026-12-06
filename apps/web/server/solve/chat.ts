@@ -1,3 +1,5 @@
+import { TOPIC_GATE_MESSAGES } from "../copy";
+import { SERVER_ERRORS } from "../server-errors";
 import {
   SOLVE_TUTOR_PROMPT_VERSION,
   SolveRestateOutputSchema,
@@ -11,7 +13,7 @@ import {
   type SolveTutorOutput,
   type SolveTutorTurn,
 } from "@gaps/ai";
-import { CONCEPTS, TOPIC_GATE_MESSAGES } from "@gaps/content";
+import { CONCEPTS } from "@gaps/content";
 import type {
   SolveRevealResponse,
   SolveTurnRequest,
@@ -354,7 +356,7 @@ export async function solveTurn(params: {
     throw new SolveChatError("Already confirmed", 409, "ALREADY_CONFIRMED");
   }
   if (request.action === "message" && thread.status !== "open") {
-    throw new SolveChatError("Confirm the question first", 409, "CONFIRM_FIRST");
+    throw new SolveChatError(SERVER_ERRORS.confirmFirst, 409, "CONFIRM_FIRST");
   }
 
   // Every turn re-checks the gateway gates (consent, budget, kill switch, class AI switch).
@@ -450,7 +452,7 @@ export async function revealSolve(params: {
     throw new SolveChatError("Thread closed", 409, "THREAD_CLOSED");
   }
   if (!canRevealThread(thread)) {
-    throw new SolveChatError("Keep trying a little longer first", 409, "REVEAL_NOT_YET");
+    throw new SolveChatError(SERVER_ERRORS.revealNotYet, 409, "REVEAL_NOT_YET");
   }
   const verified = verifiedOf(thread);
   await params.db

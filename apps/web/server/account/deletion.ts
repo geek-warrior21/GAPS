@@ -1,3 +1,4 @@
+import { SERVER_ERRORS } from "../server-errors";
 import {
   and,
   auditLog,
@@ -125,11 +126,7 @@ export async function requestSelfDeletion(
 ): Promise<SelfDeletionResult> {
   const eligibility = await getSelfDeletionEligibility(studentId, db);
   if (!eligibility.allowed) {
-    throw new AuthError(
-      "Your school set up this account, so ask your teacher to delete it.",
-      403,
-      "SELF_DELETE_NOT_ALLOWED",
-    );
+    throw new AuthError(SERVER_ERRORS.selfDeleteNotAllowed, 403, "SELF_DELETE_NOT_ALLOWED");
   }
   const confirmed =
     confirmation.kind === "typed"
@@ -213,10 +210,10 @@ export async function restoreAccount(
       .where(eq(users.id, studentId))
       .limit(1);
     if (!user || user.status !== "deletion_pending" || !user.deletionScheduledFor) {
-      throw new AuthError("This account is not waiting to be deleted.", 409, "NOT_PENDING");
+      throw new AuthError(SERVER_ERRORS.deletionNotPending, 409, "NOT_PENDING");
     }
     if (user.deletionScheduledFor <= now) {
-      throw new AuthError("This account can no longer be restored.", 410, "DELETION_DUE");
+      throw new AuthError(SERVER_ERRORS.deletionDue, 410, "DELETION_DUE");
     }
     await tx
       .update(users)

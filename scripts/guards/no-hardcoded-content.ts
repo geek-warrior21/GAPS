@@ -29,10 +29,32 @@ export const SCAN_ROOTS = [
   "apps/web/components/screen",
 ];
 
+/**
+ * Server modules whose errors reach a learner's screen. Their learner-facing text lives in en.json
+ * (`serverErrors`, read through apps/web/server/server-errors.ts); a sentence literal in an error
+ * constructor there is a violation (Session 8).
+ */
+export const LEARNER_SERVER_PREFIXES = [
+  "apps/web/server/session/",
+  "apps/web/server/worlds/",
+  "apps/web/server/auth/",
+  "apps/web/server/account/",
+  "apps/web/server/classes/membership.ts",
+  "apps/web/server/solve/",
+  "apps/web/server/open-topic/",
+  "apps/web/server/learn/",
+  "apps/web/server/tutor/",
+  "apps/web/server/explore/",
+];
+
+/** `new SomeError("A learner sentence.")`: a capitalised literal with a space, ending . ! or ? */
+export const SERVER_ERROR_SENTENCE_RE =
+  /new [A-Z]\w*Error\(\s*(["'`])([A-Z][^"'`\n]* [^"'`\n]*[.!?])\1/g;
+
 export interface ContentViolation {
   readonly file: string;
   readonly line: number;
-  readonly kind: "concept-id-literal" | "topic-word-literal";
+  readonly kind: "concept-id-literal" | "topic-word-literal" | "server-learner-text";
   readonly match: string;
 }
 
@@ -79,6 +101,13 @@ export function checkSourceForHardcodedContent(relPath: string, raw: string): Co
   const allowConceptLiterals = CONCEPT_LITERAL_ALLOW_PREFIXES.some((p) => relPath.startsWith(p));
   const exemptTopicWords = TOPIC_WORD_EXEMPT_PREFIXES.some((p) => relPath.startsWith(p));
   const violations: ContentViolation[] = [];
+
+  if (LEARNER_SERVER_PREFIXES.some((p) => relPath.startsWith(p))) {
+    for (const m of code.matchAll(SERVER_ERROR_SENTENCE_RE)) {
+      const line = code.slice(0, m.index).split("\n").length;
+      violations.push({ file: relPath, line, kind: "server-learner-text", match: m[2] ?? m[0] });
+    }
+  }
 
   code.split("\n").forEach((lineText, idx) => {
     const line = idx + 1;
