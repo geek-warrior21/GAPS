@@ -10,6 +10,7 @@ import type {
   WorldsHomeResponse,
 } from "@gaps/contracts";
 import type { ConceptId } from "@gaps/domain";
+import { SessionEndedNotice } from "@/components/session/SessionEndedNotice";
 import { SessionPlayer } from "@/components/session/SessionPlayer";
 import { StudentShell } from "@/components/common/StudentShell";
 import { ConsentPendingScreen } from "@/components/common/ConsentPendingScreen";
@@ -34,6 +35,7 @@ function SessionContent() {
   const [recommendedNextConceptId, setRecommendedNextConceptId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sessionEnded, setSessionEnded] = useState(false);
   const [isConsentPending, setIsConsentPending] = useState(false);
   const [studentInfo, setStudentInfo] = useState<{
     displayName: string;
@@ -136,7 +138,10 @@ function SessionContent() {
           };
 
           if (data.session.status !== "active" || !data.step) {
-            throw new Error("This session has already ended. Return Home to start a new one.");
+            // An old tab on an ended session: one friendly line and a way back Home.
+            setSessionEnded(true);
+            setIsLoading(false);
+            return;
           }
 
           loadedSessionIdRef.current = data.session.id;
@@ -218,6 +223,16 @@ function SessionContent() {
 
   if (isConsentPending) {
     return <ConsentPendingScreen />;
+  }
+
+  if (sessionEnded) {
+    return (
+      <StudentShell displayName={studentInfo?.displayName} sparksTotal={studentInfo?.sparksTotal}>
+        <main className="flex-1 flex items-center justify-center p-4">
+          <SessionEndedNotice />
+        </main>
+      </StudentShell>
+    );
   }
 
   if (error || !session || !initialStep) {

@@ -24,13 +24,17 @@ import {
   deserializeAnswerSpec,
   generateDomainId,
   processSessionAttempt,
+  requestSessionHelp,
   serializeForDb,
   startLearningSession,
+  startWorldQuickCheck,
 } from "./session/engine";
 import type { StepDto } from "@gaps/contracts";
 import { extractItemViewFromStep } from "./intel/runtime-helper";
 import { replayStudentConceptsTx } from "./intel/promotion";
-import { abandonIdleSessions, SESSION_IDLE_TIMEOUT_MS } from "./session/pending-tries";
+import { abandonIdleSessions, resolveSessionIdleTimeoutMs } from "./session/pending-tries";
+
+const IDLE_MS = resolveSessionIdleTimeoutMs({});
 
 function formatCorrectAnswer(answerSpec: AnswerSpec): string {
   switch (answerSpec.kind) {
@@ -680,13 +684,57 @@ describe("Batch 2 Regressions: Learning-Evidence Integrity (R1–R4)", () => {
       "pending-timeout",
       "55555555-5555-4555-8555-000000000003",
     );
-    const later = new Date(Date.now() + SESSION_IDLE_TIMEOUT_MS + 60_000);
-    expect(await abandonIdleSessions(db, later, SESSION_IDLE_TIMEOUT_MS, { studentId })).toBe(1);
+    const later = new Date(Date.now() + IDLE_MS + 60_000);
+    expect(await abandonIdleSessions(db, later, IDLE_MS, { studentId })).toBe(1);
     const [row] = await db
       .select({ status: learningSessions.status })
       .from(learningSessions)
       .where(eq(learningSessions.id, sessionId));
     expect(row!.status).toBe("abandoned");
     await expectMissCountedAndStable(studentId);
+  });
+  it("One open session: a miss left open, then a new session 10 minutes later starts from a belief that counts the miss and equals a fresh replay; the old tab cannot continue", async () => {
+    const { studentId, sessionId } = await answerWrongOnceAndLeave(
+      "one-open",
+      "55555555-5555-4555-8555-000000000004",
+    );
+    // The learner comes back 10 minutes later (well inside the idle timeout).
+    const tenMinutesAgo = new Date(Date.now() - 10 * 60_000);
+    await db
+      .update(attempts)
+      .set({ createdAt: tenMinutesAgo })
+      .where(eq(attempts.sessionId, sessionId));
+    await db
+      .update(learningSessions)
+      .set({ startedAt: new Date(tenMinutesAgo.getTime() - 60_000) })
+      .where(eq(learningSessions.id, sessionId));
+
+    const next = await startWorldQuickCheck(studentId, worldByStudent.get(studentId)!, db);
+    // Starting the new session ended the open one first, so the new session reads the settled belief.
+    const sessions = await db
+      .select({ id: learningSessions.id, status: learningSessions.status })
+      .from(learningSessions)
+      .where(eq(learningSessions.studentId, studentId));
+    expect(sessions.filter((x) => x.status === "active").map((x) => x.id)).toEqual([
+      next.session.id,
+    ]);
+    expect(sessions.find((x) => x.id === sessionId)!.status).toBe("abandoned");
+    const belief = await createStudentRepo(studentId, db).getConceptBelief("MATH-FRAC-PART");
+    expect(belief!.independentN).toBe(1);
+    expect(belief!.independentCorrectN).toBe(0);
+    expect((await verifyStudentReplay(studentId, db)).mismatches).toEqual([]);
+
+    // The old tab: answer, help and continue all get SESSION_INACTIVE, and nothing is recorded.
+    const before = await createStudentRepo(studentId, db).getAttemptsForSession(sessionId);
+    await expect(
+      requestSessionHelp(studentId, sessionId, { kind: "hint" }, db),
+    ).rejects.toMatchObject({ statusCode: 400, code: "SESSION_INACTIVE" });
+    await expect(advanceLearningSessionStep(studentId, sessionId, db)).rejects.toMatchObject({
+      statusCode: 400,
+      code: "SESSION_INACTIVE",
+    });
+    expect(await createStudentRepo(studentId, db).getAttemptsForSession(sessionId)).toHaveLength(
+      before.length,
+    );
   });
 });

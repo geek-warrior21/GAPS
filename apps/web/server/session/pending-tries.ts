@@ -10,12 +10,35 @@ import {
   sql,
   type DbClient,
 } from "@gaps/db";
+import { z } from "zod";
 import { log } from "../log";
 import { syncPracticeStatusOnAttemptTx } from "../intel/pedagogy-sync";
 import { replayStudentConceptsTx, type TxClient } from "../intel/promotion";
 
-/** An active session with no attempt for this long is abandoned by the worker (the timeout). */
-export const SESSION_IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
+/**
+ * The idle timeout: an open session with no attempt for this long is ended by the worker, so its
+ * pending tries count. Not tied to the session's time budget (learners are pulled away mid-lesson
+ * and come back). Config: SESSION_IDLE_TIMEOUT_MINUTES, a whole number of minutes, default 120.
+ */
+export const DEFAULT_SESSION_IDLE_TIMEOUT_MINUTES = 120;
+
+const IdleMinutesSchema = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(7 * 24 * 60);
+
+export function resolveSessionIdleTimeoutMs(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const raw = env.SESSION_IDLE_TIMEOUT_MINUTES;
+  if (raw === undefined || raw.trim() === "") return DEFAULT_SESSION_IDLE_TIMEOUT_MINUTES * 60_000;
+  const parsed = IdleMinutesSchema.safeParse(raw.trim());
+  if (!parsed.success) {
+    throw new Error("SESSION_IDLE_TIMEOUT_MINUTES must be a whole number of minutes (1 to 10080)");
+  }
+  return parsed.data * 60_000;
+}
 
 /**
  * Folds a learner's pending tries into evidence once their sessions have ended (I9 answers: the
@@ -69,13 +92,13 @@ export async function settlePendingTries(
 }
 
 /**
- * The timeout: abandons active sessions with no attempt (or start) in the last
- * SESSION_IDLE_TIMEOUT_MS and settles their pending tries. Run by the worker.
+ * The timeout: abandons open sessions with no attempt (or start) within the idle timeout
+ * (resolveSessionIdleTimeoutMs) and settles their pending tries. Run by the worker.
  */
 export async function abandonIdleSessions(
   db: DbClient,
   now: Date = new Date(),
-  idleMs: number = SESSION_IDLE_TIMEOUT_MS,
+  idleMs: number = resolveSessionIdleTimeoutMs(),
   scope?: { readonly studentId: string },
 ): Promise<number> {
   const cutoff = new Date(now.getTime() - idleMs);

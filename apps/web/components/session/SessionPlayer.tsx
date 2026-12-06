@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import type { StatusType } from "@/components/ui/StatusIcon";
 import { Screen } from "../screen/Screen";
+import { SessionEndedNotice } from "./SessionEndedNotice";
 import { inputComponentIdFor } from "../screen/components/InputScreens";
 import { preloadScreenComponents } from "../screen/registry-map";
 import {
@@ -194,6 +195,7 @@ export function SessionPlayer({
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [sessionEnded, setSessionEnded] = useState(false);
   const [fallbackFeedback, setFallbackFeedback] = useState<string | null>(null);
 
   const [assistanceUsed, setAssistanceUsed] = useState<0 | 1 | 2 | 3>(0);
@@ -370,8 +372,13 @@ export function SessionPlayer({
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as {
-          error?: { message?: string };
+          error?: { code?: string; message?: string };
         };
+        if (err.error?.code === "SESSION_INACTIVE") {
+          // An old tab: this session ended (a newer one started, or the idle timeout).
+          setSessionEnded(true);
+          return;
+        }
         throw new Error(err.error?.message || "Could not load help right now.");
       }
       const data = (await res.json()) as RequestHelpResponse;
@@ -483,8 +490,13 @@ export function SessionPlayer({
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as {
-          error?: { message?: string };
+          error?: { code?: string; message?: string };
         };
+        if (err.error?.code === "SESSION_INACTIVE") {
+          // An old tab: this session ended (a newer one started, or the idle timeout).
+          setSessionEnded(true);
+          return;
+        }
         throw new Error(err.error?.message || "Could not continue session");
       }
       const data = (await res.json()) as {
@@ -559,8 +571,13 @@ export function SessionPlayer({
 
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as {
-          error?: { message?: string };
+          error?: { code?: string; message?: string };
         };
+        if (err.error?.code === "SESSION_INACTIVE") {
+          // An old tab: this session ended (a newer one started, or the idle timeout).
+          setSessionEnded(true);
+          return;
+        }
         throw new Error(err.error?.message || "Could not check your answer");
       }
 
@@ -1102,6 +1119,14 @@ export function SessionPlayer({
   )?.segments;
   const mood = currentStep.screen.mood;
   const showHelpRow = !isBossMode && !isNotYetCollapsed;
+
+  if (sessionEnded) {
+    return (
+      <main className="min-h-screen bg-ground paper flex items-center justify-center p-4">
+        <SessionEndedNotice />
+      </main>
+    );
+  }
 
   return (
     <div className="h-[100dvh] md:h-auto md:min-h-screen bg-ground paper flex flex-col overflow-hidden md:overflow-visible">

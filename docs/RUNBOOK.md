@@ -20,7 +20,7 @@ founder or whoever deploys.
    `PROVIDER_TERMS_*` (only with signed no-retention and no-training terms), `ISOQUANT_BASE_URL` and
    `ISOQUANT_API_KEY` when the provider is ISOQUANT, `AI_MONTHLY_BUDGET_INR`. Database limits:
    `DB_LOCK_TIMEOUT_MS` (5000), `DB_STATEMENT_TIMEOUT_MS` (30000) and `DB_POOL_ACQUIRE_TIMEOUT_MS`
-   (5000). Never set `LLM_PROVIDER=mock`, `GOOGLE_OIDC_MOCK` or `PLAYWRIGHT_TEST` in production.
+   (5000); `SESSION_IDLE_TIMEOUT_MINUTES` (120). Never set `LLM_PROVIDER=mock`, `GOOGLE_OIDC_MOCK` or `PLAYWRIGHT_TEST` in production.
 2. **Postgres 16** on the VM or a managed instance in an India region; `pg_trgm` as above.
 3. **Build and migrate:** `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm db:migrate`. Seed
    content with `pnpm db:seed` on a fresh database only. Once, on a database with learners from
@@ -30,7 +30,7 @@ founder or whoever deploys.
    pm2) behind Caddy (automatic TLS, security headers, rate limits).
 5. **Worker.** Background jobs (planner, authoring, trust runs, regrades, account erasure) run in
    `apps/web/server/intel/worker.ts` (`runIntelWorkerOnce`, one batch per run). Each run also ends
-   sessions idle for 2 hours (`SESSION_IDLE_TIMEOUT_MS`), which counts their pending tries. Schedule it every
+   sessions idle for `SESSION_IDLE_TIMEOUT_MINUTES` (default 120), which counts their pending tries. Schedule it every
    minute (systemd timer or cron), `INTEL_WORKER_CONCURRENCY` 4. The I9 load test (below) showed the
    answer path unaffected with the worker in or out of the web process.
 6. **Backups:** nightly encrypted `pg_dump` to object storage, 14-day retention; test a restore

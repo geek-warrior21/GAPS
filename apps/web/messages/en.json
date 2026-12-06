@@ -449,5 +449,9 @@
       "closed": "That's the end of this question. Ready to try one like it?",
       "error": "That didn't work. Please try again."
     }
+  },
+  "session": {
+    "endedLine": "This session has ended, and your answers are saved.",
+    "endedHome": "Back to Home"
   }
 }

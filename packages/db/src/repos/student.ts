@@ -256,8 +256,10 @@ export function createStudentRepo(studentId: string, db: DbClient): StudentRepo 
       return updated ?? null;
     },
 
-    async abandonActiveSessions(options = { excludeModes: ["lesson"] }) {
-      const excludeModes = options.excludeModes ?? ["lesson"];
+    // A learner has at most one open session: every session start (under the learner lock) ends the
+    // open one first, whatever its mode.
+    async abandonActiveSessions(options = {}) {
+      const excludeModes = options.excludeModes ?? [];
       const conditions = [
         eq(learningSessions.studentId, studentId),
         eq(learningSessions.status, "active"),

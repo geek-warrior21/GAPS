@@ -4068,8 +4068,12 @@ export async function requestSessionHelp(
       const studentRepo = createStudentRepo(studentId, db);
       const session = await studentRepo.getSession(sessionId);
 
-      if (!session || session.status !== "active") {
+      if (!session) {
         throw new EngineError("Active session not found", 404);
+      }
+      if (session.status !== "active") {
+        // An old tab on an ended session (the client shows a short line and a way Home).
+        throw new EngineError("Learning session is no longer active", 400, "SESSION_INACTIVE");
       }
       // SPEC §26 S16: a Boss Battle serves no hints, explanations or worked examples.
       if (session.mode === "boss") {
@@ -4509,8 +4513,12 @@ export async function advanceLearningSessionStep(
 
       const studentRepo = createStudentRepo(studentId, db);
       const session = await studentRepo.getSession(sessionId);
-      if (!session || session.status !== "active") {
+      if (!session) {
         throw new EngineError("Active session not found", 404);
+      }
+      if (session.status !== "active") {
+        // An old tab on an ended session (the client shows a short line and a way Home).
+        throw new EngineError("Learning session is no longer active", 400, "SESSION_INACTIVE");
       }
 
       let conceptId = session.focusConceptId;
