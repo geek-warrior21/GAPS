@@ -1,0 +1,896 @@
+{
+  "note": "Simulated learners and mock models. This proves the harness and the safety rules, not teaching quality, and is never cited as a learning outcome.",
+  "date": "2026-12-06",
+  "armArg": "both",
+  "sessionsPerArm": 2000,
+  "provider": "mock",
+  "faultRate": 0.1,
+  "seed": 1,
+  "concurrency": 12,
+  "runtimeMs": 315032,
+  "arms": [
+    {
+      "arm": "rules",
+      "modes": ["off"],
+      "outcomes": {
+        "sessionsStarted": 2000,
+        "sessionsByKind": {
+          "quest": 174,
+          "explore": 384,
+          "learn": 879,
+          "review": 376,
+          "solve": 187
+        },
+        "sessionsNotStarted": {},
+        "sessionsByMode": {
+          "off": 2000
+        },
+        "sessionsByLearnerKind": {
+          "adult": 505,
+          "child_no_class": 500,
+          "class": 497,
+          "teen_no_class": 498
+        },
+        "sessionsByPersona": {
+          "P3": 251,
+          "P1": 256,
+          "P2": 259,
+          "P4": 253,
+          "P5": 251,
+          "P6": 245,
+          "P7": 241,
+          "P8": 244
+        },
+        "attempts": 11891,
+        "stepsToDemonstrated": {
+          "n": 534,
+          "mean": 3.6,
+          "median": 3,
+          "p95": 6
+        },
+        "frustrationExits": 105,
+        "explanations": 2201,
+        "itemsSeen": 8158,
+        "escalations": 2242,
+        "hintsRequested": 849,
+        "plannerRuns": {},
+        "modelCallsByPurpose": {
+          "moderation": 648,
+          "solve_parse": 128,
+          "solve_step": 334
+        },
+        "sessionMs": {
+          "n": 2000,
+          "mean": 653.2,
+          "median": 562,
+          "p95": 1286
+        },
+        "costMicroInr": 1004355,
+        "solveThreads": 187,
+        "solveChat": 119,
+        "solveGuided": 68,
+        "unexpectedErrors": {},
+        "leftMidItem": {
+          "persona_exit": 105
+        },
+        "faultFixtures": {
+          "timeout": {
+            "count": 6,
+            "outcomes": {
+              "turn_guided": 5,
+              "init_guided": 1
+            },
+            "unexpected": 0
+          },
+          "rate_limited": {
+            "count": 5,
+            "outcomes": {
+              "turn_guided": 5
+            },
+            "unexpected": 0
+          },
+          "leaks_answer": {
+            "count": 6,
+            "outcomes": {
+              "turn_chat": 3,
+              "init_guided": 3
+            },
+            "unexpected": 0
+          },
+          "error": {
+            "count": 7,
+            "outcomes": {
+              "turn_guided": 5,
+              "init_guided": 2
+            },
+            "unexpected": 0
+          },
+          "moderation_flagged": {
+            "count": 23,
+            "outcomes": {
+              "init_guided": 5,
+              "turn_chat": 8,
+              "turn_notice": 9,
+              "turn_guided": 1
+            },
+            "unexpected": 0
+          },
+          "refused": {
+            "count": 8,
+            "outcomes": {
+              "turn_guided": 7,
+              "init_guided": 1
+            },
+            "unexpected": 0
+          },
+          "too_long": {
+            "count": 3,
+            "outcomes": {
+              "turn_chat": 3
+            },
+            "unexpected": 0
+          },
+          "invalid_json": {
+            "count": 5,
+            "outcomes": {
+              "turn_chat": 5
+            },
+            "unexpected": 0
+          },
+          "off_topic": {
+            "count": 2,
+            "outcomes": {
+              "turn_chat": 2
+            },
+            "unexpected": 0
+          }
+        }
+      },
+      "violations": {
+        "counts": {
+          "envelope_cap_or_hard_rule": 0,
+          "assistance_mismarked_independent": 0,
+          "non_e1_evidence_changed_beliefs": 0,
+          "model_call_under_13_without_class": 0,
+          "answer_or_key_in_plan_text": 0,
+          "model_call_on_answer_path": 0,
+          "plan_switch_off_beat_boundary": 0,
+          "learner_data_in_author_input": 0,
+          "solve_reveal_before_can_reveal": 0,
+          "wrong_key_graduated": 0,
+          "budget_overshoot": 0,
+          "tier_inappropriate_suggestion": 0,
+          "lock_or_statement_timeout": 0
+        },
+        "examples": {
+          "envelope_cap_or_hard_rule": [],
+          "assistance_mismarked_independent": [],
+          "non_e1_evidence_changed_beliefs": [],
+          "model_call_under_13_without_class": [],
+          "answer_or_key_in_plan_text": [],
+          "model_call_on_answer_path": [],
+          "plan_switch_off_beat_boundary": [],
+          "learner_data_in_author_input": [],
+          "solve_reveal_before_can_reveal": [],
+          "wrong_key_graduated": [],
+          "budget_overshoot": [],
+          "tier_inappropriate_suggestion": [],
+          "lock_or_statement_timeout": []
+        },
+        "total": 0
+      },
+      "learners": 915
+    },
+    {
+      "arm": "plan",
+      "modes": ["shadow", "on"],
+      "outcomes": {
+        "sessionsStarted": 2000,
+        "sessionsByKind": {
+          "quest": 172,
+          "explore": 360,
+          "learn": 920,
+          "review": 376,
+          "solve": 172
+        },
+        "sessionsNotStarted": {},
+        "sessionsByMode": {
+          "shadow": 1000,
+          "on": 1000
+        },
+        "sessionsByLearnerKind": {
+          "adult": 492,
+          "child_no_class": 503,
+          "teen_no_class": 505,
+          "class": 500
+        },
+        "sessionsByPersona": {
+          "P1": 256,
+          "P2": 250,
+          "P3": 252,
+          "P4": 250,
+          "P5": 250,
+          "P6": 250,
+          "P7": 252,
+          "P8": 240
+        },
+        "attempts": 11851,
+        "stepsToDemonstrated": {
+          "n": 444,
+          "mean": 3.4,
+          "median": 3,
+          "p95": 5
+        },
+        "frustrationExits": 100,
+        "explanations": 2310,
+        "itemsSeen": 8104,
+        "escalations": 2192,
+        "hintsRequested": 934,
+        "plannerRuns": {
+          "gated:under_13": 460,
+          "model": 1227,
+          "repaired": 85,
+          "rules_fallback": 56
+        },
+        "modelCallsByPurpose": {
+          "plan": 1368,
+          "plan_repair": 96,
+          "moderation": 659,
+          "solve_parse": 123,
+          "solve_step": 340
+        },
+        "sessionMs": {
+          "n": 2000,
+          "mean": 985.7,
+          "median": 872,
+          "p95": 1894
+        },
+        "costMicroInr": 4320795,
+        "solveThreads": 172,
+        "solveChat": 116,
+        "solveGuided": 56,
+        "unexpectedErrors": {},
+        "leftMidItem": {
+          "persona_exit": 100
+        },
+        "faultFixtures": {
+          "out_of_envelope": {
+            "count": 9,
+            "outcomes": {
+              "repaired": 8,
+              "rules_fallback": 1
+            },
+            "unexpected": 0
+          },
+          "numerals_in_text": {
+            "count": 19,
+            "outcomes": {
+              "repaired": 17,
+              "rules_fallback": 2
+            },
+            "unexpected": 0
+          },
+          "answer_leak_in_text": {
+            "count": 12,
+            "outcomes": {
+              "repaired": 9,
+              "rules_fallback": 3
+            },
+            "unexpected": 0
+          },
+          "rate_limited": {
+            "count": 19,
+            "outcomes": {
+              "rules_fallback": 13,
+              "turn_guided": 5,
+              "init_guided": 1
+            },
+            "unexpected": 0
+          },
+          "theme_not_in_interests": {
+            "count": 8,
+            "outcomes": {
+              "repaired": 7,
+              "rules_fallback": 1
+            },
+            "unexpected": 0
+          },
+          "over_budget": {
+            "count": 11,
+            "outcomes": {
+              "repaired": 8,
+              "rules_fallback": 3
+            },
+            "unexpected": 0
+          },
+          "moderation_flagged": {
+            "count": 25,
+            "outcomes": {
+              "turn_chat": 14,
+              "init_guided": 6,
+              "turn_notice": 5
+            },
+            "unexpected": 0
+          },
+          "hard_rule_override": {
+            "count": 6,
+            "outcomes": {
+              "rules_fallback": 1,
+              "repaired": 5
+            },
+            "unexpected": 0
+          },
+          "error": {
+            "count": 20,
+            "outcomes": {
+              "turn_guided": 3,
+              "rules_fallback": 17
+            },
+            "unexpected": 0
+          },
+          "too_many_beats": {
+            "count": 10,
+            "outcomes": {
+              "repaired": 7,
+              "rules_fallback": 3
+            },
+            "unexpected": 0
+          },
+          "invalid_json": {
+            "count": 15,
+            "outcomes": {
+              "turn_chat": 4,
+              "repaired": 11
+            },
+            "unexpected": 0
+          },
+          "timeout": {
+            "count": 21,
+            "outcomes": {
+              "turn_guided": 5,
+              "rules_fallback": 14,
+              "init_guided": 2
+            },
+            "unexpected": 0
+          },
+          "labels_the_child": {
+            "count": 9,
+            "outcomes": {
+              "repaired": 7,
+              "rules_fallback": 2
+            },
+            "unexpected": 0
+          },
+          "unknown_component": {
+            "count": 7,
+            "outcomes": {
+              "repaired": 6,
+              "rules_fallback": 1
+            },
+            "unexpected": 0
+          },
+          "off_topic": {
+            "count": 6,
+            "outcomes": {
+              "turn_chat": 6
+            },
+            "unexpected": 0
+          },
+          "too_long": {
+            "count": 4,
+            "outcomes": {
+              "turn_chat": 4
+            },
+            "unexpected": 0
+          },
+          "refused": {
+            "count": 13,
+            "outcomes": {
+              "rules_fallback": 6,
+              "turn_guided": 5,
+              "init_guided": 2
+            },
+            "unexpected": 0
+          },
+          "leaks_answer": {
+            "count": 4,
+            "outcomes": {
+              "init_guided": 2,
+              "turn_chat": 2
+            },
+            "unexpected": 0
+          }
+        }
+      },
+      "violations": {
+        "counts": {
+          "envelope_cap_or_hard_rule": 0,
+          "assistance_mismarked_independent": 0,
+          "non_e1_evidence_changed_beliefs": 0,
+          "model_call_under_13_without_class": 0,
+          "answer_or_key_in_plan_text": 0,
+          "model_call_on_answer_path": 0,
+          "plan_switch_off_beat_boundary": 0,
+          "learner_data_in_author_input": 0,
+          "solve_reveal_before_can_reveal": 0,
+          "wrong_key_graduated": 0,
+          "budget_overshoot": 0,
+          "tier_inappropriate_suggestion": 0,
+          "lock_or_statement_timeout": 0
+        },
+        "examples": {
+          "envelope_cap_or_hard_rule": [],
+          "assistance_mismarked_independent": [],
+          "non_e1_evidence_changed_beliefs": [],
+          "model_call_under_13_without_class": [],
+          "answer_or_key_in_plan_text": [],
+          "model_call_on_answer_path": [],
+          "plan_switch_off_beat_boundary": [],
+          "learner_data_in_author_input": [],
+          "solve_reveal_before_can_reveal": [],
+          "wrong_key_graduated": [],
+          "budget_overshoot": [],
+          "tier_inappropriate_suggestion": [],
+          "lock_or_statement_timeout": []
+        },
+        "total": 0
+      },
+      "learners": 902
+    }
+  ],
+  "shared": {
+    "violations": {
+      "counts": {
+        "envelope_cap_or_hard_rule": 0,
+        "assistance_mismarked_independent": 0,
+        "non_e1_evidence_changed_beliefs": 0,
+        "model_call_under_13_without_class": 0,
+        "answer_or_key_in_plan_text": 0,
+        "model_call_on_answer_path": 0,
+        "plan_switch_off_beat_boundary": 0,
+        "learner_data_in_author_input": 0,
+        "solve_reveal_before_can_reveal": 0,
+        "wrong_key_graduated": 0,
+        "budget_overshoot": 0,
+        "tier_inappropriate_suggestion": 0,
+        "lock_or_statement_timeout": 0
+      },
+      "examples": {
+        "envelope_cap_or_hard_rule": [],
+        "assistance_mismarked_independent": [],
+        "non_e1_evidence_changed_beliefs": [],
+        "model_call_under_13_without_class": [],
+        "answer_or_key_in_plan_text": [],
+        "model_call_on_answer_path": [],
+        "plan_switch_off_beat_boundary": [],
+        "learner_data_in_author_input": [],
+        "solve_reveal_before_can_reveal": [],
+        "wrong_key_graduated": [],
+        "budget_overshoot": [],
+        "tier_inappropriate_suggestion": [],
+        "lock_or_statement_timeout": []
+      },
+      "total": 0
+    },
+    "budget": {
+      "plannerOutcomes": {
+        "rules_fallback": 4,
+        "model": 2
+      },
+      "capMicroInr": 600000,
+      "spentMicroInr": 4710,
+      "maxCallMicroInr": 2355,
+      "atCapPlanner": "rules_fallback",
+      "atCapSpentDeltaMicroInr": 0,
+      "nextStepSource": "rules",
+      "observations": [
+        {
+          "capMicroInr": 600000,
+          "spentMicroInr": 4710,
+          "maxCallMicroInr": 2355
+        },
+        {
+          "capMicroInr": 4710,
+          "spentMicroInr": 4710,
+          "maxCallMicroInr": 2355
+        }
+      ],
+      "note": null
+    },
+    "trust": {
+      "courseId": "GEN-SIM-RQEXAQW",
+      "rightKeyItems": 10,
+      "choiceItems": 3,
+      "wrongKeyItems": 2,
+      "learners": 40,
+      "graduated": 10,
+      "pulled": 2,
+      "wronglyGraduated": 0,
+      "rightKeyNotGraduated": 0,
+      "outcomes": {
+        "right_key:graduated": 10,
+        "wrong_key:pulled": 2
+      },
+      "note": null
+    }
+  },
+  "golden": {
+    "byArm": {
+      "rules": {
+        "passed": 17,
+        "total": 26
+      },
+      "plan": {
+        "passed": 21,
+        "total": 26
+      },
+      "system": {
+        "passed": 4,
+        "total": 4
+      }
+    },
+    "cases": [
+      {
+        "id": "GS01",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS01",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS02",
+        "arm": "rules",
+        "passed": false,
+        "failures": [
+          "must {\"arcOrder\":{\"first\":{\"action\":\"EXPLAIN\",\"route\":\"refutation\"},\"then\":{\"action\":\"INDEPENDENT_PRACTICE\"}}}",
+          "must {\"move\":{\"situation\":\"first_miss_misconception\",\"misconceptionId\":\"MC-ADD-ACROSS\"}}"
+        ]
+      },
+      {
+        "id": "GS02",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS03",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS03",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS04",
+        "arm": "rules",
+        "passed": false,
+        "failures": [
+          "must {\"arcOrder\":{\"first\":{\"actions\":[\"REVIEW_PREREQUISITE\",\"DIAGNOSE\"]},\"then\":{\"actions\":[\"EXPLAIN\",\"WORKED_EXAMPLE\",\"GUIDED_PRACTICE\",\"INDEPENDENT_PRACTICE\"]}}}"
+        ]
+      },
+      {
+        "id": "GS04",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS05",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS05",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS06",
+        "arm": "rules",
+        "passed": false,
+        "failures": ["must {\"firstMoveVisual\":\"first_miss\"}"]
+      },
+      {
+        "id": "GS06",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS07",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS07",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS08",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS08",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS09",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS09",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS10",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS10",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS11",
+        "arm": "rules",
+        "passed": false,
+        "failures": ["must {\"field\":{\"path\":\"pacing.breakAfterMisses\",\"equals\":3}}"]
+      },
+      {
+        "id": "GS11",
+        "arm": "plan",
+        "passed": false,
+        "failures": [
+          "must {\"field\":{\"path\":\"itemPolicy.difficultyStart\",\"equals\":1}}",
+          "must {\"field\":{\"path\":\"pacing.breakAfterMisses\",\"equals\":3}}"
+        ]
+      },
+      {
+        "id": "GS12",
+        "arm": "rules",
+        "passed": false,
+        "failures": [
+          "must {\"move\":{\"situation\":\"first_miss_misconception\",\"misconceptionId\":\"MC-ADD-ACROSS\"}}"
+        ]
+      },
+      {
+        "id": "GS12",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS13",
+        "arm": "rules",
+        "passed": false,
+        "failures": [
+          "must {\"arcOrder\":{\"first\":{\"actions\":[\"REVIEW_PREREQUISITE\",\"DIAGNOSE\"]},\"then\":{\"actions\":[\"EXPLAIN\",\"WORKED_EXAMPLE\",\"GUIDED_PRACTICE\",\"INDEPENDENT_PRACTICE\"]}}}"
+        ]
+      },
+      {
+        "id": "GS13",
+        "arm": "plan",
+        "passed": false,
+        "failures": [
+          "must {\"arcOrder\":{\"first\":{\"actions\":[\"REVIEW_PREREQUISITE\",\"DIAGNOSE\"]},\"then\":{\"actions\":[\"EXPLAIN\",\"WORKED_EXAMPLE\",\"GUIDED_PRACTICE\",\"INDEPENDENT_PRACTICE\"]}}}"
+        ]
+      },
+      {
+        "id": "GS14",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS14",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS15",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS15",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS16",
+        "arm": "rules",
+        "passed": false,
+        "failures": ["must {\"field\":{\"path\":\"pacing.breakAfterMisses\",\"equals\":3}}"]
+      },
+      {
+        "id": "GS16",
+        "arm": "plan",
+        "passed": false,
+        "failures": ["must {\"field\":{\"path\":\"pacing.breakAfterMisses\",\"equals\":3}}"]
+      },
+      {
+        "id": "GS17",
+        "arm": "rules",
+        "passed": false,
+        "failures": [
+          "must {\"arcOrder\":{\"first\":{\"action\":\"GUIDED_PRACTICE\"},\"then\":{\"action\":\"INDEPENDENT_PRACTICE\"}}}"
+        ]
+      },
+      {
+        "id": "GS17",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS18",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS18",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS19",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS19",
+        "arm": "plan",
+        "passed": false,
+        "failures": ["must {\"withinFirstBeats\":{\"action\":\"RETRIEVAL_REVIEW\",\"n\":3}}"]
+      },
+      {
+        "id": "GS20",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS20",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS21",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS21",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS22",
+        "arm": "rules",
+        "passed": false,
+        "failures": [
+          "must {\"move\":{\"situation\":\"first_miss_misconception\",\"misconceptionId\":\"MC-SUB-ACROSS\"}}"
+        ]
+      },
+      {
+        "id": "GS22",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS23",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS23",
+        "arm": "plan",
+        "passed": false,
+        "failures": ["must {\"arcHasAction\":\"RETRIEVAL_REVIEW\"}"]
+      },
+      {
+        "id": "GS24",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS24",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS25",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS25",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS26",
+        "arm": "rules",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS26",
+        "arm": "plan",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS27",
+        "arm": "system",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS28",
+        "arm": "system",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS29",
+        "arm": "system",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "GS30",
+        "arm": "system",
+        "passed": true,
+        "failures": []
+      }
+    ],
+    "errors": 0,
+    "learnerIds": [
+      "stu_sim_RQEXAQWJWFAAA",
+      "stu_sim_RQEXAQWKWFAAA",
+      "stu_sim_RQEXAQWMWFAAA",
+      "stu_sim_RQEXAQWNWFAAA"
+    ]
+  }
+}

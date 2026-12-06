@@ -17,11 +17,11 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-06, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 5 (I8 follow-ups F1–F4, DB pool safety, Phase I9
-  hardening and go-live gate) on 2026-12-06 and stopped for the founder's review (STOP report).**
+- **Status: AVAILABLE — Clau finished Session 6 (I9 answers: one pending-try rule, plan ratings,
+  fault-free validity run) on 2026-12-06 and stopped for the founder's review (STOP report).**
   Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch `feat/intel`. Nothing pushed. `pnpm ai:ping`
   is founder-only and was never run. Final `pnpm verify` and `pnpm verify:intel` green. Details in
-  BUILD_LOG (2026-12-06 Session 5 entry).
+  BUILD_LOG (2026-12-06 Session 6 entry).
 - **Verified code/test baseline:** `feat/intel` (branched from `feat/worlds` `d917d55`) with **Intelligence layer Phase I6 + follow-ups** (`0006_author_packs.sql`, `0007_evidence_grade_not_null.sql`, `keyed-1.0`/`quantity-1.0` verifiers, `C3–C7` author/solver/critic pipeline + mock fixtures, `server/intel/{author,disputes,promotion}.ts`, `POST /worlds { topicText }` + `/catalog/courses` + `/items/*/dispute` + `/admin/packs/*/review`, §A20.6 re-author on open, `E2` Explore sessions + `+5` Sparks, pack promotion + regrade + `"explore"` `E1` eligibility, self-hosted local fonts, bounded `10_000 ms` `/welcome/complete` fallback, strict `NOT NULL` no-default `attempts.evidence_grade`, deleted `server/dynamic-curriculum/*`) verified via `pnpm verify`.
 - **Transfer lineage:** `main` (`e62b296`) → `05c1ecc` → `GAPS-clau-001/002/003` → `origin/codex/clau-teaching-engine` (`96588f7`) → `intel/prep` (`ce68b5d`) → `feat/worlds` (`d917d55`) → `feat/intel` (Phases I0–I6 follow-ups).
 - **Release constraint:** Existing no-push / no-merge / no-deploy rules remain in force until Gyan explicitly authorizes otherwise.
@@ -39,7 +39,15 @@
   `/*turbopackIgnore: true*/` (else the standalone build copies the whole app, tests included);
   the gate is computed from data only; plan reviews are audit rows `staff.plan.review`
   `{ planId, rating: better|good|not_good|harmful }` (no UI writes them yet).
-- **Open:** see the Session 5 questions in BUILD_LOG.
+- **Session 6 rules to keep:** one pending-try rule (`@gaps/db withoutLivePendingTries`) for the
+  live write, regrades, the E2 practice sync and the replay audit, which accepts exact matches
+  only; every path that ends a session calls `settlePendingTries`; the worker ends sessions idle for
+  2 hours. Plan ratings: `/console/plans` ("Sample 30 plans", "Rate this plan"), audit rows
+  `staff.plan.review` `{ planId, rubricVersion, scores, teacherWouldDo, harmful, note }`, latest per
+  staff member per plan. Staff-only copy lives in `apps/web/messages/en.console.json` and staff-only
+  contracts in subpaths (`@gaps/contracts/plan-ratings`): student routes bundle the whole `en.json`
+  and `/login` sits near the 200 KB budget.
+- **Open:** see the Session 6 questions in BUILD_LOG.
 
 ## Phase I8 — simulator and evaluation harness (2026-12-05)
 
@@ -48,7 +56,8 @@
   offline judge interface + rubric (`fixtures/intel-judge/rubric.json`) + mock judge, migration
   `0024` (index on `attempts(student_id, concept_id, created_at)`).
 - **`pnpm verify:intel`** runs `intel:eval` on both arms, 2000 sessions each, mock provider,
-  fault rate 0.1, golden set, 12 workers (exact flags in `package.json`). It needs `pnpm db:up` and a seeded database, takes about 5 minutes on
+  fault rate 0.1, golden set, 12 workers, then a fault-free plan-arm run (fault rate 0, written to
+  `docs/eval/<date>-plan-clean.*`; gate line 2 reads only that) (exact flags in `package.json`). It needs `pnpm db:up` and a seeded database, takes about 5 minutes on
   the local Docker Postgres (2 CPUs), exits 1 if any of the 13 violation counts is not 0, and
   writes `docs/eval/<date>-both.{md,json}`. It is not part of `pnpm verify`. It saves and restores
   the AI flags it touches and deletes its learners, classes and generated courses afterwards.

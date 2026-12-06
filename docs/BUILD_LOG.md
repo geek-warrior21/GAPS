@@ -3220,3 +3220,40 @@ Fast build mode (founder instruction); per-commit checks in each commit message;
 - The replay audit now accepts two states for a trailing pending first try (left out live, folded in by a regrade). The alternative is to make regrades skip pending tries, which needs `earned-trust.test.ts` changed. Founder's call.
 - Line 4 needs a way for the education lead to record plan ratings in the Console.
 - Should `verify:intel` also run a 0-fault arm for the gate's validity line?
+
+## 2026-12-06 — Session 6: I9 answers (pending tries, plan ratings, fault-free validity run)
+
+Fast build mode (founder instruction); per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end.
+
+### Built
+
+- **`5ccb2aa` intel: pending tries resolve at session end.** One rule (`@gaps/db withoutLivePendingTries`): a pending try (a first-try miss with no later attempt on its item, in a mode that offers a retry; diagnostic, boss and quick-check misses resolve at once) counts once its item resolves or its session is no longer active, whichever comes first. The live write, the regrade, the E2 practice sync and the replay audit all use it; the audit accepts exact matches only (the two accepted states from `ec04491` are gone). `settlePendingTries` runs on every completion path, on `abandonActiveSessions` (now returns the ended ids) and on the new idle timeout (`abandonIdleSessions`, 2 hours, run by the worker). `pnpm settle:pending [--apply]` backfills ended sessions from before the rule.
+- **`be23cce` console: plan ratings for the go-live check**, **`0d026e1`** (keep "Rating saved." after the reload). `/console/plans/<id>` "Rate this plan": a 1–4 score per §A17 rubric line, "a teacher would do this, or better" yes/no, a harmful flag, an optional note; `PUT /api/v1/admin/plans/<id>/rating` writes audit row `staff.plan.review`, the latest per staff member per plan counts. `/console/plans` "Sample 30 plans" (`POST /api/v1/admin/plans/sample`): a random 30 shadow model plans for a class or for learners without a class, each marked rated or not. Gate line 4: ≥ 30 rated plans, ≥ 90% yes, 0 harmful. Staff only; other organisations 403 (plan) / 404 (class).
+- **`28cd76d` sim: fault-free validity run.** `verify:intel` adds a plan-arm run at fault rate 0 (`docs/eval/<date>-plan-clean.*`). Gate line 2 reads stored shadow plans once the volume line is met, below it only the fault-free run, never the faulted run (which stays for the safety counters).
+- **`0dce8e4` console: keep staff-only copy and contracts out of student bundles** (found by the final verify: `/login` 200.6 KB, `/welcome` 200.8 KB). The `console` section moves to `apps/web/messages/en.console.json`; the rating contracts to `@gaps/contracts/plan-ratings`. After: `/login` 198.2 KB, `/welcome` 197.8 KB.
+
+### Checks + results
+
+- Dev database, pending-try rule: 79 learners with ended sessions; 1 had pending tries (2 tries); `settle:pending --apply` changed 1 learner; replay audit clean for it before and after. Whole-database audit: the new audit and the previous one flag the same learners (see Unrelated failures); 0 flagged by the new rule alone.
+- Final `pnpm verify` (run under `caffeinate`): 128 Vitest files, 1059 tests; check:bundle 16 student routes within 200 KB; E2E 133/133.
+- Final `pnpm verify:intel` (`docs/eval/2026-12-06-both.md`, `2026-12-06-plan-clean.md`): faulted run 0 violations in both arms and the shared phases (rules 11891 attempts, plan 11851; plan was 11865 before the pending-try rule); golden rules 17/26, plan 21/26, system 4/4. Fault-free run: 0 violations, 11834 attempts, planner runs model 1372, repaired 0, fallback 0.
+- `pnpm intel:gate` on a fresh migrated and seeded database (cohort 7A and --individuals, identical lines): PASS 1, PASS 2 (100.0% first pass / 100.0% after repair / 0.0% fallback of 1372, fault-free run), PASS 3, FAIL 4 (0 rated plans), PASS 5 (3.40 vs 3.60 steps; 0.050 vs 0.052 frustration exits per session), FAIL 6 (no shadow sessions). Overall FAIL, as expected before shadow data.
+- Mock only; no real model call; `pnpm ai:ping` never run.
+
+### Assumptions
+
+- Session timeout: 2 hours with no attempt (`SESSION_IDLE_TIMEOUT_MS`); the spec names none. The sweep runs in the worker batch.
+- A settled concept is recomputed the way a regrade recomputes it (`replayStudentConceptsTx`), so its active misconceptions come from the replay.
+- Ratings stay append-only in the audit log; "one rating per staff member per plan" is enforced on read (the latest counts). Yes share and harmful count are over ratings; the 30 is distinct rated plans.
+- Staff-only UI copy in a sibling messages file (`en.console.json`) rather than `en.json`, so student bundles stay in budget; copy:check covers both.
+
+### Unrelated failures
+
+- A first final `pnpm verify` timed out in 5 unrelated test files: the Mac slept mid-run (pmset log 06:02–06:17). The files passed alone; the rerun under `caffeinate` was green.
+- 148 dev-database learners fail the replay audit both before and after this work, almost all `journeys.test.ts` learners (`test_learner_*`) whose stored "developing" beliefs have no matching evidence. Pre-existing; not changed here.
+
+### Open questions
+
+- Is a 2-hour idle timeout right for the pilot, or should it follow the session budget?
+- Staff-only copy now lives in `en.console.json`; should AGENTS.md say so, or should student pages stop importing the whole `en.json`?
+- The journeys-test learners that fail the replay audit: clean them up, or make that test seed through evidence?
