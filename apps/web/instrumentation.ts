@@ -2,6 +2,19 @@
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { runtimeEnv } = await import("./server/runtime-policy");
+  // Session 10: a production server never starts with a missing or placeholder secret.
+  if (process.env.NEXT_PHASE !== "phase-production-build") {
+    const { productionEnvRefusal } = await import("./server/ops/production-env");
+    const problems = productionEnvRefusal(runtimeEnv());
+    if (problems.length > 0) {
+      const { log } = await import("./server/log");
+      log.error("runtime.production_env_refused", { problems });
+      process.stderr.write(
+        `Gaps will not start: ${problems.map((p) => `${p.key} ${p.reason}`).join(", ")}. See .env.production.example.\n`,
+      );
+      process.exit(1);
+    }
+  }
   const { reportIgnoredTestSwitches } = await import("./server/test-switches");
   reportIgnoredTestSwitches(runtimeEnv());
   // E2 = A: refuse to run a writer and checker from one model family; log it once at start-up.

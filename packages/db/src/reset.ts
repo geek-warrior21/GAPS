@@ -2,10 +2,12 @@ import { pathToFileURL } from "node:url";
 import { closeSqlClients, getDb, getSqlClient, type DbClient } from "./client";
 import { loadRootEnv } from "./env";
 import { runMigrations } from "./migrate";
-import { seedDatabase } from "./seed";
+import { assertDemoSeedAllowed, seedDatabase } from "./seed";
 
 export async function resetDatabase(db: DbClient = getDb()): Promise<void> {
   loadRootEnv();
+  // Never drop a production database to re-seed the demo.
+  assertDemoSeedAllowed();
   const sql = getSqlClient();
   await sql.unsafe(
     "DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;",

@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { isLocalBrowserTestHarness, type SwitchEnv } from "@gaps/contracts/runtime-switches";
 import { createRng, makeUlid, toIstDateString } from "@gaps/domain";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { backfillWorlds, deterministicWorldId } from "./backfill";
@@ -52,7 +53,19 @@ function demoAdminTotpSecretEnc(): string {
   return encryptTotpSecret(DEMO_ADMIN_TOTP_SECRET, resolved.key);
 }
 
+/**
+ * Session 10: the demo seed (fixed PINs, passwords and a known TOTP secret) never runs in
+ * production. The browser-test harness runs a production build on loopback and seeds its own
+ * test database, so it is the one exception.
+ */
+export function assertDemoSeedAllowed(env: SwitchEnv = process.env): void {
+  if (env.NODE_ENV === "production" && !isLocalBrowserTestHarness(env)) {
+    throw new Error("The demo seed never runs in production (NODE_ENV=production).");
+  }
+}
+
 export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> {
+  assertDemoSeedAllowed();
   // 1. Sync Content
   await syncContent(db);
 
