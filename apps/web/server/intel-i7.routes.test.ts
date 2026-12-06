@@ -1047,11 +1047,19 @@ describe("Intelligence Phase I7 APIs, E2 separation, v2 consent & RBAC", () => {
       explore: { disputesPer100Served: number | null };
       cohorts: Array<{ id: string }>;
       trust?: { ruleVersion: string | null; graduation: Array<{ setting: string }> };
+      ops?: {
+        db: { sizeMb: number };
+        stepSpeed: { budgetP95Ms: number; kinds: Array<{ kind: string }> };
+      };
     };
     expect(metricsJson.plans.total).toBeGreaterThanOrEqual(1);
     // Session 10: the graduation thresholds are shown read-only with the rule version.
     expect(metricsJson.trust?.ruleVersion).toMatch(/^trust-1\.0/);
     expect(metricsJson.trust?.graduation).toHaveLength(5);
+    // Session 10: operations readout (database size, step speed against the 800 ms budget).
+    expect(metricsJson.ops?.db.sizeMb).toBeGreaterThan(0);
+    expect(metricsJson.ops?.stepSpeed.budgetP95Ms).toBe(800);
+    expect(metricsJson.ops?.stepSpeed.kinds.map((k) => k.kind)).toEqual(["attempt", "advance"]);
 
     const gateRes = await adminGateHandler(
       makeReq(`/api/v1/admin/intel/gate?cohortId=${cohortId}`, { cookie: sameOrgAdminCookie }),

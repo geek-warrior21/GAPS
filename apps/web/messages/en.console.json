@@ -210,6 +210,29 @@
       "used_up": "Used up",
       "expired": "Expired",
       "revoked": "Revoked"
-    }
+    },
+    "opsHeading": "Operations",
+    "opsDbSize": "Database {size} MB of {limit} MB ({percent}%): {level}.",
+    "opsDbSizeNoLimit": "Database {size} MB (DB_SIZE_LIMIT_MB not set, so no limit is watched).",
+    "opsDbLevels": {
+      "ok": "fine",
+      "amber": "amber, past 70%: plan a clean-up or a bigger plan",
+      "red": "red, past 85%: act now",
+      "unknown": "no limit set"
+    },
+    "opsLastTick": "Last background tick:",
+    "opsNever": "never",
+    "opsStepHeading": "Step speed, last {days} days (budget: p95 at most {budget} ms)",
+    "opsColStep": "Request",
+    "opsColCount": "Count",
+    "opsColP50": "p50 (ms)",
+    "opsColP95": "p95 (ms)",
+    "opsColBudget": "Budget",
+    "opsStepKinds": {
+      "attempt": "Answer to next step",
+      "advance": "Next to next step"
+    },
+    "opsWithinBudget": "Within",
+    "opsOverBudget": "Over"
   }
 }

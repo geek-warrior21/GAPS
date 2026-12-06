@@ -1,4 +1,15 @@
-import { and, authSessions, inArray, jobs, llmCalls, lt, or, sql, type DbClient } from "@gaps/db";
+import {
+  and,
+  authSessions,
+  inArray,
+  jobs,
+  llmCalls,
+  lt,
+  or,
+  sql,
+  stepTimings,
+  type DbClient,
+} from "@gaps/db";
 import { log } from "../log";
 
 /**
@@ -8,6 +19,7 @@ import { log } from "../log";
  *
  * - auth_sessions: expired or revoked more than 7 days ago (sign-in sessions, ~0.4 KB each).
  * - jobs: done or failed more than JOBS_RETENTION_DAYS ago (default 30).
+ * - step_timings: older than 30 days (the console reads the last 7).
  * - llm_calls: older than LLM_CALLS_RETENTION_DAYS (default 180, at least 62 so the current and
  *   previous month's AI spend stays whole; 0 keeps everything).
  *
@@ -33,6 +45,7 @@ export interface RetentionResult {
   readonly authSessions: number;
   readonly jobs: number;
   readonly llmCalls: number;
+  readonly stepTimings: number;
 }
 
 export async function pruneByRetention(
@@ -84,11 +97,23 @@ export async function pruneByRetention(
       .returning({ id: llmCalls.id });
   }
 
+  const timingIds = db
+    .select({ id: stepTimings.id })
+    .from(stepTimings)
+    .where(lt(stepTimings.createdAt, new Date(now.getTime() - 30 * DAY)))
+    .limit(RETENTION_BATCH);
+  const prunedTimings = await db
+    .delete(stepTimings)
+    .where(inArray(stepTimings.id, timingIds))
+    .returning({ id: stepTimings.id });
+
   const result = {
+    stepTimings: prunedTimings.length,
     authSessions: prunedSessions.length,
     jobs: prunedJobs.length,
     llmCalls: prunedCalls.length,
   };
-  if (result.authSessions + result.jobs + result.llmCalls > 0) log.info("ops.retention", result);
+  if (result.authSessions + result.jobs + result.llmCalls + result.stepTimings > 0)
+    log.info("ops.retention", result);
   return result;
 }

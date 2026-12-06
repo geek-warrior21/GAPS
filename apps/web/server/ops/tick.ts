@@ -11,6 +11,7 @@ import {
 import { ensureTrustNightlyScheduled } from "../intel/trust-eval";
 import { log } from "../log";
 import { abandonIdleSessions } from "../session/pending-tries";
+import { describeDbSize, type DbSizeView } from "./db-size";
 import { pruneByRetention, type RetentionResult } from "./retention";
 
 /** A tick stops claiming new jobs after this long (hPanel cron calls it every 5 minutes). */
@@ -27,6 +28,7 @@ export interface TickResult {
   readonly jobsByKind: Readonly<Partial<Record<IntelJobKind, number>>>;
   readonly stoppedAtDeadline: boolean;
   readonly retention: RetentionResult;
+  readonly dbSize: DbSizeView;
   readonly tickCount: number;
 }
 
@@ -72,6 +74,16 @@ export async function runTick(options: TickOptions = {}): Promise<TickResult> {
   });
   const stoppedAtDeadline = Date.now() >= deadline.getTime();
   const retention = await pruneByRetention(db, started);
+  // Session 10: warn from 70% of the host's size limit (the console shows amber/red too).
+  const dbSize = await describeDbSize(db);
+  if (dbSize.level === "amber" || dbSize.level === "red") {
+    log.warn("ops.db_size_warning", {
+      sizeMb: dbSize.sizeMb,
+      limitMb: dbSize.limitMb,
+      percent: dbSize.percent,
+      level: dbSize.level,
+    });
+  }
   const durationMs = Math.max(0, clock().getTime() - started.getTime());
 
   const summary = {
@@ -82,6 +94,7 @@ export async function runTick(options: TickOptions = {}): Promise<TickResult> {
     jobsByKind: batch.byKind,
     stoppedAtDeadline,
     retention,
+    dbSize,
     durationMs,
   };
   const [beat] = await db

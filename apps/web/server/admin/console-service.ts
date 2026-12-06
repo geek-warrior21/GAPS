@@ -8,6 +8,8 @@ import type {
   CohortIntelSettingsDto,
   UpdateCohortIntelSettingsRequest,
 } from "@gaps/contracts";
+import { describeDbSize } from "../ops/db-size";
+import { describeStepSpeed } from "../ops/step-speed";
 import type { LearnerSnapshot, LessonPlan } from "@gaps/contracts/intel";
 import {
   classMemberships,
@@ -23,6 +25,7 @@ import {
   desc,
   disputes,
   eq,
+  opsHeartbeat,
   events,
   featureFlags,
   flags,
@@ -1317,6 +1320,7 @@ export async function getAdminIntelMetrics(
     models: { ...describeModelPair(), cutOffs: await describeCutOffs(db) },
     budget: await describeBudget(db),
     trust: describeTrustSettings(),
+    ops: await describeOps(db),
     gateMonitoring: await describeGateMonitoring(db),
   };
 }
@@ -1360,5 +1364,19 @@ export async function getAdminIntelGate(
     cohortName: targetCohort.name,
     overallPass: checks.every((c) => c.pass),
     checks,
+  };
+}
+
+/** Session 10: operations readout for /console/intel. */
+async function describeOps(db: DbClient) {
+  const [beat] = await db
+    .select({ lastTickAt: opsHeartbeat.lastTickAt })
+    .from(opsHeartbeat)
+    .where(eq(opsHeartbeat.id, "tick"))
+    .limit(1);
+  return {
+    db: await describeDbSize(db),
+    stepSpeed: await describeStepSpeed(db),
+    lastTickAt: beat?.lastTickAt.toISOString() ?? null,
   };
 }

@@ -1174,3 +1174,20 @@ export const signupInvites = pgTable(
     ),
   ],
 );
+
+// Step speed (Session 10): how long the server took to answer each "check my answer" (attempt) and
+// "next" (advance) request, for the p50/p95 on /console/intel (budget: p95 <= 800 ms). No learner
+// id: only the kind, the duration and when. Kept 30 days (ops/retention.ts).
+export const stepTimings = pgTable(
+  "step_timings",
+  {
+    id: text("id").primaryKey(), // stt_
+    kind: text("kind").notNull(), // attempt | advance
+    durationMs: integer("duration_ms").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("step_timings_created_at_idx").on(t.createdAt),
+    check("step_timings_kind_check", sql`${t.kind} IN ('attempt', 'advance')`),
+  ],
+);

@@ -7,6 +7,8 @@ import {
   getItemInstance,
   listStudentWorlds,
   seedDatabase,
+  sql,
+  stepTimings,
   syncContent,
   worlds,
 } from "@gaps/db";
@@ -399,6 +401,19 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       });
       expect(helpRes.status).toBe(200);
 
+      // Session 10: each successful answer and "next" records its duration (step speed).
+      const timings = async (kind: "attempt" | "advance") =>
+        Number(
+          (
+            (await db
+              .select({ n: sql<number>`count(*)::int` })
+              .from(stepTimings)
+              .where(eq(stepTimings.kind, kind))) as Array<{ n: number }>
+          )[0]?.n ?? 0,
+        );
+      const attemptsBefore = await timings("attempt");
+      const advancesBefore = await timings("advance");
+
       // 5. Submit Attempt endpoint
       const attemptReq = new Request(
         `http://localhost/api/v1/sessions/${activeSessionId}/attempt`,
@@ -432,6 +447,8 @@ describe("Phase 5: Learning Session Engine, Quests, GapMap, and Review Schedulin
       expect(advRes.status).toBe(200);
       const advData = await advRes.json();
       expect(advData.step).toBeDefined();
+      expect(await timings("attempt")).toBe(attemptsBefore + 1);
+      expect(await timings("advance")).toBe(advancesBefore + 1);
     });
   });
 

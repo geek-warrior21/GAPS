@@ -305,6 +305,31 @@ export const AdminIntelMetricsResponseSchema = z.object({
       ),
     })
     .optional(),
+  /** Session 10: database size against the host limit, step speed, and the last tick. */
+  ops: z
+    .object({
+      db: z.object({
+        sizeMb: z.number(),
+        limitMb: z.number().nullable(),
+        percent: z.number().nullable(),
+        level: z.enum(["ok", "amber", "red", "unknown"]),
+      }),
+      stepSpeed: z.object({
+        budgetP95Ms: z.number(),
+        windowDays: z.number(),
+        kinds: z.array(
+          z.object({
+            kind: z.enum(["attempt", "advance"]),
+            count: z.number(),
+            p50Ms: z.number().nullable(),
+            p95Ms: z.number().nullable(),
+            overBudget: z.boolean(),
+          }),
+        ),
+      }),
+      lastTickAt: z.string().nullable(),
+    })
+    .optional(),
   /** E3.2: topic gate outcomes per IST day by tier (last 7 days), flagged above 3× the 7-day average. */
   gateMonitoring: z
     .object({

@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
+import { recordStepTiming } from "@/server/ops/step-speed";
 import { getLearnerAudience, toneForAudience } from "@/server/learn/audience";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { advanceLearningSessionStep } from "@/server/session/engine";
 
 export async function POST(req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
+  const startedMs = performance.now();
   try {
     const { sessionId } = await params;
     const principal = await requirePrincipal(req, ["student"]);
@@ -43,9 +45,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ session
       undefined,
       reflectBody,
     );
-    return NextResponse.json(
-      toneForAudience(result, await getLearnerAudience(principal.userId, getDb())),
-    );
+    const payload = toneForAudience(result, await getLearnerAudience(principal.userId, getDb()));
+    // Session 10: answer -> next step, for the step-speed p50/p95 on /console/intel.
+    await recordStepTiming(getDb(), "advance", startedMs);
+    return NextResponse.json(payload);
   } catch (err) {
     return errorResponse(err);
   }

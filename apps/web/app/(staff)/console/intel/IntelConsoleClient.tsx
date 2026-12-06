@@ -191,6 +191,50 @@ const GATE_OUTCOME_COLUMNS = [
 
 /** E3.2: topic gate outcomes per day by tier, flagged above 3× the 7-day average. */
 /** Session 10: the graduation thresholds and rule version, read-only (they are settings). */
+function OpsTile({ ops }: { readonly ops: NonNullable<AdminIntelMetricsResponse["ops"]> }) {
+  const warn = ops.db.level === "amber" || ops.db.level === "red";
+  return (
+    <section className="space-y-2" data-testid="ops-readout">
+      <h2 className="font-body text-[15px] font-bold text-ink">{C.opsHeading}</h2>
+      <p
+        className={`font-body text-[14px] ${warn ? "font-bold text-orange-ink" : "text-ink"}`}
+        data-testid="ops-db-size"
+        data-level={ops.db.level}
+        {...(warn ? { role: "alert" } : {})}
+      >
+        {ops.db.limitMb === null
+          ? C.opsDbSizeNoLimit.replace("{size}", String(ops.db.sizeMb))
+          : C.opsDbSize
+              .replace("{size}", String(ops.db.sizeMb))
+              .replace("{limit}", String(ops.db.limitMb))
+              .replace("{percent}", String(ops.db.percent))
+              .replace("{level}", C.opsDbLevels[ops.db.level])}
+      </p>
+      <p className="font-body text-[14px] text-ink" data-testid="ops-last-tick">
+        {C.opsLastTick} {ops.lastTickAt ?? C.opsNever}
+      </p>
+      <DataTable
+        caption={C.opsStepHeading
+          .replace("{days}", String(ops.stepSpeed.windowDays))
+          .replace("{budget}", String(ops.stepSpeed.budgetP95Ms))}
+        headers={[C.opsColStep, C.opsColCount, C.opsColP50, C.opsColP95, C.opsColBudget]}
+      >
+        {ops.stepSpeed.kinds.map((k) => (
+          <tr key={k.kind} className="border-t border-line" data-testid={`ops-step-${k.kind}`}>
+            <td className="px-3 py-2">{C.opsStepKinds[k.kind]}</td>
+            <td className="px-3 py-2">{k.count}</td>
+            <td className="px-3 py-2">{k.p50Ms ?? "—"}</td>
+            <td className="px-3 py-2 font-bold">{k.p95Ms ?? "—"}</td>
+            <td className={`px-3 py-2 ${k.overBudget ? "font-bold text-orange-ink" : ""}`}>
+              {k.p95Ms === null ? "—" : k.overBudget ? C.opsOverBudget : C.opsWithinBudget}
+            </td>
+          </tr>
+        ))}
+      </DataTable>
+    </section>
+  );
+}
+
 function TrustThresholdsTile({
   trust,
 }: {
@@ -397,6 +441,7 @@ export function IntelConsoleClient() {
       {data ? (
         <div className="space-y-6">
           {data.budget ? <BudgetTile budget={data.budget} onRaised={reload} /> : null}
+          {data.ops ? <OpsTile ops={data.ops} /> : null}
           {data.trust ? <TrustThresholdsTile trust={data.trust} /> : null}
           {data.gateMonitoring ? <GateMonitoringTile monitoring={data.gateMonitoring} /> : null}
           <RestrictedAlternativesPanel />
