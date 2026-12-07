@@ -6,7 +6,7 @@ import {
 } from "@gaps/contracts";
 
 /**
- * Builds §C7 Critic prompt (critic-1.0) using strictly CriticInput (I14 zero learner fields).
+ * Builds §C7 Critic prompt (critic-1.1) using strictly CriticInput (I14 zero learner fields).
  */
 export function buildCriticPrompt(input: CriticInput): {
   readonly version: typeof CRITIC_PROMPT_VERSION;
@@ -23,7 +23,7 @@ Return JSON:
   "packLevel": { "pass": boolean, "codes": [ ... ], "note": string } }
 Codes:
 ${CRITIC_CODES.join(", ")}.
-Check every item, explanation and misconception. Judge facts against mainstream textbook knowledge.`;
+Check every item, explanation and misconception. Retrieval and challenge questions are items too ("item:<id>"). A pattern appears as one sample question among the items, with the same id; judge the pattern by that sample and by its rule. Judge the keyIdea and hook in packLevel. Judge facts against mainstream textbook knowledge.`;
 
   const user = `Objective: ${input.objective}
 <pack>

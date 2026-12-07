@@ -14,13 +14,13 @@ export type LlmPurpose =
   | "topic_gate"
   /** Topic map generator (C4, map-1.1): concepts + categoryId + icon for generated world. */
   | "topic_map"
-  /** Concept pack author (C5, author-1.1): misconceptions, explanations, items. */
+  /** Concept pack author (C5, author-1.2): the concept kit of content standard v1. */
   | "author"
   /** Blind item solver check (C6, solve-1.0). */
   | "solve_check"
   /** The same blind solve by the writer (author) model: one half of the E1.4 key re-check pair. */
   | "solve_check_writer"
-  /** Concept pack critic review (C7, critic-1.0). */
+  /** Concept pack critic review (C7, critic-1.1). */
   | "critic"
   /** Voice rephrase (C8, rephrase-1.1). */
   | "rephrase";

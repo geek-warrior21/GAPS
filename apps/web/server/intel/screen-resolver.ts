@@ -79,7 +79,15 @@ export type PackExplanationsMap = Readonly<
 >;
 
 export type PackMisconceptionsMap = Readonly<
-  Record<string, { readonly title: string; readonly studentFeedback: string }>
+  Record<
+    string,
+    {
+      readonly title: string;
+      readonly studentFeedback: string;
+      /** Content standard v1: the true idea (older packs have none). */
+      readonly refutation?: string | null;
+    }
+  >
 >;
 
 export interface ResolvedItemPayload {
@@ -510,6 +518,7 @@ export function resolveScreenStep(input: ScreenResolutionInput): ScreenResolutio
             packMc?.studentFeedback ??
             "Look closely at how the parts relate before putting them together.",
           trueIdea:
+            packMc?.refutation ??
             (fallbackExp.everyday[0]?.t === "text" ? fallbackExp.everyday[0].v : undefined) ??
             "Check the key relationship carefully before trying again.",
           ctaLabel: SCREEN_COPY.ctaTryAgain,

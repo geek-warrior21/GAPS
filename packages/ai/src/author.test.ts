@@ -154,13 +154,23 @@ describe("@gaps/ai §I14, §A12, §A20.3 & §B8 author pipeline", () => {
     expect(solverOther.system).toContain("a curious beginner, plain English");
     expect(solverOther.system).not.toContain("Class other");
 
+    const mc = (id: string) => ({
+      id,
+      title: "T",
+      studentFeedback: "Note.",
+      teacherNote: "Watch.",
+      refutation: "True idea.",
+      diagnosticItemId: "itm1",
+    });
     const criticPack = {
-      misconceptions: [
-        { id: "GMC-1", title: "T", studentFeedback: "Note.", teacherNote: "Watch." },
-        { id: "GMC-2", title: "T2", studentFeedback: "Note2.", teacherNote: "Watch2." },
-      ],
+      keyIdea: "Key.",
+      hook: "Hook.",
+      misconceptions: [mc("GMC-1"), mc("GMC-2")],
       explanations: [{ route: "everyday" as const, body: "Short." }],
       items: [],
+      patterns: [],
+      retrieval: [],
+      challenge: [],
     };
     const criticCollege = buildCriticPrompt({
       gradeBand: "college",
@@ -199,10 +209,16 @@ describe("@gaps/ai §I14, §A12, §A20.3 & §B8 author pipeline", () => {
       expect(cp.result.pack?.items).toHaveLength(12);
       expect(cp.result.pack?.explanations).toHaveLength(3);
       expect(cp.result.pack?.misconceptions).toHaveLength(3);
+      // Content standard v1: two retrieval items and one challenge; no number pattern, since
+      // the mock writes one only for a numeric concept (kit-checks.test.ts covers that).
+      expect(cp.result.pack?.patterns).toEqual([]);
+      expect(cp.result.pack?.retrieval.map((i) => i.id)).toEqual(["ret1", "ret2"]);
+      expect(cp.result.pack?.challenge.map((i) => i.id)).toEqual(["chl1"]);
     }
 
+    // Every question is solved twice: 12 fixed, 2 retrieval, 1 challenge.
     const solverCalls = mock.recordedCalls.filter((c) => c.purpose === "solve_check");
-    expect(solverCalls).toHaveLength(4 * 12 * 2);
+    expect(solverCalls).toHaveLength(4 * (12 + 2 + 1) * 2);
     expect(solverCalls[0]?.temperature).toBe(0.1);
     expect(solverCalls[1]?.temperature).toBe(0.5);
 
@@ -406,6 +422,8 @@ describe("@gaps/ai §I14, §A12, §A20.3 & §B8 author pipeline", () => {
 describe("E1.2 computed lane (§A20.14)", () => {
   const common = {
     difficulty: 1 as const,
+    skill: "equal-groups",
+    targets: ["GMC-1"],
     prompt: "Ravi stacks 4 tiles in each of 3 rows. How many tiles?",
     hints: ["Rows are equal.", "Count groups of 4.", "Multiply 4 by the rows."] as [
       string,
@@ -555,9 +573,9 @@ describe("E1.2 computed lane (§A20.14)", () => {
     expect(res.solverAudit.some((s) => s.itemId === "itm1")).toBe(false);
   });
 
-  it("the author prompt asks for an expression on every numeric answer (author-1.1)", () => {
+  it("the author prompt asks for an expression on every numeric answer (author-1.2)", () => {
     const prompt = buildAuthorPackPrompt(makeSamplePackInput());
-    expect(prompt.version).toBe("author-1.1");
+    expect(prompt.version).toBe("author-1.2");
     expect(prompt.system).toContain(
       'Every question whose answer is a number must carry "expression"',
     );

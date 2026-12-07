@@ -106,7 +106,10 @@ export { buildBlindSolverPrompt } from "./prompts/solve-check";
 export { buildCriticPrompt } from "./prompts/critic";
 
 export {
+  adjacentSameForm,
+  arrangeQuestions,
   averageSentenceWords,
+  checkConceptKit,
   computedLaneKind,
   itemToBlindSolverSpec,
   runAuthorTopicPipeline,
@@ -118,9 +121,20 @@ export {
   type DroppedElementRecord,
   type ItemSolverAudit,
   type PackAttemptTrace,
+  type PackCheckOutcome,
   type RunAuthorTopicPipelineResult,
   type RunPackAuthorPipelineResult,
 } from "./pipelines/author";
+export {
+  PATTERN_HASH_SEEDS,
+  PATTERN_SAMPLE_SEED,
+  patternInstanceItem,
+  patternItem,
+  patternProblems,
+  patternSampleOutputs,
+  patternSpecOf,
+  type PatternItemOutcome,
+} from "./pipelines/pattern-item";
 
 export {
   TOPIC_MAP_PROMPT_VERSION,

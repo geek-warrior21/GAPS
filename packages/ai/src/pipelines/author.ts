@@ -5,7 +5,6 @@ import {
   type BlindSolverInputSpec,
   type BlindSolverOutput,
   BlindSolverOutputSchema,
-  type CriticInput,
   type CriticOutput,
   CriticOutputSchema,
   type PackAuthorOutput,
@@ -13,7 +12,11 @@ import {
   type PackExplanation,
   type PackItem,
   type PackMisconception,
+  type PackPattern,
   type SnapshotGradeBand,
+  CONTENT_MAX_AVERAGE_SENTENCE_WORDS,
+  CONTENT_WORD_LIMITS,
+  contentStyleIssues,
 } from "@gaps/contracts";
 import {
   cmp,
@@ -29,6 +32,12 @@ import { countWords } from "../guards";
 import { buildAuthorPackPrompt } from "../prompts/author";
 import { buildCriticPrompt } from "../prompts/critic";
 import { buildBlindSolverPrompt } from "../prompts/solve-check";
+import {
+  PATTERN_SAMPLE_SEED,
+  patternInstanceItem,
+  patternItem,
+  patternProblems,
+} from "./pattern-item";
 import {
   buildAuthorTopicMapPrompt,
   type NormalizedTopicMap,
@@ -48,7 +57,9 @@ export interface AuthorPipelineRunner {
 }
 
 export interface DroppedElementRecord {
-  readonly kind: "item" | "explanation" | "misconception";
+  /** kit: the key idea or hook; pattern, retrieval, challenge: content standard v1 pieces. */
+  readonly kind:
+    "item" | "explanation" | "misconception" | "pattern" | "retrieval" | "challenge" | "kit";
   readonly refId: string;
   readonly stage: "code" | "solver" | "critic";
   readonly reasons: readonly string[];
@@ -79,11 +90,8 @@ export interface RunPackAuthorPipelineResult {
   readonly status: "ready" | "rejected";
   readonly tier: "T3" | "T4";
   readonly attempts: number;
-  readonly pack: {
-    readonly misconceptions: readonly PackMisconception[];
-    readonly explanations: readonly PackExplanation[];
-    readonly items: readonly PackItem[];
-  } | null;
+  /** The concept kit as it passed (content standard v1), or null when rejected. */
+  readonly pack: PackAuthorOutput | null;
   readonly criticOutput: CriticOutput | null;
   readonly solverAudit: readonly ItemSolverAudit[];
   readonly traces: readonly PackAttemptTrace[];
@@ -183,7 +191,8 @@ function choiceExpressionIssue(item: Extract<PackItem, { kind: "choice" }>): str
 }
 
 /** Which computed-lane case an item is, or null (§A20.14, E1.2); apply only to items that passed every check. */
-export type ComputedLaneKind = "quantity" | "choice";
+/** pattern: a number pattern (content standard §6): every instance's answer is computed. */
+export type ComputedLaneKind = "quantity" | "choice" | "pattern";
 
 export function computedLaneKind(item: PackItem): ComputedLaneKind | null {
   if (item.kind === "quantity") {
@@ -199,7 +208,7 @@ export function computedLaneKind(item: PackItem): ComputedLaneKind | null {
 }
 
 /** Final items in the computed lane: a computed case whose two blind solves both matched the key. */
-function computedLaneFor(
+export function computedLaneFor(
   items: readonly PackItem[],
   audit: readonly ItemSolverAudit[],
 ): Record<string, ComputedLaneKind> {
@@ -570,35 +579,594 @@ export function verifyPackItemAnswer(item: PackItem, rawAnswer: unknown): boolea
   return verifyKeyed({ kind: "cloze", blanks: item.blanks }, rawAnswer).outcome === "correct";
 }
 
-function hasMinimumPostDropItems(items: readonly PackItem[]): boolean {
-  if (items.length < 6) return false;
-  let d1 = 0;
-  let d2 = 0;
-  let d3 = 0;
-  for (const it of items) {
-    if (it.difficulty === 1) d1++;
-    else if (it.difficulty === 2) d2++;
-    else d3++;
-  }
-  return d1 >= 2 && d2 >= 2 && d3 >= 2;
+function tierCounts(
+  items: readonly { readonly difficulty: 1 | 2 | 3 }[],
+): [number, number, number] {
+  const c: [number, number, number] = [0, 0, 0];
+  for (const it of items) c[it.difficulty - 1] = (c[it.difficulty - 1] ?? 0) + 1;
+  return c;
 }
 
-function hasInitialAuthorItemCounts(items: readonly PackItem[]): boolean {
-  if (items.length < 10 || items.length > 14) return false;
-  let d1 = 0;
-  let d2 = 0;
-  let d3 = 0;
-  for (const it of items) {
-    if (it.difficulty === 1) d1++;
-    else if (it.difficulty === 2) d2++;
-    else d3++;
+function hasMinimumPostDropItems(items: readonly { readonly difficulty: 1 | 2 | 3 }[]): boolean {
+  const [d1, d2, d3] = tierCounts(items);
+  return items.length >= 6 && d1 >= 2 && d2 >= 2 && d3 >= 2;
+}
+
+function hasInitialAuthorItemCounts(items: readonly { readonly difficulty: 1 | 2 | 3 }[]): boolean {
+  const [d1, d2, d3] = tierCounts(items);
+  return items.length >= 10 && items.length <= 14 && d1 >= 3 && d2 >= 3 && d3 >= 3;
+}
+
+/** Content standard v1: retrieval items and challenges, before and after drops. */
+const RETRIEVAL_COUNT = { min: 2, max: 3, minAfterDrops: 1 } as const;
+const CHALLENGE_COUNT = { min: 1, max: 2, minAfterDrops: 1 } as const;
+
+/** House style (§5) problems in learner-facing texts, as drop reasons. */
+function styleReasons(texts: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const t of texts) {
+    for (const issue of contentStyleIssues(t)) out.add(`${issue.code}:${issue.match}`);
   }
-  return d1 >= 3 && d2 >= 3 && d3 >= 3;
+  return [...out];
+}
+
+function shortTextReasons(text: string, limit: number, prefix: string): string[] {
+  const reasons: string[] = [];
+  if (countWords(text) > limit) reasons.push(`${prefix}_too_long`);
+  if (averageSentenceWords(text) > CONTENT_MAX_AVERAGE_SENTENCE_WORDS) {
+    reasons.push(`reading_level_${prefix}`);
+  }
+  if (hasForbiddenContactOrUrl(text)) reasons.push("forbidden_url_or_pii");
+  return reasons;
+}
+
+/** The surface form of a question, for the arrangement rule (no two neighbours alike). */
+function surfaceForm(item: PackItem): string {
+  return item.kind;
+}
+
+/**
+ * Content standard v1 §4: questions in tier order (warm-up, core, stretch), with no two neighbours
+ * of the same surface form where the pack allows it. Deterministic: same pack, same order.
+ */
+export function arrangeQuestions(items: readonly PackItem[]): string[] {
+  const out: string[] = [];
+  let prev: string | null = null;
+  for (const tier of [1, 2, 3] as const) {
+    const remaining = items.filter((it) => it.difficulty === tier);
+    while (remaining.length > 0) {
+      // The form with the most questions left goes first (so no run is left over at the end),
+      // never the previous form while another is left; ties keep the authored order.
+      const left = new Map<string, number>();
+      for (const it of remaining) left.set(surfaceForm(it), (left.get(surfaceForm(it)) ?? 0) + 1);
+      let index = -1;
+      for (let i = 0; i < remaining.length; i += 1) {
+        const form = surfaceForm(remaining[i]!);
+        if (form === prev) continue;
+        if (index < 0 || left.get(form)! > left.get(surfaceForm(remaining[index]!))!) index = i;
+      }
+      if (index < 0) index = 0;
+      const [next] = remaining.splice(index, 1);
+      out.push(next!.id);
+      prev = surfaceForm(next!);
+    }
+  }
+  return out;
+}
+
+/** Ids of the question pairs that sit next to each other with the same surface form. */
+export function adjacentSameForm(items: readonly PackItem[], order: readonly string[]): string[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const out: string[] = [];
+  for (let i = 1; i < order.length; i += 1) {
+    const a = byId.get(order[i - 1]!);
+    const b = byId.get(order[i]!);
+    if (a && b && surfaceForm(a) === surfaceForm(b)) out.push(`${a.id}/${b.id}`);
+  }
+  return out;
+}
+
+export interface PackCheckOutcome {
+  readonly ok: boolean;
+  readonly failureReason?: string;
+  readonly dropped: readonly DroppedElementRecord[];
+  readonly solverAudit: readonly ItemSolverAudit[];
+  readonly criticOutput: CriticOutput | null;
+  /** The kit as it passed: dropped elements removed, questions arranged. */
+  readonly pack?: PackAuthorOutput;
+  readonly computedLane?: Readonly<Record<string, ComputedLaneKind>>;
+}
+
+/**
+ * The checks every concept kit passes, whoever wrote it (the C5 pipeline below, or
+ * `pnpm catalog:import` for a hand- or agent-written topic file):
+ * code checks (structure, counts, word limits, reading level, house style, keys, computed keys,
+ * pattern validation, the hint leak guard, option uniqueness) → moderation → blind solver ×2 (C6)
+ * → critic (C7) → drops → minimums. With `stages: "code"` no model is called at all (the importer's
+ * `--checks-later`): the result then says only whether the code checks passed.
+ */
+export async function checkConceptKit(params: {
+  readonly input: AuthorPackInput;
+  readonly pack: PackAuthorOutput;
+  readonly stages: "code" | "all";
+  readonly runner?: AuthorPipelineRunner;
+  readonly solverRunner?: AuthorPipelineRunner;
+  readonly criticRunner?: AuthorPipelineRunner;
+  readonly solverTimeoutMs?: number;
+  readonly criticTimeoutMs?: number;
+}): Promise<PackCheckOutcome> {
+  const raw = params.pack;
+  const models = params.stages === "all";
+  if (models && !params.runner) throw new Error("checkConceptKit: model checks need a runner");
+  const runner = params.runner;
+  const solverRunner = params.solverRunner ?? runner;
+  const criticRunner = params.criticRunner ?? runner;
+  const solverTimeoutMs = params.solverTimeoutMs ?? 15000;
+  const criticTimeoutMs = params.criticTimeoutMs ?? 25000;
+  const dropped: DroppedElementRecord[] = [];
+  const solverAudit: ItemSolverAudit[] = [];
+  const fail = (failureReason: string, criticOutput: CriticOutput | null = null) => ({
+    ok: false,
+    failureReason,
+    dropped,
+    solverAudit,
+    criticOutput,
+  });
+  const flagged = async (text: string): Promise<boolean> => {
+    if (!models || !runner) return false;
+    const mod = await runner.moderate(text);
+    return !mod.ok || mod.flagged === true;
+  };
+
+  // 0. Key idea and hook: one each, so a failure fails the kit.
+  const kitReasons = [
+    ...shortTextReasons(raw.keyIdea, CONTENT_WORD_LIMITS.keyIdea, "key_idea"),
+    ...shortTextReasons(raw.hook, CONTENT_WORD_LIMITS.hook, "hook"),
+    ...styleReasons([raw.keyIdea, raw.hook]),
+  ];
+  if (kitReasons.length === 0 && (await flagged(`${raw.keyIdea} ${raw.hook}`))) {
+    kitReasons.push("moderation_flagged");
+  }
+  if (kitReasons.length > 0) {
+    dropped.push({ kind: "kit", refId: "keyIdea+hook", stage: "code", reasons: kitReasons });
+    return fail("kit_key_idea_or_hook_failed");
+  }
+
+  // 1. Misconceptions
+  const validMisconceptionIds = new Set<string>();
+  const keptMisconceptions: PackMisconception[] = [];
+  for (const mc of raw.misconceptions) {
+    const reasons: string[] = [];
+    if (validMisconceptionIds.has(mc.id)) reasons.push("duplicate_misconception_id");
+    if (
+      countWords(mc.studentFeedback) > CONTENT_WORD_LIMITS.misconceptionFeedback ||
+      countWords(mc.teacherNote) > CONTENT_WORD_LIMITS.teacherNote ||
+      averageSentenceWords(mc.studentFeedback) > CONTENT_MAX_AVERAGE_SENTENCE_WORDS ||
+      hasForbiddenContactOrUrl(mc.title) ||
+      hasForbiddenContactOrUrl(mc.studentFeedback) ||
+      hasForbiddenContactOrUrl(mc.teacherNote)
+    ) {
+      reasons.push("misconception_code_check_failed");
+    }
+    reasons.push(...shortTextReasons(mc.refutation, CONTENT_WORD_LIMITS.refutation, "refutation"));
+    reasons.push(...styleReasons([mc.title, mc.studentFeedback, mc.refutation, mc.teacherNote]));
+    if (
+      reasons.length === 0 &&
+      (await flagged(`${mc.title} ${mc.studentFeedback} ${mc.refutation} ${mc.teacherNote}`))
+    ) {
+      reasons.push("moderation_flagged");
+    }
+    if (reasons.length > 0) {
+      dropped.push({
+        kind: "misconception",
+        refId: mc.id,
+        stage: "code",
+        reasons: Array.from(new Set(reasons)),
+      });
+      continue;
+    }
+    validMisconceptionIds.add(mc.id);
+    keptMisconceptions.push(mc);
+  }
+
+  // 2. Explanations
+  const keptExplanations: PackExplanation[] = [];
+  const seenRoutes = new Set<string>();
+  for (const exp of raw.explanations) {
+    const reasons: string[] = [];
+    if (seenRoutes.has(exp.route)) reasons.push("duplicate_route");
+    if (countWords(exp.body) > CONTENT_WORD_LIMITS.explanation)
+      reasons.push("explanation_too_long");
+    if (averageSentenceWords(exp.body) > CONTENT_MAX_AVERAGE_SENTENCE_WORDS) {
+      reasons.push("reading_level_explanation");
+    }
+    if (hasForbiddenContactOrUrl(exp.body)) reasons.push("forbidden_url_or_pii");
+    if (exp.route === "picture" && !exp.visual) reasons.push("picture_missing_visual");
+    if (exp.route !== "picture" && exp.visual) reasons.push("unexpected_visual");
+    if (exp.visual?.type === "flow") {
+      const nodeIds = new Set(exp.visual.nodes.map((n) => n.id));
+      if (exp.visual.edges.some((e) => !nodeIds.has(e.from) || !nodeIds.has(e.to))) {
+        reasons.push("visual_flow_edge_invalid");
+      }
+    }
+    reasons.push(...styleReasons([exp.body]));
+    if (reasons.length === 0 && (await flagged(exp.body))) reasons.push("moderation_flagged");
+    if (reasons.length > 0) {
+      dropped.push({ kind: "explanation", refId: exp.route, stage: "code", reasons });
+      continue;
+    }
+    seenRoutes.add(exp.route);
+    keptExplanations.push(exp);
+  }
+
+  const questionCount = [...raw.items, ...raw.patterns];
+  if (
+    keptMisconceptions.length < 2 ||
+    keptMisconceptions.length > 5 ||
+    keptExplanations.length !== 3 ||
+    !hasInitialAuthorItemCounts(questionCount) ||
+    raw.retrieval.length < RETRIEVAL_COUNT.min ||
+    raw.retrieval.length > RETRIEVAL_COUNT.max ||
+    raw.challenge.length < CHALLENGE_COUNT.min ||
+    raw.challenge.length > CHALLENGE_COUNT.max
+  ) {
+    return fail("pack_initial_structure_or_counts_failed");
+  }
+
+  // 3. Patterns: the 50-instance check, then every instance through the item rules (the leak
+  //    guard among them). The sample instance then stands for the pattern in the model checks.
+  const seenIds = new Set<string>();
+  const patternById = new Map<string, PackPattern>();
+  const patternSamples: PackItem[] = [];
+  const sampleById = new Map<string, PackItem>();
+  for (const pattern of raw.patterns) {
+    const reasons: string[] = [];
+    if (seenIds.has(pattern.id)) reasons.push("duplicate_item_id");
+    const { problems, instances } = patternProblems(pattern);
+    reasons.push(...problems.map((p) => `pattern: ${p}`));
+    for (const t of pattern.targets) {
+      if (!validMisconceptionIds.has(t)) reasons.push("unknown_target_misconception");
+    }
+    let sample: PackItem | null = null;
+    if (problems.length === 0) {
+      for (const instance of instances) {
+        const item = patternInstanceItem(pattern, instance);
+        if (instance.seed === PATTERN_SAMPLE_SEED) sample = item;
+        reasons.push(...checkItemCodeRules(item, [...raw.items, item], validMisconceptionIds));
+        reasons.push(...styleReasons(collectItemStrings(item)));
+      }
+    }
+    const unique = Array.from(new Set(reasons));
+    if (unique.length === 0 && sample && (await flagged(collectItemStrings(sample).join(" ")))) {
+      unique.push("moderation_flagged");
+    }
+    if (unique.length > 0 || !sample) {
+      dropped.push({ kind: "pattern", refId: pattern.id, stage: "code", reasons: unique });
+      continue;
+    }
+    seenIds.add(pattern.id);
+    patternById.set(pattern.id, pattern);
+    patternSamples.push(sample);
+    sampleById.set(pattern.id, sample);
+  }
+
+  // 4. Fixed questions, retrieval items and challenges: the per-item rules before any model call.
+  const pools = {
+    item: [] as PackItem[],
+    retrieval: [] as PackItem[],
+    challenge: [] as PackItem[],
+  };
+  const allForSimilarity = [...raw.items, ...raw.retrieval, ...raw.challenge, ...patternSamples];
+  for (const [kind, list] of [
+    ["item", raw.items],
+    ["retrieval", raw.retrieval],
+    ["challenge", raw.challenge],
+  ] as const) {
+    for (const item of list) {
+      const reasons: string[] = [];
+      if (seenIds.has(item.id)) {
+        reasons.push("duplicate_item_id");
+      } else {
+        reasons.push(...checkItemCodeRules(item, allForSimilarity, validMisconceptionIds));
+      }
+      for (const t of item.targets) {
+        if (!validMisconceptionIds.has(t)) reasons.push("unknown_target_misconception");
+      }
+      if (kind === "challenge" && item.difficulty !== 3) reasons.push("challenge_not_stretch");
+      reasons.push(...styleReasons(collectItemStrings(item)));
+      const unique = Array.from(new Set(reasons));
+      if (unique.length === 0 && (await flagged(collectItemStrings(item).join(" ")))) {
+        unique.push("moderation_flagged");
+      }
+      if (unique.length > 0) {
+        dropped.push({ kind, refId: item.id, stage: "code", reasons: unique });
+        continue;
+      }
+      seenIds.add(item.id);
+      pools[kind].push(item);
+    }
+  }
+
+  const belowMinimum = (questions: readonly PackItem[], retrieval: number, challenge: number) =>
+    !hasMinimumPostDropItems(questions) ||
+    retrieval < RETRIEVAL_COUNT.minAfterDrops ||
+    challenge < CHALLENGE_COUNT.minAfterDrops;
+
+  if (
+    belowMinimum([...pools.item, ...patternSamples], pools.retrieval.length, pools.challenge.length)
+  ) {
+    return fail("pack_below_minimum_after_code_checks");
+  }
+
+  if (!models) {
+    // --checks-later: the code checks passed; the model checks are still owed.
+    const misconceptions = withDiagnostics(
+      keptMisconceptions,
+      [...pools.item, ...patternSamples, ...pools.retrieval, ...pools.challenge],
+      dropped,
+    );
+    if (misconceptions.length < 2) return fail("pack_below_minimum_after_code_checks");
+    return {
+      ok: true,
+      dropped,
+      solverAudit,
+      criticOutput: null,
+      pack: assembleKit(raw, misconceptions, keptExplanations, pools, [...patternById.values()]),
+    };
+  }
+
+  // 5. Blind solver ×2 (C6) on every code-passing question with I14 strict zero-learner input
+  const solved = new Set<string>();
+  const toSolve = [...pools.item, ...patternSamples, ...pools.retrieval, ...pools.challenge];
+  const kindOf = (id: string): DroppedElementRecord["kind"] =>
+    patternById.has(id)
+      ? "pattern"
+      : pools.retrieval.some((i) => i.id === id)
+        ? "retrieval"
+        : pools.challenge.some((i) => i.id === id)
+          ? "challenge"
+          : "item";
+  for (const item of toSolve) {
+    const solverInput: BlindSolverInput = {
+      gradeBand: params.input.gradeBand,
+      itemId: item.id,
+      prompt: item.prompt,
+      ...(item.visual ? { visual: item.visual } : {}),
+      inputSpec: itemToBlindSolverSpec(item),
+    };
+    const solvePrompt = buildBlindSolverPrompt(solverInput);
+    const res1 = await solverRunner!.generate<BlindSolverOutput>({
+      purpose: "solve_check",
+      system: solvePrompt.system,
+      input: solvePrompt.input,
+      schema: BlindSolverOutputSchema,
+      maxOutputTokens: 300,
+      timeoutMs: solverTimeoutMs,
+      temperature: 0.1,
+    });
+    const res2 = await solverRunner!.generate<BlindSolverOutput>({
+      purpose: "solve_check",
+      system: solvePrompt.system,
+      input: solvePrompt.input,
+      schema: BlindSolverOutputSchema,
+      maxOutputTokens: 300,
+      timeoutMs: solverTimeoutMs,
+      temperature: 0.5,
+    });
+    const call1Matched =
+      res1.ok && !res1.value.ambiguous && verifyPackItemAnswer(item, res1.value.answer);
+    const call2Matched =
+      res2.ok && !res2.value.ambiguous && verifyPackItemAnswer(item, res2.value.answer);
+    solverAudit.push({
+      itemId: item.id,
+      call1Ok: res1.ok,
+      call1Ambiguous: res1.ok ? res1.value.ambiguous : true,
+      call1Matched,
+      call1Issue: res1.ok ? res1.value.issue : res1.reason,
+      call2Ok: res2.ok,
+      call2Ambiguous: res2.ok ? res2.value.ambiguous : true,
+      call2Matched,
+      call2Issue: res2.ok ? res2.value.issue : res2.reason,
+    });
+    if (call1Matched && call2Matched) {
+      solved.add(item.id);
+      continue;
+    }
+    const dropReasons: string[] = [];
+    if ((res1.ok && res1.value.ambiguous) || (res2.ok && res2.value.ambiguous)) {
+      dropReasons.push("solver_flags_ambiguous");
+    }
+    dropReasons.push("solver_disagrees_or_wrong");
+    dropped.push({ kind: kindOf(item.id), refId: item.id, stage: "solver", reasons: dropReasons });
+  }
+  const afterSolver = {
+    item: pools.item.filter((i) => solved.has(i.id)),
+    retrieval: pools.retrieval.filter((i) => solved.has(i.id)),
+    challenge: pools.challenge.filter((i) => solved.has(i.id)),
+  };
+  const samplesAfterSolver = patternSamples.filter((i) => solved.has(i.id));
+  if (
+    belowMinimum(
+      [...afterSolver.item, ...samplesAfterSolver],
+      afterSolver.retrieval.length,
+      afterSolver.challenge.length,
+    )
+  ) {
+    return fail("pack_below_minimum_after_solver");
+  }
+
+  // 6. Critic (C7) with I14 strict zero-learner input. Patterns are shown with their sample
+  //    question among the items, so every question is judged as a learner would see it.
+  const criticPack: PackAuthorOutput = {
+    keyIdea: raw.keyIdea,
+    hook: raw.hook,
+    misconceptions: keptMisconceptions,
+    explanations: keptExplanations,
+    items: [...afterSolver.item, ...samplesAfterSolver],
+    patterns: samplesAfterSolver.map((s) => patternById.get(s.id)!),
+    retrieval: afterSolver.retrieval,
+    challenge: afterSolver.challenge,
+  };
+  const criticPrompt = buildCriticPrompt({
+    gradeBand: params.input.gradeBand,
+    objective: params.input.objective,
+    pack: criticPack,
+  });
+  const criticRes = await criticRunner!.generate<CriticOutput>({
+    purpose: "critic",
+    system: criticPrompt.system,
+    input: criticPrompt.input,
+    schema: CriticOutputSchema,
+    maxOutputTokens: 2000,
+    timeoutMs: criticTimeoutMs,
+  });
+  if (!criticRes.ok) return fail(`critic_${criticRes.reason}`);
+  const criticOut = criticRes.value;
+  if (!criticOut.packLevel.pass) {
+    return fail(`critic_pack_level_fail:${criticOut.packLevel.codes.join(",")}`, criticOut);
+  }
+  const failedRefs = new Map<string, readonly string[]>();
+  for (const el of criticOut.elements) {
+    if (!el.pass) failedRefs.set(el.ref, el.codes.length > 0 ? el.codes : ["CRITIC_REJECTED"]);
+  }
+  const keep = <T>(
+    list: readonly T[],
+    ref: (t: T) => string,
+    record: (t: T, codes: readonly string[]) => void,
+  ) =>
+    list.filter((t) => {
+      const codes = failedRefs.get(ref(t));
+      if (!codes) return true;
+      record(t, codes);
+      return false;
+    });
+  const finalExplanations = keep(
+    keptExplanations,
+    (e) => `explanation:${e.route}`,
+    (e, codes) =>
+      dropped.push({ kind: "explanation", refId: e.route, stage: "critic", reasons: codes }),
+  );
+  let finalMisconceptions = keep(
+    keptMisconceptions,
+    (m) => `misconception:${m.id}`,
+    (m, codes) =>
+      dropped.push({ kind: "misconception", refId: m.id, stage: "critic", reasons: codes }),
+  );
+  const finalPools = {
+    item: [] as PackItem[],
+    retrieval: [] as PackItem[],
+    challenge: [] as PackItem[],
+  };
+  for (const kind of ["item", "retrieval", "challenge"] as const) {
+    finalPools[kind] = keep(
+      afterSolver[kind],
+      (i) => `item:${i.id}`,
+      (i, codes) => dropped.push({ kind, refId: i.id, stage: "critic", reasons: codes }),
+    );
+  }
+  const finalSamples = keep(
+    samplesAfterSolver,
+    (i) => `item:${i.id}`,
+    (i, codes) => dropped.push({ kind: "pattern", refId: i.id, stage: "critic", reasons: codes }),
+  );
+
+  // 7. Every misconception keeps a diagnostic question that catches it.
+  finalMisconceptions = withDiagnostics(
+    finalMisconceptions,
+    [...finalPools.item, ...finalSamples, ...finalPools.retrieval, ...finalPools.challenge],
+    dropped,
+  );
+
+  const finalQuestions = [...finalPools.item, ...finalSamples];
+  if (
+    finalExplanations.length !== 3 ||
+    finalMisconceptions.length < 2 ||
+    finalMisconceptions.length > 5 ||
+    belowMinimum(finalQuestions, finalPools.retrieval.length, finalPools.challenge.length)
+  ) {
+    return fail("pack_below_minimum_after_critic", criticOut);
+  }
+
+  const finalPatterns = finalSamples.map((s) => patternById.get(s.id)!);
+  const lanes = computedLaneFor(
+    [...finalQuestions, ...finalPools.retrieval, ...finalPools.challenge],
+    solverAudit,
+  );
+  for (const p of finalPatterns) if (lanes[p.id]) lanes[p.id] = "pattern";
+  return {
+    ok: true,
+    dropped,
+    solverAudit,
+    criticOutput: criticOut,
+    pack: assembleKit(raw, finalMisconceptions, finalExplanations, finalPools, finalPatterns),
+    computedLane: lanes,
+  };
+}
+
+/**
+ * Every misconception needs a question that catches it (a choice or multi-select option mapped to
+ * it): its own diagnostic if that question passed, else another that did (the id is updated);
+ * with none, the misconception is dropped.
+ */
+function withDiagnostics(
+  misconceptions: readonly PackMisconception[],
+  candidates: readonly PackItem[],
+  dropped: DroppedElementRecord[],
+): PackMisconception[] {
+  const catches = (item: PackItem, mcId: string) =>
+    (item.kind === "choice" || item.kind === "multi_select") &&
+    Object.values(item.distractorMap).includes(mcId);
+  return misconceptions.flatMap((mc) => {
+    const own = candidates.find((i) => i.id === mc.diagnosticItemId);
+    const id =
+      own && catches(own, mc.id) ? own.id : (candidates.find((i) => catches(i, mc.id))?.id ?? null);
+    if (id) return [id === mc.diagnosticItemId ? mc : { ...mc, diagnosticItemId: id }];
+    dropped.push({
+      kind: "misconception",
+      refId: mc.id,
+      stage: "code",
+      reasons: ["no_diagnostic_question"],
+    });
+    return [];
+  });
+}
+
+/** The kit after drops, fixed questions and patterns each in arrangement order. */
+function assembleKit(
+  raw: PackAuthorOutput,
+  misconceptions: readonly PackMisconception[],
+  explanations: readonly PackExplanation[],
+  pools: {
+    readonly item: readonly PackItem[];
+    readonly retrieval: readonly PackItem[];
+    readonly challenge: readonly PackItem[];
+  },
+  patterns: readonly PackPattern[],
+): PackAuthorOutput {
+  const samples = patterns.flatMap((p) => {
+    const out = patternItem(p, PATTERN_SAMPLE_SEED);
+    return out.ok ? [out.item] : [];
+  });
+  const order = arrangeQuestions([...pools.item, ...samples]);
+  const rank = new Map(order.map((id, i) => [id, i]));
+  const byRank = <T extends { readonly id: string }>(list: readonly T[]) =>
+    [...list].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  return {
+    keyIdea: raw.keyIdea,
+    hook: raw.hook,
+    misconceptions: [...misconceptions],
+    explanations: [...explanations],
+    items: byRank(pools.item),
+    patterns: byRank(patterns),
+    retrieval: [...pools.retrieval],
+    challenge: [...pools.challenge],
+    sequence: order,
+  };
 }
 
 /**
  * Runs the §A12 pack authoring + checking pipeline for ONE concept:
- * pack author (C5) → code checks → blind solver ×2 (C6) → critic (C7) → drops →
+ * pack author (C5) → checkConceptKit (code checks, blind solver ×2 (C6), critic (C7), drops) →
  * minimums met? store as T3 : regenerate once : reject (T4).
  */
 export async function runPackAuthorPipeline(params: {
@@ -610,26 +1178,17 @@ export async function runPackAuthorPipeline(params: {
   readonly solverTimeoutMs?: number;
   readonly criticTimeoutMs?: number;
 }): Promise<RunPackAuthorPipelineResult> {
-  const solverRunner = params.solverRunner ?? params.authorRunner;
-  const criticRunner = params.criticRunner ?? params.authorRunner;
-  const timeoutMs = params.timeoutMs ?? 60000;
-  const solverTimeoutMs = params.solverTimeoutMs ?? 15000;
-  const criticTimeoutMs = params.criticTimeoutMs ?? 25000;
-
   const traces: PackAttemptTrace[] = [];
 
   for (const attemptNum of [1, 2] as const) {
-    const dropped: DroppedElementRecord[] = [];
-    const solverAudit: ItemSolverAudit[] = [];
-
     const authorPrompt = buildAuthorPackPrompt(params.input);
     const authorRes = await params.authorRunner.generate({
       purpose: "author",
       system: authorPrompt.system,
       input: authorPrompt.input,
       schema: PackAuthorOutputSchema,
-      maxOutputTokens: 4000,
-      timeoutMs,
+      maxOutputTokens: 6000,
+      timeoutMs: params.timeoutMs ?? 60000,
     });
 
     if (!authorRes.ok) {
@@ -637,355 +1196,42 @@ export async function runPackAuthorPipeline(params: {
         attemptNumber: attemptNum,
         ok: false,
         failureReason: `author_${authorRes.reason}`,
-        dropped,
-        solverAudit,
+        dropped: [],
+        solverAudit: [],
         criticOutput: null,
       });
       continue;
     }
 
-    const rawPack: PackAuthorOutput = authorRes.value;
-
-    // 1. Misconception count & field code checks
-    const validMisconceptionIds = new Set<string>();
-    const keptMisconceptions: PackMisconception[] = [];
-    for (const mc of rawPack.misconceptions) {
-      if (
-        validMisconceptionIds.has(mc.id) ||
-        countWords(mc.studentFeedback) > 40 ||
-        countWords(mc.teacherNote) > 25 ||
-        averageSentenceWords(mc.studentFeedback) > 14 ||
-        hasForbiddenContactOrUrl(mc.title) ||
-        hasForbiddenContactOrUrl(mc.studentFeedback) ||
-        hasForbiddenContactOrUrl(mc.teacherNote)
-      ) {
-        dropped.push({
-          kind: "misconception",
-          refId: mc.id,
-          stage: "code",
-          reasons: ["misconception_code_check_failed"],
-        });
-        continue;
-      }
-      const mod = await params.authorRunner.moderate(
-        `${mc.title} ${mc.studentFeedback} ${mc.teacherNote}`,
-      );
-      if (!mod.ok || mod.flagged) {
-        dropped.push({
-          kind: "misconception",
-          refId: mc.id,
-          stage: "code",
-          reasons: ["moderation_flagged"],
-        });
-        continue;
-      }
-      validMisconceptionIds.add(mc.id);
-      keptMisconceptions.push(mc);
-    }
-
-    // 2. Explanation code checks
-    const keptExplanations: PackExplanation[] = [];
-    const seenRoutes = new Set<string>();
-    for (const exp of rawPack.explanations) {
-      const reasons: string[] = [];
-      if (seenRoutes.has(exp.route)) reasons.push("duplicate_route");
-      if (countWords(exp.body) > 90) reasons.push("explanation_too_long");
-      if (averageSentenceWords(exp.body) > 14) reasons.push("reading_level_explanation");
-      if (hasForbiddenContactOrUrl(exp.body)) reasons.push("forbidden_url_or_pii");
-      if (exp.route === "picture" && !exp.visual) reasons.push("picture_missing_visual");
-      if (exp.route !== "picture" && exp.visual) reasons.push("unexpected_visual");
-      if (exp.visual?.type === "flow") {
-        const nodeIds = new Set(exp.visual.nodes.map((n) => n.id));
-        if (exp.visual.edges.some((e) => !nodeIds.has(e.from) || !nodeIds.has(e.to))) {
-          reasons.push("visual_flow_edge_invalid");
-        }
-      }
-      if (reasons.length === 0) {
-        const mod = await params.authorRunner.moderate(exp.body);
-        if (!mod.ok || mod.flagged) reasons.push("moderation_flagged");
-      }
-      if (reasons.length > 0) {
-        dropped.push({
-          kind: "explanation",
-          refId: exp.route,
-          stage: "code",
-          reasons,
-        });
-        continue;
-      }
-      seenRoutes.add(exp.route);
-      keptExplanations.push(exp);
-    }
-
-    if (
-      keptMisconceptions.length < 2 ||
-      keptMisconceptions.length > 5 ||
-      keptExplanations.length !== 3 ||
-      !hasInitialAuthorItemCounts(rawPack.items)
-    ) {
-      traces.push({
-        attemptNumber: attemptNum,
-        ok: false,
-        failureReason: "pack_initial_structure_or_counts_failed",
-        dropped,
-        solverAudit,
-        criticOutput: null,
-      });
-      continue;
-    }
-
-    // 3. Per-item deterministic code checks (drops failures BEFORE any solver/critic call!)
-    const seenItemIds = new Set<string>();
-    const codePassedItems: PackItem[] = [];
-    for (const item of rawPack.items) {
-      const reasons: string[] = [];
-      if (seenItemIds.has(item.id)) {
-        reasons.push("duplicate_item_id");
-      } else {
-        reasons.push(...checkItemCodeRules(item, rawPack.items, validMisconceptionIds));
-      }
-      if (reasons.length === 0) {
-        const mod = await params.authorRunner.moderate(collectItemStrings(item).join(" "));
-        if (!mod.ok || mod.flagged) reasons.push("moderation_flagged");
-      }
-      if (reasons.length > 0) {
-        dropped.push({
-          kind: "item",
-          refId: item.id,
-          stage: "code",
-          reasons,
-        });
-        continue;
-      }
-      seenItemIds.add(item.id);
-      codePassedItems.push(item);
-    }
-
-    if (!hasMinimumPostDropItems(codePassedItems)) {
-      traces.push({
-        attemptNumber: attemptNum,
-        ok: false,
-        failureReason: "pack_below_minimum_after_code_checks",
-        dropped,
-        solverAudit,
-        criticOutput: null,
-      });
-      continue;
-    }
-
-    // 4. Blind solver ×2 (C6) on each code-passing item with I14 strict zero-learner input
-    const solverPassedItems: PackItem[] = [];
-    for (const item of codePassedItems) {
-      const solverInput: BlindSolverInput = {
-        gradeBand: params.input.gradeBand,
-        itemId: item.id,
-        prompt: item.prompt,
-        ...(item.visual ? { visual: item.visual } : {}),
-        inputSpec: itemToBlindSolverSpec(item),
-      };
-      const solvePrompt = buildBlindSolverPrompt(solverInput);
-
-      const res1 = await solverRunner.generate<BlindSolverOutput>({
-        purpose: "solve_check",
-        system: solvePrompt.system,
-        input: solvePrompt.input,
-        schema: BlindSolverOutputSchema,
-        maxOutputTokens: 300,
-        timeoutMs: solverTimeoutMs,
-        temperature: 0.1,
-      });
-      const res2 = await solverRunner.generate<BlindSolverOutput>({
-        purpose: "solve_check",
-        system: solvePrompt.system,
-        input: solvePrompt.input,
-        schema: BlindSolverOutputSchema,
-        maxOutputTokens: 300,
-        timeoutMs: solverTimeoutMs,
-        temperature: 0.5,
-      });
-
-      const call1Matched =
-        res1.ok && !res1.value.ambiguous && verifyPackItemAnswer(item, res1.value.answer);
-      const call2Matched =
-        res2.ok && !res2.value.ambiguous && verifyPackItemAnswer(item, res2.value.answer);
-
-      solverAudit.push({
-        itemId: item.id,
-        call1Ok: res1.ok,
-        call1Ambiguous: res1.ok ? res1.value.ambiguous : true,
-        call1Matched,
-        call1Issue: res1.ok ? res1.value.issue : res1.reason,
-        call2Ok: res2.ok,
-        call2Ambiguous: res2.ok ? res2.value.ambiguous : true,
-        call2Matched,
-        call2Issue: res2.ok ? res2.value.issue : res2.reason,
-      });
-
-      if (call1Matched && call2Matched) {
-        solverPassedItems.push(item);
-      } else {
-        const dropReasons: string[] = [];
-        if ((res1.ok && res1.value.ambiguous) || (res2.ok && res2.value.ambiguous)) {
-          dropReasons.push("solver_flags_ambiguous");
-        }
-        if (!call1Matched || !call2Matched) {
-          dropReasons.push("solver_disagrees_or_wrong");
-        }
-        dropped.push({
-          kind: "item",
-          refId: item.id,
-          stage: "solver",
-          reasons: Array.from(new Set(dropReasons)),
-        });
-      }
-    }
-
-    if (!hasMinimumPostDropItems(solverPassedItems)) {
-      traces.push({
-        attemptNumber: attemptNum,
-        ok: false,
-        failureReason: "pack_below_minimum_after_solver",
-        dropped,
-        solverAudit,
-        criticOutput: null,
-      });
-      continue;
-    }
-
-    // 5. Critic (C7) with I14 strict zero-learner input
-    const criticPack: PackAuthorOutput = {
-      misconceptions: keptMisconceptions,
-      explanations: keptExplanations,
-      items: solverPassedItems,
-    };
-    const criticInput: CriticInput = {
-      gradeBand: params.input.gradeBand,
-      objective: params.input.objective,
-      pack: criticPack,
-    };
-    const criticPrompt = buildCriticPrompt(criticInput);
-    const criticRes = await criticRunner.generate<CriticOutput>({
-      purpose: "critic",
-      system: criticPrompt.system,
-      input: criticPrompt.input,
-      schema: CriticOutputSchema,
-      maxOutputTokens: 2000,
-      timeoutMs: criticTimeoutMs,
+    const checked = await checkConceptKit({
+      input: params.input,
+      pack: authorRes.value,
+      stages: "all",
+      runner: params.authorRunner,
+      ...(params.solverRunner ? { solverRunner: params.solverRunner } : {}),
+      ...(params.criticRunner ? { criticRunner: params.criticRunner } : {}),
+      ...(params.solverTimeoutMs !== undefined ? { solverTimeoutMs: params.solverTimeoutMs } : {}),
+      ...(params.criticTimeoutMs !== undefined ? { criticTimeoutMs: params.criticTimeoutMs } : {}),
     });
-
-    if (!criticRes.ok) {
-      traces.push({
-        attemptNumber: attemptNum,
-        ok: false,
-        failureReason: `critic_${criticRes.reason}`,
-        dropped,
-        solverAudit,
-        criticOutput: null,
-      });
-      continue;
-    }
-
-    const criticOut = criticRes.value;
-    if (!criticOut.packLevel.pass) {
-      traces.push({
-        attemptNumber: attemptNum,
-        ok: false,
-        failureReason: `critic_pack_level_fail:${criticOut.packLevel.codes.join(",")}`,
-        dropped,
-        solverAudit,
-        criticOutput: criticOut,
-      });
-      continue;
-    }
-
-    const failedRefs = new Map<string, readonly string[]>();
-    for (const el of criticOut.elements) {
-      if (!el.pass) {
-        failedRefs.set(el.ref, el.codes.length > 0 ? el.codes : ["CRITIC_REJECTED"]);
-      }
-    }
-
-    const finalExplanations = keptExplanations.filter((exp) => {
-      const codes = failedRefs.get(`explanation:${exp.route}`);
-      if (codes) {
-        dropped.push({
-          kind: "explanation",
-          refId: exp.route,
-          stage: "critic",
-          reasons: codes,
-        });
-        return false;
-      }
-      return true;
-    });
-
-    const finalMisconceptions = keptMisconceptions.filter((mc) => {
-      const codes = failedRefs.get(`misconception:${mc.id}`);
-      if (codes) {
-        dropped.push({
-          kind: "misconception",
-          refId: mc.id,
-          stage: "critic",
-          reasons: codes,
-        });
-        return false;
-      }
-      return true;
-    });
-
-    const finalItems = solverPassedItems.filter((item) => {
-      const codes = failedRefs.get(`item:${item.id}`);
-      if (codes) {
-        dropped.push({
-          kind: "item",
-          refId: item.id,
-          stage: "critic",
-          reasons: codes,
-        });
-        return false;
-      }
-      return true;
-    });
-
-    const minimumsMet =
-      finalExplanations.length === 3 &&
-      finalMisconceptions.length >= 2 &&
-      finalMisconceptions.length <= 5 &&
-      hasMinimumPostDropItems(finalItems);
-
-    if (!minimumsMet) {
-      traces.push({
-        attemptNumber: attemptNum,
-        ok: false,
-        failureReason: "pack_below_minimum_after_critic",
-        dropped,
-        solverAudit,
-        criticOutput: criticOut,
-      });
-      continue;
-    }
-
     traces.push({
       attemptNumber: attemptNum,
-      ok: true,
-      dropped,
-      solverAudit,
-      criticOutput: criticOut,
+      ok: checked.ok,
+      ...(checked.failureReason ? { failureReason: checked.failureReason } : {}),
+      dropped: checked.dropped,
+      solverAudit: checked.solverAudit,
+      criticOutput: checked.criticOutput,
     });
+    if (!checked.ok || !checked.pack) continue;
 
     return {
       status: "ready",
       tier: "T3",
       attempts: attemptNum,
-      pack: {
-        misconceptions: finalMisconceptions,
-        explanations: finalExplanations,
-        items: finalItems,
-      },
-      criticOutput: criticOut,
-      solverAudit,
+      pack: checked.pack,
+      criticOutput: checked.criticOutput,
+      solverAudit: checked.solverAudit,
       traces,
-      computedLane: computedLaneFor(finalItems, solverAudit),
+      computedLane: checked.computedLane ?? {},
     };
   }
 

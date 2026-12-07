@@ -7,6 +7,7 @@ import {
   type PackAuthorOutput,
   PackAuthorOutputSchema,
   type PackItem,
+  type PackPattern,
 } from "@gaps/contracts";
 
 export const AUTHOR_FAULT_FIXTURE_NAMES = [
@@ -426,7 +427,24 @@ function extractPackTopicAndConcept(input: string): { topic: string; concept: st
   };
 }
 
-function buildValidBaseItems(concept: string, tagMock: boolean): PackItem[] {
+/** Mock items are written without their content-standard tags; tagItem adds them. */
+type Untagged<T> = T extends unknown ? Omit<T, "skill" | "targets"> : never;
+type UntaggedPackItem = Untagged<PackItem>;
+
+/** Skill from the kind; targets: every misconception a wrong option maps to. */
+function tagItem(item: UntaggedPackItem): PackItem {
+  const mapped =
+    "distractorMap" in item
+      ? Object.values(item.distractorMap).filter((m) => m !== "careless")
+      : [];
+  return {
+    ...item,
+    skill: `mock-${item.kind.replace("_", "-")}`,
+    targets: Array.from(new Set(mapped)).sort(),
+  } as PackItem;
+}
+
+function buildValidBaseItems(concept: string, tagMock: boolean): UntaggedPackItem[] {
   const tag = tagMock ? "[mock] " : "";
   const shortTopic = concept.split(/[:-]/)[0]?.trim() || "study";
 
@@ -738,14 +756,14 @@ function buildValidBaseItems(concept: string, tagMock: boolean): PackItem[] {
   ];
 }
 
-function withoutExpression(item: PackItem): PackItem {
+function withoutExpression(item: UntaggedPackItem): UntaggedPackItem {
   if (item.kind !== "quantity" || item.expression === undefined) return item;
   const { expression: _omit, ...rest } = item;
   return rest;
 }
 
 /** A choice item whose options are all exact numbers (computed-lane fixtures). */
-function numericChoiceItem(tag: string, expression: string): PackItem {
+function numericChoiceItem(tag: string, expression: string): UntaggedPackItem {
   return {
     id: "itm1",
     kind: "choice",
@@ -782,6 +800,7 @@ export function buildMockAuthorPackPayload(
   const { topic, concept } = extractPackTopicAndConcept(input);
   const shortConcept = concept.split(/[:-]/)[0]?.trim() || topic;
 
+  const numeric = MOCK_NUMERIC_TOPIC_RE.test(`${topic} ${concept}`);
   const baseItems = buildValidBaseItems(concept, tagMock);
   let items = baseItems.map(withoutExpression);
 
@@ -848,6 +867,14 @@ export function buildMockAuthorPackPayload(
   }
 
   return PackAuthorOutputSchema.parse({
+    keyIdea: prefixMockTag(`${shortConcept}: compare equal parts in one shared unit.`, tagMock),
+    hook: prefixMockTag("Sharing a box of ladoos fairly at a family puja uses this idea.", tagMock),
+    // Like the C5 prompt, the mock prefers a number pattern for a numeric concept.
+    patterns: numeric ? [mockPattern(tag)] : [],
+    // Like the fixed items, mock retrieval items and challenges carry no expression, so they
+    // start in practice; the pattern is computed by nature.
+    retrieval: mockRetrievalItems(tag, shortConcept).map(withoutExpression).map(tagItem),
+    challenge: [tagItem(withoutExpression(mockChallengeItem(tag)))],
     misconceptions: [
       {
         id: "GMC-1",
@@ -857,6 +884,8 @@ export function buildMockAuthorPackPayload(
           tagMock,
         ),
         teacherNote: "Students mix unaligned units before comparing values.",
+        refutation: "Change every measurement to the same unit first. Then compare the numbers.",
+        diagnosticItemId: "itm1",
       },
       {
         id: "GMC-2",
@@ -866,6 +895,8 @@ export function buildMockAuthorPackPayload(
           tagMock,
         ),
         teacherNote: "Watch for rushed single-trial conclusions.",
+        refutation: "One check can hide a slip. A second careful check shows if the result holds.",
+        diagnosticItemId: "itm1",
       },
       {
         id: "GMC-3",
@@ -875,6 +906,8 @@ export function buildMockAuthorPackPayload(
           tagMock,
         ),
         teacherNote: "Reinforce equal unit divisions before summing.",
+        refutation: "Count groups and their size together. Equal groups are multiplied, not added.",
+        diagnosticItemId: numeric ? "pat1" : "ret1",
       },
     ],
     explanations: [
@@ -913,8 +946,110 @@ export function buildMockAuthorPackPayload(
         ),
       },
     ],
-    items,
+    items: items.map(tagItem),
   });
+}
+
+/** Topics the mock treats as numeric (it then writes a number pattern). */
+export const MOCK_NUMERIC_TOPIC_RE =
+  /\b(?:numbers?|fractions?|decimals?|multiplication|multiply|division|divide|sums?|counting|ratios?|percent(?:age)?s?|area|perimeter|money|integers?|equal groups|times tables?)\b/i;
+
+/** A number pattern (content standard §6): equal rows of mangoes, as a choice question. */
+function mockPattern(tag: string): PackPattern {
+  return {
+    id: "pat1",
+    difficulty: 2,
+    skill: "mock-equal-groups",
+    targets: ["GMC-1", "GMC-3"],
+    stem: `${tag}A crate holds {rows} rows with {per} mangoes in each row. Work out {rows} * {per} to count the mangoes.`,
+    variables: { rows: { min: "2", max: "9" }, per: { min: "3", max: "12" } },
+    answer: { expression: "rows * per", form: "integer", unit: "", min: "1", max: "200" },
+    distractors: [
+      { expression: "rows + per", misconception: "GMC-3" },
+      { expression: "rows * per + per", misconception: "GMC-1" },
+    ],
+    hints: [
+      "Every row holds the same number of mangoes.",
+      "Equal groups: multiply the number of groups by the size of each group.",
+      "Count the mangoes in one row, then take that many rows.",
+    ],
+    workedExample: {
+      prompt: "A tray has {rows} rows of {per} cups. How many cups?",
+      steps: ["Every row has the same number of cups.", "{rows} × {per} = {=rows * per}"],
+      result: "{=rows * per} cups",
+    },
+  };
+}
+
+/** Retrieval items (spaced review): short recall questions. */
+function mockRetrievalItems(tag: string, shortConcept: string): UntaggedPackItem[] {
+  return [
+    {
+      id: "ret1",
+      kind: "choice",
+      difficulty: 1,
+      prompt: `${tag}Quick recall for ${shortConcept}: how many equal quarters make one whole?`,
+      options: [
+        { id: "opt_a", label: "Four equal quarters" },
+        { id: "opt_b", label: "Two unequal halves" },
+        { id: "opt_c", label: "Three uneven strips" },
+      ],
+      key: "opt_a",
+      distractorMap: { opt_b: "GMC-1", opt_c: "GMC-3" },
+      hints: [
+        "Think of one roti cut fairly.",
+        "Each share must be the same size.",
+        "Each quarter is one share out of a set of equal shares.",
+      ],
+      workedExample: {
+        prompt: "How many equal halves make one whole sheet of paper?",
+        steps: ["Fold the sheet once into equal parts.", "Two equal halves cover the sheet."],
+        result: "2 halves",
+      },
+    },
+    {
+      id: "ret2",
+      kind: "quantity",
+      difficulty: 1,
+      prompt: `${tag}Recall: a shelf has 2 rows of 5 jars. Work out 2 * 5 jars.`,
+      value: "10",
+      acceptedUnits: [],
+      expression: "2 * 5",
+      hints: [
+        "Every row has the same number of jars.",
+        "Equal rows mean multiplying.",
+        "Multiply the jars in one row by the number of rows.",
+      ],
+      workedExample: {
+        prompt: "A bench seats 3 children in each of 4 rows. How many children?",
+        steps: ["Each row seats 3.", "Four rows seat 3 * 4 = 12."],
+        result: "12 children",
+      },
+    },
+  ];
+}
+
+/** A challenge: a multi-step question at stretch level. */
+function mockChallengeItem(tag: string): UntaggedPackItem {
+  return {
+    id: "chl1",
+    kind: "quantity",
+    difficulty: 3,
+    prompt: `${tag}Meena packs 6 boxes of 5 pencils, then gives 2 pencils away. Work out (6 * 5) - 2 pencils left.`,
+    value: "28",
+    acceptedUnits: [],
+    expression: "(6 * 5) - 2",
+    hints: [
+      "Find the total first, then take some away.",
+      "Multiply boxes by pencils in each box.",
+      "Subtract the pencils given away from the total.",
+    ],
+    workedExample: {
+      prompt: "Arjun fills 4 bags with 3 apples, then eats 1. How many are left?",
+      steps: ["Four bags of 3 hold 4 * 3 = 12 apples.", "After eating 1, 12 - 1 = 11 are left."],
+      result: "11 apples",
+    },
+  };
 }
 
 function solveExpressionInPrompt(prompt: string): number | null {
@@ -1005,7 +1140,12 @@ export function buildMockBlindSolverPayload(
 
   switch (spec.kind) {
     case "choice": {
+      // A sum in the stem whose value is one of the options (number patterns, numeric choices).
+      const computed = solveExpressionInPrompt(prompt);
+      const numeric =
+        computed !== null ? spec.options.find((o) => o.label.trim() === `${computed}`) : undefined;
       const trueOpt =
+        numeric ??
         spec.options.find((o) => /quarters|zero|third check|opt_a/i.test(`${o.id} ${o.label}`)) ??
         spec.options[0];
       return { answer: trueOpt?.id ?? "opt_a", ambiguous: false, issue: null };

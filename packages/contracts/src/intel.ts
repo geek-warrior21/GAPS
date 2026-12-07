@@ -849,9 +849,9 @@ export const ConsentScopeCheckHelper = {
   minLevel: LearnerLevelSchema,
 };
 
-export const AUTHOR_PROMPT_VERSION = "author-1.1" as const;
+export const AUTHOR_PROMPT_VERSION = "author-1.2" as const;
 export const SOLVER_PROMPT_VERSION = "solve-1.0" as const;
-export const CRITIC_PROMPT_VERSION = "critic-1.0" as const;
+export const CRITIC_PROMPT_VERSION = "critic-1.1" as const;
 
 export function normalizeGradeBand(raw: string | number | null | undefined): SnapshotGradeBand {
   if (raw === "college" || raw === "other") return raw;
@@ -910,8 +910,13 @@ export const PackMisconceptionSchema = z
   .object({
     id: z.string().min(1).max(40),
     title: z.string().min(1).max(160),
+    /** Shown when a learner picks an answer that comes from this misconception. */
     studentFeedback: z.string().min(1).max(500),
     teacherNote: z.string().min(1).max(300),
+    /** Content standard v1: the true idea that replaces it (explain.refutation's "trueIdea"). */
+    refutation: z.string().min(1).max(500),
+    /** Content standard v1: the id of a choice question with an option that catches it. */
+    diagnosticItemId: z.string().min(1).max(40),
   })
   .strict();
 export type PackMisconception = z.infer<typeof PackMisconceptionSchema>;
@@ -942,9 +947,16 @@ export const PackWorkedExampleSchema = z
   .strict();
 export type PackWorkedExample = z.infer<typeof PackWorkedExampleSchema>;
 
+/** Content standard v1: misconception ids a question targets (at most 4). */
+const PackTargetsSchema = z.array(z.string().min(1).max(40)).max(4);
+
 const PackItemCommonFields = {
   id: z.string().min(1).max(40),
+  /** 1 warm-up, 2 core, 3 stretch (content standard v1). */
   difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  /** Content standard v1: a short tag for the skill the question practises. */
+  skill: z.string().min(1).max(40),
+  targets: PackTargetsSchema,
   prompt: z.string().min(1).max(500),
   hints: z.tuple([
     z.string().min(1).max(200),
@@ -1026,11 +1038,110 @@ export const PackItemSchema = z.discriminatedUnion("kind", [
 ]);
 export type PackItem = z.infer<typeof PackItemSchema>;
 
+/** Content standard v1 §6: a number pattern's variable names (same rule as @gaps/domain). */
+export const PACK_PATTERN_VARIABLE_NAME_RE = /^[a-z][a-z0-9_]{0,15}$/;
+const PatternNumberSchema = z.string().min(1).max(24);
+
+export const PackPatternVariableSchema = z.union([
+  z
+    .object({
+      min: PatternNumberSchema,
+      max: PatternNumberSchema,
+      step: PatternNumberSchema.optional(),
+      exclude: z.array(PatternNumberSchema).max(20).optional(),
+    })
+    .strict(),
+  z.object({ values: z.array(PatternNumberSchema).min(1).max(60) }).strict(),
+]);
+
+/**
+ * Content standard v1 §6: a number pattern. One stem with named variables, the values each may
+ * take, an answer expression in the computed-lane expression language, a unit, and optional
+ * distractor expressions (with distractors it is served as a choice question). Instances are the
+ * pattern plus a seed; code computes every answer.
+ */
+export const PackPatternSchema = z
+  .object({
+    id: z.string().min(1).max(40),
+    difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    skill: z.string().min(1).max(40),
+    targets: PackTargetsSchema,
+    /** {name} shows a variable; {=expression} shows an exact value worked out from them. */
+    stem: z.string().min(1).max(500),
+    variables: z
+      .record(z.string().regex(PACK_PATTERN_VARIABLE_NAME_RE), PackPatternVariableSchema)
+      .refine((v) => Object.keys(v).length >= 1 && Object.keys(v).length <= 4, {
+        message: "a pattern has 1 to 4 variables",
+      }),
+    constraints: z
+      .array(
+        z
+          .object({
+            expression: z.string().min(1).max(160),
+            min: PatternNumberSchema.optional(),
+            max: PatternNumberSchema.optional(),
+            integer: z.boolean().optional(),
+          })
+          .strict(),
+      )
+      .max(4)
+      .optional(),
+    answer: z
+      .object({
+        expression: z.string().min(1).max(160),
+        form: z.enum(["integer", "fraction", "decimal", "any"]),
+        /** The unit a learner types after the number ("" for a plain number). */
+        unit: z.string().max(32),
+        min: PatternNumberSchema.optional(),
+        max: PatternNumberSchema.optional(),
+      })
+      .strict(),
+    distractors: z
+      .array(
+        z
+          .object({
+            expression: z.string().min(1).max(160),
+            misconception: z.string().min(1).max(40),
+          })
+          .strict(),
+      )
+      .max(4)
+      .optional(),
+    hints: z.tuple([
+      z.string().min(1).max(200),
+      z.string().min(1).max(200),
+      z.string().min(1).max(200),
+    ]),
+    workedExample: PackWorkedExampleSchema,
+  })
+  .strict();
+export type PackPattern = z.infer<typeof PackPatternSchema>;
+
+/**
+ * The C5 pack, which is also a topic file's concept kit (content standard v1). Counts and word
+ * limits are code checks in the author pipeline, so a failed element is dropped with a reason
+ * instead of failing the whole pack at parse time.
+ */
 export const PackAuthorOutputSchema = z
   .object({
+    /** One short line: the idea to remember. */
+    keyIdea: z.string().min(1).max(400),
+    /** One line linking the concept to everyday life in India. */
+    hook: z.string().min(1).max(300),
     misconceptions: z.array(PackMisconceptionSchema).min(1).max(8),
     explanations: z.array(PackExplanationSchema).min(1).max(5),
-    items: z.array(PackItemSchema).min(1).max(20),
+    /** Fixed questions: with patterns, 10 to 14 in three difficulty tiers. */
+    items: z.array(PackItemSchema).max(20),
+    patterns: z.array(PackPatternSchema).max(14),
+    /** 2 to 3 short questions for spaced review. */
+    retrieval: z.array(PackItemSchema).max(5),
+    /** 1 to 2 multi-step questions. */
+    challenge: z.array(PackItemSchema).max(4),
+    /**
+     * Set by the checks, never by an author: the question ids (fixed and patterns) in arrangement
+     * order (§4: tiers in order, no two neighbours of the same surface form where possible).
+     */
+    sequence: z.array(z.string().min(1).max(40)).max(40).optional(),
   })
   .strict();
 export type PackAuthorOutput = z.infer<typeof PackAuthorOutputSchema>;

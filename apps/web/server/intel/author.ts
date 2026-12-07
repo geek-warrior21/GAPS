@@ -1,6 +1,8 @@
 import {
   type AuthorPipelineRunner,
   buildMockAuthorPackPayload,
+  PATTERN_SAMPLE_SEED,
+  patternItem,
   runAuthorTopicPipeline,
   runPackAuthorPipeline,
   type RunAuthorTopicPipelineResult,
@@ -21,6 +23,7 @@ import {
   normalizeGradeBand,
   type PackAuthorOutput,
   type PackItem,
+  type PackPattern,
   type RichTextDto,
   type SnapshotGradeBand,
 } from "@gaps/contracts";
@@ -224,6 +227,39 @@ export async function findCanonicalTopicCourse(
   return legacyMatch ?? null;
 }
 
+/** The rich-text hints and worked example stored with an item (and an item instance). */
+export function packHints(item: PackItem): unknown {
+  return item.hints.map((h) => [{ t: "text", v: h }]);
+}
+export function packWorkedExample(item: PackItem): unknown {
+  return {
+    steps: item.workedExample.steps.map((s) => [{ t: "text", v: s }]),
+    result: [{ t: "text", v: item.workedExample.result }],
+  };
+}
+
+/**
+ * Every stored row of a concept kit (content standard v1): fixed questions and number patterns
+ * (role question; a pattern is stored as its sample question plus the pattern itself), retrieval
+ * items and challenges.
+ */
+export function packRows(pack: PackAuthorOutput): {
+  readonly item: PackItem;
+  readonly role: "question" | "retrieval" | "challenge";
+  readonly pattern: PackPattern | null;
+}[] {
+  const patterns = pack.patterns.flatMap((pattern) => {
+    const sample = patternItem(pattern, PATTERN_SAMPLE_SEED);
+    return sample.ok ? [{ item: sample.item, role: "question" as const, pattern }] : [];
+  });
+  return [
+    ...pack.items.map((item) => ({ item, role: "question" as const, pattern: null })),
+    ...patterns,
+    ...pack.retrieval.map((item) => ({ item, role: "retrieval" as const, pattern: null })),
+    ...pack.challenge.map((item) => ({ item, role: "challenge" as const, pattern: null })),
+  ];
+}
+
 async function persistConceptPackTx(
   tx: DbClient,
   params: {
@@ -281,11 +317,17 @@ async function persistConceptPackTx(
       attempts: result.attempts,
       traces: result.traces,
     }) as Record<string, unknown>,
+    kit: serializePlain({
+      keyIdea: result.pack.keyIdea,
+      hook: result.pack.hook,
+      sequence: result.pack.sequence ?? [],
+    }) as Record<string, unknown>,
   });
 
-  if (result.pack.misconceptions.length > 0) {
+  const pack = result.pack;
+  if (pack.misconceptions.length > 0) {
     await tx.insert(packMisconceptions).values(
-      result.pack.misconceptions.map((mc) => ({
+      pack.misconceptions.map((mc) => ({
         id: newId("pkm"),
         packId,
         conceptId,
@@ -293,13 +335,15 @@ async function persistConceptPackTx(
         title: mc.title,
         studentFeedback: mc.studentFeedback,
         teacherNote: mc.teacherNote,
+        refutation: mc.refutation,
+        diagnosticItemRef: mc.diagnosticItemId,
       })),
     );
   }
 
-  if (result.pack.explanations.length > 0) {
+  if (pack.explanations.length > 0) {
     await tx.insert(packExplanations).values(
-      result.pack.explanations.map((exp) => ({
+      pack.explanations.map((exp) => ({
         id: newId("pkx"),
         packId,
         conceptId,
@@ -313,10 +357,11 @@ async function persistConceptPackTx(
   const auditByItemId = new Map(result.solverAudit.map((s) => [s.itemId, s]));
   const criticElByRef = new Map((result.criticOutput?.elements ?? []).map((e) => [e.ref, e]));
 
-  if (result.pack.items.length > 0) {
-    const itemIds = result.pack.items.map(() => newId("pki"));
+  const rows = packRows(pack);
+  if (rows.length > 0) {
+    const itemIds = rows.map(() => newId("pki"));
     await tx.insert(packItems).values(
-      result.pack.items.map((item, index) => ({
+      rows.map(({ item, role, pattern }, index) => ({
         id: itemIds[index]!,
         packId,
         conceptId,
@@ -332,13 +377,14 @@ async function persistConceptPackTx(
           "distractorMap" in item
             ? (serializePlain(item.distractorMap) as Record<string, unknown>)
             : {},
-        hints: serializePlain(item.hints.map((h) => [{ t: "text", v: h }])) as unknown,
-        workedExample: serializePlain({
-          steps: item.workedExample.steps.map((s) => [{ t: "text", v: s }]),
-          result: [{ t: "text", v: item.workedExample.result }],
-        }) as unknown,
+        hints: serializePlain(packHints(item)) as unknown,
+        workedExample: serializePlain(packWorkedExample(item)) as unknown,
         visual: item.visual ? (serializePlain(item.visual) as unknown) : null,
         visualRole: "prompt",
+        role,
+        skill: item.skill,
+        targets: serializePlain(item.targets) as unknown,
+        pattern: pattern ? (serializePlain(pattern) as unknown) : null,
         solver: serializePlain(auditByItemId.get(item.id) ?? {}) as Record<string, unknown>,
         critic: serializePlain(criticElByRef.get(`item:${item.id}`) ?? {}) as Record<
           string,
@@ -349,11 +395,11 @@ async function persistConceptPackTx(
       })),
     );
     // Every item's trust history starts with the status it is stored with (I21, §A20.14): the
-    // computed lane (E1.2) or practice.
+    // computed lane (E1.2; number patterns, content standard §6) or practice.
     const lanes = result.computedLane ?? {};
     await recordAuthoredTrust(
       tx,
-      result.pack.items.map((item, index) => {
+      rows.map(({ item, pattern }, index) => {
         const lane = lanes[item.id];
         return lane
           ? {
@@ -363,7 +409,11 @@ async function persistConceptPackTx(
               // Server-side only: the expression never reaches an item payload.
               stats: {
                 lane,
-                expression: "expression" in item ? (item.expression ?? null) : null,
+                expression: pattern
+                  ? pattern.answer.expression
+                  : "expression" in item
+                    ? (item.expression ?? null)
+                    : null,
                 solversAgreed: 2,
               },
             }

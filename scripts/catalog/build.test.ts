@@ -348,7 +348,8 @@ describe("catalog files: export and load (Session 15)", () => {
     // Edit one question's prompt in the file (a staff fix): a new hash.
     const filePath = catalogTopicFilePath(topicsOf(dir), SLUGS[0]!);
     const file = JSON.parse(fs.readFileSync(filePath, "utf8"));
-    const item = file.result.conceptPacks[0].result.pack.items[0];
+    // On disk a catalog file is a topic file (content standard v1).
+    const item = file.concepts[0].items[0];
     item.prompt = `${item.prompt} (edited)`;
     fs.writeFileSync(filePath, JSON.stringify(file));
 

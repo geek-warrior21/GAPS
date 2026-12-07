@@ -120,6 +120,8 @@ import type {
   WorldsHomeResponse,
   BeliefStatus,
 } from "@gaps/contracts";
+import { PackPatternSchema } from "@gaps/contracts";
+import { patternItem } from "@gaps/ai";
 import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gateway";
 import { isCatalogSearchOnlyLearner } from "../explore/tier";
 import { getLearnerAudience } from "../learn/audience";
@@ -198,7 +200,14 @@ import {
   mergeShownComponentsForItem,
   recordIntelDecisionTrace,
 } from "../intel/runtime-helper";
-import { ensureGeneratedCourseAuthoredOnOpen } from "../intel/author";
+import {
+  buildPackClientInput,
+  buildPackPromptSegments,
+  buildPackServerKey,
+  ensureGeneratedCourseAuthoredOnOpen,
+  packHints,
+  packWorkedExample,
+} from "../intel/author";
 import {
   resolveScreenStep,
   type FeedbackBannerSpec,
@@ -727,6 +736,7 @@ async function loadConceptPackContentForResolution(
         code: packMisconceptions.code,
         title: packMisconceptions.title,
         studentFeedback: packMisconceptions.studentFeedback,
+        refutation: packMisconceptions.refutation,
       })
       .from(packMisconceptions)
       .where(eq(packMisconceptions.packId, primary.id)),
@@ -750,15 +760,84 @@ async function loadConceptPackContentForResolution(
     }
   }
 
-  const mcMap: Record<string, { readonly title: string; readonly studentFeedback: string }> = {};
+  const mcMap: Record<
+    string,
+    { readonly title: string; readonly studentFeedback: string; readonly refutation?: string }
+  > = {};
   for (const mc of mcRows) {
-    mcMap[mc.code] = { title: mc.title, studentFeedback: mc.studentFeedback };
+    mcMap[mc.code] = {
+      title: mc.title,
+      studentFeedback: mc.studentFeedback,
+      ...(mc.refutation ? { refutation: mc.refutation } : {}),
+    };
   }
 
   return {
     ...(Object.keys(expMap).length > 0 ? { packExplanations: expMap } : {}),
     ...(Object.keys(mcMap).length > 0 ? { packMisconceptions: mcMap } : {}),
     isPackT3: primary.tier === "T3",
+  };
+}
+
+type PackItemRow = typeof packItems.$inferSelect;
+
+/** The pool a pack item is drawn from, by role (content standard v1); never empty if rows aren't. */
+function packPoolFor(
+  rows: readonly PackItemRow[],
+  context: string,
+  targetDiff: 1 | 2 | 3 | undefined,
+  packRole?: "retrieval" | "challenge",
+): readonly PackItemRow[] {
+  const preferred = packRole
+    ? rows.filter((r) => r.role === packRole)
+    : context === "review"
+      ? rows.filter((r) => r.role === "retrieval")
+      : rows.filter((r) => r.role === "question" || (r.role === "challenge" && targetDiff === 3));
+  return preferred.length > 0 ? preferred : rows;
+}
+
+/** Patterns are instantiated with a seed drawn from 1 to this. */
+const PATTERN_SEED_MAX = 1_000_000;
+
+/** What an item instance stores for a pack row: the row itself, or a pattern's fresh instance. */
+function servedPackItem(
+  row: PackItemRow,
+  rng: { int(min: number, max: number): number },
+): {
+  readonly seed: number;
+  readonly promptSegments: RichTextDto;
+  readonly clientInput: ItemViewDto["input"];
+  readonly key: unknown;
+  readonly distractorMap: unknown;
+  readonly hints: unknown;
+  readonly workedExample: unknown;
+} {
+  const pattern = row.pattern ? PackPatternSchema.safeParse(row.pattern) : null;
+  if (pattern?.success) {
+    const seed = rng.int(1, PATTERN_SEED_MAX);
+    const out = patternItem(pattern.data, seed);
+    if (out.ok) {
+      return {
+        seed,
+        promptSegments: buildPackPromptSegments(out.item),
+        clientInput: buildPackClientInput(out.item),
+        key: buildPackServerKey(out.item),
+        distractorMap: "distractorMap" in out.item ? out.item.distractorMap : {},
+        hints: packHints(out.item),
+        workedExample: packWorkedExample(out.item),
+      };
+    }
+    // Never expected (every stored pattern passed the 50-instance check): serve the sample.
+    log.warn("pack_pattern_instance_failed", { packItemId: row.id, seed });
+  }
+  return {
+    seed: 1,
+    promptSegments: extractPackPromptSegments(row.prompt),
+    clientInput: extractPackClientInput(row.prompt, row.kind),
+    key: row.key,
+    distractorMap: row.distractorMap,
+    hints: row.hints,
+    workedExample: row.workedExample,
   };
 }
 
@@ -887,6 +966,8 @@ export async function createStepFromItem(
     readonly totalProgress?: number;
     readonly title?: string;
   },
+  /** Content standard v1: the beat asks for the kit's retrieval or challenge questions. */
+  packRole?: "retrieval" | "challenge",
 ): Promise<{ itemInstanceId: string; step: StepDto }> {
   // Session 12: review-queue approvals decide which curated content production may serve.
   await ensureContentApprovals(db);
@@ -1062,8 +1143,11 @@ export async function createStepFromItem(
     throw new EngineError(SERVER_ERRORS.practiceNotAvailable, 404, "NO_PACK_ITEMS");
   }
 
-  const freshPool = servablePackItems.filter((p) => !avoidSet.has(`pack:${p.id}`));
-  const basePool = freshPool.length > 0 ? freshPool : servablePackItems;
+  // Content standard v1: review prefers the kit's retrieval items, other practice its questions;
+  // challenges join stretch (difficulty 3) practice.
+  const rolePool = packPoolFor(servablePackItems, context, targetDiff, packRole);
+  const freshPool = rolePool.filter((p) => !avoidSet.has(`pack:${p.id}`));
+  const basePool = freshPool.length > 0 ? freshPool : rolePool;
   let picked = basePool[0]!;
   if (preferredTemplateId) {
     const matched = servablePackItems.find(
@@ -1078,8 +1162,11 @@ export async function createStepFromItem(
     picked = rng.pick(basePool);
   }
 
-  const promptSegments = extractPackPromptSegments(picked.prompt);
-  const clientInput = extractPackClientInput(picked.prompt, picked.kind);
+  // A number pattern (content standard §6) is served as a fresh instance: the pattern plus a seed,
+  // its answer computed by code. Trust and disputes stay with the pattern's row (packItemId).
+  const served = servedPackItem(picked, rng);
+  const promptSegments = served.promptSegments;
+  const clientInput = served.clientInput;
   const itemId = generateDomainId("itemInstance");
   const createdItem = await findOrCreateItemInstance(db, {
     id: itemId,
@@ -1087,13 +1174,13 @@ export async function createStepFromItem(
     packItemId: picked.id,
     templateId: `pack:${picked.id}`,
     templateVersion: 1,
-    seed: 1,
+    seed: served.seed,
     conceptId,
     prompt: serializeForDb(promptSegments),
-    answer: serializeForDb(picked.key),
-    misconceptionAnswers: serializeForDb(picked.distractorMap) as Record<string, unknown>,
-    hints: serializeForDb(picked.hints),
-    workedExample: serializeForDb(picked.workedExample),
+    answer: serializeForDb(served.key),
+    misconceptionAnswers: serializeForDb(served.distractorMap) as Record<string, unknown>,
+    hints: serializeForDb(served.hints),
+    workedExample: serializeForDb(served.workedExample),
     visual: serializeForDb(picked.visual) ?? null,
   });
 
@@ -1822,6 +1909,12 @@ async function materializeItemPayloadForIntel(
     params.decision.params.difficulty,
     params.studentId,
     params.avoidTemplateIds,
+    undefined,
+    params.decision.action === "RETRIEVAL_REVIEW"
+      ? "retrieval"
+      : params.decision.action === "CHALLENGE"
+        ? "challenge"
+        : undefined,
   );
   const [itemRow, packContent] = await Promise.all([
     getItemInstance(db, itemInstanceId),

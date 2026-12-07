@@ -125,6 +125,10 @@ export {
   PackItemStatusSchema,
   PackMisconceptionSchema,
   PackOptionSchema,
+  PackPatternSchema,
+  PackPatternVariableSchema,
+  PACK_PATTERN_VARIABLE_NAME_RE,
+  type PackPattern,
   PackReviewActionSchema,
   PackReviewStatusSchema,
   PackVisualTypeSchema,
@@ -225,6 +229,8 @@ export {
   type Verifiability,
 } from "./intel";
 export * from "./plan-schema-exporter";
+export * from "./content-style";
+export * from "./topic-file";
 
 export * from "./auth";
 export * from "./auth-codes";

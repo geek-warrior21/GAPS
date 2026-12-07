@@ -347,16 +347,17 @@ export async function runCatalogBuild(
     p(`  cost ${inr(cost)}`);
     if (result) for (const line of describeChecks(result)) p(line);
     if (result && result.status === "ready" && result.map) {
-      const file = makeCatalogTopicFile({
-        topic,
-        result,
-        provider: caller.providerName,
-        models: modelIds(caller.providerName, env),
-        promptVersions: { topicMap: TOPIC_MAP_PROMPT_VERSION, author: AUTHOR_PROMPT_VERSION },
-        builtAt: now(),
-        costInr: cost / MICRO,
-      });
       try {
+        // A topic file of content standard v1 (fewer than 3 passing concepts throws).
+        const file = makeCatalogTopicFile({
+          topic,
+          result,
+          provider: caller.providerName,
+          models: modelIds(caller.providerName, env),
+          promptVersions: { topicMap: TOPIC_MAP_PROMPT_VERSION, author: AUTHOR_PROMPT_VERSION },
+          builtAt: now(),
+          costInr: cost / MICRO,
+        });
         // Written first, then loaded: the file is the record, and a crash between the two
         // resumes by loading the file.
         writeCatalogTopicFile(options.topicsDir, file);

@@ -16,14 +16,16 @@ import {
   sql,
   type DbClient,
 } from "@gaps/db";
+import { patternSampleOutputs } from "@gaps/ai";
+import { PackPatternSchema } from "@gaps/contracts";
 import { stableStringify } from "../content-review/catalog";
 
 /**
  * Session 16 (A2): plan rows with source=curated name a catalog course staff already made in the
  * Pilot Console (POST /api/v1/admin/catalog/courses). The row finds that course by its title and
  * level. Such a course has no topic file, so its content hash (the one an under-13 review approves)
- * is computed from the database: each concept's newest stored pack (its misconceptions,
- * explanations and items with their keys). Re-authoring a pack changes the hash, so the review
+ * is computed from the database: each concept's newest stored pack (its kit fields, misconceptions,
+ * explanations and items with their keys; a number pattern with its rule and sample outputs). Re-authoring a pack changes the hash, so the review
  * starts again.
  */
 
@@ -63,7 +65,7 @@ export async function courseContentHash(db: DbClient, courseId: string): Promise
   const content: unknown[] = [];
   for (const c of conceptRows) {
     const [pack] = await db
-      .select({ id: contentPacks.id })
+      .select({ id: contentPacks.id, kit: contentPacks.kit })
       .from(contentPacks)
       .where(and(eq(contentPacks.conceptId, c.id), eq(contentPacks.tier, "T3")))
       .orderBy(desc(contentPacks.version))
@@ -79,6 +81,8 @@ export async function courseContentHash(db: DbClient, courseId: string): Promise
           title: packMisconceptions.title,
           studentFeedback: packMisconceptions.studentFeedback,
           teacherNote: packMisconceptions.teacherNote,
+          refutation: packMisconceptions.refutation,
+          diagnosticItemRef: packMisconceptions.diagnosticItemRef,
         })
         .from(packMisconceptions)
         .where(eq(packMisconceptions.packId, pack.id))
@@ -103,12 +107,21 @@ export async function courseContentHash(db: DbClient, courseId: string): Promise
           hints: packItems.hints,
           workedExample: packItems.workedExample,
           visual: packItems.visual,
+          role: packItems.role,
+          skill: packItems.skill,
+          targets: packItems.targets,
+          pattern: packItems.pattern,
         })
         .from(packItems)
         .where(eq(packItems.packId, pack.id))
         .orderBy(asc(packItems.itemRefId)),
     ]);
-    content.push({ concept: c, misconceptions, explanations, items });
+    // A pattern's hash covers its rule and its sample outputs (content standard §6).
+    const withSamples = items.map((item) => {
+      const parsed = item.pattern ? PackPatternSchema.safeParse(item.pattern) : null;
+      return parsed?.success ? { ...item, samples: patternSampleOutputs(parsed.data) } : item;
+    });
+    content.push({ concept: c, kit: pack.kit, misconceptions, explanations, items: withSamples });
   }
   return createHash("sha256")
     .update(stableStringify({ courseId, concepts: content }))

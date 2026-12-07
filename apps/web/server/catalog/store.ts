@@ -19,7 +19,7 @@ import { persistAuthoredTopic } from "../intel/author";
 import { changePackItemTrust } from "../intel/trust-store";
 import { slugifyTopicRef } from "../worlds/catalog";
 import { courseContentHash, findCuratedCatalogCourse } from "./curated";
-import { catalogContentHash, type CatalogTopicFile } from "./files";
+import { topicFileContentHash, type CatalogTopicFile } from "./files";
 import { catalogCourseId, catalogDisplayTitle } from "./names";
 
 export { catalogCourseId, catalogDisplayTitle };
@@ -132,7 +132,7 @@ export async function loadCatalogTopicFile(
   options: { readonly now?: Date; readonly buildCostMicroInr?: number } = {},
 ): Promise<CatalogLoadOutcome> {
   const now = options.now ?? new Date();
-  const hash = catalogContentHash(file, file.result);
+  const hash = topicFileContentHash(file.topicFile);
   const [row] = await db
     .select()
     .from(catalogTopics)

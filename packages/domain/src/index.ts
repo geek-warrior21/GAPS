@@ -198,3 +198,21 @@ export {
 } from "./policy/adaptive-selector";
 export { buildComebackCard, type ComebackCardData } from "./comeback";
 export { correctAnswerText, decimalText } from "./answer-text";
+export {
+  checkPattern,
+  formatPatternNumber,
+  instantiatePattern,
+  patternOptionOrder,
+  PATTERN_CHECK_INSTANCES,
+  PATTERN_DECIMAL_MAX_PLACES,
+  PATTERN_FRACTION_MAX_DENOMINATOR,
+  PATTERN_MIN_DISTINCT,
+  PATTERN_VARIABLE_NAME_RE,
+  type PatternAnswerForm,
+  type PatternCheck,
+  type PatternConstraint,
+  type PatternInstance,
+  type PatternOutcome,
+  type PatternSpec,
+  type PatternVariable,
+} from "./pattern";

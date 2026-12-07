@@ -979,6 +979,8 @@ export const contentPacks = pgTable(
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     reviewNote: text("review_note"),
     critic: jsonb("critic").default({}).notNull(),
+    // Content standard v1 (Session 16): { keyIdea, hook, sequence } of the concept kit.
+    kit: jsonb("kit").default({}).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -1013,6 +1015,13 @@ export const packItems = pgTable(
     workedExample: jsonb("worked_example").notNull(),
     visual: jsonb("visual"),
     visualRole: text("visual_role").default("prompt").notNull(),
+    // Content standard v1 (Session 16): question (fixed or pattern) | retrieval | challenge.
+    role: text("role").default("question").notNull(),
+    skill: text("skill"),
+    targets: jsonb("targets").default([]).notNull(), // misconception codes the question targets
+    // A number pattern (content standard §6): instances are made from it with a seed at serve
+    // time and their answers computed by code. Server-only, like the key.
+    pattern: jsonb("pattern"),
     solver: jsonb("solver").default({}).notNull(),
     critic: jsonb("critic").default({}).notNull(),
     tier: text("tier").default("T3").notNull(), // T1 | T3 | T4
@@ -1033,6 +1042,7 @@ export const packItems = pgTable(
     check("pack_items_tier_check", sql`${t.tier} IN ('T1', 'T3', 'T4')`),
     check("pack_items_status_check", sql`${t.status} IN ('active', 'quarantined', 'retired')`),
     check("pack_items_difficulty_check", sql`${t.difficulty} >= 1 AND ${t.difficulty} <= 3`),
+    check("pack_items_role_check", sql`${t.role} IN ('question', 'retrieval', 'challenge')`),
     check(
       "pack_items_trust_status_check",
       sql`${t.trustStatus} IN ('practice', 'computed', 'graduated', 'promoted', 'quarantined', 'retired')`,
@@ -1093,6 +1103,9 @@ export const packMisconceptions = pgTable(
     title: text("title").notNull(),
     studentFeedback: text("student_feedback").notNull(),
     teacherNote: text("teacher_note").notNull(),
+    // Content standard v1: the true idea, and the question that catches the misconception.
+    refutation: text("refutation"),
+    diagnosticItemRef: text("diagnostic_item_ref"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex("pack_misconceptions_pack_code_idx").on(t.packId, t.code)],
