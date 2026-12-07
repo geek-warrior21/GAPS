@@ -152,6 +152,11 @@ export const CreateWorldRequestSchema = z.union([
   z.object({
     topicText: z.string().trim().min(2).max(160),
     origin: LearnerWorldOriginSchema.default("typed"),
+    /**
+     * Session 15: the learner saw "Ready now" and asked for something else: skip catalog matching
+     * (the topic gate and generation run as before).
+     */
+    skipCatalog: z.boolean().optional(),
   }),
 ]);
 export type CreateWorldRequest = z.infer<typeof CreateWorldRequestSchema>;
@@ -177,6 +182,28 @@ export const GuardrailRecommendationSchema = z.discriminatedUnion("kind", [
 ]);
 export type GuardrailRecommendation = z.infer<typeof GuardrailRecommendationSchema>;
 
+/** Session 15: a ready topic offered for a typed topic ("Ready now"); opened by course id. */
+export const CatalogOfferSchema = z.object({
+  courseId: z.string(),
+  title: z.string(),
+  icon: z.string(),
+  /** catalog: a premade catalog topic; learner: a topic another learner's request created. */
+  source: z.enum(["catalog", "learner"]),
+  /** The typed text names this catalog topic exactly. */
+  exact: z.boolean(),
+});
+export type CatalogOffer = z.infer<typeof CatalogOfferSchema>;
+
+/**
+ * Session 15: GET /api/v1/catalog/match?q=: ready topics close to a typed topic, offered before
+ * anything is generated. The learner opens one (POST /api/v1/worlds with its courseId) or asks for
+ * something else (POST with the text and skipCatalog). No model call.
+ */
+export const CatalogMatchResponseSchema = z.object({
+  matches: z.array(CatalogOfferSchema).max(3),
+});
+export type CatalogMatchResponse = z.infer<typeof CatalogMatchResponseSchema>;
+
 export const CreateWorldResponseSchema = z.discriminatedUnion("gated", [
   z.object({
     gated: z.literal(false),
@@ -195,6 +222,7 @@ export const CreateWorldResponseSchema = z.discriminatedUnion("gated", [
     recommendations: z.array(GuardrailRecommendationSchema).max(3).default([]),
   }),
 ]);
+
 export type CreateWorldResponse = z.infer<typeof CreateWorldResponseSchema>;
 
 export const PatchWorldRequestSchema = z.object({

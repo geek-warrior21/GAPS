@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type {
+  CatalogOffer,
   CatalogSuggestionItem,
   CreateWorldResponse,
   WorldsHomeResponse,
@@ -23,8 +24,10 @@ import { Mascot } from "@/components/ui/Mascot";
 import { Sprinkles } from "@/components/ui/Sprinkles";
 import { StatusChip } from "@/components/ui/StatusIcon";
 import {
+  fetchReadyNowOffers,
   NewWorldCard,
   QuestSlotRow,
+  ReadyNowOffers,
   SuggestionRow,
   WeekRhythmStrip,
   WorldCard,
@@ -43,6 +46,11 @@ export default function HomePage() {
   const [isConsentPending, setIsConsentPending] = useState(false);
 
   const [topicInput, setTopicInput] = useState("");
+  // Session 15: "Ready now" offers for the typed text, shown before anything is generated.
+  const [readyNow, setReadyNow] = useState<{
+    text: string;
+    offers: readonly CatalogOffer[];
+  } | null>(null);
   const [creatingTopic, setCreatingTopic] = useState(false);
   const [createMessage, setCreateMessage] = useState<{
     text: string;
@@ -189,17 +197,19 @@ export default function HomePage() {
     router.push(`/session?worldId=${encodeURIComponent(cont.worldId)}&mode=${mode}${conceptQuery}`);
   };
 
-  const handleCreateWorldFromTopic = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = topicInput.trim();
-    if (!trimmed || creatingTopic) return;
+  /** Posts a world; a typed topic first goes to "Ready now" (catalog first, Session 15). */
+  const startTopicWorld = async (
+    payload:
+      | { topicText: string; origin: "typed"; skipCatalog?: boolean }
+      | { courseId: string; origin: "typed" },
+  ) => {
     setCreatingTopic(true);
     setCreateMessage(null);
     try {
       const res = await fetch("/api/v1/worlds", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topicText: trimmed, origin: "typed" }),
+        body: JSON.stringify(payload),
       });
       const json = (await res.json()) as CreateWorldResponse | { error?: ApiErrorBody };
       if (!res.ok || !("gated" in json)) {
@@ -218,12 +228,28 @@ export default function HomePage() {
         return;
       }
       setTopicInput("");
+      setReadyNow(null);
       router.push(`/worlds/${encodeURIComponent(json.world.id)}`);
     } catch {
       setCreateMessage({ text: "Could not start this world right now." });
     } finally {
       setCreatingTopic(false);
     }
+  };
+
+  const handleCreateWorldFromTopic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = topicInput.trim();
+    if (!trimmed || creatingTopic) return;
+    setCreatingTopic(true);
+    const offers = await fetchReadyNowOffers(trimmed);
+    setCreatingTopic(false);
+    if (offers.length > 0) {
+      setCreateMessage(null);
+      setReadyNow({ text: trimmed, offers });
+      return;
+    }
+    await startTopicWorld({ topicText: trimmed, origin: "typed" });
   };
 
   const handleAddSuggestion = async (suggestion: CatalogSuggestionItem) => {
@@ -427,7 +453,10 @@ export default function HomePage() {
                       id="home-topic-input"
                       type="text"
                       value={topicInput}
-                      onChange={(e) => setTopicInput(e.target.value)}
+                      onChange={(e) => {
+                        setTopicInput(e.target.value);
+                        setReadyNow(null);
+                      }}
                       placeholder="Write any topic you want to learn"
                       className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border-2 border-sky-lip bg-surface font-body text-[15px] text-ink placeholder:text-muted ui-focus-ring"
                     />
@@ -443,6 +472,22 @@ export default function HomePage() {
                 </form>
               )}
 
+              {readyNow && (
+                <ReadyNowOffers
+                  offers={readyNow.offers}
+                  disabled={creatingTopic}
+                  onPick={(offer) =>
+                    void startTopicWorld({ courseId: offer.courseId, origin: "typed" })
+                  }
+                  onSomethingElse={() =>
+                    void startTopicWorld({
+                      topicText: readyNow.text,
+                      origin: "typed",
+                      skipCatalog: true,
+                    })
+                  }
+                />
+              )}
               {createMessage && (
                 <div
                   role="status"

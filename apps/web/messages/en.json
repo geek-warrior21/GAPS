@@ -90,6 +90,12 @@
       "heading": "You could try one of these:",
       "staffWritten": "Written by the Gaps team"
     },
+    "readyNow": {
+      "heading": "Ready now",
+      "subheading": "These are already in Gaps and open straight away.",
+      "somethingElse": "Something else",
+      "somethingElseHint": "Not what you meant? Gaps will make a new world for what you typed."
+    },
     "title": "Worlds",
     "subtitle": "Switch focus anytime. Your progress stays across every world.",
     "newWorld": "+ New world",

@@ -1246,10 +1246,32 @@ export const catalogTopics = pgTable(
   ],
 );
 
+/**
+ * Session 15: how each typed topic was served, for the share served from the catalog
+ * (/console/catalog). No learner id and no text: the outcome and the time only.
+ * catalog: a catalog topic opened (an exact match, or picked from "Ready now"); existing: another
+ * learner's topic reused; generated: a new topic was generated; gated: the topic gate stopped it.
+ */
+export const typedTopicOutcomes = pgTable(
+  "typed_topic_outcomes",
+  {
+    id: text("id").primaryKey(),
+    outcome: text("outcome").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("typed_topic_outcomes_created_idx").on(t.createdAt),
+    check(
+      "typed_topic_outcomes_outcome_check",
+      sql`${t.outcome} IN ('catalog', 'existing', 'generated', 'gated')`,
+    ),
+  ],
+);
+
 export const contentReviews = pgTable(
   "content_reviews",
   {
-    kind: text("kind").notNull(), // lesson | template | bank_item
+    kind: text("kind").notNull(), // lesson | template | bank_item | catalog_topic
     contentId: text("content_id").notNull(),
     contentHash: text("content_hash").notNull(), // sha256 hex
     status: text("status").notNull(), // approved | needs_changes
@@ -1260,7 +1282,10 @@ export const contentReviews = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.kind, t.contentId, t.contentHash] }),
-    check("content_reviews_kind_check", sql`${t.kind} IN ('lesson', 'template', 'bank_item')`),
+    check(
+      "content_reviews_kind_check",
+      sql`${t.kind} IN ('lesson', 'template', 'bank_item', 'catalog_topic')`,
+    ),
     check("content_reviews_status_check", sql`${t.status} IN ('approved', 'needs_changes')`),
   ],
 );

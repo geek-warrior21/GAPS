@@ -5,7 +5,13 @@ import { messageText } from "@/components/common/message-text";
 import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { CatalogSuggestionItem, CreateWorldResponse, LearnerLevel } from "@gaps/contracts";
+import type {
+  CatalogOffer,
+  CatalogSuggestionItem,
+  CreateWorldResponse,
+  LearnerLevel,
+} from "@gaps/contracts";
+import { fetchReadyNowOffers } from "@/components/worlds/ready-now";
 // Zod-free subpath: the schema library stays off this route's first load (Session 10).
 import { LEARNER_LEVEL_OPTIONS } from "@gaps/contracts/age";
 import audienceMessages from "@/messages/groups/audience.json";
@@ -47,6 +53,7 @@ export default function WelcomePage() {
   const [isBusy, setIsBusy] = useState(false);
 
   const [customTopic, setCustomTopic] = useState("");
+  const [readyNow, setReadyNow] = useState<readonly CatalogOffer[]>([]);
   const [topicMessage, setTopicMessage] = useState<WelcomeTopicMessage | null>(null);
 
   useEffect(() => {
@@ -216,14 +223,18 @@ export default function WelcomePage() {
     router.refresh();
   };
 
-  const handleSuggestionPick = async (item: WelcomeSuggestionPick) => {
+  /** `typed`: a "Ready now" topic picked for typed text (Session 15). */
+  const handleSuggestionPick = async (
+    item: WelcomeSuggestionPick,
+    origin: "first_run" | "typed" = "first_run",
+  ) => {
     if (isBusy) return;
     setIsBusy(true);
     setTopicMessage(null);
     try {
       const bodyPayload =
         item.kind === "course"
-          ? { courseId: item.courseId, origin: "first_run" as const }
+          ? { courseId: item.courseId, origin }
           : { topicText: item.topicText, origin: "first_run" as const };
       const res = await fetch("/api/v1/worlds", {
         method: "POST",
@@ -260,17 +271,27 @@ export default function WelcomePage() {
     }
   };
 
-  const handleCustomTopicStart = async () => {
+  /** Catalog first (Session 15): topics already in Gaps are offered before anything is made. */
+  const handleCustomTopicStart = async (skipCatalog = false) => {
     if (isBusy || customTopic.trim().length < 2) return;
     setIsBusy(true);
     setTopicMessage(null);
     try {
+      if (!skipCatalog) {
+        const offers = await fetchReadyNowOffers(customTopic.trim());
+        if (offers.length > 0) {
+          setReadyNow(offers);
+          return;
+        }
+      }
+      setReadyNow([]);
       const res = await fetch("/api/v1/worlds", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           topicText: customTopic.trim(),
           origin: "first_run",
+          ...(skipCatalog ? { skipCatalog: true } : {}),
         }),
       });
       if (res.status === 401) {
@@ -525,7 +546,15 @@ export default function WelcomePage() {
             suggestions={suggestions}
             topicMessage={topicMessage}
             customTopic={customTopic}
-            onCustomTopicChange={setCustomTopic}
+            onCustomTopicChange={(value) => {
+              setCustomTopic(value);
+              setReadyNow([]);
+            }}
+            readyNow={readyNow}
+            onReadyNowPick={(courseId) =>
+              void handleSuggestionPick({ kind: "course", courseId }, "typed")
+            }
+            onSomethingElse={() => void handleCustomTopicStart(true)}
             onBack={() => setStep("level")}
             onCustomTopicStart={() => void handleCustomTopicStart()}
             onSuggestionPick={(item) => void handleSuggestionPick(item)}

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { requirePrincipal } from "@/server/auth/guard";
 import { getDb } from "@gaps/db";
-import { getLearnerTopicTier } from "@/server/explore/tier";
+import { getLearnerTopicTier, isCatalogSearchOnlyLearner } from "@/server/explore/tier";
 import { getCatalogCourses } from "@/server/worlds/catalog";
 
 export async function GET(req: Request) {
@@ -19,7 +19,10 @@ export async function GET(req: Request) {
         : principal.role === "student"
           ? await getLearnerTopicTier(principal.userId, getDb())
           : "under_18";
-    const data = await getCatalogCourses({ categoryId, q, level, viewerTier });
+    // A3 (Session 15): catalog-only learners browse only what is reviewed for under-13 use.
+    const reviewedOnly =
+      principal.role === "student" && (await isCatalogSearchOnlyLearner(principal.userId, getDb()));
+    const data = await getCatalogCourses({ categoryId, q, level, viewerTier, reviewedOnly });
     return NextResponse.json(data);
   } catch (err) {
     return errorResponse(err);

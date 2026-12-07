@@ -11,6 +11,7 @@ import type {
   GuardrailRecommendation,
   CategoriesResponse,
   CategoryDto,
+  CatalogOffer,
   CatalogSuggestionItem,
   CatalogSuggestionsResponse,
   CourseSummaryDto,
@@ -26,6 +27,8 @@ import worldsMessages from "@/messages/groups/worlds.json";
 import {
   CatalogSearchBox,
   CategoryTile,
+  fetchReadyNowOffers,
+  ReadyNowOffers,
   CourseRow,
   GuardrailRecommendations,
   SuggestionRow,
@@ -67,6 +70,11 @@ export default function NewWorldPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [topicText, setTopicText] = useState("");
+  // Session 15: "Ready now" offers for the typed text, shown before anything is generated.
+  const [readyNow, setReadyNow] = useState<{
+    text: string;
+    offers: readonly CatalogOffer[];
+  } | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [gatedNotice, setGatedNotice] = useState<{
     message: string;
@@ -165,8 +173,8 @@ export default function NewWorldPage() {
 
   const createWorld = async (
     payload:
-      | { courseId: string; origin: "suggested" | "browsed" }
-      | { topicText: string; origin: "typed" | "suggested" },
+      | { courseId: string; origin: "suggested" | "browsed" | "typed" }
+      | { topicText: string; origin: "typed" | "suggested"; skipCatalog?: boolean },
   ) => {
     if (busyAction) return;
     setBusyAction(true);
@@ -206,7 +214,16 @@ export default function NewWorldPage() {
   const handleTypedSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = topicText.trim();
-    if (trimmed.length < 2) return;
+    if (trimmed.length < 2 || busyAction) return;
+    // Catalog first: topics already in Gaps are offered before anything new is made.
+    setBusyAction(true);
+    const offers = await fetchReadyNowOffers(trimmed);
+    setBusyAction(false);
+    if (offers.length > 0) {
+      setGatedNotice(null);
+      setReadyNow({ text: trimmed, offers });
+      return;
+    }
     await createWorld({ topicText: trimmed, origin: "typed" });
   };
 
@@ -298,7 +315,10 @@ export default function NewWorldPage() {
                   data-testid="new-world-topic-input"
                   type="text"
                   value={topicText}
-                  onChange={(e) => setTopicText(e.target.value)}
+                  onChange={(e) => {
+                    setTopicText(e.target.value);
+                    setReadyNow(null);
+                  }}
                   placeholder="Write any topic you want to learn"
                   className="flex-1 min-w-0 min-h-[46px] px-4 rounded-[var(--radius-md)] border-2 border-sky-lip bg-surface font-body text-[15px] text-ink placeholder:text-muted ui-focus-ring"
                 />
@@ -312,6 +332,23 @@ export default function NewWorldPage() {
                   {busyAction ? "Creating…" : "Start world"}
                 </Button>
               </form>
+
+              {readyNow && (
+                <ReadyNowOffers
+                  offers={readyNow.offers}
+                  disabled={busyAction}
+                  onPick={(offer) =>
+                    void createWorld({ courseId: offer.courseId, origin: "typed" })
+                  }
+                  onSomethingElse={() =>
+                    void createWorld({
+                      topicText: readyNow.text,
+                      origin: "typed",
+                      skipCatalog: true,
+                    }).then(() => setReadyNow(null))
+                  }
+                />
+              )}
 
               {gatedNotice && (
                 <div

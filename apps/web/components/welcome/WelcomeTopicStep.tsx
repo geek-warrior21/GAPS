@@ -1,11 +1,12 @@
 "use client";
 
-import type { CatalogSuggestionItem, GuardrailRecommendation } from "@gaps/contracts";
+import type { CatalogOffer, CatalogSuggestionItem, GuardrailRecommendation } from "@gaps/contracts";
 import audienceMessages from "@/messages/groups/audience.json";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CatalogSearchBox } from "@/components/worlds/CatalogSearchBox";
 import { GuardrailRecommendations } from "@/components/worlds/GuardrailRecommendations";
+import { ReadyNowOffers } from "@/components/worlds/ReadyNowOffers";
 import { WELCOME_BASE_COPY } from "./welcome-copy";
 import { WELCOME_TOPIC_COPY } from "./welcome-topic-copy";
 
@@ -37,6 +38,10 @@ export interface WelcomeTopicStepProps {
   readonly onSuggestionPick: (item: WelcomeSuggestionPick) => void;
   readonly onOpenSolve: () => void;
   readonly onOpenAiStep: () => void;
+  /** Session 15: "Ready now" topics for the typed text (catalog first). */
+  readonly readyNow?: readonly CatalogOffer[];
+  readonly onReadyNowPick?: (courseId: string) => void;
+  readonly onSomethingElse?: () => void;
 }
 
 /** The /welcome topic step: its code and strings load when the step opens (Session 10). */
@@ -107,6 +112,15 @@ export default function WelcomeTopicStep(props: WelcomeTopicStepProps) {
         ) : (
           <p className="font-body text-sm text-muted">{COPY.topicNeedsAi}</p>
         )}
+
+        {props.readyNow && props.readyNow.length > 0 ? (
+          <ReadyNowOffers
+            offers={props.readyNow}
+            disabled={isBusy}
+            onPick={(offer) => props.onReadyNowPick?.(offer.courseId)}
+            {...(props.onSomethingElse ? { onSomethingElse: props.onSomethingElse } : {})}
+          />
+        ) : null}
 
         {topicMessage && (
           <div

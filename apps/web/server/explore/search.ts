@@ -1,5 +1,6 @@
 import type { TopicTier } from "@gaps/contracts";
 import { sql, type DbClient } from "@gaps/db";
+import { reviewedForUnder13 } from "../catalog/match";
 
 /**
  * The catalog search that runs inside Gaps (E3.3, founder decision A3; also E3.2 recommendations):
@@ -28,6 +29,11 @@ export async function searchCatalog(
     readonly tier: TopicTier;
     readonly limit?: number;
     readonly excludeCourseIds?: readonly string[];
+    /**
+     * A3 (Session 15): catalog-only learners (under 13 without a class, or a catalog-only class)
+     * see curated courses and catalog topics staff reviewed for under-13 use, nothing else.
+     */
+    readonly reviewedOnly?: boolean;
   },
 ): Promise<CatalogSearchHit[]> {
   const q = params.query.replace(/\s+/g, " ").trim().slice(0, 120);
@@ -56,6 +62,10 @@ export async function searchCatalog(
       LEFT JOIN concepts k ON k.chapter_id = ch.id
       WHERE c.status = 'ready'
         AND (c.kind = 'curated' OR t.created_from = 'catalog')
+        AND (${!params.reviewedOnly} OR c.kind = 'curated' OR EXISTS (
+          SELECT 1 FROM catalog_topics ct
+          WHERE ct.course_id = c.id AND ${reviewedForUnder13("ct")}
+        ))
         AND (${params.tier} = 'adult' OR coalesce(t.policy_tier, 'under_18') <> 'adult')
       GROUP BY c.id
     )

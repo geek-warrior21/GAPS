@@ -174,3 +174,78 @@ export function parseCatalogPlan(csvText: string): CatalogPlanTopic[] {
   if (problems.length > 0) throw new CatalogPlanError(problems);
   return topics;
 }
+
+const ROMAN: Readonly<Record<string, number>> = {
+  vi: 6,
+  vii: 7,
+  viii: 8,
+  ix: 9,
+  x: 10,
+  xi: 11,
+  xii: 12,
+};
+const LEVEL_WORD = "(?:class|grade|std|standard|cl)";
+const LEVEL_NUM = "(\\d{1,2}|vi{0,3}|ix|xi{0,2})(?:st|nd|rd|th)?";
+const LEVEL_BEFORE = new RegExp(`\\b${LEVEL_WORD}\\s*${LEVEL_NUM}\\b`);
+const LEVEL_AFTER = new RegExp(`\\b${LEVEL_NUM}\\s+${LEVEL_WORD}\\b`);
+
+/**
+ * Words that say nothing about which topic is meant: requests ("I want to learn about"), joining
+ * words, syllabus and subject names. Removed from typed topics and catalog names alike.
+ */
+const FILLER_WORDS = new Set([
+  "i",
+  "want",
+  "to",
+  "learn",
+  "learning",
+  "about",
+  "teach",
+  "me",
+  "please",
+  "the",
+  "a",
+  "an",
+  "of",
+  "and",
+  "in",
+  "on",
+  "for",
+  "with",
+  "chapter",
+  "ch",
+  "ncert",
+  "cbse",
+  "topic",
+  "lesson",
+  "notes",
+  "maths",
+  "math",
+  "mathematics",
+  "science",
+]);
+
+export interface NormalisedTopicQuery {
+  /** The remaining words, lowercase, single-spaced ("" when nothing is left). */
+  readonly text: string;
+  /** A class named in the text ("class 7", "7th std", "grade vii"), if any. */
+  readonly level: number | null;
+}
+
+/**
+ * Session 15: a typed topic or a catalog name reduced for matching: lowercase words only, a class
+ * hint taken out ("class 7 fractions" → "fractions", level 7), and filler words removed.
+ */
+export function normaliseTopicQuery(text: string): NormalisedTopicQuery {
+  let words = normaliseTopicText(text);
+  let level: number | null = null;
+  const m = LEVEL_BEFORE.exec(words) ?? LEVEL_AFTER.exec(words);
+  if (m) {
+    const raw = m[1]!;
+    const n = ROMAN[raw] ?? Number(raw);
+    if (Number.isInteger(n) && n >= 1 && n <= 12) level = n;
+    words = `${words.slice(0, m.index)} ${words.slice(m.index + m[0].length)}`;
+  }
+  const kept = words.split(" ").filter((w) => w.length > 0 && !FILLER_WORDS.has(w));
+  return { text: kept.join(" "), level };
+}

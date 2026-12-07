@@ -111,6 +111,9 @@ describe("E3.1 two topic tiers", () => {
       slug: `how-mutual-funds-work-${stamp}`,
       gradeBand: "other",
       policyTier: "adult",
+      // Session 15: browse lists catalog topics only (a staff-made adult-tier topic here); topics
+      // generated for one learner are never browsed.
+      createdFrom: "catalog",
     });
   });
 

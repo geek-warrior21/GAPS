@@ -28,6 +28,7 @@ import {
 } from "@gaps/db";
 import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gateway";
 import { isCatalogSearchOnlyLearner } from "../explore/tier";
+import { reviewedForUnder13 } from "../catalog/match";
 import { deriveStudentLevel } from "./course-graph";
 
 export function slugifyTopicRef(title: string): string {
@@ -75,6 +76,10 @@ export async function getCatalogCategories(db: DbClient = getDb()): Promise<Cate
   };
 }
 
+function rowsOfResult<T>(result: unknown): T[] {
+  return (Array.isArray(result) ? result : ((result as { rows?: unknown[] }).rows ?? [])) as T[];
+}
+
 /** Returns ready courses filtered optionally by categoryId, search query q, or numeric level. */
 export async function getCatalogCourses(
   filters: {
@@ -86,6 +91,8 @@ export async function getCatalogCourses(
      * viewers (learners 18+ and staff). Defaults to the stricter `under_18`.
      */
     readonly viewerTier?: TopicTier;
+    /** A3 (Session 15): only curated courses and catalog topics reviewed for under-13 use. */
+    readonly reviewedOnly?: boolean;
   } = {},
   db: DbClient = getDb(),
 ): Promise<CoursesResponse> {
@@ -104,7 +111,31 @@ export async function getCatalogCourses(
               .where(eq(courseTopics.policyTier, "adult"))
           ).map((r) => r.courseId),
         );
-  const courseRows = allRows.filter((c) => !adultOnly.has(c.id));
+  // Session 15: browse lists curated courses and catalog topics (the plan, or staff-made), never
+  // topics generated for one learner (those are reused only through typed-topic matching).
+  const catalogIds = new Set(
+    (
+      await db
+        .select({ courseId: courseTopics.courseId })
+        .from(courseTopics)
+        .where(eq(courseTopics.createdFrom, "catalog"))
+    ).map((r) => r.courseId),
+  );
+  const reviewedIds = filters.reviewedOnly
+    ? new Set(
+        rowsOfResult<{ course_id: string }>(
+          await db.execute(sql`
+            SELECT ct.course_id FROM catalog_topics ct
+            WHERE ct.course_id IS NOT NULL AND ${reviewedForUnder13("ct")}
+          `),
+        ).map((r) => r.course_id),
+      )
+    : null;
+  const courseRows = allRows.filter(
+    (c) =>
+      !adultOnly.has(c.id) &&
+      (c.kind === "curated" || (catalogIds.has(c.id) && (!reviewedIds || reviewedIds.has(c.id)))),
+  );
   const catRows = await listCategories(db);
   const catMap = new Map(catRows.map((c) => [c.id, c]));
 

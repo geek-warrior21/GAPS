@@ -334,14 +334,22 @@ export async function getDailyTopicCap(
   const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const [spentMicro, [totalTopics], [recentTopics], [recentCost]] = await Promise.all([
     monthToDateMicroInr(db, now),
+    // Session 15: learners' topics only. Catalog topics loaded from files have no llm_calls of
+    // their own in this database, so counting them would understate the cost of a topic.
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(courseTopics)
-      .where(lt(courseTopics.createdAt, now)),
+      .where(and(eq(courseTopics.createdFrom, "student"), lt(courseTopics.createdAt, now))),
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(courseTopics)
-      .where(and(gte(courseTopics.createdAt, since), lt(courseTopics.createdAt, now))),
+      .where(
+        and(
+          eq(courseTopics.createdFrom, "student"),
+          gte(courseTopics.createdAt, since),
+          lt(courseTopics.createdAt, now),
+        ),
+      ),
     db
       .select({ total: sql<string>`coalesce(sum(${llmCalls.costMicroInr}), 0)::text` })
       .from(llmCalls)

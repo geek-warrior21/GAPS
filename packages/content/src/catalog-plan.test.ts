@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   CatalogPlanError,
   catalogTopicSlug,
+  normaliseTopicQuery,
   normaliseTopicText,
   parseCatalogPlan,
   parseCsv,
@@ -89,5 +90,21 @@ describe("catalog plan (Session 15)", () => {
         `${HEADER}\n7,school-maths,Integers,,a,1,draft\n6,school-maths,Integers,,b,1,draft\n`,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("typed topic normalisation (Session 15)", () => {
+  it.each([
+    ["class 7 fractions", "fractions", 7],
+    ["Fractions (Class 7)", "fractions", 7],
+    ["I want to learn about the Fractions!", "fractions", null],
+    ["7th std maths integers", "integers", 7],
+    ["grade VII acids, bases and salts", "acids bases salts", 7],
+    ["Acids, Bases and Salts", "acids bases salts", null],
+    ["Newton’s laws of motion class 9", "newtons laws motion", 9],
+    ["class", "class", null],
+    ["light", "light", null],
+  ])("%s", (input, text, level) => {
+    expect(normaliseTopicQuery(input)).toEqual({ text, level });
   });
 });

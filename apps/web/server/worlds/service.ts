@@ -61,7 +61,17 @@ import {
 } from "../intel/author";
 import { enqueueJob } from "../intel/jobs";
 import { runTopicSafetyGate } from "../open-topic/topic-gate";
-import { courseAllowedForTier, getLearnerTopicTier } from "../explore/tier";
+import {
+  courseAllowedForTier,
+  getLearnerTopicTier,
+  isCatalogSearchOnlyLearner,
+} from "../explore/tier";
+import { matchTypedTopic } from "../catalog/match";
+import {
+  courseOpenableCatalogOnly,
+  recordTypedTopicOutcome,
+  servedOutcomeForCourse,
+} from "../catalog/outcomes";
 import { resolveLearnerSchool } from "../classes/school";
 import { slugifyTopicRef } from "./catalog";
 import {
@@ -566,8 +576,12 @@ export async function createWorldForStudent(
   await studentRepo.ensureStudentState();
   const studentLevel = await deriveStudentLevel(db, studentId);
 
-  if ("courseId" in input) {
-    const course = await getCourseById(db, input.courseId);
+  /** Opens (or restores) the learner's world for a course; no model call. */
+  const openCourse = async (
+    courseId: string,
+    origin: CreateWorldRequest["origin"],
+  ): Promise<CreateWorldResponse> => {
+    const course = await getCourseById(db, courseId);
     // B1: an adult-tier generated topic does not exist for an under-18 learner.
     if (
       !course ||
@@ -577,6 +591,15 @@ export async function createWorldForStudent(
     }
     if (course.status === "unavailable") {
       throw new WorldServiceError("Course is not available", 409, "COURSE_UNAVAILABLE");
+    }
+    // A3 (Session 15): a catalog-only learner opens curated courses and catalog topics reviewed
+    // for under-13 use, never another generated topic.
+    if (
+      course.kind !== "curated" &&
+      (await isCatalogSearchOnlyLearner(studentId, db)) &&
+      !(await courseOpenableCatalogOnly(db, course.id))
+    ) {
+      throw new WorldServiceError("Course not found", 404, "COURSE_NOT_FOUND");
     }
 
     const graph = await loadCourseGraph(course.id, db);
@@ -588,7 +611,7 @@ export async function createWorldForStudent(
       id: newDomainId("world"),
       studentId,
       courseId: course.id,
-      origin: input.origin,
+      origin,
       focusConceptId: initialFocus,
       lastOpenedAt: now,
       reactivatePaused: true,
@@ -615,6 +638,16 @@ export async function createWorldForStudent(
         await metPracticeOnlyFor(db, studentId, [graph]),
       ),
     };
+  };
+
+  if ("courseId" in input) {
+    const response = await openCourse(input.courseId, input.origin);
+    // Session 15: a topic picked from "Ready now" for a typed topic is served from the catalog
+    // (or reuses another learner's topic).
+    if (input.origin === "typed") {
+      await recordTypedTopicOutcome(db, await servedOutcomeForCourse(db, input.courseId), now);
+    }
+    return response;
   }
 
   // Class learners require cohort explore_requests_enabled before typing a new topic (§A13).
@@ -637,6 +670,27 @@ export async function createWorldForStudent(
     }
   }
 
+  // Session 15: catalog first. A typed topic that names a catalog topic exactly opens it with no
+  // model call (the topic gate is skipped: catalog titles are syllabus names). Close matches are
+  // offered by GET /api/v1/catalog/match before the screen posts here; skipCatalog means the
+  // learner saw them and asked for something else.
+  if (!input.skipCatalog) {
+    const band = normalizeGradeBand(studentLevel);
+    const [exact] = (
+      await matchTypedTopic(db, {
+        text: input.topicText,
+        learnerLevel: typeof band === "number" ? band : null,
+        tier: await getLearnerTopicTier(studentId, db),
+        reviewedOnly: await isCatalogSearchOnlyLearner(studentId, db),
+      })
+    ).filter((m) => m.exact);
+    if (exact) {
+      const response = await openCourse(exact.courseId, input.origin);
+      await recordTypedTopicOutcome(db, "catalog", now);
+      return response;
+    }
+  }
+
   // Typed topic flow: reuse C3 topic safety gate (returns 403 when AI is disabled for student)
   const gateRes = await runTopicSafetyGate(studentId, input.topicText, studentLevel, db, {
     caller: deps.caller,
@@ -652,6 +706,7 @@ export async function createWorldForStudent(
     throw new WorldServiceError(SERVER_ERRORS.aiTopicCheckUnavailable, 503, "AI_UNAVAILABLE");
   }
   if (gateRes.outcome !== "allowed") {
+    await recordTypedTopicOutcome(db, "gated", now);
     return {
       gated: true,
       checkId: gateRes.checkId,
@@ -677,6 +732,7 @@ export async function createWorldForStudent(
   });
 
   if (existingCourse) {
+    await recordTypedTopicOutcome(db, "existing", now);
     // B1: the gate just allowed this topic at the learner's tier; an adult-tier topic allowed for an
     // under-18 learner becomes under-18 (the strictest tier that allowed it).
     if (gateRes.tier === "under_18") {
@@ -803,6 +859,7 @@ export async function createWorldForStudent(
   });
 
   await recordStudentExploreGeneration(db, studentId, courseId, now);
+  await recordTypedTopicOutcome(db, "generated", now);
 
   await enqueueJob(db, {
     kind: "author_topic",

@@ -7,7 +7,17 @@ import {
   topicPolicyForTier,
 } from "@gaps/content";
 import type { TopicTier } from "@gaps/contracts";
-import { and, auditLog, courseTopics, courses, eq, inArray, not, type DbClient } from "@gaps/db";
+import {
+  and,
+  auditLog,
+  courseTopics,
+  courses,
+  eq,
+  inArray,
+  not,
+  sql,
+  type DbClient,
+} from "@gaps/db";
 import { checkStaffAiPermission, createModelCaller, type ModelCaller } from "../ai/gateway";
 import { enqueueJob } from "../intel/jobs";
 import { log } from "../log";
@@ -24,7 +34,11 @@ export const REGATE_BATCH_SIZE = 20;
 
 const SYSTEM_ACTOR = "system:topic_regate";
 
-async function pendingTopics(db: DbClient, limit: number, courseIds?: readonly string[]) {
+/**
+ * Session 15: premade catalog topics (a catalog_topics row) are left out: their titles are
+ * syllabus names from content/catalog/plan.csv, checked by the founders, never typed text.
+ */
+export async function pendingTopics(db: DbClient, limit: number, courseIds?: readonly string[]) {
   return db
     .select({
       courseId: courseTopics.courseId,
@@ -38,6 +52,7 @@ async function pendingTopics(db: DbClient, limit: number, courseIds?: readonly s
       and(
         inArray(courses.status, ["ready", "preparing"]),
         not(eq(courseTopics.gatedPromptVersion, TOPIC_GATE_PROMPT_VERSION)),
+        sql`NOT EXISTS (SELECT 1 FROM catalog_topics ct WHERE ct.course_id = ${courseTopics.courseId})`,
         ...(courseIds ? [inArray(courseTopics.courseId, [...courseIds])] : []),
       ),
     )
