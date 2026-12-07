@@ -81,6 +81,8 @@ describe("explore: catalog first (Session 15)", () => {
   const COURSE = catalogCourseId(SLUG);
   const students: string[] = [];
   const generatedCourses: string[] = [];
+  // The learner topic generated from "Volcanoes of Venus" (the reuse test matches it).
+  let venusCourse = "";
   const sessionIds: string[] = [];
   let contentHash = "";
 
@@ -253,6 +255,7 @@ describe("explore: catalog first (Session 15)", () => {
     expect(res.gated).toBe(false);
     if (!res.gated) {
       generatedCourses.push(res.world.courseId);
+      venusCourse = res.world.courseId;
       expect(res.world.courseId).toMatch(/^GEN-/);
       await whenCourseGenerationSettled(res.world.courseId);
       const [topic] = await db
@@ -310,7 +313,7 @@ describe("explore: catalog first (Session 15)", () => {
       .select({ courseId: courseTopics.courseId })
       .from(courseTopics)
       .innerJoin(courses, eq(courses.id, courseTopics.courseId))
-      .where(and(inArray(courseTopics.courseId, generatedCourses), eq(courses.status, "ready")));
+      .where(and(eq(courseTopics.courseId, venusCourse), eq(courses.status, "ready")));
     expect(learnerTopic, "the generated topic is ready (mock authoring)").toBeDefined();
     const student = await learner(15, "reuse");
     const offers = await catalogOffersFor(db, student, "volcanoes of venus");
