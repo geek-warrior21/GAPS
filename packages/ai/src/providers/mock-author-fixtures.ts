@@ -867,7 +867,11 @@ export function buildMockAuthorPackPayload(
   }
 
   return PackAuthorOutputSchema.parse({
-    keyIdea: prefixMockTag(`${shortConcept}: compare equal parts in one shared unit.`, tagMock),
+    // At most four words of the concept, so a long title keeps the key idea within its limits.
+    keyIdea: prefixMockTag(
+      `${shortConcept.split(/\s+/).slice(0, 4).join(" ")}: compare equal parts in one shared unit.`,
+      tagMock,
+    ),
     hook: prefixMockTag("Sharing a box of ladoos fairly at a family puja uses this idea.", tagMock),
     // Like the C5 prompt, the mock prefers a number pattern for a numeric concept.
     patterns: numeric ? [mockPattern(tag)] : [],

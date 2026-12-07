@@ -105,6 +105,10 @@ async function makeLearner(cohortId: string, scopes: readonly string[]) {
     username: `jl${id.slice(-10).toLowerCase()}`,
     pinHash: "hash",
     status: "active",
+    // A 15-year-old: since Session 16, class learners who are (or may be) under 13 never
+    // generate typed topics unless their class allows it.
+    birthYear: new Date().getUTCFullYear() - 15,
+    birthMonth: 1,
   });
   await db.insert(studentState).values({ studentId: id, stateVersion: 0, onboardedAt: new Date() });
   for (const scope of ["core_learning", ...scopes]) {

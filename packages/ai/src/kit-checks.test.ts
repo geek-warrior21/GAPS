@@ -7,7 +7,12 @@ import {
   type AuthorPackInput,
   type PackAuthorOutput,
 } from "@gaps/contracts";
-import { adjacentSameForm, arrangeQuestions, checkConceptKit } from "./pipelines/author";
+import {
+  adjacentSameForm,
+  arrangeQuestions,
+  checkConceptKit,
+  runPackAuthorPipeline,
+} from "./pipelines/author";
 import { patternItem, patternSampleOutputs } from "./pipelines/pattern-item";
 import { buildMockAuthorPackPayload } from "./providers/mock-author-fixtures";
 import { MockProvider } from "./providers/mock";
@@ -32,6 +37,20 @@ const kit = (): PackAuthorOutput =>
   buildMockAuthorPackPayload("Topic: Equal groups\nConcept: Equal groups (objective: x)\n");
 
 describe("checkConceptKit (content standard v1)", () => {
+  it("the mock's kit passes for a long topic and concept title (welcome suggestion regression)", async () => {
+    // The mock topic map names concepts "<topic> First Idea" and so on; the key idea once
+    // carried the whole title and broke the reading level, failing the topic.
+    const topic = "Visualizing matrices as stretching and rotating space";
+    for (const suffix of ["First Idea", "Next Idea", "Examples", "Deep Check"]) {
+      const title = `${topic} ${suffix}`;
+      const out = await runPackAuthorPipeline({
+        input: { ...INPUT, topicTitle: topic, conceptTitle: title, studentTitle: title },
+        authorRunner: new MockProvider(),
+      });
+      expect(out.status, title).toBe("ready");
+    }
+  });
+
   it("code-only checks call no model and return the arranged kit", async () => {
     const mock = new MockProvider();
     const out = await checkConceptKit({ input: INPUT, pack: kit(), stages: "code", runner: mock });
