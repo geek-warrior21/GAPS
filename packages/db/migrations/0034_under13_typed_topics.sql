@@ -1,0 +1,1 @@
+ALTER TABLE "cohorts" ADD COLUMN "under13_typed_topics" boolean DEFAULT false NOT NULL;

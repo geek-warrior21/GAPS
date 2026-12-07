@@ -44,6 +44,9 @@ export const cohorts = pgTable(
     exploreRequestsEnabled: boolean("explore_requests_enabled").default(false).notNull(),
     // E3.4: the class's learners search the catalog instead of typing topics (default off).
     catalogOnly: boolean("catalog_only").default(false).notNull(),
+    // Session 16 (A1): learners who are, or may be, under 13 get the reviewed catalog and their
+    // teacher's assignments, never typed-topic generation, unless the teacher turns this on.
+    under13TypedTopics: boolean("under13_typed_topics").default(false).notNull(),
     allowBetaComponents: boolean("allow_beta_components").default(false).notNull(),
     // Class join: the code self-signed-up learners join with. Separate from join_code (PIN sign-in).
     inviteCode: text("invite_code"),

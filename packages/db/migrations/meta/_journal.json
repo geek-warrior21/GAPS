@@ -239,6 +239,13 @@
       "when": 1796629033056,
       "tag": "0033_catalog_first",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796634061314,
+      "tag": "0034_under13_typed_topics",
+      "breakpoints": true
     }
   ]
 }

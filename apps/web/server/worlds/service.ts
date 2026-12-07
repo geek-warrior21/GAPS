@@ -674,6 +674,7 @@ export async function createWorldForStudent(
   // model call (the topic gate is skipped: catalog titles are syllabus names). Close matches are
   // offered by GET /api/v1/catalog/match before the screen posts here; skipCatalog means the
   // learner saw them and asked for something else.
+  const catalogSearchOnly = await isCatalogSearchOnlyLearner(studentId, db);
   if (!input.skipCatalog) {
     const band = normalizeGradeBand(studentLevel);
     const [exact] = (
@@ -681,7 +682,7 @@ export async function createWorldForStudent(
         text: input.topicText,
         learnerLevel: typeof band === "number" ? band : null,
         tier: await getLearnerTopicTier(studentId, db),
-        reviewedOnly: await isCatalogSearchOnlyLearner(studentId, db),
+        reviewedOnly: catalogSearchOnly,
       })
     ).filter((m) => m.exact);
     if (exact) {
@@ -689,6 +690,13 @@ export async function createWorldForStudent(
       await recordTypedTopicOutcome(db, "catalog", now);
       return response;
     }
+  }
+
+  // A3 and Session 16 (A1): a catalog-only learner (under 13 without a class, under 13 in a class
+  // whose teacher has not allowed typed topics, or a catalog_only class) never generates: no gate,
+  // no model call. Their screens search the catalog instead.
+  if (catalogSearchOnly) {
+    throw new WorldServiceError(SERVER_ERRORS.typedTopicNeedsAi, 403, "AI_NOT_AVAILABLE");
   }
 
   // Typed topic flow: reuse C3 topic safety gate (returns 403 when AI is disabled for student)

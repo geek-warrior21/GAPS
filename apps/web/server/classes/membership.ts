@@ -8,6 +8,7 @@ import {
   type ClassInviteAction,
   type ClassInviteResponse,
   type ClassJoinResponse,
+  type ClassSettings,
   type ClassLookupResponse,
   type MeClass,
 } from "@gaps/contracts";
@@ -500,6 +501,51 @@ export async function manageClassInvite(
     });
   });
   return inviteView(db, cohortId, env);
+}
+
+/** Session 16 (A1): the class settings a teacher can change. */
+export async function getClassSettings(
+  principal: Principal,
+  cohortId: string,
+  db: DbClient = getDb(),
+): Promise<ClassSettings> {
+  const cohort = await assertCanAccessCohort(principal, cohortId, db);
+  return { under13TypedTopics: cohort.under13TypedTopics };
+}
+
+/** Changes the class settings; each change is audit-logged with its old and new value. */
+export async function updateClassSettings(
+  principal: Principal,
+  cohortId: string,
+  settings: ClassSettings,
+  db: DbClient = getDb(),
+  now: Date = new Date(),
+): Promise<ClassSettings> {
+  await assertCanAccessCohort(principal, cohortId, db);
+  await db.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as DbClient;
+    const [current] = await tx
+      .select({ under13TypedTopics: cohorts.under13TypedTopics })
+      .from(cohorts)
+      .where(eq(cohorts.id, cohortId))
+      .for("update");
+    if (current?.under13TypedTopics === settings.under13TypedTopics) return;
+    await tx
+      .update(cohorts)
+      .set({ under13TypedTopics: settings.under13TypedTopics })
+      .where(eq(cohorts.id, cohortId));
+    await writeAudit(tx, now, {
+      actorId: principal.userId,
+      action: "class_under13_typed_topics",
+      targetType: "cohort",
+      targetId: cohortId,
+      metadata: {
+        from: current?.under13TypedTopics ?? false,
+        to: settings.under13TypedTopics,
+      },
+    });
+  });
+  return getClassSettings(principal, cohortId, db);
 }
 
 /** `GET /me` `class` for a student: their active class, and whether they may leave it. */

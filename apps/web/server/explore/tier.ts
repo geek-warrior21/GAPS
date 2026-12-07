@@ -7,7 +7,7 @@ import {
   type TopicTier,
 } from "@gaps/contracts";
 import { courseTopics, eq, users, type DbClient } from "@gaps/db";
-import { getLearnerClassContext } from "../classes/context";
+import { getLearnerClassContext, type LearnerClassContext } from "../classes/context";
 
 /**
  * A learner's topic tier (founder decision B1), derived from the stored birth year and month on
@@ -53,24 +53,37 @@ export async function courseAllowedForTier(
 }
 
 /**
- * A3 (E3.3): a learner without a class (a self-joined class counts as a class) who is, or may be,
- * under 13. The typed topic box becomes an in-Gaps catalog search and no model is ever called.
+ * The one rule for "this learner searches the catalog and never generates a typed topic":
+ * - E3.4: a class set to catalog_only, whatever the learner's age;
+ * - A3 (E3.3) and Session 16 (A1): a learner who is, or may be, under 13 (a missing or ambiguous
+ *   birth date counts), with or without a class. In a class whose teacher turned on
+ *   "Typed topics for under-13s", that class's learners keep typed topics.
+ * Catalog-only learners see reviewed catalog topics and anything their teacher assigns.
  */
+export function catalogSearchOnlyFor(
+  classCtx: Pick<LearnerClassContext, "kind" | "cohort">,
+  birth: { birthYear: number | null; birthMonth: number | null },
+  today: CalendarDate = todayInKolkata(),
+): boolean {
+  if (classCtx.cohort?.catalogOnly) return true;
+  if (classCtx.kind !== "none" && classCtx.cohort?.under13TypedTopics) return false;
+  return isCatalogOnlyAge(birth, today);
+}
+
+/** catalogSearchOnlyFor, read from the database. */
 export async function isCatalogSearchOnlyLearner(
   studentId: string,
   db: DbClient,
   today: CalendarDate = todayInKolkata(),
 ): Promise<boolean> {
   const classCtx = await getLearnerClassContext(studentId, db);
-  // E3.4: a class set to catalog_only searches the catalog, whatever the learner's age.
-  if (classCtx.cohort?.catalogOnly) return true;
-  if (classCtx.kind !== "none") return false;
   const [row] = await db
     .select({ birthYear: users.birthYear, birthMonth: users.birthMonth })
     .from(users)
     .where(eq(users.id, studentId))
     .limit(1);
-  return isCatalogOnlyAge(
+  return catalogSearchOnlyFor(
+    classCtx,
     { birthYear: row?.birthYear ?? null, birthMonth: row?.birthMonth ?? null },
     today,
   );

@@ -92,6 +92,13 @@
     "actionError": "That didn't go through. Please try again.",
     "loadError": "Could not load the invite code. Please try again."
   },
+  "settings": {
+    "heading": "Class settings",
+    "under13Label": "Typed topics for under-13s",
+    "under13Help": "Off: learners under 13 choose from Gaps's reviewed topics and the worlds you assign. On: they can also type a topic, and Gaps makes it for them.",
+    "actionError": "That didn't go through. Please try again.",
+    "loadError": "Could not load the class settings. Please try again."
+  },
   "skillsHeading": "Skill states (school subjects)",
   "noSkills": "No skills checked yet.",
   "flagSummaryTopicSafety": "Topic safety check flagged a potential safety concern.",

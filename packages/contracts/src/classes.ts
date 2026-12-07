@@ -97,6 +97,14 @@ export const ClassInviteActionRequestSchema = z
   .strict();
 export type ClassInviteActionRequest = z.infer<typeof ClassInviteActionRequestSchema>;
 
+/**
+ * Session 16 (A1): a class's settings a teacher can change. under13TypedTopics: learners who are,
+ * or may be, under 13 may type topics that Gaps generates (default off: they get the reviewed
+ * catalog and their teacher's assignments).
+ */
+export const ClassSettingsSchema = z.object({ under13TypedTopics: z.boolean() }).strict();
+export type ClassSettings = z.infer<typeof ClassSettingsSchema>;
+
 /** Error codes the class-join endpoints return. */
 export const CLASS_JOIN_ERROR_CODES = [
   "CLASS_NOT_FOUND",

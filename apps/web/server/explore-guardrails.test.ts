@@ -323,14 +323,21 @@ describe("E3.2 guardrails with recommendations", () => {
       .from(cohorts)
       .where(eq(cohorts.id, SEED_COHORT));
     expect(before?.catalogOnly).toBe(false);
-    expect(await isCatalogSearchOnlyLearner(SEED_LEARNER, db)).toBe(false);
+    // The seeded learner has no birth date, so may be under 13: since Session 16 (A1) that alone
+    // makes a class learner catalog-only unless the class allows typed topics for under-13s. Allow
+    // them here, so only catalog_only decides.
+    await db.update(cohorts).set({ under13TypedTopics: true }).where(eq(cohorts.id, SEED_COHORT));
     try {
+      expect(await isCatalogSearchOnlyLearner(SEED_LEARNER, db)).toBe(false);
       await db.update(cohorts).set({ catalogOnly: true }).where(eq(cohorts.id, SEED_COHORT));
       expect(await isCatalogSearchOnlyLearner(SEED_LEARNER, db)).toBe(true);
       const check = await checkExploreRequestPermissionAndBudget(SEED_LEARNER, db, env);
       expect(check.allowed).toBe(false);
     } finally {
-      await db.update(cohorts).set({ catalogOnly: false }).where(eq(cohorts.id, SEED_COHORT));
+      await db
+        .update(cohorts)
+        .set({ catalogOnly: false, under13TypedTopics: false })
+        .where(eq(cohorts.id, SEED_COHORT));
     }
   });
 });

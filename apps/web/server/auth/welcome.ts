@@ -30,7 +30,7 @@ import {
   isKillSwitchEnabled,
   type AiDenialReason,
 } from "../ai/gateway";
-import { isCatalogOnlyAge } from "../explore/tier";
+import { catalogSearchOnlyFor, isCatalogOnlyAge } from "../explore/tier";
 import { getLearnerAgePolicy } from "./age-policy";
 import { cryptoRng } from "./learner";
 import { AuthError } from "./service";
@@ -140,15 +140,11 @@ export async function getStudentOnboardingAndAiStatus(
 
   const permission = await checkStudentAiPermission(studentId, db, env);
   // A3 (E3.3): own-rules learners who are, or may be, under 13 never get a model call (the gateway
-  // refuses `under_13`); their topic box searches the catalog.
-  // E3.4: a class set to catalog_only searches the catalog too.
-  const underAgeWithoutClass =
-    classCtx.kind === "none" &&
-    isCatalogOnlyAge({
-      birthYear: user?.birthYear ?? null,
-      birthMonth: user?.birthMonth ?? null,
-    });
-  const catalogSearchOnly = Boolean(classCtx.cohort?.catalogOnly) || underAgeWithoutClass;
+  // refuses `under_13`). Their topic box searches the catalog, as it does for a catalog_only class
+  // (E3.4) and for under-13 class learners unless their teacher allows typed topics (Session 16).
+  const birth = { birthYear: user?.birthYear ?? null, birthMonth: user?.birthMonth ?? null };
+  const underAgeWithoutClass = classCtx.kind === "none" && isCatalogOnlyAge(birth);
+  const catalogSearchOnly = catalogSearchOnlyFor(classCtx, birth);
   // E3 follow-up (founder): learners without a class who are, or may be, under 13 never see the
   // AI-help opt-in, in /welcome or in Profile.
   const aiOptInHidden = underAgeWithoutClass;

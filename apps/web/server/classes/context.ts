@@ -38,6 +38,8 @@ export interface LearnerClassCohort {
   readonly exploreEnabled: boolean;
   readonly exploreRequestsEnabled: boolean;
   readonly catalogOnly: boolean;
+  /** Session 16 (A1): under-13s in this class may type topics that generate (default off). */
+  readonly under13TypedTopics: boolean;
   readonly allowBetaComponents: boolean;
 }
 
@@ -96,6 +98,7 @@ export async function getLearnerClassContext(
       exploreRequestsEnabled: cohorts.exploreRequestsEnabled,
       allowBetaComponents: cohorts.allowBetaComponents,
       catalogOnly: cohorts.catalogOnly,
+      under13TypedTopics: cohorts.under13TypedTopics,
     })
     .from(cohorts)
     .innerJoin(organizations, eq(organizations.id, cohorts.orgId))

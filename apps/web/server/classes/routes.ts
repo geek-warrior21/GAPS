@@ -5,6 +5,7 @@ import {
   ClassInviteResponseSchema,
   ClassJoinResponseSchema,
   ClassLookupResponseSchema,
+  ClassSettingsSchema,
 } from "@gaps/contracts";
 import { getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
@@ -16,10 +17,12 @@ import { log } from "@/server/log";
 import {
   ClassJoinError,
   getClassInvite,
+  getClassSettings,
   joinClass,
   lookupClass,
   manageClassInvite,
   removeFromClass,
+  updateClassSettings,
 } from "./membership";
 
 /**
@@ -92,6 +95,41 @@ export async function handlePostInvite(
     const result = await manageClassInvite(principal, cohortId, action, getDb());
     log.info("classes.invite", { action });
     return NextResponse.json(ClassInviteResponseSchema.parse(result));
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
+
+/** Session 16 (A1): GET the class settings a teacher can change. */
+export async function handleGetClassSettings(
+  req: Request,
+  cohortId: string,
+  audience: Audience,
+): Promise<Response> {
+  try {
+    const principal = await requireAudience(req, audience);
+    const result = await getClassSettings(principal, cohortId, getDb());
+    return NextResponse.json(ClassSettingsSchema.parse(result), {
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
+
+/** POST { under13TypedTopics }: change them (audit-logged). */
+export async function handlePostClassSettings(
+  req: Request,
+  cohortId: string,
+  audience: Audience,
+): Promise<Response> {
+  try {
+    assertSameOrigin(req);
+    const principal = await requireAudience(req, audience);
+    const settings = ClassSettingsSchema.parse(await req.json().catch(() => null));
+    const result = await updateClassSettings(principal, cohortId, settings, getDb());
+    log.info("classes.settings", { under13TypedTopics: result.under13TypedTopics });
+    return NextResponse.json(ClassSettingsSchema.parse(result));
   } catch (err) {
     return errorResponse(err);
   }

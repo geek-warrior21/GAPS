@@ -47,7 +47,6 @@ import { createWorldForStudent, whenCourseGenerationSettled } from "./worlds/ser
 
 const STAFF_ID = "usr_01J00000000000000000000002";
 const SEED_TEACHER_ID = "usr_01J00000000000000000000001";
-const SEED_STUDENT_ID = "stu_01J00000000000000000000001";
 
 /** Counts every model call (gate, topic map, author, solvers, critic). */
 class CountingProvider implements LLMProvider {
@@ -298,7 +297,8 @@ describe("explore: catalog first (Session 15)", () => {
     expect((await call()).status).toBe(401);
     expect((await call(await cookieFor(SEED_TEACHER_ID))).status).toBe(403);
     expect((await call(await cookieFor(STAFF_ID))).status).toBe(403);
-    const res = await call(await cookieFor(SEED_STUDENT_ID));
+    // A 15-year-old: the seeded learner has no birth date, so is catalog-only since Session 16 (A1).
+    const res = await call(await cookieFor(await learner(15, "route")));
     expect(res.status).toBe(200);
     const body = CatalogMatchResponseSchema.parse(await res.json());
     expect(body.matches[0]).toMatchObject({ courseId: COURSE, exact: true });
