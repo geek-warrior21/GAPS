@@ -434,3 +434,94 @@ export const SetRestrictedAlternativeRequestSchema = z.object({
   courseId: z.string().trim().min(1).max(120).nullable(),
 });
 export type SetRestrictedAlternativeRequest = z.infer<typeof SetRestrictedAlternativeRequestSchema>;
+
+/**
+ * Session 15: /console/catalog, the premade topic catalog's coverage. Counts and metadata only;
+ * the typed-topic share comes from typed_topic_outcomes (no learner, no text).
+ */
+export const AdminCatalogTopicRowSchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  level: z.string(),
+  subject: z.string(),
+  priority: z.number().int(),
+  planStatus: z.string(),
+  buildStatus: z.enum(["planned", "building", "built", "failed"]),
+  buildError: z.string().nullable(),
+  costInr: z.number(),
+  courseId: z.string().nullable(),
+  /** Active questions per concept. */
+  concepts: z.array(
+    z.object({
+      conceptId: z.string(),
+      title: z.string(),
+      questions: z.number().int(),
+      /** Questions that count for mastery now (computed, graduated or promoted). */
+      counting: z.number().int(),
+    }),
+  ),
+  /** Share of the topic's active questions that count for mastery (null with none). */
+  countingShare: z.number().nullable(),
+  /** Staff approved this content (its current hash) for under-13 use. */
+  reviewedForUnder13: z.boolean(),
+});
+export type AdminCatalogTopicRow = z.infer<typeof AdminCatalogTopicRowSchema>;
+
+export const AdminCatalogCoverageResponseSchema = z.object({
+  counts: z.object({
+    planned: z.number().int(),
+    building: z.number().int(),
+    built: z.number().int(),
+    failed: z.number().int(),
+    reviewedForUnder13: z.number().int(),
+  }),
+  spentInr: z.number(),
+  budgetInr: z.number(),
+  typed: z.object({
+    days: z.number().int(),
+    catalog: z.number().int(),
+    existing: z.number().int(),
+    generated: z.number().int(),
+    gated: z.number().int(),
+    /** catalog ÷ (catalog + existing + generated); null with none. */
+    catalogShare: z.number().nullable(),
+  }),
+  topics: z.array(AdminCatalogTopicRowSchema),
+});
+export type AdminCatalogCoverageResponse = z.infer<typeof AdminCatalogCoverageResponseSchema>;
+
+/** Session 15: a built catalog topic as staff read it before approving it for under-13 use. */
+export const AdminCatalogTopicReviewSchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  level: z.string(),
+  subject: z.string(),
+  syllabusRef: z.string(),
+  contentHash: z.string(),
+  /** reviewed | needs_changes | changed (approved before, content since changed) | draft. */
+  state: z.enum(["reviewed", "needs_changes", "changed", "draft"]),
+  decision: z
+    .object({ reviewerName: z.string(), at: z.string(), note: z.string().nullable() })
+    .nullable(),
+  concepts: z.array(
+    z.object({
+      conceptId: z.string(),
+      title: z.string(),
+      objective: z.string(),
+      explanations: z.array(z.string()),
+      misconceptions: z.array(z.string()),
+      questions: z.array(
+        z.object({
+          id: z.string(),
+          difficulty: z.number().int(),
+          prompt: z.string(),
+          answer: z.string(),
+          hints: z.array(z.string()),
+          workedExample: z.array(z.string()),
+          trustStatus: z.string(),
+        }),
+      ),
+    }),
+  ),
+});
+export type AdminCatalogTopicReview = z.infer<typeof AdminCatalogTopicReviewSchema>;

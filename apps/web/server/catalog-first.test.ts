@@ -70,6 +70,9 @@ describe("explore: catalog first (Session 15)", () => {
   const env = {
     LLM_PROVIDER: "mock",
     LEARNER_AGE_POLICY: "open",
+    // B4's Gaps-wide daily cap derives from the month's spend and today's learner topics, which
+    // earlier test files also write: a large budget keeps this file independent of them.
+    AI_MONTHLY_BUDGET_INR: "1000000",
     ...providerTermsEnv("mock"),
   } as Record<string, string | undefined>;
   // Made-up words, so nothing else in the test database matches them.

@@ -28,6 +28,7 @@ import {
   parseCatalogTopicFile,
   writeCatalogTopicFile,
 } from "../../apps/web/server/catalog/files";
+import { readCatalogBudgetInr } from "../../apps/web/server/catalog/budget";
 import {
   loadCatalogTopicFile,
   readCatalogPlan,
@@ -53,13 +54,9 @@ import { buildCostTable, observeSize, type SizeMap } from "../simulator/cost-tab
  * - No learner data: the pipeline's input is the plan title and level only.
  */
 
-export const DEFAULT_CATALOG_BUDGET_INR = 1500;
 const MICRO = 1_000_000;
 
-export function readCatalogBudgetInr(env: Record<string, string | undefined>): number {
-  const raw = Number(env.CATALOG_BUDGET_INR);
-  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_CATALOG_BUDGET_INR;
-}
+export { readCatalogBudgetInr };
 
 /** What the builder needs from a model caller: the pipeline's calls plus what they cost. */
 export interface CatalogCaller extends AuthorPipelineRunner {

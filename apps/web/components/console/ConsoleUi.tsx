@@ -22,6 +22,7 @@ export function ConsoleFrame({
     ["/console/classes", C.navClasses],
     ["/console/invites", C.navInvites],
     ["/console/review", C.navReview],
+    ["/console/catalog", C.navCatalog],
     ["/console/staff", C.navStaff],
   ] as const;
   return (
