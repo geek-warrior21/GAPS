@@ -17,6 +17,8 @@ import {
 import { seededIntelIds } from "../intel/ids";
 import { persistAuthoredTopic } from "../intel/author";
 import { changePackItemTrust } from "../intel/trust-store";
+import { slugifyTopicRef } from "../worlds/catalog";
+import { courseContentHash, findCuratedCatalogCourse } from "./curated";
 import { catalogContentHash, type CatalogTopicFile } from "./files";
 import { catalogCourseId, catalogDisplayTitle } from "./names";
 
@@ -50,8 +52,12 @@ export async function syncCatalogPlan(
       syllabusRef: t.syllabusRef,
       priority: t.priority,
       planStatus: t.status,
+      source: t.source,
       inPlan: true,
       updatedAt: now,
+      // A2: a curated row is "built" when its staff-made course exists, with a hash read from the
+      // database; it is never built from the title.
+      ...(t.source === "curated" ? await curatedBuildState(db, t, now) : {}),
     };
     await db
       .insert(catalogTopics)
@@ -76,6 +82,40 @@ export async function syncCatalogPlan(
     )
     .returning({ slug: catalogTopics.slug });
   return { planned: topics.length, leftPlan: left.length };
+}
+
+/** A2: the build state of a curated plan row, from its staff-made course (by title and level). */
+async function curatedBuildState(
+  db: DbClient,
+  t: CatalogPlanTopic,
+  now: Date,
+): Promise<{
+  courseId: string | null;
+  buildStatus: "built" | "planned";
+  buildError: string | null;
+  contentHash: string | null;
+  builtAt: Date | null;
+}> {
+  const courseId = await findCuratedCatalogCourse(db, {
+    titleSlug: slugifyTopicRef(t.title),
+    level: t.level,
+  });
+  if (!courseId) {
+    return {
+      courseId: null,
+      buildStatus: "planned",
+      buildError: "curated_course_not_found",
+      contentHash: null,
+      builtAt: null,
+    };
+  }
+  return {
+    courseId,
+    buildStatus: "built",
+    buildError: null,
+    contentHash: await courseContentHash(db, courseId),
+    builtAt: now,
+  };
 }
 
 export type CatalogLoadOutcome = "loaded" | "replaced" | "unchanged";

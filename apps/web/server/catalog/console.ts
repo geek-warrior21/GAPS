@@ -115,6 +115,7 @@ export async function catalogCoverage(
       subject: r.subjectId,
       priority: r.priority,
       planStatus: r.planStatus,
+      source: r.source === "curated" ? ("curated" as const) : ("plan" as const),
       buildStatus: r.buildStatus as "planned" | "building" | "built" | "failed",
       buildError: r.buildError,
       costInr: Number((r.buildCostMicroInr / MICRO).toFixed(4)),

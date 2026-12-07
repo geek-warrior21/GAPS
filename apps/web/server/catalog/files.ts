@@ -72,7 +72,7 @@ export function catalogContentHash(
 }
 
 export function makeCatalogTopicFile(params: {
-  readonly topic: CatalogPlanTopic;
+  readonly topic: Omit<CatalogPlanTopic, "source">;
   readonly result: RunAuthorTopicPipelineResult;
   readonly provider: string;
   readonly models: { readonly writer: string; readonly checker: string };

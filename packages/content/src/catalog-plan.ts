@@ -19,6 +19,15 @@ export const CATALOG_PLAN_COLUMNS = [
   "status",
 ] as const;
 
+/**
+ * Session 16 (A2): an optional last column. plan (the default): Gaps builds the topic from the
+ * title. curated: staff already made it in the Pilot Console (POST /api/v1/admin/catalog/courses);
+ * the row names that course by its title and level, and the builder never rebuilds it.
+ */
+export const CATALOG_PLAN_SOURCE_COLUMN = "source" as const;
+export const CATALOG_PLAN_SOURCES = ["plan", "curated"] as const;
+export type CatalogPlanSource = (typeof CATALOG_PLAN_SOURCES)[number];
+
 /** School levels a catalog topic is written for (the learner levels "6" to "12"). */
 export const CATALOG_LEVELS = ["6", "7", "8", "9", "10", "11", "12"] as const;
 export type CatalogLevel = (typeof CATALOG_LEVELS)[number];
@@ -42,6 +51,8 @@ export interface CatalogPlanTopic {
   /** 1 (build first) to 3. */
   readonly priority: 1 | 2 | 3;
   readonly status: CatalogPlanStatus;
+  /** plan (built from the title) or curated (a staff-made catalog course). */
+  readonly source: CatalogPlanSource;
 }
 
 export class CatalogPlanError extends Error {
@@ -112,23 +123,35 @@ export function parseCatalogPlan(csvText: string): CatalogPlanTopic[] {
   const rows = parseCsv(csvText);
   const problems: string[] = [];
   const header = rows[0] ?? [];
-  if (header.join(",") !== CATALOG_PLAN_COLUMNS.join(",")) {
+  const withSource = [...CATALOG_PLAN_COLUMNS, CATALOG_PLAN_SOURCE_COLUMN].join(",");
+  if (header.join(",") !== CATALOG_PLAN_COLUMNS.join(",") && header.join(",") !== withSource) {
     throw new CatalogPlanError([`header must be ${CATALOG_PLAN_COLUMNS.join(",")}`]);
   }
+  const columns = header.length;
   const topics: CatalogPlanTopic[] = [];
   const slugs = new Map<string, number>();
   const names = new Map<string, { line: number; slug: string }>();
   rows.slice(1).forEach((cells, index) => {
     const line = index + 2;
-    if (cells.length !== CATALOG_PLAN_COLUMNS.length) {
-      problems.push(
-        `line ${line}: ${cells.length} columns, expected ${CATALOG_PLAN_COLUMNS.length}`,
-      );
+    if (cells.length !== columns) {
+      problems.push(`line ${line}: ${cells.length} columns, expected ${columns}`);
       return;
     }
-    const [level, subject, rawTitle, rawAliases, syllabusRef, rawPriority, status] = cells.map(
-      (c) => c.trim(),
-    ) as [string, string, string, string, string, string, string];
+    const [level, subject, rawTitle, rawAliases, syllabusRef, rawPriority, status, rawSource] =
+      cells.map((c) => c.trim()) as [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string | undefined,
+      ];
+    const source = rawSource === undefined || rawSource === "" ? "plan" : rawSource;
+    if (!(CATALOG_PLAN_SOURCES as readonly string[]).includes(source)) {
+      problems.push(`line ${line}: unknown source "${source}" (plan or curated)`);
+    }
     const title = rawTitle.replace(/\s+/g, " ");
     if (!(CATALOG_LEVELS as readonly string[]).includes(level)) {
       problems.push(`line ${line}: unknown level "${level}"`);
@@ -169,6 +192,7 @@ export function parseCatalogPlan(csvText: string): CatalogPlanTopic[] {
       syllabusRef,
       priority: priority as 1 | 2 | 3,
       status: status as CatalogPlanStatus,
+      source: source as CatalogPlanSource,
     });
   });
   if (problems.length > 0) throw new CatalogPlanError(problems);

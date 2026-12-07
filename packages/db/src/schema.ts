@@ -1227,6 +1227,9 @@ export const catalogTopics = pgTable(
     priority: integer("priority").default(2).notNull(),
     planStatus: text("plan_status").default("draft").notNull(), // draft | checked | retired
     inPlan: boolean("in_plan").default(true).notNull(), // false once the row leaves plan.csv
+    // Session 16 (A2): plan (built from the title) | curated (a staff-made catalog course, linked by
+    // title and level; its content hash is computed from the database).
+    source: text("source").default("plan").notNull(),
     courseId: text("course_id").references(() => courses.id, { onDelete: "set null" }),
     buildStatus: text("build_status").default("planned").notNull(), // planned | building | built | failed
     buildError: text("build_error"),
@@ -1246,6 +1249,7 @@ export const catalogTopics = pgTable(
       "catalog_topics_plan_status_check",
       sql`${t.planStatus} IN ('draft', 'checked', 'retired')`,
     ),
+    check("catalog_topics_source_check", sql`${t.source} IN ('plan', 'curated')`),
   ],
 );
 

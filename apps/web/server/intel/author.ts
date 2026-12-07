@@ -49,6 +49,7 @@ import { checkStaffAiPermission, createModelCaller } from "../ai/gateway";
 import { recordAuthoredTrust } from "./trust-store";
 import { log } from "../log";
 import { slugifyTopicRef } from "../worlds/catalog";
+import { refreshCuratedCatalogHash } from "../catalog/curated";
 import { makeIntelId, type IntelIdPrefix } from "./ids";
 import { enqueueJob, type JobRow } from "./jobs";
 
@@ -375,6 +376,8 @@ async function persistConceptPackTx(
     );
   }
 
+  // A2 (Session 16): a curated catalog topic's under-13 approval holds for its exact content.
+  await refreshCuratedCatalogHash(tx, courseId);
   return packId;
 }
 

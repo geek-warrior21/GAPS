@@ -48,6 +48,8 @@ describe("catalog plan (Session 15)", () => {
       syllabusRef: "CBSE NCERT ch 4",
       priority: 1,
       status: "draft",
+      // Session 16 (A2): with no source column, a row is built from its title.
+      source: "plan",
     });
     expect(parseCsv('a,"b ""c""",d\r\n')).toEqual([["a", 'b "c"', "d"]]);
     expect(normaliseTopicText("Newton’s  Laws: of Motion!")).toBe("newtons laws of motion");

@@ -156,7 +156,10 @@ export async function catalogDryRun(
   options: Pick<CatalogBuildOptions, "dir" | "topicsDir" | "env" | "limit" | "print" | "estimate">,
 ): Promise<{ readonly rows: readonly DryRunRow[]; readonly totalMicroInr: number }> {
   const estimate = options.estimate ?? ((t) => estimateTopicWorstCaseMicroInr(t, options.env));
-  const topics = orderTopics(readCatalogPlan(options.dir).filter((t) => t.status !== "retired"));
+  // A2: curated rows name a staff-made course; they are never built from the title.
+  const topics = orderTopics(
+    readCatalogPlan(options.dir).filter((t) => t.status !== "retired" && t.source === "plan"),
+  );
   const rows: DryRunRow[] = [];
   for (const t of topics) {
     const built = fs.existsSync(catalogTopicFilePath(options.topicsDir, t.slug));
@@ -251,7 +254,7 @@ export async function runCatalogBuild(
   const queue = orderTopics(
     rows
       .map((r) => bySlug.get(r.slug))
-      .filter((t): t is CatalogPlanTopic => !!t && t.status !== "retired")
+      .filter((t): t is CatalogPlanTopic => !!t && t.status !== "retired" && t.source === "plan")
       .filter((t) => !fs.existsSync(catalogTopicFilePath(options.topicsDir, t.slug))),
   );
   const catalogCapMicro = Math.round(readCatalogBudgetInr(env) * MICRO);

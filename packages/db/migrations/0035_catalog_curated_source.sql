@@ -1,0 +1,2 @@
+ALTER TABLE "catalog_topics" ADD COLUMN "source" text DEFAULT 'plan' NOT NULL;--> statement-breakpoint
+ALTER TABLE "catalog_topics" ADD CONSTRAINT "catalog_topics_source_check" CHECK ("catalog_topics"."source" IN ('plan', 'curated'));

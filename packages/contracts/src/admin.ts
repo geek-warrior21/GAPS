@@ -446,6 +446,8 @@ export const AdminCatalogTopicRowSchema = z.object({
   subject: z.string(),
   priority: z.number().int(),
   planStatus: z.string(),
+  /** Session 16 (A2): plan (built from the title) or curated (a staff-made catalog course). */
+  source: z.enum(["plan", "curated"]),
   buildStatus: z.enum(["planned", "building", "built", "failed"]),
   buildError: z.string().nullable(),
   costInr: z.number(),

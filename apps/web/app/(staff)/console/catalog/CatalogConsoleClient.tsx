@@ -66,7 +66,9 @@ export function CatalogConsoleClient() {
             <tr key={t.slug} className="border-t border-line" data-testid="catalog-row">
               <td className="px-3 py-2">
                 <span className="font-semibold text-ink">{t.title}</span>
-                <span className="block text-[13px] text-muted">{t.subject}</span>
+                <span className="block text-[13px] text-muted">
+                  {t.source === "curated" ? `${t.subject} · ${C.catalogCurated}` : t.subject}
+                </span>
               </td>
               <td className="px-3 py-2">
                 {C.catalogBuildStatus[t.buildStatus]}
