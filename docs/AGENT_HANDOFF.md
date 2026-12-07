@@ -17,10 +17,25 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-07, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 15 (premade topic catalog) on 2026-12-07 and
-  stopped for the founder's review.** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch
-  `feat/intel`. Nothing pushed or deployed. No real model call; `pnpm ai:ping` not run (founder
-  only). Final `pnpm verify` and `pnpm verify:intel`: see BUILD_LOG Session 15.
+- **Status: AVAILABLE — Clau finished Session 16 (Session 15 answers + content standard v1) on
+  2026-12-07 and stopped for the founder's review.** Workspace `/Users/gyan/Desktop/GAPS-Gem` on
+  branch `feat/intel`. Nothing pushed or deployed. No real model call; `pnpm ai:ping` not run
+  (founder only). Final `pnpm verify` and `pnpm verify:intel`: see BUILD_LOG Session 16. Session
+  17 (personal layer: voice variants, themes) is next.
+- **Session 16 rules to keep:**
+  - Every topic, whoever wrote it, is a topic file of content standard v1
+    (docs/CONTENT_STANDARD.md, `TopicFileSchema`). Do not add a parallel structure; change the
+    schema, then run `pnpm content:schema` (it also refills docs/authoring/MASTER_PROMPT.md; tests
+    fail when either is stale).
+  - Pipeline and import use one check function, `checkConceptKit` (packages/ai). Never check kits
+    another way.
+  - Hand- and agent-written topics enter only through `pnpm catalog:import`. Files in
+    `content/catalog/inbox/` and `queue/` are never loaded or served.
+  - Number patterns are served as pattern + seed with the answer computed by code
+    (`patternItem`); never store an instance's answer as authored content.
+  - Class learners who are, or may be, under 13 (no birth date counts) never generate typed
+    topics unless their class has "Typed topics for under-13s" on. Test fixtures that need typed
+    topics give the learner an age.
 - **Session 15 rules to keep:**
   - `content/catalog/plan.csv` holds syllabus titles only, never textbook text. Every row is
     `draft` until the founders check it.

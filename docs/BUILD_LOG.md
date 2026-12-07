@@ -3727,3 +3727,53 @@ Fast build mode; per-commit checks in each commit message; one full `pnpm verify
 - Founders check every `plan.csv` row; the 2025 Class 7–8 books are not reflected yet.
 - Under-13s in an AI-enabled class can still type and generate topics (class consent). Should they also be limited to reviewed catalog topics?
 - Staff-made catalog courses with no plan row show in browse but are never offered to under-13s. Should they get plan rows?
+
+## 2026-12-07 — Session 16: Session 15 answers + content standard v1 (one structure for every author)
+
+Fast build mode; per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end. Nothing pushed, merged or deployed; no real model call; `pnpm ai:ping` not run. The personal layer (voice variants, themes) moves to Session 17.
+
+### Built
+
+- **`72bae1d` explore: under-13 class learners use the catalog.** Class learners who are, or may be, under 13 get the reviewed catalog plus teacher assignments and never generate. Class setting "Typed topics for under-13s" (off by default, audit-logged; migration 0034) switches generation on for one class.
+- **`1201cd5` catalog: staff-made catalog courses get curated plan rows.** plan.csv gains an optional `source` column (`plan` | `curated`; migration 0035). A curated row links to its staff-made course, is hashed from the database, is never built, and is offered to under-13s once reviewed. plan.csv stays draft (founders checking it against the new NCERT books).
+- **`cfb233a` content: standard v1 and topic-file schema.**
+  - docs/CONTENT_STANDARD.md: hierarchy and ids, the concept kit, the beat table, arrangement, house style, number patterns, provenance, the gate, differences from the brief.
+  - `TopicFileSchema` (packages/contracts/src/topic-file.ts) and its JSON Schema (`pnpm content:schema`); the C5 pack contract is the concept kit (key idea, hook, refutations, diagnostic questions, skill/targets, patterns, retrieval, challenge, sequence). Prompts author-1.2 and critic-1.1.
+  - Number patterns (packages/domain/src/pattern.ts): exact, no eval; 50-instance validation; served as pattern + seed with code-computed answers; computed lane `pattern`; trust on the pattern's row; hash covers rule + seeds 1–5 outputs.
+  - `checkConceptKit` (packages/ai): the pipeline's checks as one function, with a code-only stage for the importer.
+  - Migration 0036: kit, roles, skill, targets, pattern, refutation, diagnostic ref. RETRIEVAL_REVIEW and CHALLENGE beats draw the kit's retrieval and challenge rows.
+  - The catalog export writes topic files (format 2 on disk). Example: content/catalog/examples/class-6-mensuration.json.
+- **`4eacf7a` catalog: authoring kit and import.**
+  - docs/authoring/MASTER_PROMPT.md (chat; generated schema, example and banned list, freshness-tested) and docs/authoring/AGENT_AUTHORING.md (coding agent, inbox batches, code checks only).
+  - `pnpm catalog:import <file…> | --all | --queued [--checks-later]`: plain-language schema errors, plan match, topic checks, code checks, then both blind solvers and the critic within CATALOG_BUDGET_INR. Queued and inbox files are never loaded or served.
+- **`295d80d` fix: mock key idea within limits for long titles; journey learner is 15.** Found by the end-of-session E2E run:
+  - The mock's key idea carried the whole concept title. A long college suggestion pushed it past the reading level, the kit failed and the topic had no concepts. It now uses at most four words of the title, with a regression test.
+  - The I7 journey's class learner had no birth date, so after `72bae1d` it could no longer generate. The fixture is now a 15-year-old, as A1 did for the Vitest fixtures. No assertion changed.
+
+### Checks
+
+- Per commit: typecheck (app and scripts), lint (2 known warnings), format, guards and Vitest for touched files (details in each commit message).
+- First full `pnpm verify`: Vitest green, two Playwright specs failed (intel-journeys (4) and welcome-ai "blocked topic"); fixed in `295d80d`. The first `pnpm verify:intel` failed on the dev database (migrations 0034–0036 not yet applied); after `pnpm db:migrate` it passed.
+- Final `pnpm verify`: Vitest 161 files, 1255 tests passed; Playwright 133 passed; replay audit passed (161 learners). Final `pnpm verify:intel`: passed (reports in docs/eval/2026-12-07-*).
+- Dev database migrated through 0036.
+
+### Assumptions (where the code and the brief differ)
+
+- Misconceptions 2–5 per concept (code, §A12), not 2–4.
+- Exactly three explanations (picture, everyday, steps), not "at least two".
+- The leak guard checks all three hints, not only 1 and 2.
+- One reading level (average sentence ≤ 14 words) for every band in code; per-band guidance is for authors.
+- Retrieval (2–3) and challenge (1–2) counts are checked before drops; at least one of each must survive the model checks.
+- The hook and key idea are stored but no registry component shows them yet.
+- E-codes (E3–E6, E9) are not in the repository; the standard uses the code they map to.
+- Pattern choice options carry no unit.
+- The engine picks by role and difficulty; `sequence` is the authored order for reviewers, not a serving order.
+- The mock writes patterns only for numeric topics (keeps the existing earned-trust expectations exact).
+- Cross-topic `topic:<slug>` prerequisites stay in the file; the course graph keeps only in-topic and curated links.
+- The import requires the plan row's slug, title, level and subject; curated rows are not importable.
+
+### Follow-ups
+
+- A preview component for the hook and key idea (registry change).
+- Founders: check plan.csv against the new NCERT books; try MASTER_PROMPT on one topic and run `catalog:import --checks-later`, then `--queued` on key day.
+- Session 17: personal layer (voice variants, themes).
