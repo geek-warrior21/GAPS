@@ -17,6 +17,7 @@ import {
   worlds,
 } from "@gaps/db";
 import { planForStudentWorld } from "../server/intel/planner";
+import { chooseSomethingElseIfOffered } from "./ready-now";
 
 /**
  * I7 rev 2 Part 1 ★ journeys that need the mock provider live in the app, so they run on the
@@ -162,6 +163,7 @@ test.describe("I7 ★ journeys with the mock provider (dev server)", () => {
       await page.goto("/worlds/new");
       await page.fill("[data-testid='new-world-topic-input']", "volcanoes");
       await page.getByTestId("new-world-topic-submit").click();
+      await chooseSomethingElseIfOffered(page, /\/worlds\/wld_/);
       await expect(page).toHaveURL(/\/worlds\/wld_/);
       const worldId = new URL(page.url()).pathname.split("/").pop()!;
       const [world] = await getDb()

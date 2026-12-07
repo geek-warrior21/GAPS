@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { eq, featureFlags, getDb } from "@gaps/db";
+import { chooseSomethingElseIfOffered } from "./ready-now";
 
 const STAFF_ID = "usr_01J00000000000000000000002";
 
@@ -97,6 +98,7 @@ test.describe("First-run AI opt-in, topic gate, and Profile toggle (dev mock AI)
 
     await page.getByTestId("welcome-topic-input").fill("Volcanoes");
     await page.getByTestId("welcome-topic-submit").click();
+    await chooseSomethingElseIfOffered(page, /\/session\?worldId=/);
     await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
     await expect(page).toHaveURL(/sessionId=ses_/);
   });

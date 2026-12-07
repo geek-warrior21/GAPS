@@ -24,6 +24,7 @@ import {
 } from "@gaps/db";
 import { provisionMembership } from "../server/classes/membership";
 import { DEMO_TEACHER, ownAddressHeaders, signInStaffViaUi } from "./staff-auth";
+import { chooseSomethingElseIfOffered } from "./ready-now";
 
 const DEMO_TEACHER_ID = "usr_01J00000000000000000000001";
 
@@ -406,6 +407,7 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
       await page.goto("/worlds/new");
       await page.fill("[data-testid='new-world-topic-input']", EXPLORE_TOPIC);
       await page.getByTestId("new-world-topic-submit").click();
+      await chooseSomethingElseIfOffered(page, /\/worlds\/wld_/);
       await expect(page).toHaveURL(/\/worlds\/wld_/, { timeout: 60_000 });
       const exploreWorldId = new URL(page.url()).pathname.split("/").pop()!;
       const [exploreWorld] = await db

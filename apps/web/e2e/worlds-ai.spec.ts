@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { eq, featureFlags, getDb, quests, users, worlds } from "@gaps/db";
+import { chooseSomethingElseIfOffered } from "./ready-now";
 
 const STAFF_ID = "usr_01J00000000000000000000002";
 
@@ -98,6 +99,7 @@ test.describe("Worlds AI typed open-topic journey (MockProvider, Desktop & Mobil
       // Type second topic -> creates generated world (no bosses section on generated world)
       await page.fill("[data-testid='new-world-topic-input']", "volcanoes");
       await page.getByTestId("new-world-topic-submit").click();
+      await chooseSomethingElseIfOffered(page, /\/worlds\/wld_/);
       await expect(page).toHaveURL(/\/worlds\/wld_/);
       const customWorldId = new URL(page.url()).pathname.split("/").pop()!;
       await expect(page.getByTestId("world-concept-map")).toBeVisible();
