@@ -18,6 +18,9 @@ import { seededIntelIds } from "../intel/ids";
 import { persistAuthoredTopic } from "../intel/author";
 import { changePackItemTrust } from "../intel/trust-store";
 import { catalogContentHash, type CatalogTopicFile } from "./files";
+import { catalogCourseId, catalogDisplayTitle } from "./names";
+
+export { catalogCourseId, catalogDisplayTitle };
 
 /**
  * Session 15: the premade topic catalog in the database. syncCatalogPlan copies plan.csv into
@@ -27,19 +30,6 @@ import { catalogContentHash, type CatalogTopicFile } from "./files";
 
 export function readCatalogPlan(dir: string): CatalogPlanTopic[] {
   return parseCatalogPlan(fs.readFileSync(path.join(dir, "plan.csv"), "utf8"));
-}
-
-/** A catalog topic's display title: the plan title with its class. */
-export function catalogDisplayTitle(topic: {
-  readonly title: string;
-  readonly level: string;
-}): string {
-  return `${topic.title} (Class ${topic.level})`;
-}
-
-/** The catalog course id for a slug, the same in every database. */
-export function catalogCourseId(slug: string): string {
-  return `CAT-${slug.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}`.slice(0, 80);
 }
 
 /**

@@ -30,7 +30,7 @@ import { AuthError } from "../auth/service";
 import type { Principal } from "../auth/session";
 import { CONTENT_REVIEW_ACTION } from "../content-review/service";
 import { readCatalogBudgetInr } from "./budget";
-import { catalogDisplayTitle } from "./store";
+import { catalogDisplayTitle } from "./names";
 
 /**
  * Session 15: /console/catalog (coverage) and the under-13 review of a built catalog topic

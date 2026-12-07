@@ -31,7 +31,13 @@ export default defineConfig({
     fileParallelism: false,
     setupFiles: ["./apps/web/test/setup-next-dynamic.ts", "./apps/web/test/lock-watchdog-setup.ts"],
     include: ["packages/*/src/**/*.test.ts", "apps/web/**/*.test.ts", "scripts/**/*.test.ts"],
-    exclude: ["**/node_modules/**", "**/.next/**", "**/e2e/**"],
+    exclude: [
+      "**/node_modules/**",
+      "**/.next/**",
+      "**/.next-e2e/**",
+      "**/.next-e2e-dev/**",
+      "**/e2e/**",
+    ],
     coverage: {
       provider: "v8",
       include: ["packages/domain/src/**/*.ts", "packages/intelligence/src/**/*.ts"],
