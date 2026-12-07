@@ -3629,3 +3629,101 @@ Fast build mode; per-commit checks in each commit message; one full `pnpm verify
 ### Open questions
 
 - None new.
+
+## 2026-12-07 — Session 15: premade topic catalog (built on mock models now, filled for real after key day)
+
+Fast build mode; per-commit checks in each commit message; one full `pnpm verify` plus `pnpm verify:intel` at the end. Nothing pushed, merged or deployed; no real model call; `pnpm ai:ping` not run.
+
+### Built
+
+- **`d76cf5b` catalog: topic plan.**
+  - `content/catalog/plan.csv` has 141 chapter-level topics for CBSE NCERT Class 6–10 Mathematics and Science, all `draft`, for the founders to check (titles only; README says so).
+  - Most chapters follow the 2023-24 rationalised books. The plan adds the Class 6 topics new in the 2024-25 books and six topics the rationalisation removed.
+  - `@gaps/content/catalog-plan` parses and validates it:
+    - the header;
+    - known levels and school subjects;
+    - priority 1–3 and a known status;
+    - no duplicate slug, and no title or alias naming two topics at one level.
+  - `content:check` runs the same validation.
+- **`bf6ce3e` catalog: batch builder.**
+  - `pnpm catalog:build [--dry-run] [--limit N] [--retry-failed]` runs topic map → author → solvers → critic. There is no gate, and the input is title and level only.
+  - `authorCourseTopic` is split into `runAuthorTopic` and `persistAuthoredTopic`. Learner topics behave as before.
+  - New table `catalog_topics` (0032) holds plan fields and build state.
+  - Built once and resumable: a topic with a file is loaded and never rebuilt; a crash leaves `building` with no file, which the next run builds.
+  - Budget: `CATALOG_BUDGET_INR` (₹1,500) is counted inside the monthly budget.
+    - A topic starts only if its worst case fits under both caps.
+    - A call past the catalog cap is refused.
+    - Any budget refusal puts the topic back to planned and stops the run.
+  - The dry run uses no database and no model. It runs the real prompt builders under the mock provider and prices them with the cost table.
+- **`1e0f79c` catalog: export and load.**
+  - Topic files go to `content/catalog/topics/<slug>.json`. Each holds the map, packs with keys, checker reports, provider, model ids, prompt versions and a content hash (content only).
+  - Ids are seeded from slug + hash. A changed file gets new ids, the old items retire (`catalog_replaced`) and trust starts again.
+  - `ops:migrate` syncs the plan and loads the files with no model call. It skips unchanged hashes and refuses mock-built files. Mock builds go to the git-ignored `topics-mock/`.
+- **`67808f9` explore: catalog first.**
+  - `GET /api/v1/catalog/match` returns "Ready now" offers, shown on /worlds/new, home and /welcome.
+  - Picking an offer opens it with no model call. "Something else" sends `skipCatalog`.
+  - An exact typed catalog name skips the gate.
+  - Browse lists curated and catalog topics only.
+  - Typed-topic outcomes are counted in `typed_topic_outcomes` (0033; no learner, no text).
+  - A3: catalog-only learners see only catalog topics reviewed for under-13 use (current hash) in offers, search, browse and by id, and they never generate.
+  - Plan topics are not re-gated.
+  - The daily topic cap averages over learner topics only.
+- **`7f5fe0e` console: catalog coverage.**
+  - `/console/catalog` shows:
+    - planned / built / building / could-not-build topics;
+    - cost against `CATALOG_BUDGET_INR`;
+    - questions per concept and the share that count;
+    - under-13 review state;
+    - the 30-day typed share served from the catalog.
+  - `/console/review` lists built catalog topics. `/console/review/catalog/<slug>` shows every question with its key, and staff approve it for under-13 use on its hash (audit `staff.content.review`).
+- **Key-day checklist** (INTEL_PLAN §4) adds Session 15 steps:
+  - founders check the plan;
+  - build 3 for real and read them;
+  - build 20 and compare the cost per topic with the dry run;
+  - commit the files and load them with ops:migrate;
+  - review them for under-13s.
+
+### Dry-run estimate (full plan)
+
+`pnpm catalog:build --dry-run`: 141 of 141 topics to build, ₹1,320.29 worst case in total (₹9.36 per topic on average), under `CATALOG_BUDGET_INR` ₹1,500. It assumes every call's full `max_tokens` (cap + reasoning allowance) at the published prices × `USD_INR` 95, and every pack authored twice. The measured mix per topic is topic_map ×1, author ×4, solve_check ×96, critic ×4. There is no gate call.
+
+### How matching decides "close enough"
+
+- Both sides are normalised:
+  - lowercase, apostrophes and accents dropped;
+  - a class hint taken out ("class 7", "7th std", "grade VII");
+  - filler removed: requests, joining words, syllabus and subject names.
+- Score: the best pg_trgm score over title and aliases:
+  - similarity;
+  - word_similarity of the text in the name;
+  - word_similarity of the name (4+ characters) in the text.
+- Class: +0.05 for the named class (or else the learner's class); −0.15 for a different named class.
+- Close: score ≥ 0.6, at most 3 offers.
+- Exact: a catalog topic (never a learner's) whose normalised name equals the normalised text, at the named class, or else the learner's class, or the only class with that name.
+
+### Checks + results
+
+- Final `pnpm verify`: 153 Vitest files, 1,210 tests; check:bundle 16 routes within 200 KB; E2E 133/133; replay audit 161 learners. It passed on the fourth run; the first three found the problems fixed in the commits listed under Corrections.
+- Final `pnpm verify:intel`: 0 violations. Rules 11,891 attempts, plan 11,851. Golden rules 17/26, plan 21/26, system 4/4. Fault-free 0 violations, 11,838 attempts.
+
+### Assumptions
+
+- "Ready now" is a separate endpoint the screens ask first, so `CreateWorldResponse` is unchanged. A direct typed POST still opens an exact catalog match without the gate.
+- The under-13 rule ("reviewed catalog topics only") applies to the A3 catalog-only learners: under 13 without a class, or a catalog-only class. Under-13s in an AI-enabled class keep today's typed-topic rules.
+- Learner-made topics are offered to other learners (same tier rules), never to catalog-only learners.
+- Plan titles are syllabus names, so catalog topics skip the topic gate and re-gating. A catalog topic opened by an exact typed name counts as served from the catalog.
+- Staff-made catalog courses (`/api/v1/admin/catalog/courses`) still count as catalog in browse. They have no plan row, so they are never offered to under-13s.
+- A changed concept key in a rebuilt topic adds new concept rows; old concept rows stay (packs retire).
+- The topics directory is committed empty: mock content must never reach production.
+
+### Corrections
+
+- **`d1fed97` e2e.** Four typed-topic journeys failed: an earlier run had already made "Volcanoes", so "Ready now" offered it and waited. Specs that test generation now choose "Something else" when offers appear (`e2e/ready-now.ts`). No assertion changed.
+- **`71bbf1a` build trace.** The console routes imported `catalog/store.ts`, whose file helpers walk up from `process.cwd()`, so Next copied the app's test files into `.next-e2e/standalone` and Vitest collected them. The name helpers now live in the pure `catalog/names.ts`, and Vitest excludes the E2E build folders.
+- **`c71532e` test.** The catalog-first reuse test picked one of two generated topics with no order. It now selects its own "Volcanoes of Venus" course. The assertions are unchanged.
+
+### Open questions
+
+- Founders check every `plan.csv` row; the 2025 Class 7–8 books are not reflected yet.
+- Under-13s in an AI-enabled class can still type and generate topics (class consent). Should they also be limited to reviewed catalog topics?
+- Staff-made catalog courses with no plan row show in browse but are never offered to under-13s. Should they get plan rows?

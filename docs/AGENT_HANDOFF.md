@@ -17,10 +17,22 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-07, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 14 (usage report, credit resume, test cleanup) on
-  2026-12-07 and stopped for the founder's review.** Workspace `/Users/gyan/Desktop/GAPS-Gem` on
-  branch `feat/intel`. Nothing pushed or deployed. `pnpm ai:ping` not run (founder only). Final
-  `pnpm verify` and `pnpm verify:intel` green.
+- **Status: AVAILABLE — Clau finished Session 15 (premade topic catalog) on 2026-12-07 and
+  stopped for the founder's review.** Workspace `/Users/gyan/Desktop/GAPS-Gem` on branch
+  `feat/intel`. Nothing pushed or deployed. No real model call; `pnpm ai:ping` not run (founder
+  only). Final `pnpm verify` and `pnpm verify:intel`: see BUILD_LOG Session 15.
+- **Session 15 rules to keep:**
+  - `content/catalog/plan.csv` holds syllabus titles only, never textbook text. Every row is
+    `draft` until the founders check it.
+  - Catalog topics persist only through `loadCatalogTopicFile` (builder and ops:migrate alike),
+    with ids seeded from slug + content hash. Never insert catalog packs another way.
+  - Mock-built topic files go to `content/catalog/topics-mock/` (git-ignored). Never commit one
+    to `content/catalog/topics/`; ops:migrate refuses them and a test checks the committed ones.
+  - A typed topic is matched first (`server/catalog/match.ts`). Catalog-only learners (A3) see
+    only catalog topics with a `content_reviews` approval (kind `catalog_topic`) for the
+    current hash.
+  - Browse lists curated and catalog topics only, never learners' generated topics.
+  - Route folders must not be named `coverage` (git-ignored).
 - **Session 14 rules to keep:**
   - Tests delete and read only rows they created (their own ids, or their own fake month or
     week). Test files run one at a time against one test database, so a wider cleanup deletes
