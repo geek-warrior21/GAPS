@@ -426,6 +426,43 @@ describe("catalog files: export and load (Session 15)", () => {
     expect(await idsOf()).toEqual(before);
   });
 
+  it("ops:migrate loads a file without regenerating, then skips it while its hash is unchanged", async () => {
+    const dir = await fresh();
+    await runCatalogBuild(db, {
+      dir,
+      topicsDir: topicsOf(dir),
+      env: ENV,
+      limit: 1,
+      now: () => NOW,
+      print: () => {},
+      makeCaller: () => mockCaller().caller,
+      estimate: async () => 5_000_000,
+    });
+    const file = {
+      ...parseCatalogTopicFile(
+        fs.readFileSync(catalogTopicFilePath(topicsOf(dir), SLUGS[0]!), "utf8"),
+        "x",
+      ),
+      provider: "isoquant",
+    };
+    // Another database: none of the rows.
+    await deleteCatalogRows(db, SLUGS, COURSES);
+    expect(await syncCatalog(db, dir, [file], NOW)).toEqual({
+      planned: 3,
+      loaded: 1,
+      replaced: 0,
+      unchanged: 0,
+    });
+    const [course] = await db.select().from(courses).where(eq(courses.id, COURSES[0]!));
+    expect(course?.status).toBe("ready");
+    expect(await syncCatalog(db, dir, [file], NOW)).toEqual({
+      planned: 3,
+      loaded: 0,
+      replaced: 0,
+      unchanged: 1,
+    });
+  });
+
   it("ops:migrate refuses a mock-built file", async () => {
     const dir = await fresh();
     await runCatalogBuild(db, {

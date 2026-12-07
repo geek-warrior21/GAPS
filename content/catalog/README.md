@@ -17,5 +17,19 @@ its title and syllabus reference and set it to `checked`.
   topics new in the 2024-25 books (Ganita Prakash, Curiosity), and a few topics the 2023-24
   rationalisation removed but many boards still teach. The 2025 Class 7 and 8 books are not
   reflected yet.
-- `pnpm catalog:build` builds planned topics into `topics/<slug>.json`; `pnpm ops:migrate` loads
-  those files into any database without regenerating.
+## Built topics
+
+- `pnpm catalog:build` builds planned topics not yet built (topic map → author → blind solvers →
+  critic, the checks every AI-made topic gets) and writes each to `topics/<slug>.json`: the topic
+  map, every concept's questions with their keys, the checker reports, the prompt versions, the
+  model ids and a content hash. `--dry-run` prints the worst-case cost and calls no model;
+  `--limit N` builds at most N; `--retry-failed` retries failed topics. The cap is
+  `CATALOG_BUDGET_INR` (default ₹1,500), counted inside the monthly AI budget.
+- The files are committed. `pnpm ops:migrate` loads them into any database without regenerating;
+  a file whose hash the database already has is skipped.
+- A changed file (a new content hash) is new content: its questions get new ids, the old ones
+  retire, and trust starts again. Reviews (under-13 use) are per content hash too.
+- Builds with `LLM_PROVIDER=mock` go to `topics-mock/` (git-ignored). ops:migrate never loads a
+  mock-built file.
+- Catalog topics start as practice and earn trust like any AI-made question; computed questions
+  count at once.

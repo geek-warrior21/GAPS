@@ -6,6 +6,10 @@
  * settings (Supabase role revokes, DB_TIMEOUTS_VIA=role timeouts), syncs the curated lesson
  * content from packages/content (upserts only; the demo seed, which also does this, never runs in
  * production) and prints the counts. An empty database (first deploy) has nothing to back up.
+ *
+ * Session 15: then syncs the premade topic catalog: content/catalog/plan.csv into catalog_topics,
+ * and every built topic file in content/catalog/topics into the database (no model call; files
+ * whose content hash the database already has are skipped; a mock-built file stops it).
  */
 import { describeDatabase, hasFlag, loadOpsEnv } from "./ops-env";
 
@@ -50,6 +54,19 @@ async function main(): Promise<void> {
     const content = await syncContent();
     process.stdout.write(
       `ops:migrate: curated content synced (${content.coursesCount} courses, ${content.conceptsCount} concepts, ${content.templatesCount} templates).\n`,
+    );
+    const { catalogDir, committedCatalogTopicsDir, readCatalogTopicFiles } =
+      await import("../../apps/web/server/catalog/files");
+    const { syncCatalog } = await import("../../apps/web/server/catalog/store");
+    const { getDb } = await import("../../packages/db/src/index");
+    const dir = catalogDir();
+    const catalog = await syncCatalog(
+      getDb(),
+      dir,
+      readCatalogTopicFiles(committedCatalogTopicsDir(dir)),
+    );
+    process.stdout.write(
+      `ops:migrate: topic catalog synced (${catalog.planned} planned; files: ${catalog.loaded} loaded, ${catalog.replaced} replaced, ${catalog.unchanged} unchanged).\n`,
     );
   } finally {
     await closeSqlClients();

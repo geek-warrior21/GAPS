@@ -30,7 +30,7 @@
     "check:secrets": "tsx scripts/check-secrets.ts",
     "ops:bundle": "tsx scripts/ops/make-hostinger-bundle.ts",
     "ops:db-check": "tsx scripts/ops/db-check.ts",
-    "ops:migrate": "tsx scripts/ops/migrate.ts",
+    "ops:migrate": "tsx --tsconfig apps/web/tsconfig.json scripts/ops/migrate.ts",
     "ops:first-staff": "tsx scripts/ops/first-staff.ts",
     "ops:staff-reset-totp": "tsx scripts/ops/staff-reset-totp.ts",
     "ops:backup": "tsx scripts/ops/backup.ts",

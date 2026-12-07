@@ -107,6 +107,11 @@ export function catalogTopicsDir(dir: string, provider: string | undefined): str
   return path.join(dir, provider === "mock" ? "topics-mock" : "topics");
 }
 
+/** The committed topic files (content/catalog/topics), the ones ops:migrate loads. */
+export function committedCatalogTopicsDir(dir: string): string {
+  return path.join(dir, "topics");
+}
+
 export function catalogTopicFilePath(topicsDir: string, slug: string): string {
   return path.join(topicsDir, `${slug}.json`);
 }
