@@ -201,12 +201,10 @@ export function describeTopicFilePath(path: readonly PropertyKey[], file?: unkno
       const child = Array.isArray((node as Record<string, unknown> | undefined)?.[key])
         ? ((node as Record<string, unknown[]>)[key]![next] as Record<string, unknown> | undefined)
         : undefined;
-      const label =
-        typeof child?.key === "string"
-          ? ` ("${child.key}")`
-          : typeof child?.id === "string"
-            ? ` ("${child.id}")`
-            : "";
+      // A concept is named by its key; every other piece by its id (a question's `key` is its
+      // answer, never a label).
+      const name = key === "concepts" ? child?.key : child?.id;
+      const label = typeof name === "string" ? ` ("${name}")` : "";
       parts.push(`${PIECE_NAMES[key]} ${next + 1}${label}`);
       node = child;
       i += 1;

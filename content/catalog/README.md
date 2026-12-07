@@ -33,3 +33,17 @@ its title and syllabus reference and set it to `checked`.
   mock-built file.
 - Catalog topics start as practice and earn trust like any AI-made question; computed questions
   count at once.
+
+## Topics written outside the pipeline (Session 16)
+
+Every topic follows one standard (docs/CONTENT_STANDARD.md), whoever writes it. Founders can write
+topics in a chat (docs/authoring/MASTER_PROMPT.md) and coding agents in batches
+(docs/authoring/AGENT_AUTHORING.md); both save to `inbox/<slug>.json`.
+
+- `pnpm catalog:import <file> --checks-later`: the schema, plan, topic and code checks (no model,
+  no database). A passing file moves to `queue/`; a rejected one stays in the inbox, with errors
+  in plain words to paste back into the chat.
+- `pnpm catalog:import --queued` (or `<file>`, or `--all` for the inbox): the same blind solvers
+  and critic as the pipeline, within `CATALOG_BUDGET_INR`. Accepted files move to `topics/` and
+  are loaded; questions that fail are dropped and listed.
+- Files in `inbox/` and `queue/` are never loaded, so they are never served.
