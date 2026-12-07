@@ -1206,6 +1206,46 @@ export const stepTimings = pgTable(
 // content (server/content-review/catalog.ts), so it survives ops:migrate re-syncing content, and
 // content that changes after approval (a new hash) is a draft again. Every decision is also an
 // audit_log row (staff.content.review).
+/**
+ * Session 15: the premade topic catalog (content/catalog/plan.csv), one row per planned topic, and
+ * its build state. Plan fields are synced from the file; build fields are written by
+ * `pnpm catalog:build` and by the catalog file loader (ops:migrate). Trust statistics and reviews
+ * stay with the items (keyed by item id) and content_reviews (kind catalog_topic, by content hash).
+ */
+export const catalogTopics = pgTable(
+  "catalog_topics",
+  {
+    slug: text("slug").primaryKey(), // class-<level>-<title slug>
+    level: text("level").notNull(), // "6".."12"
+    subjectId: text("subject_id").notNull(), // a school category id
+    title: text("title").notNull(),
+    aliases: jsonb("aliases").$type<string[]>().default([]).notNull(),
+    syllabusRef: text("syllabus_ref").default("").notNull(),
+    priority: integer("priority").default(2).notNull(),
+    planStatus: text("plan_status").default("draft").notNull(), // draft | checked | retired
+    inPlan: boolean("in_plan").default(true).notNull(), // false once the row leaves plan.csv
+    courseId: text("course_id").references(() => courses.id, { onDelete: "set null" }),
+    buildStatus: text("build_status").default("planned").notNull(), // planned | building | built | failed
+    buildError: text("build_error"),
+    buildCostMicroInr: integer("build_cost_micro_inr").default(0).notNull(),
+    contentHash: text("content_hash"),
+    builtAt: timestamp("built_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("catalog_topics_course_idx").on(t.courseId),
+    check(
+      "catalog_topics_build_status_check",
+      sql`${t.buildStatus} IN ('planned', 'building', 'built', 'failed')`,
+    ),
+    check(
+      "catalog_topics_plan_status_check",
+      sql`${t.planStatus} IN ('draft', 'checked', 'retired')`,
+    ),
+  ],
+);
+
 export const contentReviews = pgTable(
   "content_reviews",
   {

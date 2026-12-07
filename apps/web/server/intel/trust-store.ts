@@ -23,7 +23,9 @@ export type TrustChangeReason =
   | "teacher_report"
   | "staff_report"
   | "recheck_key_wrong"
-  | "recheck_key_right";
+  | "recheck_key_right"
+  /** Session 15: a catalog file with new content (a new hash) replaced this item. */
+  | "catalog_replaced";
 
 /** The serving status that matches a trust status: only quarantined and retired stop serving. */
 export function servingStatusFor(trust: TrustStatus): "active" | "quarantined" | "retired" {

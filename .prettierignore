@@ -14,3 +14,7 @@ CLAUDE.md
 .next-e2e
 .next-e2e-dev
 hostinger-bundle
+
+# Session 15: catalog topic files are written by pnpm catalog:build (JSON.stringify, 2 spaces)
+content/catalog/topics/
+content/catalog/topics-mock/

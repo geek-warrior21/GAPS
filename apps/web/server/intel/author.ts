@@ -3,6 +3,7 @@ import {
   buildMockAuthorPackPayload,
   runAuthorTopicPipeline,
   runPackAuthorPipeline,
+  type RunAuthorTopicPipelineResult,
   type RunPackAuthorPipelineResult,
 } from "@gaps/ai";
 import {
@@ -48,7 +49,7 @@ import { checkStaffAiPermission, createModelCaller } from "../ai/gateway";
 import { recordAuthoredTrust } from "./trust-store";
 import { log } from "../log";
 import { slugifyTopicRef } from "../worlds/catalog";
-import { makeIntelId } from "./ids";
+import { makeIntelId, type IntelIdPrefix } from "./ids";
 import { enqueueJob, type JobRow } from "./jobs";
 
 const EXPLORE_CATEGORY_SET = new Set<string>(EXPLORE_CATEGORY_SLUGS);
@@ -230,10 +231,13 @@ async function persistConceptPackTx(
     readonly gradeBand: SnapshotGradeBand;
     readonly locale: string;
     readonly result: RunPackAuthorPipelineResult;
+    /** Session 15: catalog files load with seeded ids (seededIntelIds). */
+    readonly newId?: (prefix: IntelIdPrefix) => string;
   },
 ): Promise<string | null> {
   const { courseId, conceptId, gradeBand, locale, result } = params;
-  const packId = makeIntelId("pck");
+  const newId = params.newId ?? makeIntelId;
+  const packId = newId("pck");
 
   const existingVersions = await tx
     .select({ version: contentPacks.version })
@@ -281,7 +285,7 @@ async function persistConceptPackTx(
   if (result.pack.misconceptions.length > 0) {
     await tx.insert(packMisconceptions).values(
       result.pack.misconceptions.map((mc) => ({
-        id: makeIntelId("pkm"),
+        id: newId("pkm"),
         packId,
         conceptId,
         code: mc.id,
@@ -295,7 +299,7 @@ async function persistConceptPackTx(
   if (result.pack.explanations.length > 0) {
     await tx.insert(packExplanations).values(
       result.pack.explanations.map((exp) => ({
-        id: makeIntelId("pkx"),
+        id: newId("pkx"),
         packId,
         conceptId,
         route: exp.route,
@@ -309,7 +313,7 @@ async function persistConceptPackTx(
   const criticElByRef = new Map((result.criticOutput?.elements ?? []).map((e) => [e.ref, e]));
 
   if (result.pack.items.length > 0) {
-    const itemIds = result.pack.items.map(() => makeIntelId("pki"));
+    const itemIds = result.pack.items.map(() => newId("pki"));
     await tx.insert(packItems).values(
       result.pack.items.map((item, index) => ({
         id: itemIds[index]!,
@@ -420,177 +424,14 @@ export async function authorCourseTopic(
   };
 
   try {
-    // Strictly typed §I14 AuthorTopicMapInput (zero learner fields)
-    const mapInput: AuthorTopicMapInput = {
-      gradeBand: params.gradeBand,
-      canonicalTitle: params.canonicalTitle,
-      curatedConceptIds: CONCEPTS.map((c) => c.id),
-      exploreCategoryIds: [...EXPLORE_CATEGORY_SLUGS],
-      iconIds: [...ICON_SET],
-    };
-
-    const res = await runAuthorTopicPipeline({
-      mapInput,
-      gradeBand: params.gradeBand,
-      locale,
-      fallbackCategoryId: params.fallbackCategoryId,
-      fallbackIcon: params.fallbackIcon,
-      knownCuratedConceptIds: CURATED_CONCEPT_ID_SET,
-      exploreCategoryIds: EXPLORE_CATEGORY_SET,
-      iconIds: ICON_ID_SET,
-      authorRunner: runner,
-    });
-
-    if (res.status !== "ready" || !res.map) {
-      await markUnavailable(res.failureCode ?? res.failureReason ?? "author_rejected");
-      return { status: "rejected", failureReason: res.failureReason };
+    const res = await runAuthorTopic({ ...params, locale, runner });
+    const out = await persistAuthoredTopic(db, { ...params, locale }, res);
+    if (out.status === "rejected") {
+      await markUnavailable(out.failureCode ?? out.failureReason ?? "author_rejected");
     }
-
-    const readyConcepts = res.map.concepts.filter((c) => {
-      const packRes = res.conceptPacks.find((p) => p.conceptKey === c.key);
-      return packRes?.result.status === "ready";
-    });
-    if (readyConcepts.length === 0) {
-      await markUnavailable("all_packs_rejected");
-      return { status: "rejected", failureReason: "No concept pack passed checks" };
-    }
-
-    const numericGrade = typeof params.gradeBand === "number" ? params.gradeBand : null;
-    const gMin = numericGrade ?? 6;
-    const gMax = numericGrade ?? 12;
-
-    const unitId = `${params.courseId}-U1`;
-    const readyKeyToId = new Map<string, string>();
-    for (const c of readyConcepts) {
-      readyKeyToId.set(c.key, `${params.courseId}-${c.key.toUpperCase()}`);
-    }
-
-    const curatedPrereqs = Array.from(
-      new Set(
-        readyConcepts.flatMap((c) =>
-          c.prerequisites.filter((p) => !readyKeyToId.has(p) && CURATED_CONCEPT_ID_SET.has(p)),
-        ),
-      ),
-    );
-    const existingCuratedPrereqs =
-      curatedPrereqs.length > 0
-        ? new Set(
-            (
-              await db
-                .select({ id: concepts.id })
-                .from(concepts)
-                .where(inArray(concepts.id, curatedPrereqs))
-            ).map((r) => r.id),
-          )
-        : new Set<string>();
-
-    const edgeRows: Array<{ prereqId: string; conceptId: string }> = [];
-    for (const c of readyConcepts) {
-      const targetId = readyKeyToId.get(c.key)!;
-      for (const prereq of c.prerequisites) {
-        const local = readyKeyToId.get(prereq);
-        if (local) {
-          edgeRows.push({ prereqId: local, conceptId: targetId });
-        } else if (existingCuratedPrereqs.has(prereq)) {
-          edgeRows.push({ prereqId: prereq, conceptId: targetId });
-        }
-      }
-    }
-
-    const conceptRows = readyConcepts.map((c, idx) => ({
-      id: readyKeyToId.get(c.key)!,
-      chapterId: unitId,
-      source: "generated",
-      verifiability: c.verifiability,
-      safetyClass: "standard",
-      objective: c.objective,
-      title: c.title,
-      studentTitle: c.studentTitle,
-      description: c.objective,
-      gradeMin: gMin,
-      gradeMax: gMax,
-      topoOrder: idx + 1,
-    }));
-
-    const mapData = res.map;
-    await db.transaction(async (tx) => {
-      const txDb = tx as unknown as DbClient;
-      await tx
-        .insert(chapters)
-        .values({
-          id: unitId,
-          courseId: params.courseId,
-          strand: params.slug,
-          title: mapData.topic,
-          ord: 1,
-        })
-        .onConflictDoNothing();
-
-      await tx.insert(concepts).values(conceptRows).onConflictDoNothing();
-
-      if (edgeRows.length > 0) {
-        await tx.insert(conceptEdges).values(edgeRows).onConflictDoNothing();
-      }
-
-      await tx
-        .insert(courseTopics)
-        .values({
-          courseId: params.courseId,
-          canonicalTitle: mapData.topic,
-          slug: params.slug,
-          gradeBand: String(params.gradeBand),
-          locale,
-          createdFrom: params.createdFrom,
-          authorPromptVersion: AUTHOR_PROMPT_VERSION,
-        })
-        .onConflictDoUpdate({
-          target: courseTopics.courseId,
-          set: {
-            canonicalTitle: mapData.topic,
-            slug: params.slug,
-            gradeBand: String(params.gradeBand),
-            locale,
-            createdFrom: params.createdFrom,
-            authorPromptVersion: AUTHOR_PROMPT_VERSION,
-          },
-        });
-
-      for (const c of readyConcepts) {
-        const packRes = res.conceptPacks.find((p) => p.conceptKey === c.key);
-        if (!packRes) continue;
-        await persistConceptPackTx(txDb, {
-          courseId: params.courseId,
-          conceptId: readyKeyToId.get(c.key)!,
-          gradeBand: params.gradeBand,
-          locale,
-          result: packRes.result,
-        });
-      }
-
-      await tx
-        .update(courses)
-        .set({
-          categoryId: mapData.categoryId,
-          icon: mapData.icon,
-          title: mapData.topic,
-          studentTitle: mapData.topic,
-          gradeMin: numericGrade,
-          gradeMax: numericGrade,
-          status: "ready",
-          contentVersion: sql`${courses.contentVersion} + 1`,
-        })
-        .where(eq(courses.id, params.courseId));
-
-      const firstId = conceptRows[0]?.id ?? null;
-      if (firstId) {
-        await tx
-          .update(worlds)
-          .set({ focusConceptId: firstId })
-          .where(eq(worlds.courseId, params.courseId));
-      }
-    });
-
-    return { status: "ready" };
+    return out.status === "ready"
+      ? { status: "ready" }
+      : { status: "rejected", failureReason: out.failureReason };
   } catch (err) {
     log.error("intel.author_course_error", {
       courseId: params.courseId,
@@ -599,6 +440,228 @@ export async function authorCourseTopic(
     await markUnavailable("author_exception");
     return { status: "rejected", failureReason: "author_exception" };
   }
+}
+
+/**
+ * Runs the §A12 topic map (C4) and the per-concept pack author, blind solvers and critic (C5–C7)
+ * without storing anything. Its input is the title and grade band only: zero learner data (I14).
+ */
+export async function runAuthorTopic(params: {
+  readonly canonicalTitle: string;
+  readonly gradeBand: SnapshotGradeBand;
+  readonly locale: string;
+  readonly fallbackCategoryId: string;
+  readonly fallbackIcon: string;
+  readonly runner: AuthorPipelineRunner;
+}): Promise<RunAuthorTopicPipelineResult> {
+  // Strictly typed §I14 AuthorTopicMapInput (zero learner fields)
+  const mapInput: AuthorTopicMapInput = {
+    gradeBand: params.gradeBand,
+    canonicalTitle: params.canonicalTitle,
+    curatedConceptIds: CONCEPTS.map((c) => c.id),
+    exploreCategoryIds: [...EXPLORE_CATEGORY_SLUGS],
+    iconIds: [...ICON_SET],
+  };
+  return runAuthorTopicPipeline({
+    mapInput,
+    gradeBand: params.gradeBand,
+    locale: params.locale,
+    fallbackCategoryId: params.fallbackCategoryId,
+    fallbackIcon: params.fallbackIcon,
+    knownCuratedConceptIds: CURATED_CONCEPT_ID_SET,
+    exploreCategoryIds: EXPLORE_CATEGORY_SET,
+    iconIds: ICON_ID_SET,
+    authorRunner: params.runner,
+  });
+}
+
+export interface PersistAuthoredTopicOptions {
+  /** Session 15: catalog files load with ids seeded from the slug and content hash. */
+  readonly newId?: (prefix: IntelIdPrefix) => string;
+  /** Session 15: a catalog topic keeps its plan subject instead of the map's category. */
+  readonly categoryId?: string;
+  /** Session 15: a catalog topic keeps its plan title ("Fractions (Class 7)"). */
+  readonly title?: string;
+}
+
+/**
+ * Stores a topic pipeline result for an existing course (units, concepts, edges, course_topics,
+ * T3 packs and their trust history) in one transaction and marks the course ready. Writes nothing
+ * and answers rejected when the pipeline rejected or no concept pack passed.
+ */
+export async function persistAuthoredTopic(
+  db: DbClient,
+  params: {
+    readonly courseId: string;
+    readonly slug: string;
+    readonly gradeBand: SnapshotGradeBand;
+    readonly locale: string;
+    readonly createdFrom: "student" | "catalog";
+  },
+  res: RunAuthorTopicPipelineResult,
+  options: PersistAuthoredTopicOptions = {},
+): Promise<{
+  readonly status: "ready" | "rejected";
+  readonly failureReason?: string;
+  readonly failureCode?: string;
+}> {
+  const locale = params.locale;
+  if (res.status !== "ready" || !res.map) {
+    return {
+      status: "rejected",
+      ...(res.failureReason ? { failureReason: res.failureReason } : {}),
+      ...(res.failureCode ? { failureCode: res.failureCode } : {}),
+    };
+  }
+  const readyConcepts = res.map.concepts.filter((c) => {
+    const packRes = res.conceptPacks.find((p) => p.conceptKey === c.key);
+    return packRes?.result.status === "ready";
+  });
+  if (readyConcepts.length === 0) {
+    return {
+      status: "rejected",
+      failureReason: "No concept pack passed checks",
+      failureCode: "all_packs_rejected",
+    };
+  }
+
+  const numericGrade = typeof params.gradeBand === "number" ? params.gradeBand : null;
+  const gMin = numericGrade ?? 6;
+  const gMax = numericGrade ?? 12;
+
+  const unitId = `${params.courseId}-U1`;
+  const readyKeyToId = new Map<string, string>();
+  for (const c of readyConcepts) {
+    readyKeyToId.set(c.key, `${params.courseId}-${c.key.toUpperCase()}`);
+  }
+
+  const curatedPrereqs = Array.from(
+    new Set(
+      readyConcepts.flatMap((c) =>
+        c.prerequisites.filter((p) => !readyKeyToId.has(p) && CURATED_CONCEPT_ID_SET.has(p)),
+      ),
+    ),
+  );
+  const existingCuratedPrereqs =
+    curatedPrereqs.length > 0
+      ? new Set(
+          (
+            await db
+              .select({ id: concepts.id })
+              .from(concepts)
+              .where(inArray(concepts.id, curatedPrereqs))
+          ).map((r) => r.id),
+        )
+      : new Set<string>();
+
+  const edgeRows: Array<{ prereqId: string; conceptId: string }> = [];
+  for (const c of readyConcepts) {
+    const targetId = readyKeyToId.get(c.key)!;
+    for (const prereq of c.prerequisites) {
+      const local = readyKeyToId.get(prereq);
+      if (local) {
+        edgeRows.push({ prereqId: local, conceptId: targetId });
+      } else if (existingCuratedPrereqs.has(prereq)) {
+        edgeRows.push({ prereqId: prereq, conceptId: targetId });
+      }
+    }
+  }
+
+  const conceptRows = readyConcepts.map((c, idx) => ({
+    id: readyKeyToId.get(c.key)!,
+    chapterId: unitId,
+    source: "generated",
+    verifiability: c.verifiability,
+    safetyClass: "standard",
+    objective: c.objective,
+    title: c.title,
+    studentTitle: c.studentTitle,
+    description: c.objective,
+    gradeMin: gMin,
+    gradeMax: gMax,
+    topoOrder: idx + 1,
+  }));
+
+  const mapData = res.map;
+  await db.transaction(async (tx) => {
+    const txDb = tx as unknown as DbClient;
+    await tx
+      .insert(chapters)
+      .values({
+        id: unitId,
+        courseId: params.courseId,
+        strand: params.slug,
+        title: mapData.topic,
+        ord: 1,
+      })
+      .onConflictDoNothing();
+
+    await tx.insert(concepts).values(conceptRows).onConflictDoNothing();
+
+    if (edgeRows.length > 0) {
+      await tx.insert(conceptEdges).values(edgeRows).onConflictDoNothing();
+    }
+
+    await tx
+      .insert(courseTopics)
+      .values({
+        courseId: params.courseId,
+        canonicalTitle: mapData.topic,
+        slug: params.slug,
+        gradeBand: String(params.gradeBand),
+        locale,
+        createdFrom: params.createdFrom,
+        authorPromptVersion: AUTHOR_PROMPT_VERSION,
+      })
+      .onConflictDoUpdate({
+        target: courseTopics.courseId,
+        set: {
+          canonicalTitle: mapData.topic,
+          slug: params.slug,
+          gradeBand: String(params.gradeBand),
+          locale,
+          createdFrom: params.createdFrom,
+          authorPromptVersion: AUTHOR_PROMPT_VERSION,
+        },
+      });
+
+    for (const c of readyConcepts) {
+      const packRes = res.conceptPacks.find((p) => p.conceptKey === c.key);
+      if (!packRes) continue;
+      await persistConceptPackTx(txDb, {
+        courseId: params.courseId,
+        conceptId: readyKeyToId.get(c.key)!,
+        gradeBand: params.gradeBand,
+        locale,
+        result: packRes.result,
+        ...(options.newId ? { newId: options.newId } : {}),
+      });
+    }
+
+    await tx
+      .update(courses)
+      .set({
+        categoryId: options.categoryId ?? mapData.categoryId,
+        icon: mapData.icon,
+        title: options.title ?? mapData.topic,
+        studentTitle: options.title ?? mapData.topic,
+        gradeMin: numericGrade,
+        gradeMax: numericGrade,
+        status: "ready",
+        contentVersion: sql`${courses.contentVersion} + 1`,
+      })
+      .where(eq(courses.id, params.courseId));
+
+    const firstId = conceptRows[0]?.id ?? null;
+    if (firstId) {
+      await tx
+        .update(worlds)
+        .set({ focusConceptId: firstId })
+        .where(eq(worlds.courseId, params.courseId));
+    }
+  });
+
+  return { status: "ready" };
 }
 
 /**
