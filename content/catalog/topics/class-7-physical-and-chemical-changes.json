@@ -1,0 +1,2428 @@
+{
+  "standard": 1,
+  "slug": "class-7-physical-and-chemical-changes",
+  "level": "7",
+  "subject": "school-science",
+  "title": "Physical and Chemical Changes",
+  "syllabusRef": "CBSE NCERT 2023-24 Class 7 Science ch 5",
+  "source": "plan",
+  "provenance": {
+    "authorSource": "agent",
+    "modelLabel": "Gem (original Class 7 demo authoring, no model API)",
+    "promptVersion": "agent-authoring-1",
+    "date": "2026-12-14"
+  },
+  "concepts": [
+    {
+      "key": "reversible-irreversible",
+      "title": "Physical changes: reversible and irreversible",
+      "studentTitle": "Physical changes around us",
+      "objective": "I can spot physical changes and tell reversible ones from irreversible ones.",
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "A physical change alters shape, size, or state without making a new substance.",
+      "hook": "An ice cube melts in a steel tumbler on a warm Jaipur afternoon.",
+      "misconceptions": [
+        {
+          "id": "pc-melt-chem",
+          "title": "Thinking melting or freezing is a chemical change",
+          "studentFeedback": "Ice looks very different from liquid water. Still, both are the same substance, water, just in different states.",
+          "teacherNote": "Learner treats state changes like melting or evaporation as chemical changes.",
+          "refutation": "Changing between solid, liquid, and gas does not make a new substance. State changes are physical changes.",
+          "diagnosticItemId": "pc-c1-ice"
+        },
+        {
+          "id": "pc-cut-chem",
+          "title": "Thinking every hard-to-reverse change is chemical",
+          "studentFeedback": "You cannot un-tear a paper sheet easily. Even so, every torn piece is still plain paper.",
+          "teacherNote": "Learner equates irreversibility with chemical change.",
+          "refutation": "A change is physical if no new substance forms. Putting pieces back can still be hard.",
+          "diagnosticItemId": "pc-c1-paper"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Look at the table comparing common changes. In each physical change, the material stays the same. Only its shape, size, or state changes.",
+          "visual": {
+            "type": "table",
+            "caption": "Physical changes keep the same substance",
+            "columns": [
+              "Change",
+              "What changes",
+              "Same substance?"
+            ],
+            "rows": [
+              [
+                "Ice melts to water",
+                "State",
+                "Yes, still water"
+              ],
+              [
+                "Paper is folded",
+                "Shape",
+                "Yes, still paper"
+              ],
+              [
+                "Salt mixes in water",
+                "Spread out",
+                "Yes, salt and water"
+              ],
+              [
+                "Chalk breaks in half",
+                "Size",
+                "Yes, still chalk"
+              ]
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Raju rolls a ball of wet clay into a flat disc. He can roll it back into a ball. No new material appears. Folding a paper boat or letting wet clothes dry in the sun works the same way."
+        },
+        {
+          "route": "steps",
+          "body": "Ask one test question: did a brand-new substance form? If only shape, size, or state changed, it is a physical change. Next, ask if you can undo it easily. That tells you if it is reversible or irreversible."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "pc-c1-ice",
+          "difficulty": 1,
+          "skill": "identify-state-change",
+          "targets": [
+            "pc-melt-chem"
+          ],
+          "prompt": "Kulfi melts into a sweet liquid on a warm day. What kind of change is melting?",
+          "hints": [
+            "Ask whether a new substance forms when kulfi melts.",
+            "Only the state changes from solid to liquid.",
+            "You can refreeze it back into solid kulfi."
+          ],
+          "workedExample": {
+            "prompt": "Butter softens in a bowl on a sunny day. What kind of change is this?",
+            "steps": [
+              "Only the state of the butter changes.",
+              "No new substance is formed."
+            ],
+            "result": "A physical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "A physical change"
+            },
+            {
+              "id": "opt_b",
+              "label": "A chemical change"
+            },
+            {
+              "id": "opt_c",
+              "label": "A rusting change"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "pc-melt-chem",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "cloze",
+          "id": "pc-c1-cloze",
+          "difficulty": 1,
+          "skill": "physical-definition",
+          "targets": [
+            "pc-melt-chem"
+          ],
+          "prompt": "Complete the sentence about physical changes.",
+          "hints": [
+            "Think about what stays the same in a physical change.",
+            "Ice and water are still the same material.",
+            "Pick the word meaning something that was not there before."
+          ],
+          "workedExample": {
+            "prompt": "Fill the blank: Melting wax is a ___ change.",
+            "steps": [
+              "Melted wax is still wax.",
+              "So the blank is physical."
+            ],
+            "result": "physical"
+          },
+          "before": "During a physical change, no ",
+          "after": " substance is formed.",
+          "wordBank": [
+            "new",
+            "solid",
+            "liquid",
+            "cold"
+          ],
+          "blanks": [
+            [
+              "new"
+            ]
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c1-paper",
+          "difficulty": 1,
+          "skill": "irreversible-physical",
+          "targets": [
+            "pc-cut-chem"
+          ],
+          "prompt": "Meera cuts a chart sheet into four neat squares. What kind of change is cutting paper?",
+          "hints": [
+            "Check what each smaller square is made of.",
+            "Every piece is still paper, just smaller.",
+            "Cutting changes size, not the substance itself."
+          ],
+          "workedExample": {
+            "prompt": "A chalk stick snaps into two pieces. What kind of change is this?",
+            "steps": [
+              "Both pieces are still chalk.",
+              "You cannot fuse them back, so it is an irreversible physical change."
+            ],
+            "result": "An irreversible physical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "An irreversible physical change"
+            },
+            {
+              "id": "opt_b",
+              "label": "A chemical change"
+            },
+            {
+              "id": "opt_c",
+              "label": "A reversible chemical change"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "pc-cut-chem",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c1-fold",
+          "difficulty": 1,
+          "skill": "reversible-change",
+          "targets": [
+            "pc-cut-chem"
+          ],
+          "prompt": "Which of these changes can you easily reverse?",
+          "hints": [
+            "Think about which object can return to its start shape.",
+            "Can flour turn back into whole wheat grains?",
+            "Unfolding a cloth brings back the original square."
+          ],
+          "workedExample": {
+            "prompt": "Which change is reversible: stretching a rubber band or cutting a twig?",
+            "steps": [
+              "A stretched rubber band springs back when let go.",
+              "A cut twig stays in two pieces."
+            ],
+            "result": "Stretching a rubber band"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Folding a cotton handkerchief"
+            },
+            {
+              "id": "opt_b",
+              "label": "Grinding wheat grains into flour"
+            },
+            {
+              "id": "opt_c",
+              "label": "Sawing a wooden plank into blocks"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "pc-cut-chem",
+            "opt_c": "pc-cut-chem"
+          }
+        },
+        {
+          "kind": "match",
+          "id": "pc-c1-match",
+          "difficulty": 2,
+          "skill": "match-property-changed",
+          "targets": [
+            "pc-melt-chem"
+          ],
+          "prompt": "Match each physical change to what mainly changes.",
+          "hints": [
+            "Solid, liquid, and gas are states of matter.",
+            "Pulling a band alters its outline and length.",
+            "Snapping something makes smaller pieces."
+          ],
+          "workedExample": {
+            "prompt": "What changes when you roll clay into a snake?",
+            "steps": [
+              "The clay is still solid clay.",
+              "Only its shape changed."
+            ],
+            "result": "Shape"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Water freezing into ice"
+            },
+            {
+              "id": "l2",
+              "label": "Stretching a rubber band"
+            },
+            {
+              "id": "l3",
+              "label": "Breaking a biscuit in half"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "State"
+            },
+            {
+              "id": "r2",
+              "label": "Shape"
+            },
+            {
+              "id": "r3",
+              "label": "Size"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "multi_select",
+          "id": "pc-c1-multi",
+          "difficulty": 2,
+          "skill": "select-physical-changes",
+          "targets": [
+            "pc-melt-chem",
+            "pc-cut-chem"
+          ],
+          "prompt": "Select all the physical changes from this list.",
+          "hints": [
+            "Check each item for a new substance.",
+            "Evaporating water and chopping vegetables keep the same substance.",
+            "Curd has a new taste and texture compared to milk."
+          ],
+          "workedExample": {
+            "prompt": "Which are physical: melting wax, folding foil, or baking a cake?",
+            "steps": [
+              "Melting wax and folding foil keep the same substances.",
+              "Baking a cake forms new substances."
+            ],
+            "result": "Melting wax and folding foil"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Wet clothes drying in the breeze"
+            },
+            {
+              "id": "opt_b",
+              "label": "Chopping a cucumber for salad"
+            },
+            {
+              "id": "opt_c",
+              "label": "Milk turning sour into curd"
+            },
+            {
+              "id": "opt_d",
+              "label": "Inflating a bicycle tyre with air"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_d"
+          ],
+          "distractorMap": {
+            "opt_c": "pc-melt-chem"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c1-salt",
+          "difficulty": 2,
+          "skill": "dissolving-reversible",
+          "targets": [
+            "pc-melt-chem"
+          ],
+          "prompt": "Imran stirs a spoon of common salt into water until it vanishes. How can he get the solid salt back?",
+          "hints": [
+            "Salt particles pass right through a strainer with the water.",
+            "Water turns to vapour in sunlight, leaving salt behind.",
+            "Coastal salt pans use sunshine to separate salt from sea water."
+          ],
+          "workedExample": {
+            "prompt": "How is salt recovered from salty water in Gujarat salt pans?",
+            "steps": [
+              "Shallow pools sit in sunlight.",
+              "Water evaporates and leaves salt crystals behind."
+            ],
+            "result": "By evaporation of water"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Let the water evaporate in the sun"
+            },
+            {
+              "id": "opt_b",
+              "label": "Pour the water through a tea strainer"
+            },
+            {
+              "id": "opt_c",
+              "label": "Shake the glass very fast"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "pc-c1-order",
+          "difficulty": 2,
+          "skill": "order-water-cycle-steps",
+          "targets": [
+            "pc-melt-chem"
+          ],
+          "prompt": "Put these reversible steps of water in order, starting from solid ice.",
+          "hints": [
+            "Start with the frozen solid.",
+            "Next, solid turns into liquid.",
+            "Finally, liquid escapes into the air as gas."
+          ],
+          "workedExample": {
+            "prompt": "Order cooling of steam: steam, liquid drops, ice.",
+            "steps": [
+              "Steam cools into liquid drops.",
+              "Liquid drops freeze into ice."
+            ],
+            "result": "Steam, then liquid drops, then ice"
+          },
+          "options": [
+            {
+              "id": "s1",
+              "label": "Solid ice cube in a dish"
+            },
+            {
+              "id": "s2",
+              "label": "Ice melts into liquid water"
+            },
+            {
+              "id": "s3",
+              "label": "Liquid water evaporates into vapour"
+            }
+          ],
+          "key": [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c1-pencil",
+          "difficulty": 3,
+          "skill": "classify-sharpening",
+          "targets": [
+            "pc-cut-chem"
+          ],
+          "prompt": "Sharpening a wooden pencil makes wood shavings and a shorter pencil. Why is this still a physical change?",
+          "hints": [
+            "Ignore whether it is easy to undo.",
+            "Look at what the shavings are made of.",
+            "The material itself has not turned into anything different."
+          ],
+          "workedExample": {
+            "prompt": "Why is crushing a sugar cube a physical change?",
+            "steps": [
+              "The powder still tastes sweet and is still sugar.",
+              "Only particle size changed."
+            ],
+            "result": "No new substance formed"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Wood and graphite stay the same substances"
+            },
+            {
+              "id": "opt_b",
+              "label": "You can glue the shavings back easily"
+            },
+            {
+              "id": "opt_c",
+              "label": "A new gas comes out of the pencil"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "pc-cut-chem",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c1-dew",
+          "difficulty": 3,
+          "skill": "condensation-physical",
+          "targets": [
+            "pc-melt-chem"
+          ],
+          "prompt": "Tiny water drops appear on the outside of a cold steel glass. What change happened to water vapour in the air?",
+          "hints": [
+            "Water vapour in the air cooled on the cold glass.",
+            "Gas turning into liquid is a change of state.",
+            "The drops can evaporate back into air when warmed."
+          ],
+          "workedExample": {
+            "prompt": "Morning dew forms on grass in winter. What kind of change is it?",
+            "steps": [
+              "Water vapour cools into liquid droplets.",
+              "It is still water, so it is a reversible physical change."
+            ],
+            "result": "A reversible physical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "A reversible physical change called condensation"
+            },
+            {
+              "id": "opt_b",
+              "label": "A chemical change between steel and air"
+            },
+            {
+              "id": "opt_c",
+              "label": "An irreversible chemical change"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "pc-melt-chem",
+            "opt_c": "pc-melt-chem"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c1-wheel",
+          "difficulty": 3,
+          "skill": "thermal-expansion-physical",
+          "targets": [
+            "pc-melt-chem"
+          ],
+          "prompt": "A metal lid on a glass jar loosens when warmed gently by an adult, then tightens again on cooling. What kind of change is this?",
+          "hints": [
+            "Does the metal turn into a different substance?",
+            "Warming expands metal slightly, and cooling shrinks it back.",
+            "It returns to its original size."
+          ],
+          "workedExample": {
+            "prompt": "Railway tracks expand slightly in summer heat and shrink in winter. What change is this?",
+            "steps": [
+              "The steel stays steel.",
+              "The size change reverses when it cools."
+            ],
+            "result": "A reversible physical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "A reversible physical change"
+            },
+            {
+              "id": "opt_b",
+              "label": "A chemical change in the metal"
+            },
+            {
+              "id": "opt_c",
+              "label": "An irreversible physical change"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "pc-melt-chem",
+            "opt_c": "pc-cut-chem"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c1-compare",
+          "difficulty": 3,
+          "skill": "compare-physical-types",
+          "targets": [
+            "pc-cut-chem"
+          ],
+          "prompt": "How are melting ghee and slicing a mango alike?",
+          "hints": [
+            "Can cooling put mango slices back into one whole mango?",
+            "Check if either change creates a different substance.",
+            "Both keep their original material intact."
+          ],
+          "workedExample": {
+            "prompt": "How are folding paper and tearing paper alike?",
+            "steps": [
+              "Folding is reversible, tearing is not.",
+              "In both cases, the material stays paper."
+            ],
+            "result": "Both are physical changes"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Both are physical changes with no new substance"
+            },
+            {
+              "id": "opt_b",
+              "label": "Both can be reversed by cooling"
+            },
+            {
+              "id": "opt_c",
+              "label": "Both produce a brand-new substance"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "pc-cut-chem",
+            "opt_c": "pc-melt-chem"
+          }
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "choice",
+          "id": "pc-c1-ret1",
+          "difficulty": 1,
+          "skill": "identify-state-change",
+          "targets": [
+            "pc-melt-chem"
+          ],
+          "prompt": "Water turns into water vapour from a wet floor. What kind of change is this?",
+          "hints": [
+            "Think about what liquid water and water vapour are made of.",
+            "Evaporation changes state from liquid to gas.",
+            "No new substance is made."
+          ],
+          "workedExample": {
+            "prompt": "Is drying wet hair a physical change?",
+            "steps": [
+              "Water evaporates into the air.",
+              "No new substance forms, so yes."
+            ],
+            "result": "A physical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "A physical change"
+            },
+            {
+              "id": "opt_b",
+              "label": "A chemical change"
+            },
+            {
+              "id": "opt_c",
+              "label": "A permanent decay"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "pc-melt-chem",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c1-ret2",
+          "difficulty": 2,
+          "skill": "irreversible-physical",
+          "targets": [
+            "pc-cut-chem"
+          ],
+          "prompt": "A clay pot drops and breaks into shards. Which label fits best?",
+          "hints": [
+            "Check if the broken shards are still baked clay.",
+            "Can the shards become a seamless pot on their own?",
+            "Same substance, but hard to undo."
+          ],
+          "workedExample": {
+            "prompt": "A glass marble cracks in two. What kind of change is this?",
+            "steps": [
+              "Both halves are still glass.",
+              "It cannot undo itself, so it is an irreversible physical change."
+            ],
+            "result": "Irreversible physical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Irreversible physical change"
+            },
+            {
+              "id": "opt_b",
+              "label": "Reversible physical change"
+            },
+            {
+              "id": "opt_c",
+              "label": "Chemical change"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "pc-cut-chem"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "choice",
+          "id": "pc-c1-ch1",
+          "difficulty": 3,
+          "skill": "compare-physical-types",
+          "targets": [
+            "pc-cut-chem",
+            "pc-melt-chem"
+          ],
+          "prompt": "Sana says tearing paper must be chemical because she cannot undo it. Why is she mistaken?",
+          "hints": [
+            "Recall the main test for a physical change.",
+            "Some physical changes are hard to reverse.",
+            "Torn paper is still paper."
+          ],
+          "workedExample": {
+            "prompt": "Is grating a carrot a physical or chemical change?",
+            "steps": [
+              "Grating cannot be reversed, yet the shreds are still carrot.",
+              "No new substance formed, so it is physical."
+            ],
+            "result": "Physical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Physical changes are defined by no new substance, not reversibility"
+            },
+            {
+              "id": "opt_b",
+              "label": "Paper always changes into ash when torn"
+            },
+            {
+              "id": "opt_c",
+              "label": "Only liquids can have physical changes"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "pc-melt-chem"
+          }
+        },
+        {
+          "kind": "multi_select",
+          "id": "pc-c1-ch2",
+          "difficulty": 3,
+          "skill": "select-physical-changes",
+          "targets": [
+            "pc-melt-chem",
+            "pc-cut-chem"
+          ],
+          "prompt": "Pick every change that is physical AND irreversible.",
+          "hints": [
+            "First cross out any chemical change.",
+            "Next cross out any change that is easy to reverse.",
+            "Keep only same-substance changes that cannot be undone."
+          ],
+          "workedExample": {
+            "prompt": "Which is physical and irreversible: freezing water or shredding a leaf?",
+            "steps": [
+              "Freezing water is reversible.",
+              "Shredding a leaf keeps leaf tissue but cannot be undone."
+            ],
+            "result": "Shredding a leaf"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Chopping an onion into small cubes"
+            },
+            {
+              "id": "opt_b",
+              "label": "Crushing chalk into fine dust"
+            },
+            {
+              "id": "opt_c",
+              "label": "Melting ice into water"
+            },
+            {
+              "id": "opt_d",
+              "label": "Souring of milk"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b"
+          ],
+          "distractorMap": {
+            "opt_c": "pc-melt-chem",
+            "opt_d": "pc-cut-chem"
+          }
+        }
+      ],
+      "sequence": [
+        "pc-c1-ice",
+        "pc-c1-cloze",
+        "pc-c1-paper",
+        "pc-c1-fold",
+        "pc-c1-match",
+        "pc-c1-multi",
+        "pc-c1-salt",
+        "pc-c1-order",
+        "pc-c1-pencil",
+        "pc-c1-dew",
+        "pc-c1-wheel",
+        "pc-c1-compare"
+      ]
+    },
+    {
+      "key": "chemical-signs",
+      "title": "Signs of a chemical change",
+      "studentTitle": "Spotting a chemical change",
+      "objective": "I can recognise chemical changes by the new substances and signs they produce.",
+      "verifiability": "keyed",
+      "prerequisites": [
+        "reversible-irreversible"
+      ],
+      "minutes": 10,
+      "keyIdea": "A chemical change forms one or more new substances with new properties.",
+      "hook": "Fresh milk turns into thick, tangy curd overnight in a kitchen bowl.",
+      "misconceptions": [
+        {
+          "id": "cs-dissolve-chem",
+          "title": "Thinking dissolving sugar is a chemical change",
+          "studentFeedback": "Sugar disappears from sight in water, so it feels transformed. Yet the sweet taste stays, and drying brings sugar back.",
+          "teacherNote": "Learner confuses dissolving with a chemical reaction.",
+          "refutation": "Dissolving only spreads tiny particles in water. No new substance forms, so dissolving is a physical change.",
+          "diagnosticItemId": "pc-c2-sugar"
+        },
+        {
+          "id": "cs-only-burn",
+          "title": "Thinking only burning is a chemical change",
+          "studentFeedback": "Burning is one dramatic chemical change. Many gentle kitchen changes also make new substances without flames.",
+          "teacherNote": "Learner limits chemical change to combustion.",
+          "refutation": "Setting curd and browning cut apples are chemical changes. Baking soda fizzing is too.",
+          "diagnosticItemId": "pc-c2-curd"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "This flow shows how a chemical change works. Starting substances react and produce a brand-new substance, often with a visible clue like gas bubbles or a colour shift.",
+          "visual": {
+            "type": "flow",
+            "title": "How to spot a chemical change",
+            "nodes": [
+              {
+                "id": "n1",
+                "label": "Starting substances"
+              },
+              {
+                "id": "n2",
+                "label": "Chemical reaction"
+              },
+              {
+                "id": "n3",
+                "label": "New substance formed"
+              },
+              {
+                "id": "n4",
+                "label": "Clues: gas, colour, odour"
+              }
+            ],
+            "edges": [
+              {
+                "from": "n1",
+                "to": "n2"
+              },
+              {
+                "from": "n2",
+                "to": "n3"
+              },
+              {
+                "from": "n3",
+                "to": "n4"
+              }
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Cut an apple and leave a slice on a plate. Soon its surface turns brown because substances inside react with air. When you add a pinch of baking soda to lemon juice with an adult, fizzy carbon dioxide bubbles appear."
+        },
+        {
+          "route": "steps",
+          "body": "First, check if the end material has new properties like taste, colour, or smell. Second, look for clues: gas bubbles, colour shift, or a new solid forming. Third, check if a new substance was made."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "pc-c2-curd",
+          "difficulty": 1,
+          "skill": "identify-chemical-change",
+          "targets": [
+            "cs-only-burn"
+          ],
+          "prompt": "Warm milk sets into tangy curd overnight. What kind of change is this?",
+          "hints": [
+            "Compare the taste and texture of milk and curd.",
+            "Can you turn curd back into fresh milk?",
+            "A new substance with new properties has formed."
+          ],
+          "workedExample": {
+            "prompt": "Raw dough bakes into a puffed roti. What kind of change is baking?",
+            "steps": [
+              "The baked roti has new taste and texture.",
+              "New substances formed, so it is a chemical change."
+            ],
+            "result": "A chemical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "A chemical change"
+            },
+            {
+              "id": "opt_b",
+              "label": "A reversible physical change"
+            },
+            {
+              "id": "opt_c",
+              "label": "A change of shape only"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "cs-only-burn",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "cloze",
+          "id": "pc-c2-cloze",
+          "difficulty": 1,
+          "skill": "chemical-definition",
+          "targets": [
+            "cs-only-burn"
+          ],
+          "prompt": "Fill in the blank about chemical changes.",
+          "hints": [
+            "What makes a chemical change different from a physical one?",
+            "Curd is not the same substance as milk.",
+            "Choose the word that means different from before."
+          ],
+          "workedExample": {
+            "prompt": "Complete: A chemical reaction makes a ___ substance.",
+            "steps": [
+              "Reactions create substances not present before.",
+              "So the blank word is new."
+            ],
+            "result": "new"
+          },
+          "before": "A chemical change always produces one or more ",
+          "after": " substances.",
+          "wordBank": [
+            "new",
+            "frozen",
+            "identical",
+            "folded"
+          ],
+          "blanks": [
+            [
+              "new"
+            ]
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c2-sugar",
+          "difficulty": 1,
+          "skill": "distinguish-dissolving",
+          "targets": [
+            "cs-dissolve-chem"
+          ],
+          "prompt": "Lata stirs sugar into water to make sharbat. Why is dissolving sugar NOT a chemical change?",
+          "hints": [
+            "Taste tells you the sugar is still present.",
+            "Dissolving spreads particles without changing what they are.",
+            "Evaporating the water leaves solid sugar behind."
+          ],
+          "workedExample": {
+            "prompt": "Is dissolving glucose powder in water physical or chemical?",
+            "steps": [
+              "The glucose stays glucose.",
+              "Only mixing occurred, so it is a physical change."
+            ],
+            "result": "Physical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "No new substance forms; sugar and water remain"
+            },
+            {
+              "id": "opt_b",
+              "label": "Sugar turns into gas bubbles"
+            },
+            {
+              "id": "opt_c",
+              "label": "The water changes colour permanently"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "cs-dissolve-chem",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c2-fizz",
+          "difficulty": 1,
+          "skill": "gas-bubble-sign",
+          "targets": [
+            "cs-only-burn"
+          ],
+          "prompt": "With an adult, Aman adds baking soda to lemon juice and sees brisk fizzing. What does the fizzing show?",
+          "hints": [
+            "Fizzing means bubbles of gas are escaping.",
+            "That gas was not present before mixing.",
+            "A new gas is a classic sign of a chemical change."
+          ],
+          "workedExample": {
+            "prompt": "Baking soda in vinegar fizzes with carbon dioxide. What kind of change is this?",
+            "steps": [
+              "A new gas forms.",
+              "Therefore it is a chemical change."
+            ],
+            "result": "Chemical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "A new gas is being formed in a chemical change"
+            },
+            {
+              "id": "opt_b",
+              "label": "The lemon juice is freezing into ice"
+            },
+            {
+              "id": "opt_c",
+              "label": "Only the shape of the spoon changed"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "cs-only-burn"
+          }
+        },
+        {
+          "kind": "multi_select",
+          "id": "pc-c2-multi",
+          "difficulty": 2,
+          "skill": "recognise-signs",
+          "targets": [
+            "cs-only-burn"
+          ],
+          "prompt": "Select all common signs that a chemical change may have occurred.",
+          "hints": [
+            "Look for clues of a new substance.",
+            "Gas, colour shifts, and new odours are classic clues.",
+            "Folding paper changes only shape."
+          ],
+          "workedExample": {
+            "prompt": "Which clue suggests a chemical change: gas bubbles or cutting string?",
+            "steps": [
+              "Gas bubbles show a new gas formed.",
+              "Cutting string changes length only."
+            ],
+            "result": "Gas bubbles"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Gas bubbles forming without boiling"
+            },
+            {
+              "id": "opt_b",
+              "label": "A new colour appearing on a cut fruit"
+            },
+            {
+              "id": "opt_c",
+              "label": "A new smell from spoilt food"
+            },
+            {
+              "id": "opt_d",
+              "label": "Folding a notebook page cleanly"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_c"
+          ],
+          "distractorMap": {
+            "opt_d": "careless"
+          }
+        },
+        {
+          "kind": "match",
+          "id": "pc-c2-match",
+          "difficulty": 2,
+          "skill": "match-example-sign",
+          "targets": [
+            "cs-only-burn"
+          ],
+          "prompt": "Match each everyday chemical change to its main observable clue.",
+          "hints": [
+            "Think about what you see or smell in each kitchen event.",
+            "Apple slices darken when exposed to air.",
+            "Spoilt food gives off a sour odour."
+          ],
+          "workedExample": {
+            "prompt": "What clue do you notice when baking soda meets vinegar?",
+            "steps": [
+              "Brisk fizzing appears right away.",
+              "That clue is gas bubbles."
+            ],
+            "result": "Gas bubbles"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Baking soda with lemon juice"
+            },
+            {
+              "id": "l2",
+              "label": "Cut apple left open in air"
+            },
+            {
+              "id": "l3",
+              "label": "Leftover dal spoiling in summer"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Gas bubbles fizzing"
+            },
+            {
+              "id": "r2",
+              "label": "Surface turning brown"
+            },
+            {
+              "id": "r3",
+              "label": "Sour smell developing"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c2-apple",
+          "difficulty": 2,
+          "skill": "browning-fruit",
+          "targets": [
+            "cs-only-burn"
+          ],
+          "prompt": "A freshly cut brinjal turns brown after sitting on the kitchen counter. Why does this happen?",
+          "hints": [
+            "The inside of the brinjal was pale before cutting.",
+            "Cutting exposes the inside to air.",
+            "A chemical reaction with air forms brown substances."
+          ],
+          "workedExample": {
+            "prompt": "Why does a cut potato darken in open air?",
+            "steps": [
+              "Exposure to air starts a reaction.",
+              "New brown-coloured substances form on the surface."
+            ],
+            "result": "A chemical reaction with air"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Substances in the brinjal react with oxygen in air"
+            },
+            {
+              "id": "opt_b",
+              "label": "The brinjal froze on the counter"
+            },
+            {
+              "id": "opt_c",
+              "label": "The knife painted brown colour onto it"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "cs-only-burn"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "pc-c2-order",
+          "difficulty": 2,
+          "skill": "order-chemical-check",
+          "targets": [
+            "cs-dissolve-chem"
+          ],
+          "prompt": "Order the steps to decide whether a kitchen change is chemical.",
+          "hints": [
+            "You need to know what you began with first.",
+            "Next notice any changes during the process.",
+            "End with the deciding test about a new substance."
+          ],
+          "workedExample": {
+            "prompt": "How do you check if milk changed chemically?",
+            "steps": [
+              "Note fresh milk first.",
+              "Notice thickening and sour smell.",
+              "Confirm a new substance formed."
+            ],
+            "result": "Start, observe clues, confirm new substance"
+          },
+          "options": [
+            {
+              "id": "s1",
+              "label": "Observe the starting materials carefully"
+            },
+            {
+              "id": "s2",
+              "label": "Watch for clues like fizz, colour, or odour"
+            },
+            {
+              "id": "s3",
+              "label": "Check if a new substance with new properties formed"
+            }
+          ],
+          "key": [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c2-digestion",
+          "difficulty": 3,
+          "skill": "biological-chemical-change",
+          "targets": [
+            "cs-only-burn"
+          ],
+          "prompt": "Digestion breaks down rice and dal inside your body into simpler nutrients. What kind of change is digestion?",
+          "hints": [
+            "Complex food molecules turn into new, simpler substances.",
+            "Can digested nutrients turn back into cooked rice?",
+            "New substances form inside the body."
+          ],
+          "workedExample": {
+            "prompt": "Is photosynthesis in green leaves a chemical change?",
+            "steps": [
+              "Plants make glucose and oxygen from water and carbon dioxide.",
+              "New substances form, so it is chemical."
+            ],
+            "result": "Chemical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "A chemical change"
+            },
+            {
+              "id": "opt_b",
+              "label": "A reversible physical change"
+            },
+            {
+              "id": "opt_c",
+              "label": "A change of state only"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "cs-only-burn",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c2-both",
+          "difficulty": 3,
+          "skill": "spot-both-changes",
+          "targets": [
+            "cs-dissolve-chem",
+            "cs-only-burn"
+          ],
+          "prompt": "A baker mixes flour and water into dough, then bakes it into bread. Which part is mainly a chemical change?",
+          "hints": [
+            "Measuring and slicing keep the same substances.",
+            "During baking, new flavours and crust substances form.",
+            "You cannot turn baked bread back into raw dough."
+          ],
+          "workedExample": {
+            "prompt": "Which step is chemical: peeling a banana or ripening a green banana?",
+            "steps": [
+              "Peeling removes skin only.",
+              "Ripening turns starch into sweet sugars."
+            ],
+            "result": "Ripening a green banana"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Baking the dough into bread"
+            },
+            {
+              "id": "opt_b",
+              "label": "Measuring flour into a bowl"
+            },
+            {
+              "id": "opt_c",
+              "label": "Slicing the cooled bread loaf"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "cs-dissolve-chem",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c2-compare-dissolve",
+          "difficulty": 3,
+          "skill": "distinguish-dissolving",
+          "targets": [
+            "cs-dissolve-chem"
+          ],
+          "prompt": "Glass A has salt stirred into water. Glass B has baking soda stirred into lemon juice. Which glass shows a chemical change?",
+          "hints": [
+            "Check what happens in Glass A: salt simply dissolves.",
+            "Check Glass B: carbon dioxide gas fizzes out.",
+            "Only one glass forms a new substance."
+          ],
+          "workedExample": {
+            "prompt": "Compare dissolving jaggery in water vs souring of milk.",
+            "steps": [
+              "Jaggery in water is physical.",
+              "Milk turning sour forms new substances."
+            ],
+            "result": "Only milk souring is chemical"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Glass B only"
+            },
+            {
+              "id": "opt_b",
+              "label": "Glass A only"
+            },
+            {
+              "id": "opt_c",
+              "label": "Both Glass A and Glass B"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "cs-dissolve-chem",
+            "opt_c": "cs-dissolve-chem"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c2-ripening",
+          "difficulty": 3,
+          "skill": "identify-chemical-change",
+          "targets": [
+            "cs-only-burn"
+          ],
+          "prompt": "A raw green mango ripens into a sweet yellow mango over a few days. Why is ripening a chemical change?",
+          "hints": [
+            "Notice how the taste, smell, and colour all change.",
+            "Starch inside turns into sugars.",
+            "A ripe mango cannot become raw again."
+          ],
+          "workedExample": {
+            "prompt": "Why is composting vegetable peels a chemical change?",
+            "steps": [
+              "Microbes turn peels into dark, nutrient-rich compost.",
+              "New substances are formed."
+            ],
+            "result": "New substances form"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "New sweet substances and pigments form inside the fruit"
+            },
+            {
+              "id": "opt_b",
+              "label": "Someone painted the mango skin yellow"
+            },
+            {
+              "id": "opt_c",
+              "label": "The mango simply froze and melted"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "cs-only-burn"
+          }
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "choice",
+          "id": "pc-c2-ret1",
+          "difficulty": 1,
+          "skill": "distinguish-dissolving",
+          "targets": [
+            "cs-dissolve-chem"
+          ],
+          "prompt": "Is dissolving lemon salt or table salt in plain water a chemical change?",
+          "hints": [
+            "Disappearing from sight does not mean a new substance formed.",
+            "The water still tastes salty.",
+            "Evaporation returns the salt."
+          ],
+          "workedExample": {
+            "prompt": "Is stirring sugar in tea a physical change?",
+            "steps": [
+              "The sugar remains sugar in the tea.",
+              "No new substance forms, so it is physical."
+            ],
+            "result": "Yes, physical change"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "No, it is a physical change"
+            },
+            {
+              "id": "opt_b",
+              "label": "Yes, a new gas always forms"
+            },
+            {
+              "id": "opt_c",
+              "label": "Yes, because the salt disappears"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "cs-dissolve-chem"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c2-ret2",
+          "difficulty": 2,
+          "skill": "gas-bubble-sign",
+          "targets": [
+            "cs-only-burn"
+          ],
+          "prompt": "Which everyday observation is the strongest clue of a chemical change?",
+          "hints": [
+            "Drying is evaporation; flattening changes shape.",
+            "New gas bubbles show a brand-new substance appeared.",
+            "Look for the option that creates a new gas."
+          ],
+          "workedExample": {
+            "prompt": "Which shows a chemical change: fizzing antacid tablet or melting ice?",
+            "steps": [
+              "Fizzing releases new gas bubbles.",
+              "Melting ice stays water."
+            ],
+            "result": "Fizzing antacid tablet"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "New gas bubbles fizzing when two substances mix"
+            },
+            {
+              "id": "opt_b",
+              "label": "A towel becoming lighter after drying"
+            },
+            {
+              "id": "opt_c",
+              "label": "A clay ball flattened with a palm"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "cs-only-burn"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "choice",
+          "id": "pc-c2-ch1",
+          "difficulty": 3,
+          "skill": "distinguish-dissolving",
+          "targets": [
+            "cs-dissolve-chem",
+            "cs-only-burn"
+          ],
+          "prompt": "Boiling water makes bubbles, and mixing baking soda with vinegar also makes bubbles. Why is only the second one a chemical change?",
+          "hints": [
+            "Ask what gas is inside each kind of bubble.",
+            "Boiling changes liquid water into water vapour.",
+            "Baking soda plus vinegar produces a new gas, carbon dioxide."
+          ],
+          "workedExample": {
+            "prompt": "Why is steam from a kettle a physical change?",
+            "steps": [
+              "Steam is gaseous water.",
+              "No new substance formed."
+            ],
+            "result": "It is still water"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Boiling bubbles are still water vapour, while fizzing makes a new gas"
+            },
+            {
+              "id": "opt_b",
+              "label": "Boiling water turns water into carbon dioxide"
+            },
+            {
+              "id": "opt_c",
+              "label": "Both are physical changes because both have bubbles"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "cs-only-burn",
+            "opt_c": "cs-dissolve-chem"
+          }
+        },
+        {
+          "kind": "multi_select",
+          "id": "pc-c2-ch2",
+          "difficulty": 3,
+          "skill": "identify-chemical-change",
+          "targets": [
+            "cs-dissolve-chem",
+            "cs-only-burn"
+          ],
+          "prompt": "Choose every true chemical change below.",
+          "hints": [
+            "Check each item for a new substance.",
+            "Dissolving salt does not make a new substance.",
+            "Curd, plant food, and brown apple surface all involve new substances."
+          ],
+          "workedExample": {
+            "prompt": "Pick the chemical changes: ripening fruit, melting butter, digestion.",
+            "steps": [
+              "Ripening and digestion create new substances.",
+              "Melting butter only changes state."
+            ],
+            "result": "Ripening fruit and digestion"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Milk setting into curd"
+            },
+            {
+              "id": "opt_b",
+              "label": "Green leaves making food in sunlight"
+            },
+            {
+              "id": "opt_c",
+              "label": "Salt dissolving in lukewarm water"
+            },
+            {
+              "id": "opt_d",
+              "label": "Cut apple slices turning brown in air"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_d"
+          ],
+          "distractorMap": {
+            "opt_c": "cs-dissolve-chem"
+          }
+        }
+      ],
+      "sequence": [
+        "pc-c2-curd",
+        "pc-c2-cloze",
+        "pc-c2-sugar",
+        "pc-c2-fizz",
+        "pc-c2-multi",
+        "pc-c2-match",
+        "pc-c2-apple",
+        "pc-c2-order",
+        "pc-c2-digestion",
+        "pc-c2-both",
+        "pc-c2-compare-dissolve",
+        "pc-c2-ripening"
+      ]
+    },
+    {
+      "key": "rusting-prevention",
+      "title": "Rusting of iron and how to prevent it",
+      "studentTitle": "Rusting and how to stop it",
+      "objective": "I can explain what causes iron to rust and how we prevent rusting.",
+      "verifiability": "keyed",
+      "prerequisites": [
+        "chemical-signs"
+      ],
+      "minutes": 10,
+      "keyIdea": "Iron rusts when it reacts with both oxygen and moisture; blocking either stops rust.",
+      "hook": "An unpainted iron garden gate in Mumbai turns flaky and reddish-brown during the monsoon.",
+      "misconceptions": [
+        {
+          "id": "rp-water-only",
+          "title": "Thinking water alone causes rust without air",
+          "studentFeedback": "Wet iron rusts quickly, so water seems to act alone. Actually, iron needs both oxygen from air and water together.",
+          "teacherNote": "Learner omits oxygen as a required condition for rusting.",
+          "refutation": "Rust forms only when iron meets both oxygen and water. Dry air alone or air-free water alone will not rust iron.",
+          "diagnosticItemId": "pc-c3-needs"
+        },
+        {
+          "id": "rp-rust-same",
+          "title": "Thinking rust is just dirty iron",
+          "studentFeedback": "Rust sits right on the iron surface, so it looks like brown dirt. In fact, rust is a brand-new brittle substance.",
+          "teacherNote": "Learner treats rust as a surface stain rather than a chemical compound.",
+          "refutation": "Rust is iron oxide, a new flaky substance weaker than iron. That is why rusting is a chemical change.",
+          "diagnosticItemId": "pc-c3-what"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "The table compares common ways to protect iron objects. Every method works by keeping air and moisture away from the iron surface.",
+          "visual": {
+            "type": "table",
+            "caption": "How we protect iron from rust",
+            "columns": [
+              "Method",
+              "How it helps",
+              "Everyday example"
+            ],
+            "rows": [
+              [
+                "Painting",
+                "Forms a barrier coat",
+                "Iron gates and grills"
+              ],
+              [
+                "Oiling or greasing",
+                "Blocks air and water",
+                "Bicycle chains"
+              ],
+              [
+                "Galvanisation",
+                "Thin zinc layer",
+                "Water pipes and buckets"
+              ],
+              [
+                "Stainless steel",
+                "Mixed with other metals",
+                "Kitchen spoons and plates"
+              ]
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Coastal air in Chennai or Kochi holds lots of moisture and salt. Iron gates and cycles rust fast there. Painting gates and oiling chains keeps air and water off bare iron."
+        },
+        {
+          "route": "steps",
+          "body": "Remember the rust recipe: iron plus oxygen plus water gives rust. To prevent rust, break the recipe. Cover the iron with paint, grease, or zinc, or use stainless steel instead."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "pc-c3-needs",
+          "difficulty": 1,
+          "skill": "rust-conditions",
+          "targets": [
+            "rp-water-only"
+          ],
+          "prompt": "Which two things must reach iron for it to rust?",
+          "hints": [
+            "Water alone is not enough for iron to rust.",
+            "Air supplies a key gas needed for the reaction.",
+            "Both air's oxygen and moisture must be present."
+          ],
+          "workedExample": {
+            "prompt": "An iron nail stays in completely dry air. Will it rust?",
+            "steps": [
+              "Dry air has oxygen but no water.",
+              "Both are needed, so it will not rust."
+            ],
+            "result": "No, it will not rust"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Oxygen (from air) and water"
+            },
+            {
+              "id": "opt_b",
+              "label": "Water and sunlight only"
+            },
+            {
+              "id": "opt_c",
+              "label": "Dry sand and shade"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "rp-water-only",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "cloze",
+          "id": "pc-c3-cloze",
+          "difficulty": 1,
+          "skill": "rust-prevention-oil",
+          "targets": [
+            "rp-water-only"
+          ],
+          "prompt": "Complete the sentence on caring for a bicycle.",
+          "hints": [
+            "Water and salt speed up rust instead of stopping it.",
+            "Think of the slippery coating mechanics put on bike chains.",
+            "Choose the substance that forms a water-blocking film."
+          ],
+          "workedExample": {
+            "prompt": "What do we brush onto iron window grills to stop rust?",
+            "steps": [
+              "A protective barrier layer blocks air and moisture.",
+              "Brushing paint on iron stops rust."
+            ],
+            "result": "Paint"
+          },
+          "before": "Applying ",
+          "after": " to a bicycle chain keeps air and water away from the iron.",
+          "wordBank": [
+            "oil",
+            "salt",
+            "water",
+            "sand"
+          ],
+          "blanks": [
+            [
+              "oil"
+            ]
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c3-what",
+          "difficulty": 1,
+          "skill": "rust-is-chemical",
+          "targets": [
+            "rp-rust-same"
+          ],
+          "prompt": "Why is rusting of an iron nail called a chemical change?",
+          "hints": [
+            "Compare hard grey iron with flaky brown rust.",
+            "Rust has different properties from iron.",
+            "A new substance forms during rusting."
+          ],
+          "workedExample": {
+            "prompt": "Is rust the same substance as iron?",
+            "steps": [
+              "Rust is iron oxide, which is flaky and brown.",
+              "It is a different substance from iron."
+            ],
+            "result": "No, rust is a new substance"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "It forms rust, a new reddish-brown substance"
+            },
+            {
+              "id": "opt_b",
+              "label": "The nail only gets a coat of mud"
+            },
+            {
+              "id": "opt_c",
+              "label": "The nail melts into liquid iron"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "rp-rust-same",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c3-galv",
+          "difficulty": 1,
+          "skill": "galvanisation",
+          "targets": [
+            "rp-rust-same"
+          ],
+          "prompt": "Coating iron sheets or pipes with a thin layer of zinc is called:",
+          "hints": [
+            "Evaporation and condensation are changes of state of water.",
+            "This special process protects iron buckets and water pipes.",
+            "It puts a thin zinc coat over iron."
+          ],
+          "workedExample": {
+            "prompt": "Which metal is coated on iron during galvanisation?",
+            "steps": [
+              "A thin layer of zinc coats the iron.",
+              "This layer blocks air and water."
+            ],
+            "result": "Zinc"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Galvanisation"
+            },
+            {
+              "id": "opt_b",
+              "label": "Evaporation"
+            },
+            {
+              "id": "opt_c",
+              "label": "Condensation"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "multi_select",
+          "id": "pc-c3-multi",
+          "difficulty": 2,
+          "skill": "prevention-methods",
+          "targets": [
+            "rp-water-only"
+          ],
+          "prompt": "Select all methods that help prevent iron from rusting.",
+          "hints": [
+            "Pick every method that blocks air and moisture.",
+            "Salt water actually speeds up rusting.",
+            "Paint, zinc, and grease all seal the metal surface."
+          ],
+          "workedExample": {
+            "prompt": "Which stops rust: painting an iron gate or wetting it daily?",
+            "steps": [
+              "Paint keeps air and water off the iron.",
+              "Wetting it daily speeds up rusting."
+            ],
+            "result": "Painting an iron gate"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Painting the iron surface"
+            },
+            {
+              "id": "opt_b",
+              "label": "Coating iron with zinc (galvanisation)"
+            },
+            {
+              "id": "opt_c",
+              "label": "Applying grease to moving iron parts"
+            },
+            {
+              "id": "opt_d",
+              "label": "Spraying salty water on the iron"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_c"
+          ],
+          "distractorMap": {
+            "opt_d": "rp-water-only"
+          }
+        },
+        {
+          "kind": "match",
+          "id": "pc-c3-match",
+          "difficulty": 2,
+          "skill": "match-object-method",
+          "targets": [
+            "rp-rust-same"
+          ],
+          "prompt": "Match each item to the usual way it is protected from rust.",
+          "hints": [
+            "Gates are painted in bright colours.",
+            "Moving chains need a slippery coating.",
+            "Pipes carrying water use a zinc coat."
+          ],
+          "workedExample": {
+            "prompt": "How is a metal bucket usually protected from rust?",
+            "steps": [
+              "Buckets hold water often.",
+              "A zinc coating protects them."
+            ],
+            "result": "Galvanising with zinc"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "School iron gate"
+            },
+            {
+              "id": "l2",
+              "label": "Bicycle chain"
+            },
+            {
+              "id": "l3",
+              "label": "Household water pipe"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Painting"
+            },
+            {
+              "id": "r2",
+              "label": "Oiling or greasing"
+            },
+            {
+              "id": "r3",
+              "label": "Galvanising with zinc"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c3-coast",
+          "difficulty": 2,
+          "skill": "coastal-rusting",
+          "targets": [
+            "rp-water-only"
+          ],
+          "prompt": "Iron gates rust faster in coastal Goa than in dry Bikaner. Why?",
+          "hints": [
+            "Compare the humidity in a coastal city and a desert city.",
+            "More moisture in the air speeds up rusting.",
+            "Salty sea spray makes rust form even faster."
+          ],
+          "workedExample": {
+            "prompt": "Why do ships need frequent repainting?",
+            "steps": [
+              "Ships sit in moist, salty sea water.",
+              "Salt and water speed up rusting."
+            ],
+            "result": "Salty sea water speeds up rusting"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Coastal air has much more moisture and salt"
+            },
+            {
+              "id": "opt_b",
+              "label": "Bikaner has no oxygen in its air"
+            },
+            {
+              "id": "opt_c",
+              "label": "Goa has colder winters than deserts"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "rp-water-only",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "pc-c3-order",
+          "difficulty": 2,
+          "skill": "order-rust-process",
+          "targets": [
+            "rp-rust-same"
+          ],
+          "prompt": "Put the steps of how an unpainted iron bench rusts in order.",
+          "hints": [
+            "Start with the exposed iron bench.",
+            "Next comes the reaction with air and water.",
+            "End with the new substance formed."
+          ],
+          "workedExample": {
+            "prompt": "What comes first: iron touching moist air, or brown flakes forming?",
+            "steps": [
+              "Iron must first meet oxygen and moisture.",
+              "Then rust forms."
+            ],
+            "result": "Iron touching moist air comes first"
+          },
+          "options": [
+            {
+              "id": "s1",
+              "label": "Bare iron sits outside in monsoon air"
+            },
+            {
+              "id": "s2",
+              "label": "Iron reacts slowly with oxygen and moisture"
+            },
+            {
+              "id": "s3",
+              "label": "Flaky reddish-brown rust forms on the surface"
+            }
+          ],
+          "key": [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c3-tube",
+          "difficulty": 3,
+          "skill": "rust-experiment-analysis",
+          "targets": [
+            "rp-water-only"
+          ],
+          "prompt": "Nail 1 sits in boiled, air-free water sealed with oil. Nail 2 sits in open tap water. Which nail rusts?",
+          "hints": [
+            "Boiling drives dissolved air out, and the oil layer blocks new air.",
+            "So Nail 1 has water, but no oxygen.",
+            "Nail 2 has both water and air."
+          ],
+          "workedExample": {
+            "prompt": "Does an iron nail in dry sealed air with a drying agent rust?",
+            "steps": [
+              "It has oxygen but no water.",
+              "Without water, no rust forms."
+            ],
+            "result": "No, it does not rust"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Nail 2 only"
+            },
+            {
+              "id": "opt_b",
+              "label": "Nail 1 only"
+            },
+            {
+              "id": "opt_c",
+              "label": "Both Nail 1 and Nail 2 equally"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "rp-water-only",
+            "opt_c": "rp-water-only"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c3-steel",
+          "difficulty": 3,
+          "skill": "stainless-steel",
+          "targets": [
+            "rp-rust-same"
+          ],
+          "prompt": "Kitchen spoons are often made of stainless steel instead of pure iron. Why?",
+          "hints": [
+            "Kitchen utensils are washed with water every day.",
+            "Stainless steel is an alloy made mostly of iron plus other elements.",
+            "That mixture resists rusting."
+          ],
+          "workedExample": {
+            "prompt": "Why does a stainless steel tiffin box stay shiny after washing?",
+            "steps": [
+              "Stainless steel is mixed with metals like chromium.",
+              "It resists rust even when wet."
+            ],
+            "result": "The alloy resists rust"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Mixing iron with chromium and nickel stops rusting"
+            },
+            {
+              "id": "opt_b",
+              "label": "Stainless steel contains no metal at all"
+            },
+            {
+              "id": "opt_c",
+              "label": "Spoons never touch water in a kitchen"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "rp-water-only"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c3-scratch",
+          "difficulty": 3,
+          "skill": "paint-barrier-break",
+          "targets": [
+            "rp-water-only"
+          ],
+          "prompt": "Paint chips off one spot on an iron railing. Rust soon begins only at that spot. Why?",
+          "hints": [
+            "Remember what paint does on an iron railing.",
+            "Once paint chips, the barrier is broken at that spot.",
+            "Oxygen and water touch bare iron there."
+          ],
+          "workedExample": {
+            "prompt": "Why should chipped paint on an iron grill be touched up?",
+            "steps": [
+              "Bare iron meets air and moisture.",
+              "Fresh paint restores the barrier."
+            ],
+            "result": "To block air and moisture again"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Air and moisture can now reach the bare iron there"
+            },
+            {
+              "id": "opt_b",
+              "label": "Paint itself turns into rust on bare spots"
+            },
+            {
+              "id": "opt_c",
+              "label": "Iron only rusts when painted"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "rp-rust-same",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c3-ship",
+          "difficulty": 3,
+          "skill": "rust-damage",
+          "targets": [
+            "rp-rust-same"
+          ],
+          "prompt": "Why is rusting a serious problem for iron bridges and ships?",
+          "hints": [
+            "Think about how brittle flaky rust is compared to solid iron.",
+            "When flakes fall away, fresh iron underneath rusts next.",
+            "Over time this weakens the whole structure."
+          ],
+          "workedExample": {
+            "prompt": "Why do old unpainted iron buckets develop holes?",
+            "steps": [
+              "Rust is weak and flakes away.",
+              "The metal wall grows thinner until holes form."
+            ],
+            "result": "Flaking rust eats away the iron"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Rust flakes off and slowly eats away the strong iron"
+            },
+            {
+              "id": "opt_b",
+              "label": "Rust makes the iron stronger and heavier"
+            },
+            {
+              "id": "opt_c",
+              "label": "Rust wipes off easily like dry chalk"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "rp-rust-same",
+            "opt_c": "rp-rust-same"
+          }
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "choice",
+          "id": "pc-c3-ret1",
+          "difficulty": 1,
+          "skill": "rust-conditions",
+          "targets": [
+            "rp-water-only"
+          ],
+          "prompt": "What two ingredients from the surroundings cause iron to rust?",
+          "hints": [
+            "Oil and paint prevent rust.",
+            "Iron needs a gas from air plus moisture.",
+            "Think of the gas we breathe and damp air."
+          ],
+          "workedExample": {
+            "prompt": "Does dry iron in oil rust?",
+            "steps": [
+              "Oil keeps out both air and water.",
+              "Without oxygen and moisture, iron does not rust."
+            ],
+            "result": "No"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Oxygen and water"
+            },
+            {
+              "id": "opt_b",
+              "label": "Nitrogen and dust"
+            },
+            {
+              "id": "opt_c",
+              "label": "Oil and paint"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "rp-water-only"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c3-ret2",
+          "difficulty": 2,
+          "skill": "galvanisation",
+          "targets": [
+            "rp-rust-same"
+          ],
+          "prompt": "Which metal layer protects iron in galvanised buckets?",
+          "hints": [
+            "Salt speeds up rust.",
+            "Galvanisation uses a thin metallic layer.",
+            "Its name starts with Z."
+          ],
+          "workedExample": {
+            "prompt": "What does galvanisation add to iron?",
+            "steps": [
+              "Galvanisation coats iron with a protective metal.",
+              "That protective metal is zinc."
+            ],
+            "result": "Zinc"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Zinc"
+            },
+            {
+              "id": "opt_b",
+              "label": "Salt"
+            },
+            {
+              "id": "opt_c",
+              "label": "Chalk"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "choice",
+          "id": "pc-c3-ch1",
+          "difficulty": 3,
+          "skill": "rust-experiment-analysis",
+          "targets": [
+            "rp-water-only"
+          ],
+          "prompt": "Jar A has dry air. Jar B has boiled water under oil. Jar C has moist air. Which jar rusts an iron nail?",
+          "hints": [
+            "Check each jar for BOTH oxygen and moisture.",
+            "Jar A lacks water; Jar B lacks oxygen.",
+            "Only one jar has both."
+          ],
+          "workedExample": {
+            "prompt": "If a nail has only dry oxygen, will it rust?",
+            "steps": [
+              "Moisture is missing in dry oxygen.",
+              "Rust needs both oxygen and water, so it will not rust."
+            ],
+            "result": "No"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Jar C only"
+            },
+            {
+              "id": "opt_b",
+              "label": "Jars B and C"
+            },
+            {
+              "id": "opt_c",
+              "label": "Jars A and C"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "rp-water-only",
+            "opt_c": "rp-water-only"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "pc-c3-ch2",
+          "difficulty": 3,
+          "skill": "coastal-rusting",
+          "targets": [
+            "rp-water-only",
+            "rp-rust-same"
+          ],
+          "prompt": "A school near the sea buys iron benches. Which plan best protects them for years?",
+          "hints": [
+            "Sea water contains salt, which speeds up rust.",
+            "Rust is flaky and weakens iron rather than wiping clean.",
+            "Maintain a barrier that keeps air and moisture off the iron."
+          ],
+          "workedExample": {
+            "prompt": "How do bridges near oceans resist rust?",
+            "steps": [
+              "Protective coatings block moist, salty air.",
+              "Crews repaint chipped areas."
+            ],
+            "result": "Protective coats kept in good repair"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Galvanise or paint them and repaint any chipped spots"
+            },
+            {
+              "id": "opt_b",
+              "label": "Wash them with sea water each week"
+            },
+            {
+              "id": "opt_c",
+              "label": "Leave them bare so rust wipes off cleanly"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "rp-water-only",
+            "opt_c": "rp-rust-same"
+          }
+        }
+      ],
+      "sequence": [
+        "pc-c3-needs",
+        "pc-c3-cloze",
+        "pc-c3-what",
+        "pc-c3-galv",
+        "pc-c3-multi",
+        "pc-c3-match",
+        "pc-c3-coast",
+        "pc-c3-order",
+        "pc-c3-tube",
+        "pc-c3-steel",
+        "pc-c3-scratch",
+        "pc-c3-ship"
+      ]
+    }
+  ],
+  "checks": {
+    "status": "passed",
+    "checkedAt": "2026-12-14T10:00:31.814Z",
+    "concepts": {
+      "reversible-irreversible": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      },
+      "chemical-signs": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      },
+      "rusting-prevention": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      }
+    }
+  },
+  "contentHash": "016f88a06e7f412a9bcbc57c1600ed7219cd93b9be81809520eccc3557634843"
+}
