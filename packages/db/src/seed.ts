@@ -22,6 +22,7 @@ import {
   itemInstances,
   learningSessions,
   organizations,
+  practiceStatus,
   quests,
   reviewSchedule,
   sparksLedger,
@@ -141,6 +142,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .delete(reviewSchedule)
     .where(inArray(reviewSchedule.studentId, [...nonSeedStudentIds, raviId]));
   await db.delete(conceptBeliefs).where(inArray(conceptBeliefs.studentId, nonSeedStudentIds));
+  await db.delete(practiceStatus).where(inArray(practiceStatus.studentId, nonSeedStudentIds));
   await db.delete(attempts).where(inArray(attempts.studentId, nonSeedStudentIds));
   await db.delete(learningSessions).where(inArray(learningSessions.studentId, nonSeedStudentIds));
   await db.delete(sparksLedger).where(inArray(sparksLedger.studentId, nonSeedStudentIds));
@@ -166,6 +168,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         ne(conceptBeliefs.conceptId, "MATH-FRAC-ADDUNLIKE"),
       ),
     );
+  await db.delete(practiceStatus).where(eq(practiceStatus.studentId, raviId));
 
   // Also clean non-seed sessions, attempts and extra beliefs for Meera
   const meeraSeedSessionId = "ses_01J00000000000000000000001";
@@ -187,6 +190,7 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
     .where(
       and(eq(conceptBeliefs.studentId, meeraId), ne(conceptBeliefs.conceptId, "MATH-FRAC-EQUIV")),
     );
+  await db.delete(practiceStatus).where(eq(practiceStatus.studentId, meeraId));
 
   // Teacher
   await db

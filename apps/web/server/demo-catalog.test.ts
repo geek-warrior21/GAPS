@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   catalogTopics,
   createStudentRepo,
@@ -23,6 +23,7 @@ import {
   startLearningSession,
 } from "@/server/session/engine";
 import { getWorldDetail } from "@/server/worlds/service";
+import { seedDemoCatalog } from "../../../scripts/seed-demo-catalog";
 
 const COHORT_7A_ID = "coh_01J00000000000000000000001";
 const MEERA_ID = "stu_01J00000000000000000000001";
@@ -56,6 +57,10 @@ function answerFor(answer: unknown): string {
 }
 
 describe("15 Dec school demo premade library topics", () => {
+  beforeAll(async () => {
+    await seedDemoCatalog(getDb());
+  });
+
   it("seeds all 5 demo topics as draft built catalog topics, with Ravi, Meera, Asha and Kabir in expected states", async () => {
     const db = getDb();
     for (const slug of DEMO_SLUGS) {
