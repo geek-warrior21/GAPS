@@ -3,4 +3,4 @@
 :HL["/_next/static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"login","h":96,"c":"$Q2"}]]
-0:{"b":"o-BHbopCW3sK0rbPB6s67","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"Z-3igI74CMARdDBEsy9ar","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
