@@ -1,0 +1,2096 @@
+{
+  "standard": 1,
+  "slug": "class-7-motion-and-time",
+  "level": "7",
+  "subject": "school-science",
+  "title": "Motion and Time",
+  "syllabusRef": "CBSE NCERT 2023-24 Class 7 Science ch 9",
+  "source": "plan",
+  "provenance": {
+    "authorSource": "agent",
+    "modelLabel": "Gem (original Class 7 demo authoring, no model API)",
+    "promptVersion": "agent-authoring-1",
+    "date": "2026-12-14"
+  },
+  "concepts": [
+    {
+      "key": "time-and-pendulum",
+      "title": "Units of time and the simple pendulum",
+      "studentTitle": "Measuring time with a pendulum",
+      "objective": "I can use units of time and find a pendulum's time period.",
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "The basic unit of time is the second. A pendulum's time period is total time divided by oscillations.",
+      "hook": "An old wall clock in a Kolkata railway station ticks once for every swing.",
+      "misconceptions": [
+        {
+          "id": "mt-len-no-effect",
+          "title": "Thinking string length does not change a pendulum's time",
+          "studentFeedback": "Both pendulums look similar, so they seem to match. In fact, a longer string takes more time for each swing.",
+          "teacherNote": "Learner believes string length has no effect on time period.",
+          "refutation": "A longer pendulum swings more slowly and has a larger time period. Changing bob mass does not change it.",
+          "diagnosticItemId": "mt-c1-len"
+        },
+        {
+          "id": "mt-half-osc",
+          "title": "Counting half a swing as one full oscillation",
+          "studentFeedback": "Moving from left to right is only half the trip. One oscillation ends when the bob returns to its start.",
+          "teacherNote": "Learner counts one-way travel as a complete oscillation.",
+          "refutation": "One oscillation goes from one side to the other. Then it returns to the start.",
+          "diagnosticItemId": "mt-c1-osc"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "The table lists common units of time and how they link. The second is the basic SI unit used in science.",
+          "visual": {
+            "type": "table",
+            "caption": "Units of time",
+            "columns": [
+              "Unit",
+              "Symbol",
+              "Equal to"
+            ],
+            "rows": [
+              [
+                "Second (SI)",
+                "s",
+                "Basic unit"
+              ],
+              [
+                "Minute",
+                "min",
+                "60 s"
+              ],
+              [
+                "Hour",
+                "h",
+                "60 min (3600 s)"
+              ],
+              [
+                "Day",
+                "d",
+                "24 h"
+              ]
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "A playground swing moves like a giant pendulum. Push it gently from one side. When it swings forward and comes right back to you, that is one full oscillation. Longer chains swing more slowly."
+        },
+        {
+          "route": "steps",
+          "body": "Count at least 10 or 20 full oscillations with a stopwatch. Note the total time in seconds. Divide total time by the number of oscillations to get the time period."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "mt-c1-si",
+          "difficulty": 1,
+          "skill": "time-si-unit",
+          "targets": [],
+          "prompt": "What is the basic SI unit of time?",
+          "hints": [
+            "Minutes and hours are larger units.",
+            "Scientists use the shortest standard unit on a stopwatch.",
+            "Its symbol is the letter s."
+          ],
+          "workedExample": {
+            "prompt": "What is the symbol for the basic unit of time?",
+            "steps": [
+              "The basic SI unit of time is the second.",
+              "Its symbol is s."
+            ],
+            "result": "s"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Second (s)"
+            },
+            {
+              "id": "opt_b",
+              "label": "Minute (min)"
+            },
+            {
+              "id": "opt_c",
+              "label": "Hour (h)"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c1-min-sec",
+          "difficulty": 1,
+          "skill": "convert-min-sec",
+          "targets": [],
+          "prompt": "How many seconds are in 3 minutes? Give the number and unit.",
+          "hints": [
+            "Each minute contains 60 seconds.",
+            "Multiply the number of minutes by 60.",
+            "Compute 3 times 60 and add the unit s."
+          ],
+          "workedExample": {
+            "prompt": "Convert 2 minutes into seconds.",
+            "steps": [
+              "1 minute = 60 s.",
+              "2 × 60 = 120 s."
+            ],
+            "result": "120 s"
+          },
+          "value": "180",
+          "acceptedUnits": [
+            "s",
+            "sec",
+            "seconds"
+          ],
+          "expression": "3 * 60"
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c1-osc",
+          "difficulty": 1,
+          "skill": "one-oscillation",
+          "targets": [
+            "mt-half-osc"
+          ],
+          "prompt": "A pendulum bob starts at the left end A, goes to the right end B, and returns to A. How many oscillations is this?",
+          "hints": [
+            "Going from A to B is only half a full cycle.",
+            "Returning from B back to A completes the cycle.",
+            "Out and back once equals one full swing."
+          ],
+          "workedExample": {
+            "prompt": "A bob goes from left to right once. What fraction of an oscillation is that?",
+            "steps": [
+              "A full oscillation returns to the left.",
+              "Going only to the right is half an oscillation."
+            ],
+            "result": "Half an oscillation"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "1"
+            },
+            {
+              "id": "opt_b",
+              "label": "2"
+            },
+            {
+              "id": "opt_c",
+              "label": "4"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "mt-half-osc",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c1-len",
+          "difficulty": 1,
+          "skill": "pendulum-length",
+          "targets": [
+            "mt-len-no-effect"
+          ],
+          "prompt": "Pendulum X has a 30 cm string. Pendulum Y has a 90 cm string. Which has a longer time period?",
+          "hints": [
+            "Think of a tall playground swing versus a short keychain.",
+            "A longer string swings more slowly.",
+            "Slower swings mean more seconds per oscillation."
+          ],
+          "workedExample": {
+            "prompt": "If you shorten a pendulum string, what happens to its time period?",
+            "steps": [
+              "A shorter pendulum swings faster.",
+              "Faster swings take less time, so the time period decreases."
+            ],
+            "result": "The time period decreases"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Pendulum Y (the longer string)"
+            },
+            {
+              "id": "opt_b",
+              "label": "Pendulum X (the shorter string)"
+            },
+            {
+              "id": "opt_c",
+              "label": "Both have the exact same time period"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "mt-len-no-effect"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c1-tp1",
+          "difficulty": 2,
+          "skill": "calc-time-period",
+          "targets": [
+            "mt-half-osc"
+          ],
+          "prompt": "A pendulum makes 20 oscillations in 40 s. What is its time period?",
+          "hints": [
+            "Time period is the time for 1 oscillation.",
+            "Divide total time by the number of oscillations.",
+            "Divide 40 by 20 and include the unit s."
+          ],
+          "workedExample": {
+            "prompt": "A pendulum makes 10 oscillations in 30 s. Find its time period.",
+            "steps": [
+              "Time period = total time ÷ oscillations.",
+              "30 ÷ 10 = 3 s."
+            ],
+            "result": "3 s"
+          },
+          "value": "2",
+          "acceptedUnits": [
+            "s",
+            "sec",
+            "seconds"
+          ],
+          "expression": "40 / 20"
+        },
+        {
+          "kind": "match",
+          "id": "mt-c1-match",
+          "difficulty": 2,
+          "skill": "match-time-devices",
+          "targets": [],
+          "prompt": "Match each timekeeping tool to how it measures time.",
+          "hints": [
+            "Jantar Mantar in Jaipur uses sunlight shadows.",
+            "Pendulums swing back and forth regularly.",
+            "Modern watches use vibrating quartz crystals."
+          ],
+          "workedExample": {
+            "prompt": "What makes a pendulum useful for clocks?",
+            "steps": [
+              "Each swing takes the same time.",
+              "That periodic motion marks equal intervals."
+            ],
+            "result": "Periodic motion"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Sundial"
+            },
+            {
+              "id": "l2",
+              "label": "Simple pendulum clock"
+            },
+            {
+              "id": "l3",
+              "label": "Quartz wristwatch"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Moving shadow of sunlight"
+            },
+            {
+              "id": "r2",
+              "label": "Regular to-and-fro swings"
+            },
+            {
+              "id": "r3",
+              "label": "Steady vibrations of a tiny crystal"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c1-tp2",
+          "difficulty": 2,
+          "skill": "calc-time-period",
+          "targets": [
+            "mt-half-osc"
+          ],
+          "prompt": "A pendulum completes 10 oscillations in 15 s. Find its time period in s.",
+          "hints": [
+            "Divide the total seconds by the oscillation count.",
+            "Dividing by 10 shifts the decimal point one place left.",
+            "Include the unit s with your decimal."
+          ],
+          "workedExample": {
+            "prompt": "A pendulum makes 10 oscillations in 25 s. Find its time period.",
+            "steps": [
+              "Divide 25 by 10.",
+              "25 ÷ 10 = 2.5 s."
+            ],
+            "result": "2.5 s"
+          },
+          "value": "1.5",
+          "acceptedUnits": [
+            "s",
+            "sec",
+            "seconds"
+          ],
+          "expression": "15 / 10"
+        },
+        {
+          "kind": "cloze",
+          "id": "mt-c1-cloze",
+          "difficulty": 2,
+          "skill": "periodic-motion-term",
+          "targets": [
+            "mt-half-osc"
+          ],
+          "prompt": "Complete the sentence about pendulum motion.",
+          "hints": [
+            "We measure it in seconds.",
+            "It names the duration of one full repeat.",
+            "Choose the word that pairs with time."
+          ],
+          "workedExample": {
+            "prompt": "Complete: Motion that repeats at equal intervals is ___ motion.",
+            "steps": [
+              "Pendulums repeat after equal times.",
+              "This is called periodic motion."
+            ],
+            "result": "periodic"
+          },
+          "before": "The time taken by a pendulum to complete one oscillation is its time ",
+          "after": ".",
+          "wordBank": [
+            "period",
+            "speed",
+            "distance",
+            "length"
+          ],
+          "blanks": [
+            [
+              "period"
+            ]
+          ]
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c1-total-time",
+          "difficulty": 3,
+          "skill": "calc-total-time",
+          "targets": [
+            "mt-half-osc"
+          ],
+          "prompt": "A pendulum has a time period of 2.5 s. How long does it take for 12 oscillations?",
+          "hints": [
+            "Each oscillation takes 2.5 s.",
+            "Multiply the time period by the number of oscillations.",
+            "Compute 2.5 times 12 and write the unit s."
+          ],
+          "workedExample": {
+            "prompt": "A pendulum has a time period of 1.5 s. Find the time for 8 oscillations.",
+            "steps": [
+              "Total time = time period × oscillations.",
+              "1.5 × 8 = 12 s."
+            ],
+            "result": "12 s"
+          },
+          "value": "30",
+          "acceptedUnits": [
+            "s",
+            "sec",
+            "seconds"
+          ],
+          "expression": "2.5 * 12"
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c1-bob-mass",
+          "difficulty": 3,
+          "skill": "pendulum-mass-independent",
+          "targets": [
+            "mt-len-no-effect"
+          ],
+          "prompt": "Sana swaps a 20 g bob for a 40 g bob on the same 50 cm string. For small swings, what happens to the time period?",
+          "hints": [
+            "Recall what really controls a simple pendulum's time period.",
+            "String length matters, not bob mass.",
+            "The string stayed 50 cm long."
+          ],
+          "workedExample": {
+            "prompt": "Does a heavier steel bob swing faster than a lighter brass bob on the same string?",
+            "steps": [
+              "String length stayed the same.",
+              "Mass does not change the time period."
+            ],
+            "result": "No, both take the same time"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "It stays almost the same"
+            },
+            {
+              "id": "opt_b",
+              "label": "It doubles right away"
+            },
+            {
+              "id": "opt_c",
+              "label": "It becomes half as large"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "mt-len-no-effect",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c1-hr-sec",
+          "difficulty": 3,
+          "skill": "convert-hr-sec",
+          "targets": [],
+          "prompt": "How many seconds are in half an hour? Give the number and unit.",
+          "hints": [
+            "Half an hour is 30 minutes.",
+            "Each minute has 60 seconds.",
+            "Multiply 30 by 60 and add s."
+          ],
+          "workedExample": {
+            "prompt": "Convert 1 hour into seconds.",
+            "steps": [
+              "1 hour = 60 minutes.",
+              "60 × 60 = 3600 s."
+            ],
+            "result": "3600 s"
+          },
+          "value": "1800",
+          "acceptedUnits": [
+            "s",
+            "sec",
+            "seconds"
+          ],
+          "expression": "30 * 60"
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c1-count-osc",
+          "difficulty": 3,
+          "skill": "calc-oscillations",
+          "targets": [
+            "mt-half-osc"
+          ],
+          "prompt": "A pendulum's time period is 1.5 s. How many full oscillations does it make in 45 s?",
+          "hints": [
+            "Divide total time by the time for one oscillation.",
+            "How many 1.5 s swings fit into 45 s?",
+            "Notice 45 ÷ 1.5 equals 90 ÷ 3."
+          ],
+          "workedExample": {
+            "prompt": "A pendulum has a time period of 2 s. How many oscillations in 50 s?",
+            "steps": [
+              "Oscillations = total time ÷ time period.",
+              "50 ÷ 2 = 25."
+            ],
+            "result": "25"
+          },
+          "value": "30",
+          "acceptedUnits": [],
+          "expression": "45 / 1.5"
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "quantity",
+          "id": "mt-c1-ret1",
+          "difficulty": 1,
+          "skill": "calc-time-period",
+          "targets": [
+            "mt-half-osc"
+          ],
+          "prompt": "A pendulum makes 25 oscillations in 50 s. What is its time period?",
+          "hints": [
+            "Divide total seconds by the number of swings.",
+            "50 divided by 25 gives a whole number.",
+            "Include the unit s."
+          ],
+          "workedExample": {
+            "prompt": "15 oscillations take 30 s. Find the time period.",
+            "steps": [
+              "30 ÷ 15 = 2.",
+              "The time period is 2 s."
+            ],
+            "result": "2 s"
+          },
+          "value": "2",
+          "acceptedUnits": [
+            "s",
+            "sec",
+            "seconds"
+          ],
+          "expression": "50 / 25"
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c1-ret2",
+          "difficulty": 2,
+          "skill": "pendulum-length",
+          "targets": [
+            "mt-len-no-effect"
+          ],
+          "prompt": "How can you make a simple pendulum swing faster (smaller time period)?",
+          "hints": [
+            "Colour does not affect swing speed.",
+            "A longer string takes more time per swing.",
+            "So reducing length makes swings quicker."
+          ],
+          "workedExample": {
+            "prompt": "Which swings faster: a 20 cm string or a 60 cm string?",
+            "steps": [
+              "Shorter strings have shorter time periods.",
+              "So the 20 cm pendulum swings faster."
+            ],
+            "result": "The 20 cm string"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Shorten its string"
+            },
+            {
+              "id": "opt_b",
+              "label": "Lengthen its string"
+            },
+            {
+              "id": "opt_c",
+              "label": "Paint the bob blue"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "mt-len-no-effect",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "quantity",
+          "id": "mt-c1-ch1",
+          "difficulty": 3,
+          "skill": "calc-time-period",
+          "targets": [
+            "mt-half-osc"
+          ],
+          "prompt": "A bob swings from left to right and back 20 times in 36 s. Find its time period.",
+          "hints": [
+            "Left to right and back is one full oscillation.",
+            "Divide 36 s by 20 oscillations.",
+            "36 ÷ 20 = 18 ÷ 10; include the unit s."
+          ],
+          "workedExample": {
+            "prompt": "20 full oscillations take 24 s. Find the time period.",
+            "steps": [
+              "24 ÷ 20 = 1.2.",
+              "So the time period is 1.2 s."
+            ],
+            "result": "1.2 s"
+          },
+          "value": "1.8",
+          "acceptedUnits": [
+            "s",
+            "sec",
+            "seconds"
+          ],
+          "expression": "36 / 20"
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c1-ch2",
+          "difficulty": 3,
+          "skill": "pendulum-length",
+          "targets": [
+            "mt-len-no-effect"
+          ],
+          "prompt": "An old pendulum clock is running slightly slow. What change helps it keep right time?",
+          "hints": [
+            "Running slow means each swing takes too long.",
+            "You want a slightly shorter time period.",
+            "Adjust string length, not bob mass."
+          ],
+          "workedExample": {
+            "prompt": "A pendulum clock runs too fast. Should you lengthen or shorten it?",
+            "steps": [
+              "Too fast means swings are too short.",
+              "Lengthening slows each swing slightly."
+            ],
+            "result": "Lengthen it slightly"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Shorten the pendulum slightly so each swing takes less time"
+            },
+            {
+              "id": "opt_b",
+              "label": "Lengthen the pendulum so each swing takes more time"
+            },
+            {
+              "id": "opt_c",
+              "label": "Make the bob heavier while keeping the length fixed"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "mt-len-no-effect",
+            "opt_c": "mt-len-no-effect"
+          }
+        }
+      ],
+      "sequence": [
+        "mt-c1-si",
+        "mt-c1-min-sec",
+        "mt-c1-osc",
+        "mt-c1-len",
+        "mt-c1-tp1",
+        "mt-c1-match",
+        "mt-c1-tp2",
+        "mt-c1-cloze",
+        "mt-c1-total-time",
+        "mt-c1-bob-mass",
+        "mt-c1-hr-sec",
+        "mt-c1-count-osc"
+      ]
+    },
+    {
+      "key": "speed-distance-time",
+      "title": "Speed, distance, and time",
+      "studentTitle": "Calculating speed, distance, and time",
+      "objective": "I can calculate speed, distance, and time with matching units.",
+      "verifiability": "keyed",
+      "prerequisites": [
+        "time-and-pendulum"
+      ],
+      "minutes": 10,
+      "keyIdea": "Speed is distance divided by time. Distance is speed times time, and time is distance divided by speed.",
+      "hook": "A train covers 180 km from Pune to Mumbai in 3 hours.",
+      "misconceptions": [
+        {
+          "id": "mt-mul-speed",
+          "title": "Multiplying distance and time to find speed",
+          "studentFeedback": "Multiplying is a quick habit, yet speed tells how far you go in one unit of time. That needs division.",
+          "teacherNote": "Learner computes speed as distance × time.",
+          "refutation": "Speed equals distance divided by time. Multiplying speed by time gives distance.",
+          "diagnosticItemId": "mt-c2-s1"
+        },
+        {
+          "id": "mt-swap-div",
+          "title": "Dividing time by distance to find speed",
+          "studentFeedback": "Swapping the two numbers gives time per kilometre instead of kilometres per hour. Distance always goes on top.",
+          "teacherNote": "Learner divides time by distance.",
+          "refutation": "Put total distance first, then divide by time. Speed equals distance divided by time.",
+          "diagnosticItemId": "mt-c2-s2"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Use the formula table to pick the right calculation. Always check that distance and time units match the speed unit.",
+          "visual": {
+            "type": "table",
+            "caption": "Speed, distance, and time formulas",
+            "columns": [
+              "Find",
+              "Formula",
+              "Common units"
+            ],
+            "rows": [
+              [
+                "Speed",
+                "Distance ÷ Time",
+                "m/s or km/h"
+              ],
+              [
+                "Distance",
+                "Speed × Time",
+                "m or km"
+              ],
+              [
+                "Time",
+                "Distance ÷ Speed",
+                "s or h"
+              ]
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "An auto-rickshaw travels 30 km in 1 hour, so its speed is 30 km/h. In 2 hours at that same speed, it travels 60 km. Always write the unit beside the number."
+        },
+        {
+          "route": "steps",
+          "body": "Step 1: List the two known values with their units. Step 2: Pick the matching formula. Step 3: Divide or multiply carefully, then write the final unit."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "mt-c2-s1",
+          "difficulty": 1,
+          "skill": "speed-formula",
+          "targets": [
+            "mt-mul-speed",
+            "mt-swap-div"
+          ],
+          "prompt": "A bus travels 120 km in 3 hours. What is its speed in km/h?",
+          "hints": [
+            "Speed is distance covered in 1 hour.",
+            "Divide total distance by total time.",
+            "Compute 120 divided by 3."
+          ],
+          "workedExample": {
+            "prompt": "A van travels 100 km in 2 hours. Find its speed.",
+            "steps": [
+              "Speed = distance ÷ time.",
+              "100 ÷ 2 = 50 km/h."
+            ],
+            "result": "50 km/h"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "40"
+            },
+            {
+              "id": "opt_b",
+              "label": "360"
+            },
+            {
+              "id": "opt_c",
+              "label": "123"
+            },
+            {
+              "id": "opt_d",
+              "label": "30"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "mt-mul-speed",
+            "opt_c": "careless",
+            "opt_d": "careless"
+          },
+          "expression": "120 / 3"
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c2-q1",
+          "difficulty": 1,
+          "skill": "speed-ms",
+          "targets": [
+            "mt-mul-speed"
+          ],
+          "prompt": "A cyclist rides 80 m in 10 s. Find the speed with its unit.",
+          "hints": [
+            "Use speed = distance ÷ time.",
+            "Divide 80 by 10.",
+            "Since distance is in m and time in s, use m/s."
+          ],
+          "workedExample": {
+            "prompt": "A toy car moves 24 m in 6 s. Find its speed.",
+            "steps": [
+              "Speed = 24 ÷ 6 = 4.",
+              "With units, 4 m/s."
+            ],
+            "result": "4 m/s"
+          },
+          "value": "8",
+          "acceptedUnits": [
+            "m/s"
+          ],
+          "expression": "80 / 10"
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c2-s2",
+          "difficulty": 1,
+          "skill": "speed-ms",
+          "targets": [
+            "mt-swap-div",
+            "mt-mul-speed"
+          ],
+          "prompt": "Kavya runs 100 m in 20 s. What is her speed in m/s?",
+          "hints": [
+            "Put distance on top and time on the bottom.",
+            "Divide 100 m by 20 s.",
+            "How many 20s make 100?"
+          ],
+          "workedExample": {
+            "prompt": "Rohan walks 60 m in 30 s. Find his speed.",
+            "steps": [
+              "Speed = 60 ÷ 30.",
+              "Speed = 2 m/s."
+            ],
+            "result": "2 m/s"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "5"
+            },
+            {
+              "id": "opt_b",
+              "label": "2000"
+            },
+            {
+              "id": "opt_c",
+              "label": "80"
+            },
+            {
+              "id": "opt_d",
+              "label": "20"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "mt-mul-speed",
+            "opt_c": "careless",
+            "opt_d": "mt-swap-div"
+          },
+          "expression": "100 / 20"
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c2-unit",
+          "difficulty": 1,
+          "skill": "speed-si-unit",
+          "targets": [],
+          "prompt": "What is the basic SI unit of speed?",
+          "hints": [
+            "Basic SI unit of distance is metre (m).",
+            "Basic SI unit of time is second (s).",
+            "Speed divides distance by time."
+          ],
+          "workedExample": {
+            "prompt": "What unit matches distance in km and time in h?",
+            "steps": [
+              "Distance ÷ time gives km ÷ h.",
+              "Write it as km/h."
+            ],
+            "result": "km/h"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "m/s"
+            },
+            {
+              "id": "opt_b",
+              "label": "km/min"
+            },
+            {
+              "id": "opt_c",
+              "label": "m × s"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "mt-mul-speed"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c2-dist1",
+          "difficulty": 2,
+          "skill": "calc-distance",
+          "targets": [
+            "mt-swap-div"
+          ],
+          "prompt": "A car moves at 60 km/h for 4 hours. How far does it travel?",
+          "hints": [
+            "Every hour the car goes 60 km.",
+            "Multiply speed by time.",
+            "Compute 60 times 4 and add km."
+          ],
+          "workedExample": {
+            "prompt": "A bus moves at 45 km/h for 2 h. Find the distance.",
+            "steps": [
+              "Distance = speed × time.",
+              "45 × 2 = 90 km."
+            ],
+            "result": "90 km"
+          },
+          "value": "240",
+          "acceptedUnits": [
+            "km"
+          ],
+          "expression": "60 * 4"
+        },
+        {
+          "kind": "match",
+          "id": "mt-c2-match",
+          "difficulty": 2,
+          "skill": "match-formula",
+          "targets": [
+            "mt-mul-speed",
+            "mt-swap-div"
+          ],
+          "prompt": "Match each unknown quantity to its formula.",
+          "hints": [
+            "Only distance uses multiplication.",
+            "Speed divides distance by time.",
+            "Time divides distance by speed."
+          ],
+          "workedExample": {
+            "prompt": "Which formula finds time from distance and speed?",
+            "steps": [
+              "Distance = speed × time.",
+              "So time = distance ÷ speed."
+            ],
+            "result": "Distance ÷ Speed"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Speed"
+            },
+            {
+              "id": "l2",
+              "label": "Distance"
+            },
+            {
+              "id": "l3",
+              "label": "Time"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Distance ÷ Time"
+            },
+            {
+              "id": "r2",
+              "label": "Speed × Time"
+            },
+            {
+              "id": "r3",
+              "label": "Distance ÷ Speed"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c2-time1",
+          "difficulty": 2,
+          "skill": "calc-time",
+          "targets": [
+            "mt-mul-speed"
+          ],
+          "prompt": "A train travels 270 km at a steady speed of 90 km/h. How many hours does the trip take?",
+          "hints": [
+            "Use time = distance ÷ speed.",
+            "Divide 270 by 90.",
+            "Write the unit h."
+          ],
+          "workedExample": {
+            "prompt": "A scooter goes 80 km at 40 km/h. Find the time.",
+            "steps": [
+              "Time = 80 ÷ 40.",
+              "Time = 2 h."
+            ],
+            "result": "2 h"
+          },
+          "value": "3",
+          "acceptedUnits": [
+            "h",
+            "hr",
+            "hours"
+          ],
+          "expression": "270 / 90"
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c2-q2",
+          "difficulty": 2,
+          "skill": "calc-distance-m",
+          "targets": [],
+          "prompt": "An athlete runs at 6 m/s for 15 s. What distance does she cover?",
+          "hints": [
+            "Distance equals speed multiplied by time.",
+            "Multiply 6 by 15.",
+            "Write the unit m."
+          ],
+          "workedExample": {
+            "prompt": "A dog runs at 5 m/s for 12 s. Find distance.",
+            "steps": [
+              "Distance = 5 × 12.",
+              "Distance = 60 m."
+            ],
+            "result": "60 m"
+          },
+          "value": "90",
+          "acceptedUnits": [
+            "m"
+          ],
+          "expression": "6 * 15"
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c2-compare",
+          "difficulty": 3,
+          "skill": "compare-speeds",
+          "targets": [
+            "mt-swap-div"
+          ],
+          "prompt": "Bus A goes 150 km in 3 h. Bus B goes 180 km in 4 h. Which bus is faster?",
+          "hints": [
+            "Find the speed of each bus separately.",
+            "Bus A: 150 ÷ 3. Bus B: 180 ÷ 4.",
+            "Compare the two speeds."
+          ],
+          "workedExample": {
+            "prompt": "Compare 60 km in 2 h and 100 km in 4 h.",
+            "steps": [
+              "First: 60 ÷ 2 = 30 km/h.",
+              "Second: 100 ÷ 4 = 25 km/h. First is faster."
+            ],
+            "result": "The first is faster"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Bus A (50 km/h vs 45 km/h)"
+            },
+            {
+              "id": "opt_b",
+              "label": "Bus B because 180 km is farther"
+            },
+            {
+              "id": "opt_c",
+              "label": "Both move at the same speed"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "mt-swap-div"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c2-conv1",
+          "difficulty": 3,
+          "skill": "speed-min-to-sec",
+          "targets": [
+            "mt-swap-div"
+          ],
+          "prompt": "Imran walks 300 m in 2 minutes. What is his speed in m/s?",
+          "hints": [
+            "First convert 2 minutes into seconds.",
+            "2 minutes = 120 seconds.",
+            "Now divide 300 m by 120 s."
+          ],
+          "workedExample": {
+            "prompt": "A boy walks 180 m in 1 minute. Find his speed in m/s.",
+            "steps": [
+              "1 minute = 60 s.",
+              "Speed = 180 ÷ 60 = 3 m/s."
+            ],
+            "result": "3 m/s"
+          },
+          "value": "2.5",
+          "acceptedUnits": [
+            "m/s"
+          ],
+          "expression": "300 / (2 * 60)"
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c2-kmh-ms",
+          "difficulty": 3,
+          "skill": "convert-kmh-ms",
+          "targets": [],
+          "prompt": "A car moves at 36 km/h. What is its speed in m/s?",
+          "hints": [
+            "Convert 36 km to metres: 36,000 m.",
+            "Convert 1 hour to seconds: 3,600 s.",
+            "Divide 36,000 by 3,600."
+          ],
+          "workedExample": {
+            "prompt": "Convert 72 km/h to m/s.",
+            "steps": [
+              "72 km = 72,000 m; 1 h = 3,600 s.",
+              "72,000 ÷ 3,600 = 20 m/s."
+            ],
+            "result": "20 m/s"
+          },
+          "value": "10",
+          "acceptedUnits": [
+            "m/s"
+          ],
+          "expression": "36 * 1000 / 3600"
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c2-avg",
+          "difficulty": 3,
+          "skill": "average-speed",
+          "targets": [
+            "mt-mul-speed"
+          ],
+          "prompt": "A cyclist rides 12 km in 1 h, then 18 km in 2 h. Find the average speed in km/h.",
+          "hints": [
+            "Add both distances to get total distance.",
+            "Add both times to get total time.",
+            "Divide total distance by total time."
+          ],
+          "workedExample": {
+            "prompt": "A van goes 40 km in 1 h and 80 km in 2 h. Find average speed.",
+            "steps": [
+              "Total distance = 120 km; total time = 3 h.",
+              "120 ÷ 3 = 40 km/h."
+            ],
+            "result": "40 km/h"
+          },
+          "value": "10",
+          "acceptedUnits": [
+            "km/h"
+          ],
+          "expression": "(12 + 18) / (1 + 2)"
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "quantity",
+          "id": "mt-c2-ret1",
+          "difficulty": 1,
+          "skill": "speed-formula",
+          "targets": [
+            "mt-mul-speed"
+          ],
+          "prompt": "A scooter covers 90 km in 3 hours. Find its speed.",
+          "hints": [
+            "Divide distance by time.",
+            "Compute 90 ÷ 3.",
+            "Add the unit km/h."
+          ],
+          "workedExample": {
+            "prompt": "A car covers 150 km in 3 h. Find its speed.",
+            "steps": [
+              "150 ÷ 3 = 50.",
+              "Speed is 50 km/h."
+            ],
+            "result": "50 km/h"
+          },
+          "value": "30",
+          "acceptedUnits": [
+            "km/h"
+          ],
+          "expression": "90 / 3"
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c2-ret2",
+          "difficulty": 2,
+          "skill": "calc-distance",
+          "targets": [
+            "mt-swap-div"
+          ],
+          "prompt": "A train moves at 80 km/h for 3 hours. Find the distance covered.",
+          "hints": [
+            "Multiply speed by time.",
+            "Compute 80 × 3.",
+            "Include the unit km."
+          ],
+          "workedExample": {
+            "prompt": "Speed is 50 km/h for 4 h. Find distance.",
+            "steps": [
+              "50 × 4 = 200.",
+              "Distance is 200 km."
+            ],
+            "result": "200 km"
+          },
+          "value": "240",
+          "acceptedUnits": [
+            "km"
+          ],
+          "expression": "80 * 3"
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "quantity",
+          "id": "mt-c2-ch1",
+          "difficulty": 3,
+          "skill": "convert-kmh-ms",
+          "targets": [
+            "mt-swap-div"
+          ],
+          "prompt": "A school bus travels at 54 km/h. What is its speed in m/s?",
+          "hints": [
+            "54 km equals 54,000 m.",
+            "1 hour equals 3,600 s.",
+            "Divide 54,000 by 3,600."
+          ],
+          "workedExample": {
+            "prompt": "Convert 18 km/h to m/s.",
+            "steps": [
+              "18,000 ÷ 3,600 = 5.",
+              "Speed is 5 m/s."
+            ],
+            "result": "5 m/s"
+          },
+          "value": "15",
+          "acceptedUnits": [
+            "m/s"
+          ],
+          "expression": "54 * 1000 / 3600"
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c2-ch2",
+          "difficulty": 3,
+          "skill": "calc-time",
+          "targets": [
+            "mt-mul-speed"
+          ],
+          "prompt": "Lata's home is 600 m from school. She walks at 2 m/s. How many minutes does she take?",
+          "hints": [
+            "First find the time in seconds: 600 ÷ 2.",
+            "That gives 300 seconds.",
+            "Divide seconds by 60 to convert to minutes."
+          ],
+          "workedExample": {
+            "prompt": "Walk 360 m at 3 m/s. Find time in minutes.",
+            "steps": [
+              "360 ÷ 3 = 120 s.",
+              "120 ÷ 60 = 2 min."
+            ],
+            "result": "2 min"
+          },
+          "value": "5",
+          "acceptedUnits": [
+            "min",
+            "minutes"
+          ],
+          "expression": "(600 / 2) / 60"
+        }
+      ],
+      "sequence": [
+        "mt-c2-s1",
+        "mt-c2-q1",
+        "mt-c2-s2",
+        "mt-c2-unit",
+        "mt-c2-dist1",
+        "mt-c2-match",
+        "mt-c2-time1",
+        "mt-c2-q2",
+        "mt-c2-compare",
+        "mt-c2-conv1",
+        "mt-c2-kmh-ms",
+        "mt-c2-avg"
+      ]
+    },
+    {
+      "key": "uniform-non-uniform",
+      "title": "Uniform and non-uniform motion",
+      "studentTitle": "Steady vs changing speed and graphs",
+      "objective": "I can tell uniform from non-uniform motion using tables and distance-time graphs.",
+      "verifiability": "keyed",
+      "prerequisites": [
+        "speed-distance-time"
+      ],
+      "minutes": 10,
+      "keyIdea": "Uniform motion covers equal distances in equal times, making a straight sloped distance-time graph.",
+      "hook": "A city bus speeds up on open roads and stops at red lights.",
+      "misconceptions": [
+        {
+          "id": "mt-flat-moving",
+          "title": "Thinking a flat distance-time line means steady motion",
+          "studentFeedback": "A straight line often shows steady speed. A flat horizontal line means distance is not changing.",
+          "teacherNote": "Learner reads a horizontal distance-time segment as constant non-zero speed.",
+          "refutation": "Distance stays constant as time passes. That means the object is at rest.",
+          "diagnosticItemId": "mt-c3-flat"
+        },
+        {
+          "id": "mt-speedo-dist",
+          "title": "Mixing up speedometer and odometer",
+          "studentFeedback": "Both dials sit side by side on a scooter. Their names are easy to mix up.",
+          "teacherNote": "Learner swaps the functions of speedometer and odometer.",
+          "refutation": "The speedometer shows speed right now (km/h). The odometer shows total distance travelled (km).",
+          "diagnosticItemId": "mt-c3-dial"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Read the table of a cyclist's distance every minute. Each minute adds the exact same 200 m, which shows uniform motion.",
+          "visual": {
+            "type": "table",
+            "caption": "Uniform motion: equal distances in equal times",
+            "columns": [
+              "Time (min)",
+              "Distance (m)",
+              "Gain each minute"
+            ],
+            "rows": [
+              [
+                "0",
+                "0",
+                "-"
+              ],
+              [
+                "1",
+                "200",
+                "200 m"
+              ],
+              [
+                "2",
+                "400",
+                "200 m"
+              ],
+              [
+                "3",
+                "600",
+                "200 m"
+              ]
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Watch a scooter dashboard on a ride. The needle dial (speedometer) moves up and down in traffic, showing non-uniform motion. The number counter (odometer) adds up every kilometre covered."
+        },
+        {
+          "route": "steps",
+          "body": "Check the distance gained in each equal time step. Equal gains mean uniform motion and a straight sloped graph. Unequal gains mean non-uniform motion. Zero gain means the object is at rest."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "mt-c3-flat",
+          "difficulty": 1,
+          "skill": "flat-graph-rest",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "A distance-time graph shows a flat horizontal line at 50 m for 10 minutes. What is the object doing?",
+          "hints": [
+            "Check whether the distance changes during those 10 minutes.",
+            "Distance stays fixed at 50 m.",
+            "Zero change in distance means zero speed."
+          ],
+          "workedExample": {
+            "prompt": "A parked car sits at 0 m from 9:00 to 9:15. What does its distance-time graph look like?",
+            "steps": [
+              "Time passes while distance stays 0 m.",
+              "The graph is a flat horizontal line."
+            ],
+            "result": "A flat horizontal line"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Standing still at rest"
+            },
+            {
+              "id": "opt_b",
+              "label": "Moving at a steady 50 m/min"
+            },
+            {
+              "id": "opt_c",
+              "label": "Speeding up rapidly"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "mt-flat-moving",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "cloze",
+          "id": "mt-c3-cloze",
+          "difficulty": 1,
+          "skill": "uniform-graph-shape",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "Complete the sentence about distance-time graphs.",
+          "hints": [
+            "Each equal step in time adds the same distance.",
+            "Constant slope never bends.",
+            "Choose the word for an unbent line."
+          ],
+          "workedExample": {
+            "prompt": "Complete: A curved distance-time graph shows ___ motion.",
+            "steps": [
+              "The slope changes, so speed changes.",
+              "That is non-uniform motion."
+            ],
+            "result": "non-uniform"
+          },
+          "before": "The distance-time graph of an object in uniform motion is a ",
+          "after": " line.",
+          "wordBank": [
+            "straight",
+            "curved",
+            "zigzag",
+            "broken"
+          ],
+          "blanks": [
+            [
+              "straight"
+            ]
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c3-dial",
+          "difficulty": 1,
+          "skill": "speedometer-odometer",
+          "targets": [
+            "mt-speedo-dist"
+          ],
+          "prompt": "Which meter on a car dashboard shows the total distance the car has travelled?",
+          "hints": [
+            "A speedometer shows speed right now.",
+            "A thermometer measures temperature.",
+            "Pick the meter that counts total kilometres."
+          ],
+          "workedExample": {
+            "prompt": "What does a scooter's speedometer measure?",
+            "steps": [
+              "Its name starts with speed.",
+              "It displays speed in km/h."
+            ],
+            "result": "Instantaneous speed in km/h"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Odometer"
+            },
+            {
+              "id": "opt_b",
+              "label": "Speedometer"
+            },
+            {
+              "id": "opt_c",
+              "label": "Thermometer"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "mt-speedo-dist",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c3-def",
+          "difficulty": 1,
+          "skill": "uniform-definition",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "An object covers 5 m every second along a straight track. What kind of motion is this?",
+          "hints": [
+            "Check if the speed changes or stays constant.",
+            "Equal distances in equal seconds mean steady speed.",
+            "Pick the word for unchanging steady speed."
+          ],
+          "workedExample": {
+            "prompt": "A train moves at a constant 60 km/h on a straight track. Uniform or non-uniform?",
+            "steps": [
+              "Speed never changes.",
+              "Equal distances happen every hour."
+            ],
+            "result": "Uniform motion"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Uniform motion"
+            },
+            {
+              "id": "opt_b",
+              "label": "Non-uniform motion"
+            },
+            {
+              "id": "opt_c",
+              "label": "At rest"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "mt-flat-moving"
+          }
+        },
+        {
+          "kind": "match",
+          "id": "mt-c3-match",
+          "difficulty": 2,
+          "skill": "match-graph-motion",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "Match each distance-time graph shape to the motion it shows.",
+          "hints": [
+            "A flat line means distance is unchanging.",
+            "A straight rising line has constant slope.",
+            "A bending curve means changing speed."
+          ],
+          "workedExample": {
+            "prompt": "What does a steeper straight line mean on a distance-time graph?",
+            "steps": [
+              "More distance is covered each second.",
+              "So a steeper line means a faster speed."
+            ],
+            "result": "Faster uniform speed"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Straight line sloping upward"
+            },
+            {
+              "id": "l2",
+              "label": "Flat horizontal line"
+            },
+            {
+              "id": "l3",
+              "label": "Curved line getting steeper"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Uniform motion (constant speed)"
+            },
+            {
+              "id": "r2",
+              "label": "Object at rest (zero speed)"
+            },
+            {
+              "id": "r3",
+              "label": "Non-uniform motion (speeding up)"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c3-table",
+          "difficulty": 2,
+          "skill": "read-motion-table",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "A runner's distance at 1 s, 2 s, 3 s is 4 m, 9 m, 16 m. What kind of motion is this?",
+          "hints": [
+            "Subtract consecutive distances.",
+            "First second: 4 m. Second: 5 m. Third: 7 m.",
+            "Unequal gains each second mean changing speed."
+          ],
+          "workedExample": {
+            "prompt": "Distances at 1 s, 2 s, 3 s are 3 m, 6 m, 9 m. Uniform or non-uniform?",
+            "steps": [
+              "Each second adds 3 m.",
+              "Equal gains mean uniform motion."
+            ],
+            "result": "Uniform motion"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Non-uniform motion"
+            },
+            {
+              "id": "opt_b",
+              "label": "Uniform motion"
+            },
+            {
+              "id": "opt_c",
+              "label": "At rest"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "mt-flat-moving"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c3-odo",
+          "difficulty": 2,
+          "skill": "odometer-distance",
+          "targets": [
+            "mt-speedo-dist"
+          ],
+          "prompt": "A car's odometer reads 12450 km at start and 12570 km after 2 hours. What distance did it travel?",
+          "hints": [
+            "Subtract the starting odometer reading from the final reading.",
+            "Compute 12570 minus 12450.",
+            "Write the unit km."
+          ],
+          "workedExample": {
+            "prompt": "Odometer goes from 5000 km to 5085 km. Find distance.",
+            "steps": [
+              "5085 − 5000 = 85.",
+              "Distance is 85 km."
+            ],
+            "result": "85 km"
+          },
+          "value": "120",
+          "acceptedUnits": [
+            "km"
+          ],
+          "expression": "12570 - 12450"
+        },
+        {
+          "kind": "multi_select",
+          "id": "mt-c3-multi",
+          "difficulty": 2,
+          "skill": "select-non-uniform",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "Select all examples of non-uniform motion.",
+          "hints": [
+            "Non-uniform means the speed changes.",
+            "Stopping, slowing, and speeding up all change speed.",
+            "Cross out the steady-speed conveyor belt."
+          ],
+          "workedExample": {
+            "prompt": "Is cycling in busy market traffic uniform or non-uniform?",
+            "steps": [
+              "You brake and speed up often.",
+              "Changing speed is non-uniform motion."
+            ],
+            "result": "Non-uniform motion"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "A city bus stopping at traffic lights"
+            },
+            {
+              "id": "opt_b",
+              "label": "A train slowing down to enter a station"
+            },
+            {
+              "id": "opt_c",
+              "label": "A stone falling faster and faster"
+            },
+            {
+              "id": "opt_d",
+              "label": "A conveyor belt moving at a steady 2 m/s"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_c"
+          ],
+          "distractorMap": {
+            "opt_d": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c3-steep",
+          "difficulty": 3,
+          "skill": "compare-slopes",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "On the same distance-time graph, Car A's straight line is steeper than Car B's. What does that show?",
+          "hints": [
+            "Slope tells how much distance increases per unit time.",
+            "A steeper line climbs higher in the same time.",
+            "More distance in the same time means higher speed."
+          ],
+          "workedExample": {
+            "prompt": "Line X rises 40 m in 10 s; Line Y rises 20 m in 10 s. Which is steeper and faster?",
+            "steps": [
+              "Line X rises more in 10 s.",
+              "So Line X is steeper and faster."
+            ],
+            "result": "Line X"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Car A is moving faster than Car B"
+            },
+            {
+              "id": "opt_b",
+              "label": "Car B is moving faster than Car A"
+            },
+            {
+              "id": "opt_c",
+              "label": "Car A is standing still"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "mt-flat-moving"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c3-odo-speed",
+          "difficulty": 3,
+          "skill": "odometer-average-speed",
+          "targets": [
+            "mt-speedo-dist"
+          ],
+          "prompt": "An odometer moves from 20100 km to 20250 km in 3 hours. Find the average speed.",
+          "hints": [
+            "First find distance: 20250 − 20100.",
+            "That gives 150 km.",
+            "Divide 150 km by 3 h and add km/h."
+          ],
+          "workedExample": {
+            "prompt": "Odometer moves from 1000 km to 1120 km in 2 h. Find average speed.",
+            "steps": [
+              "Distance = 120 km.",
+              "Speed = 120 ÷ 2 = 60 km/h."
+            ],
+            "result": "60 km/h"
+          },
+          "value": "50",
+          "acceptedUnits": [
+            "km/h"
+          ],
+          "expression": "(20250 - 20100) / 3"
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c3-axes",
+          "difficulty": 3,
+          "skill": "graph-axes",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "In a standard distance-time graph, which quantity goes on the horizontal (x) axis?",
+          "hints": [
+            "Distance is plotted vertically on the y-axis.",
+            "The independent quantity goes along the bottom.",
+            "The clock ticks from left to right along the bottom."
+          ],
+          "workedExample": {
+            "prompt": "Which axis holds distance on a distance-time graph?",
+            "steps": [
+              "Time goes on the horizontal x-axis.",
+              "Distance goes on the vertical y-axis."
+            ],
+            "result": "Vertical (y) axis"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Time"
+            },
+            {
+              "id": "opt_b",
+              "label": "Distance"
+            },
+            {
+              "id": "opt_c",
+              "label": "Mass"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "mt-c3-order",
+          "difficulty": 3,
+          "skill": "order-trip-graph",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "A bus drives steadily, stops at a red light, then drives steadily again. Order its three graph segments.",
+          "hints": [
+            "Driving steadily gives a rising straight line.",
+            "Stopping at a red light gives a flat line.",
+            "Driving again gives another rising line."
+          ],
+          "workedExample": {
+            "prompt": "What graph segment shows a bus waiting at a stop?",
+            "steps": [
+              "Time passes with zero distance gain.",
+              "That is a flat horizontal line."
+            ],
+            "result": "Flat horizontal line"
+          },
+          "options": [
+            {
+              "id": "s1",
+              "label": "Sloping straight line upward"
+            },
+            {
+              "id": "s2",
+              "label": "Flat horizontal line"
+            },
+            {
+              "id": "s3",
+              "label": "Second sloping straight line upward"
+            }
+          ],
+          "key": [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "choice",
+          "id": "mt-c3-ret1",
+          "difficulty": 1,
+          "skill": "speedometer-odometer",
+          "targets": [
+            "mt-speedo-dist"
+          ],
+          "prompt": "Which dashboard gauge shows speed right now in km/h?",
+          "hints": [
+            "Odometer counts total distance in km.",
+            "Look at the word speed inside the name.",
+            "It displays instantaneous speed."
+          ],
+          "workedExample": {
+            "prompt": "What does an odometer record?",
+            "steps": [
+              "It adds up every kilometre travelled.",
+              "So it records total distance."
+            ],
+            "result": "Total distance"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Speedometer"
+            },
+            {
+              "id": "opt_b",
+              "label": "Odometer"
+            },
+            {
+              "id": "opt_c",
+              "label": "Rain gauge"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "mt-speedo-dist",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "mt-c3-ret2",
+          "difficulty": 2,
+          "skill": "flat-graph-rest",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "What does a horizontal line on a distance-time graph show?",
+          "hints": [
+            "Read the distance value along a flat line.",
+            "It never rises or falls.",
+            "Unchanging distance means zero speed."
+          ],
+          "workedExample": {
+            "prompt": "If distance stays 10 m for 5 s, what is the speed?",
+            "steps": [
+              "Change in distance is 0 m.",
+              "0 ÷ 5 = 0 m/s."
+            ],
+            "result": "0 m/s (at rest)"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "The object is not moving"
+            },
+            {
+              "id": "opt_b",
+              "label": "The object is speeding up"
+            },
+            {
+              "id": "opt_c",
+              "label": "The object is moving steadily"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "mt-flat-moving"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "choice",
+          "id": "mt-c3-ch1",
+          "difficulty": 3,
+          "skill": "read-motion-table",
+          "targets": [
+            "mt-flat-moving"
+          ],
+          "prompt": "Car X: 20 km in hour 1, 20 km in hour 2. Car Y: 10 km in hour 1, 30 km in hour 2. Which statement is true?",
+          "hints": [
+            "Check total distance for both cars: both go 40 km in 2 h.",
+            "So both average 20 km/h.",
+            "Only Car X kept equal distances each hour."
+          ],
+          "workedExample": {
+            "prompt": "Can a non-uniform trip have the same average speed as a uniform trip?",
+            "steps": [
+              "Average speed uses total distance ÷ total time.",
+              "Yes, if totals match."
+            ],
+            "result": "Yes"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Both have the same average speed, but only Car X is uniform"
+            },
+            {
+              "id": "opt_b",
+              "label": "Car Y is in uniform motion"
+            },
+            {
+              "id": "opt_c",
+              "label": "Car X covered more total distance"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "mt-c3-ch2",
+          "difficulty": 3,
+          "skill": "odometer-average-speed",
+          "targets": [
+            "mt-speedo-dist"
+          ],
+          "prompt": "At 8:00 am an odometer reads 3400 km. At 10:30 am it reads 3550 km. Find average speed.",
+          "hints": [
+            "Find distance: 3550 − 3400 = 150 km.",
+            "Find time from 8:00 am to 10:30 am: 2.5 hours.",
+            "Divide 150 by 2.5 and add km/h."
+          ],
+          "workedExample": {
+            "prompt": "Distance is 100 km in 2.5 h. Find average speed.",
+            "steps": [
+              "100 ÷ 2.5 = 40.",
+              "Average speed is 40 km/h."
+            ],
+            "result": "40 km/h"
+          },
+          "value": "60",
+          "acceptedUnits": [
+            "km/h"
+          ],
+          "expression": "(3550 - 3400) / 2.5"
+        }
+      ],
+      "sequence": [
+        "mt-c3-flat",
+        "mt-c3-cloze",
+        "mt-c3-dial",
+        "mt-c3-def",
+        "mt-c3-match",
+        "mt-c3-table",
+        "mt-c3-odo",
+        "mt-c3-multi",
+        "mt-c3-steep",
+        "mt-c3-odo-speed",
+        "mt-c3-axes",
+        "mt-c3-order"
+      ]
+    }
+  ],
+  "checks": {
+    "status": "passed",
+    "checkedAt": "2026-12-14T10:07:59.913Z",
+    "concepts": {
+      "time-and-pendulum": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      },
+      "speed-distance-time": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      },
+      "uniform-non-uniform": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      }
+    }
+  },
+  "contentHash": "1408384bf00dafc1f266f50c74fbd2c77dceb14c6c0a16b057071a7c3da69c72"
+}
