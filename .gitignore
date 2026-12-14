@@ -19,3 +19,6 @@ AAAI syllabus.pdf
 
 # Session 15: mock-provider catalog builds (development only)
 content/catalog/topics-mock/
+
+# 15 Dec demo: local account credentials sheet (never commit)
+docs/DEMO_ACCOUNTS.local.md

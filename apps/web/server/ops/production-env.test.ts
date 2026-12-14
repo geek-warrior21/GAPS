@@ -123,6 +123,12 @@ describe("production settings (Session 10)", () => {
         APP_BASE_URL: "http://127.0.0.1:3100",
       }),
     ).not.toThrow();
+    expect(() =>
+      assertDemoSeedAllowed({ NODE_ENV: "production", SEED_DEMO: "true" }),
+    ).not.toThrow();
+    expect(() => assertDemoSeedAllowed({ NODE_ENV: "production", SEED_DEMO: "false" })).toThrow(
+      /never runs in production/,
+    );
   });
 });
 

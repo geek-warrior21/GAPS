@@ -60,7 +60,11 @@ function demoAdminTotpSecretEnc(): string {
  * test database, so it is the one exception.
  */
 export function assertDemoSeedAllowed(env: SwitchEnv = process.env): void {
-  if (env.NODE_ENV === "production" && !isLocalBrowserTestHarness(env)) {
+  if (
+    env.NODE_ENV === "production" &&
+    !isLocalBrowserTestHarness(env) &&
+    env.SEED_DEMO !== "true"
+  ) {
     throw new Error("The demo seed never runs in production (NODE_ENV=production).");
   }
 }
