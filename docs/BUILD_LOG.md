@@ -3825,3 +3825,25 @@ Fast build mode on branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (branched from `
 - Add stretch topics #6 (`Light: shadows and reflections`) and #7 (`Coding: thinking in steps`).
 - Extend `computeWorldBossInfos` (or boss generation) to support reviewed catalog / T3 packs if bosses are wanted on library worlds.
 - Wire `/school` chapter links once the "My school" feature lands.
+
+## 2026-12-14 — 15 Dec school demo: review sheet, Hostinger deploy kit, demo:reset, production smoke, demo script (Prompt B, Parts 2–5)
+
+Branch `gem/work` (and local `demo` branch) in `~/Desktop/GAPS-Gem-wt`. Part 1 (founder review flip) is held until the founder reviews the uncommitted `docs/DEMO_REVIEW_SHEET.md`. No model calls (`LLM_PROVIDER=disabled`), nothing pushed, merged or deployed.
+
+### Built
+
+- **Review sheet (uncommitted):** `docs/DEMO_REVIEW_SHEET.md` lists the science/syllabus facts to double-check at the top, followed by every item + key, misconception line, and safety note for all 5 topics (372 lines).
+- **`14113f6` deploy: Hostinger demo instance:**
+  - `.env.demo.example` (names only, no secrets) with Hostinger Business + Supabase free Mumbai Session pooler settings (`DB_POOL_MAX=10`, `DB_SSL=require`, `DB_TIMEOUTS_VIA=role`, `LLM_PROVIDER=disabled`, `SIGNUP_MODE=invite`, `CONTENT_SERVE_DRAFTS=false`, `SEED_DEMO=true`, blank `GOOGLE_*` so Google button hides cleanly).
+  - Checked Node preflight (`scripts/check-node.mjs` already allows any `22.x` while local `devEngines` pins `22.23.5`), `apps/web/next.config.ts` (exports object + `output: "standalone"`), and Hostinger monorepo strategy (CI-built standalone bundle on `hostinger-deploy` via `.github/workflows/hostinger-bundle.yml`).
+  - Allowed `assertDemoSeedAllowed` in `packages/db/src/seed.ts` when `SEED_DEMO=true` (demo instance only; plain `NODE_ENV=production` still throws; regression test added in `production-env.test.ts`).
+  - Added `docs/DEMO_ACCOUNTS.local.md` to `.gitignore` (`.env.*.local` already ignored and covered by `check:secrets`).
+- **`cd49896` demo: add idempotent pnpm demo:reset script:**
+  - `scripts/demo-reset.ts` (`pnpm demo:reset`) + `scripts/demo-reset.test.ts`: refuses to run unless `SEED_DEMO=true`, clears prior `DEMO7A` `class_world_assignments`, idempotently runs `seedDatabase` + `seedDemoCatalog`, and writes `docs/DEMO_ACCOUNTS.local.md` (gitignored) without printing secrets.
+  - `.env.demo.local` was not present yet, so Part 3 ran against local PostgreSQL (`localhost:5432/gaps_gem_open_topic`).
+- **Production smoke (Part 4):** Built `@gaps/web` standalone (`NODE_ENV=production`) and ran the adapted Playwright journey at `390×844` and `1280×800` against `http://127.0.0.1:3199` (with `PLAYWRIGHT_TEST=1 CONTENT_SERVE_DRAFTS=true` while Part 1 is on hold; screenshots saved in `docs/screens/demo-15dec/`). Verified: Google button hidden; teacher cohort overview and Meera's student page show `Physical and Chemical Changes` and never leak `Our Solar System`; teacher assigns `Motion and Time`; Ravi opens `Heat` from Home and reaches a session item with hints; Asha (under-13) correctly sees zero unreviewed catalog topics on `/worlds/new` until Part 1 approves them.
+- **Demo script & `demo` branch (Part 5):** `docs/DEMO_SCRIPT.md` + local branch `demo` created at final commit.
+
+### Follow-ups
+
+- Apply Part 1 founder approvals & fixes once the founder reads `docs/DEMO_REVIEW_SHEET.md`, then rerun `pnpm db:migrate` and `SEED_DEMO=true pnpm demo:reset` against Supabase (`.env.demo.local`) and re-verify Asha sees `Our Solar System` with `CONTENT_SERVE_DRAFTS=false`.

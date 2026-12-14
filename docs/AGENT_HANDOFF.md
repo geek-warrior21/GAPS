@@ -17,14 +17,14 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-14, Asia/Kolkata.
-- **Status: AVAILABLE — Gem finished Prompt A (15 Dec school demo premade library topics) on
-  2026-12-14 in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work` (branched from `feat/intel`
-  `5eb7d49`).** Clau's checkout `/Users/gyan/Desktop/GAPS-Gem` (`feat/intel`) was not modified.
-  Nothing pushed, merged or deployed. No real model call (`LLM_PROVIDER=disabled`); `pnpm ai:ping`
-  not run. All checks green: `pnpm test` 162/162 files (1,258 tests), `check:bundle` 16/16 student
-  routes ≤ 200 KB gz, `pnpm test:e2e` 133/133 passed (with loopback `NO_PROXY=127.0.0.1,localhost`),
-  `pnpm test:db:audit` passed (161 learners). Next: founders skim the 5 draft topics in
-  `/console/review`, then Prompt B (review flip, deploy kit, smoke run, demo script).
+- **Status: AVAILABLE — Gem finished Prompt A and Prompt B Parts 2–5 on 2026-12-14 in
+  `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work` (and local branch `demo`).** Part 1
+  (founder review flip) is held pending founder review of uncommitted `docs/DEMO_REVIEW_SHEET.md`,
+  and Part 3 ran against local Postgres while `.env.demo.local` (Supabase) is being created.
+  Clau's checkout `/Users/gyan/Desktop/GAPS-Gem` (`feat/intel`) was not modified. Nothing pushed,
+  merged or deployed. No real model call (`LLM_PROVIDER=disabled`); `pnpm ai:ping` not run.
+  Next: receive Part 1 approvals/fixes, flip reviews, and rerun `pnpm db:migrate` +
+  `SEED_DEMO=true pnpm demo:reset` against Supabase.
 - **Previous baseline (Clau):** Clau finished Session 16 (Session 15 answers + content standard v1)
   on 2026-12-07 in `/Users/gyan/Desktop/GAPS-Gem` on `feat/intel`. Session 17 (personal layer:
   voice variants, themes) remains queued after the 15 Dec school demo.
