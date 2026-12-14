@@ -1,4 +1,4 @@
-module.exports=[51932,t=>{"use strict";t.i(33811);var e=t.i(17900),i=t.i(19520);async function c(t,c){let r=c.query.replace(/\s+/g," ").trim().slice(0,120);if(r.length<2)return[];let s=Math.max(1,Math.min(c.limit??10,25)),o=c.excludeCourseIds??[],d=await t.execute(e.B`
+module.exports=[51932,t=>{"use strict";t.i(33811);var e=t.i(18899),i=t.i(19520);async function c(t,c){let r=c.query.replace(/\s+/g," ").trim().slice(0,120);if(r.length<2)return[];let s=Math.max(1,Math.min(c.limit??10,25)),o=c.excludeCourseIds??[],d=await t.execute(e.B`
     WITH docs AS (
       SELECT
         c.id,

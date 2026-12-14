@@ -6,17 +6,17 @@
   ],
   "lowPriorityFiles": [],
   "rootMainFiles": [
-    "static/chunks/1msbkoao5xv9o.js",
-    "static/chunks/24jhfo-sqb-lq.js",
-    "static/chunks/39xyq0oswer3i.js",
-    "static/chunks/0gzjrby5rt8hr.js",
+    "static/chunks/05gelrz7u7rq7.js",
+    "static/chunks/2ijv62yibwjra.js",
+    "static/chunks/2x_51fepd2hqz.js",
+    "static/chunks/2cpxu2a7p3jii.js",
     "static/chunks/turbopack-2u1d16houkiyo.js"
   ],
   "pages": {},
   "ampFirstPages": [],
   "rootMainFilesTree": {},
   "pagesChunkGroupBootstrapParams": {
-    "/learn/page": {"otherChunks":["static/chunks/1msbkoao5xv9o.js","static/chunks/24jhfo-sqb-lq.js","static/chunks/39xyq0oswer3i.js","static/chunks/0gzjrby5rt8hr.js"],"runtimeModuleIds":[63311]}
+    "/learn/page": {"otherChunks":["static/chunks/05gelrz7u7rq7.js","static/chunks/2ijv62yibwjra.js","static/chunks/2x_51fepd2hqz.js","static/chunks/2cpxu2a7p3jii.js"],"runtimeModuleIds":[94553]}
   },
   "chunkLoadingGlobal": "TURBOPACK"
 }

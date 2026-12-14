@@ -1,4 +1,4 @@
-module.exports=[48023,a=>{"use strict";a.i(26770);var b=a.i(55984),c=a.i(46788);async function d(a,c){await a.execute((0,b.learnerLockStatement)(c))}async function e(a,b){await d(a,b);let e=await a.execute(c.B`
+module.exports=[48023,a=>{"use strict";a.i(26770);var b=a.i(55984),c=a.i(51674);async function d(a,c){await a.execute((0,b.learnerLockStatement)(c))}async function e(a,b){await d(a,b);let e=await a.execute(c.B`
     INSERT INTO student_state (student_id, state_version)
     VALUES (${b}, 1)
     ON CONFLICT (student_id) DO UPDATE SET state_version = student_state.state_version + 1

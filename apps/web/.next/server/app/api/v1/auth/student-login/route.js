@@ -1,11 +1,11 @@
 var R=require("../../../../../chunks/[turbopack]_runtime.js")("server/app/api/v1/auth/student-login/route.js")
-R.c("server/chunks/[root-of-the-server]__06ktkduhz33ux._.js")
-R.c("server/chunks/_0luaw8o4nnfqy._.js")
+R.c("server/chunks/[root-of-the-server]__1eoe365sj3r5p._.js")
+R.c("server/chunks/_0q-i09p03g3pf._.js")
 R.c("server/chunks/apps_web_server_api_ts_1vdrrqd2a3e8i._.js")
-R.c("server/chunks/[root-of-the-server]__0zs2p7467t8hf._.js")
+R.c("server/chunks/[root-of-the-server]__1v1-l-83czzsr._.js")
 R.c("server/chunks/apps_web_12qmqqr9tkkf_._.js")
-R.c("server/chunks/_0mv1yzug_32ym._.js")
+R.c("server/chunks/_1zxnpzcm6umw6._.js")
 R.c("server/chunks/apps_web_server_server-errors_ts_1cwrc1slx-7d7._.js")
 R.c("server/chunks/0gy1__next-internal_server_app_api_v1_auth_student-login_route_actions_10t6lx3hfi21h.js")
-R.m(70388)
-module.exports=R.m(70388).exports
+R.m(9792)
+module.exports=R.m(9792).exports
