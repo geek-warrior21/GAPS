@@ -1,0 +1,5 @@
+module.exports=[11436,t=>{"use strict";let e=new Set(["pin","pinhash","password","passwordhash","token","sessiontoken","totp","totpsecret","totpsecretenc","freetext","studenttext","rawanswer","authorization","cookie","apikey","openaiapikey","secret","sessionsecret","databaseurl"]);function r(t,r,s){let o=s?function t(r,s=0){if(s>5)return"[truncated]";if(null==r)return r;if(Array.isArray(r))return r.map(e=>t(e,s+1));if("object"==typeof r){let o={};for(let[n,i]of Object.entries(r))e.has(n.toLowerCase())?o[n]="[REDACTED]":o[n]=t(i,s+1);return o}return r}(s):void 0;return JSON.stringify({ts:new Date().toISOString(),level:t,event:r,...void 0!==o?{meta:o}:{}})}function s(t,e){"stderr"===t?process.stderr.write(`${e}
+`):process.stdout.write(`${e}
+`)}t.s(["log",0,{info(t,e){s("stdout",r("info",t,e))},warn(t,e){s("stderr",r("warn",t,e))},error(t,e){s("stderr",r("error",t,e))}}])}];
+
+//# sourceMappingURL=apps_web_server_log_ts_1ib3t2io2773s._.js.map

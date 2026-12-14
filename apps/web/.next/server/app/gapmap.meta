@@ -1,0 +1,36 @@
+{
+  "status": 307,
+  "headers": {
+    "location": "/map",
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/gapmap/layout,_N_T_/gapmap/page,_N_T_/gapmap"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/gapmap/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 64,
+    "slots": {
+      "children": {
+        "hints": 96,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/775e12a4ebb2aeef0bd29638d0469f07d1677d3459ca72f97c9d5759c13e4337/$/gapmap",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/gapmap/page"
+    },
+    "isFallback": false
+  }
+}

@@ -1,0 +1,13 @@
+var R=require("../../../../../chunks/[turbopack]_runtime.js")("server/app/api/v1/profile/learning/route.js")
+R.c("server/chunks/apps_web_server_api_ts_1vdrrqd2a3e8i._.js")
+R.c("server/chunks/apps_web_server_auth_guard_ts_16g9az_8bu0_p._.js")
+R.c("server/chunks/apps_web_server_server-errors_ts_1cwrc1slx-7d7._.js")
+R.c("server/chunks/apps_web_server_classes_school_ts_1pqi6505sprca._.js")
+R.c("server/chunks/_0mv1yzug_32ym._.js")
+R.c("server/chunks/[root-of-the-server]__0zs2p7467t8hf._.js")
+R.c("server/chunks/_1-17h4azw5dfi._.js")
+R.c("server/chunks/apps_web_12qmqqr9tkkf_._.js")
+R.c("server/chunks/[root-of-the-server]__0p_p5w0_ecdvu._.js")
+R.c("server/chunks/0gy1__next-internal_server_app_api_v1_profile_learning_route_actions_1jqn56-l6ao_v.js")
+R.m(14039)
+module.exports=R.m(14039).exports

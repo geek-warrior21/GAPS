@@ -1,0 +1,3 @@
+{
+  "/(staff)/console/packs/[id]/page": "app/(staff)/console/packs/[id]/page.js"
+}

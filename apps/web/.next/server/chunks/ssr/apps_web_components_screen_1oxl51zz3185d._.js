@@ -1,0 +1,3 @@
+module.exports=[40646,a=>{"use strict";var b=a.i(60935),c=a.i(79428);a.s(["f",0,function(a,d){function e({rawProps:f,content:g,callbacks:h,a11y:i,useDefaultFixture:j,renderFallback:k}){let l=j?a.fixtures[0]:void 0,m=a.spec.props.safeParse(l?l.props:f??{});return m.success?(0,b.jsx)(d,{props:m.data,content:g??l?.content,callbacks:h,a11y:i}):((0,c.B)(a.spec.id,"invalid_component_props"),(0,b.jsx)(b.Fragment,{children:k(a.spec.fallbackId,g)}))}return e.displayName=`Screen(${a.spec.id})`,e}])},79449,a=>{"use strict";var b=a.i(77346),c=a.i(33868);let d=(0,a.i(40646).f)(b.f,c.V);a.s(["default",0,d])}];
+
+//# sourceMappingURL=apps_web_components_screen_1oxl51zz3185d._.js.map

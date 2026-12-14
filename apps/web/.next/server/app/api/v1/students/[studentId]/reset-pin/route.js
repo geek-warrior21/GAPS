@@ -1,0 +1,13 @@
+var R=require("../../../../../../chunks/[turbopack]_runtime.js")("server/app/api/v1/students/[studentId]/reset-pin/route.js")
+R.c("server/chunks/[root-of-the-server]__06ktkduhz33ux._.js")
+R.c("server/chunks/apps_web_server_classes_school_ts_1pqi6505sprca._.js")
+R.c("server/chunks/apps_web_server_server-errors_ts_1cwrc1slx-7d7._.js")
+R.c("server/chunks/apps_web_server_auth_guard_ts_16g9az_8bu0_p._.js")
+R.c("server/chunks/_0mv1yzug_32ym._.js")
+R.c("server/chunks/_1ptl9e-5k34te._.js")
+R.c("server/chunks/apps_web_12qmqqr9tkkf_._.js")
+R.c("server/chunks/[root-of-the-server]__0zs2p7467t8hf._.js")
+R.c("server/chunks/apps_web_server_api_ts_1vdrrqd2a3e8i._.js")
+R.c("server/chunks/1no0_server_app_api_v1_students_[studentId]_reset-pin_route_actions_1pqdkng0ccn_3.js")
+R.m(65867)
+module.exports=R.m(65867).exports

@@ -1,0 +1,3 @@
+{
+  "/(staff)/console/plans/[id]/page": "app/(staff)/console/plans/[id]/page.js"
+}

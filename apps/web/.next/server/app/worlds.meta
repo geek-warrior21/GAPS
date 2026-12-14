@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/worlds/layout,_N_T_/worlds/page,_N_T_/worlds"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/worlds/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 64,
+    "slots": {
+      "children": {
+        "hints": 96,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/6446765bf1c50bc2d0dfaa84a1423c9b1621372905786852423e7119664e4bc6/$/worlds",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/worlds/page"
+    },
+    "isFallback": false
+  }
+}

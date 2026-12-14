@@ -1,0 +1,11 @@
+{
+  "pages": {},
+  "app": {
+    "[project]/apps/web/app/teacher/cohorts/[id]/students/[studentId]/page": [
+      "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
+      "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
+    ]
+  },
+  "appUsingSizeAdjust": true,
+  "pagesUsingSizeAdjust": false
+}

@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/staff-login/layout,_N_T_/staff-login/page,_N_T_/staff-login"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/staff-login/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 64,
+    "slots": {
+      "children": {
+        "hints": 96,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/80c64ce88e1774edbc0263e87583d3de4fcaaa84acb44e136849b163db2a11d1/$/staff-login",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/staff-login/page"
+    },
+    "isFallback": false
+  }
+}

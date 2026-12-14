@@ -1,0 +1,3 @@
+module.exports=[2386,a=>{"use strict";var b=a.i(26770),c=a.i(31237);a.i(90360),a.i(55984),a.i(44671),a.i(9263),a.i(91017),a.i(81654),a.i(78219),a.i(24868),a.i(72996),a.i(37221),a.i(53015),a.i(87202),a.i(91319),a.i(47947),a.i(93429),a.i(87502),a.i(23863),a.i(94875),a.s([],87938),a.i(87938),a.i(26104),a.i(40863),a.S([b,0,c,"worlds,worlds"],2386)}];
+
+//# sourceMappingURL=packages_db_src_index_ts_0qhpbcnwq57d1._.js.map

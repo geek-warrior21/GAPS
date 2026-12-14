@@ -1,0 +1,970 @@
+{
+  "version": 3,
+  "pages404": true,
+  "appType": "app",
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "internal": true,
+      "priority": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$"
+    }
+  ],
+  "headers": [],
+  "onMatchHeaders": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [
+    {
+      "page": "/api/v1/admin/catalog/topics/[slug]",
+      "regex": "^/api/v1/admin/catalog/topics/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPslug": "nxtPslug"
+      },
+      "namedRegex": "^/api/v1/admin/catalog/topics/(?<nxtPslug>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/cohorts/[id]/intel",
+      "regex": "^/api/v1/admin/cohorts/([^/]+?)/intel(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/cohorts/(?<nxtPid>[^/]+?)/intel(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/cohorts/[id]/invite",
+      "regex": "^/api/v1/admin/cohorts/([^/]+?)/invite(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/cohorts/(?<nxtPid>[^/]+?)/invite(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/cohorts/[id]/students/[studentId]/remove",
+      "regex": "^/api/v1/admin/cohorts/([^/]+?)/students/([^/]+?)/remove(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid",
+        "nxtPstudentId": "nxtPstudentId"
+      },
+      "namedRegex": "^/api/v1/admin/cohorts/(?<nxtPid>[^/]+?)/students/(?<nxtPstudentId>[^/]+?)/remove(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/content-review/[kind]/[id]",
+      "regex": "^/api/v1/admin/content\\-review/([^/]+?)/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPkind": "nxtPkind",
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/content\\-review/(?<nxtPkind>[^/]+?)/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/invites/[id]/revoke",
+      "regex": "^/api/v1/admin/invites/([^/]+?)/revoke(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/invites/(?<nxtPid>[^/]+?)/revoke(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/packs/[id]",
+      "regex": "^/api/v1/admin/packs/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/packs/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/packs/[id]/items/[itemId]/report",
+      "regex": "^/api/v1/admin/packs/([^/]+?)/items/([^/]+?)/report(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid",
+        "nxtPitemId": "nxtPitemId"
+      },
+      "namedRegex": "^/api/v1/admin/packs/(?<nxtPid>[^/]+?)/items/(?<nxtPitemId>[^/]+?)/report(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/packs/[id]/review",
+      "regex": "^/api/v1/admin/packs/([^/]+?)/review(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/packs/(?<nxtPid>[^/]+?)/review(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/plans/[id]",
+      "regex": "^/api/v1/admin/plans/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/plans/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/plans/[id]/rating",
+      "regex": "^/api/v1/admin/plans/([^/]+?)/rating(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/plans/(?<nxtPid>[^/]+?)/rating(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/staff/[id]/reset-totp",
+      "regex": "^/api/v1/admin/staff/([^/]+?)/reset\\-totp(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/staff/(?<nxtPid>[^/]+?)/reset\\-totp(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/staff/[id]/status",
+      "regex": "^/api/v1/admin/staff/([^/]+?)/status(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/staff/(?<nxtPid>[^/]+?)/status(?:/)?$"
+    },
+    {
+      "page": "/api/v1/bosses/[unitId]/start",
+      "regex": "^/api/v1/bosses/([^/]+?)/start(?:/)?$",
+      "routeKeys": {
+        "nxtPunitId": "nxtPunitId"
+      },
+      "namedRegex": "^/api/v1/bosses/(?<nxtPunitId>[^/]+?)/start(?:/)?$"
+    },
+    {
+      "page": "/api/v1/cohorts/[cohortId]/roster",
+      "regex": "^/api/v1/cohorts/([^/]+?)/roster(?:/)?$",
+      "routeKeys": {
+        "nxtPcohortId": "nxtPcohortId"
+      },
+      "namedRegex": "^/api/v1/cohorts/(?<nxtPcohortId>[^/]+?)/roster(?:/)?$"
+    },
+    {
+      "page": "/api/v1/cohorts/[cohortId]/students",
+      "regex": "^/api/v1/cohorts/([^/]+?)/students(?:/)?$",
+      "routeKeys": {
+        "nxtPcohortId": "nxtPcohortId"
+      },
+      "namedRegex": "^/api/v1/cohorts/(?<nxtPcohortId>[^/]+?)/students(?:/)?$"
+    },
+    {
+      "page": "/api/v1/comeback-cards/[cardId]/seen",
+      "regex": "^/api/v1/comeback\\-cards/([^/]+?)/seen(?:/)?$",
+      "routeKeys": {
+        "nxtPcardId": "nxtPcardId"
+      },
+      "namedRegex": "^/api/v1/comeback\\-cards/(?<nxtPcardId>[^/]+?)/seen(?:/)?$"
+    },
+    {
+      "page": "/api/v1/gapmap/[conceptId]/evidence",
+      "regex": "^/api/v1/gapmap/([^/]+?)/evidence(?:/)?$",
+      "routeKeys": {
+        "nxtPconceptId": "nxtPconceptId"
+      },
+      "namedRegex": "^/api/v1/gapmap/(?<nxtPconceptId>[^/]+?)/evidence(?:/)?$"
+    },
+    {
+      "page": "/api/v1/items/[itemInstanceId]/dispute",
+      "regex": "^/api/v1/items/([^/]+?)/dispute(?:/)?$",
+      "routeKeys": {
+        "nxtPitemInstanceId": "nxtPitemInstanceId"
+      },
+      "namedRegex": "^/api/v1/items/(?<nxtPitemInstanceId>[^/]+?)/dispute(?:/)?$"
+    },
+    {
+      "page": "/api/v1/sessions/[sessionId]",
+      "regex": "^/api/v1/sessions/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPsessionId": "nxtPsessionId"
+      },
+      "namedRegex": "^/api/v1/sessions/(?<nxtPsessionId>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/v1/sessions/[sessionId]/advance",
+      "regex": "^/api/v1/sessions/([^/]+?)/advance(?:/)?$",
+      "routeKeys": {
+        "nxtPsessionId": "nxtPsessionId"
+      },
+      "namedRegex": "^/api/v1/sessions/(?<nxtPsessionId>[^/]+?)/advance(?:/)?$"
+    },
+    {
+      "page": "/api/v1/sessions/[sessionId]/attempt",
+      "regex": "^/api/v1/sessions/([^/]+?)/attempt(?:/)?$",
+      "routeKeys": {
+        "nxtPsessionId": "nxtPsessionId"
+      },
+      "namedRegex": "^/api/v1/sessions/(?<nxtPsessionId>[^/]+?)/attempt(?:/)?$"
+    },
+    {
+      "page": "/api/v1/sessions/[sessionId]/attempts",
+      "regex": "^/api/v1/sessions/([^/]+?)/attempts(?:/)?$",
+      "routeKeys": {
+        "nxtPsessionId": "nxtPsessionId"
+      },
+      "namedRegex": "^/api/v1/sessions/(?<nxtPsessionId>[^/]+?)/attempts(?:/)?$"
+    },
+    {
+      "page": "/api/v1/sessions/[sessionId]/help",
+      "regex": "^/api/v1/sessions/([^/]+?)/help(?:/)?$",
+      "routeKeys": {
+        "nxtPsessionId": "nxtPsessionId"
+      },
+      "namedRegex": "^/api/v1/sessions/(?<nxtPsessionId>[^/]+?)/help(?:/)?$"
+    },
+    {
+      "page": "/api/v1/solve/[threadId]/reveal",
+      "regex": "^/api/v1/solve/([^/]+?)/reveal(?:/)?$",
+      "routeKeys": {
+        "nxtPthreadId": "nxtPthreadId"
+      },
+      "namedRegex": "^/api/v1/solve/(?<nxtPthreadId>[^/]+?)/reveal(?:/)?$"
+    },
+    {
+      "page": "/api/v1/solve/[threadId]/turn",
+      "regex": "^/api/v1/solve/([^/]+?)/turn(?:/)?$",
+      "routeKeys": {
+        "nxtPthreadId": "nxtPthreadId"
+      },
+      "namedRegex": "^/api/v1/solve/(?<nxtPthreadId>[^/]+?)/turn(?:/)?$"
+    },
+    {
+      "page": "/api/v1/students/[studentId]/consent",
+      "regex": "^/api/v1/students/([^/]+?)/consent(?:/)?$",
+      "routeKeys": {
+        "nxtPstudentId": "nxtPstudentId"
+      },
+      "namedRegex": "^/api/v1/students/(?<nxtPstudentId>[^/]+?)/consent(?:/)?$"
+    },
+    {
+      "page": "/api/v1/students/[studentId]/reset-pin",
+      "regex": "^/api/v1/students/([^/]+?)/reset\\-pin(?:/)?$",
+      "routeKeys": {
+        "nxtPstudentId": "nxtPstudentId"
+      },
+      "namedRegex": "^/api/v1/students/(?<nxtPstudentId>[^/]+?)/reset\\-pin(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/cohorts/[id]/assignments",
+      "regex": "^/api/v1/teacher/cohorts/([^/]+?)/assignments(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/teacher/cohorts/(?<nxtPid>[^/]+?)/assignments(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/cohorts/[id]/assignments/[assignmentId]",
+      "regex": "^/api/v1/teacher/cohorts/([^/]+?)/assignments/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid",
+        "nxtPassignmentId": "nxtPassignmentId"
+      },
+      "namedRegex": "^/api/v1/teacher/cohorts/(?<nxtPid>[^/]+?)/assignments/(?<nxtPassignmentId>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/cohorts/[id]/invite",
+      "regex": "^/api/v1/teacher/cohorts/([^/]+?)/invite(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/teacher/cohorts/(?<nxtPid>[^/]+?)/invite(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/cohorts/[id]/overview",
+      "regex": "^/api/v1/teacher/cohorts/([^/]+?)/overview(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/teacher/cohorts/(?<nxtPid>[^/]+?)/overview(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/cohorts/[id]/settings",
+      "regex": "^/api/v1/teacher/cohorts/([^/]+?)/settings(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/teacher/cohorts/(?<nxtPid>[^/]+?)/settings(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/cohorts/[id]/students/[studentId]",
+      "regex": "^/api/v1/teacher/cohorts/([^/]+?)/students/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid",
+        "nxtPstudentId": "nxtPstudentId"
+      },
+      "namedRegex": "^/api/v1/teacher/cohorts/(?<nxtPid>[^/]+?)/students/(?<nxtPstudentId>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/cohorts/[id]/students/[studentId]/remove",
+      "regex": "^/api/v1/teacher/cohorts/([^/]+?)/students/([^/]+?)/remove(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid",
+        "nxtPstudentId": "nxtPstudentId"
+      },
+      "namedRegex": "^/api/v1/teacher/cohorts/(?<nxtPid>[^/]+?)/students/(?<nxtPstudentId>[^/]+?)/remove(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/flags/[id]/approve-item",
+      "regex": "^/api/v1/teacher/flags/([^/]+?)/approve\\-item(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/teacher/flags/(?<nxtPid>[^/]+?)/approve\\-item(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/flags/[id]/report-item",
+      "regex": "^/api/v1/teacher/flags/([^/]+?)/report\\-item(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/teacher/flags/(?<nxtPid>[^/]+?)/report\\-item(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/flags/[id]/resolve",
+      "regex": "^/api/v1/teacher/flags/([^/]+?)/resolve(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/teacher/flags/(?<nxtPid>[^/]+?)/resolve(?:/)?$"
+    },
+    {
+      "page": "/api/v1/worlds/[id]",
+      "regex": "^/api/v1/worlds/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/worlds/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/v1/worlds/[id]/bosses",
+      "regex": "^/api/v1/worlds/([^/]+?)/bosses(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/worlds/(?<nxtPid>[^/]+?)/bosses(?:/)?$"
+    },
+    {
+      "page": "/api/v1/worlds/[id]/map",
+      "regex": "^/api/v1/worlds/([^/]+?)/map(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/worlds/(?<nxtPid>[^/]+?)/map(?:/)?$"
+    },
+    {
+      "page": "/api/v1/worlds/[id]/quick-check",
+      "regex": "^/api/v1/worlds/([^/]+?)/quick\\-check(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/worlds/(?<nxtPid>[^/]+?)/quick\\-check(?:/)?$"
+    },
+    {
+      "page": "/console/packs/[id]",
+      "regex": "^/console/packs/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/console/packs/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/console/plans/[id]",
+      "regex": "^/console/plans/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/console/plans/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/console/review/catalog/[slug]",
+      "regex": "^/console/review/catalog/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPslug": "nxtPslug"
+      },
+      "namedRegex": "^/console/review/catalog/(?<nxtPslug>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/console/review/[kind]/[id]",
+      "regex": "^/console/review/([^/]+?)/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPkind": "nxtPkind",
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/console/review/(?<nxtPkind>[^/]+?)/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/join/[code]",
+      "regex": "^/join/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPcode": "nxtPcode"
+      },
+      "namedRegex": "^/join/(?<nxtPcode>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/teacher/cohorts/[id]",
+      "regex": "^/teacher/cohorts/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/teacher/cohorts/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/teacher/cohorts/[id]/students/[studentId]",
+      "regex": "^/teacher/cohorts/([^/]+?)/students/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid",
+        "nxtPstudentId": "nxtPstudentId"
+      },
+      "namedRegex": "^/teacher/cohorts/(?<nxtPid>[^/]+?)/students/(?<nxtPstudentId>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/worlds/[worldId]",
+      "regex": "^/worlds/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPworldId": "nxtPworldId"
+      },
+      "namedRegex": "^/worlds/(?<nxtPworldId>[^/]+?)(?:/)?$"
+    }
+  ],
+  "staticRoutes": [
+    {
+      "page": "/",
+      "regex": "^/(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/(?:/)?$"
+    },
+    {
+      "page": "/_global-error",
+      "regex": "^/_global\\-error(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_global\\-error(?:/)?$"
+    },
+    {
+      "page": "/_not-found",
+      "regex": "^/_not\\-found(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_not\\-found(?:/)?$"
+    },
+    {
+      "page": "/account/restore",
+      "regex": "^/account/restore(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/account/restore(?:/)?$"
+    },
+    {
+      "page": "/api/ops/tick",
+      "regex": "^/api/ops/tick(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/ops/tick(?:/)?$"
+    },
+    {
+      "page": "/api/v1/account/delete",
+      "regex": "^/api/v1/account/delete(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/account/delete(?:/)?$"
+    },
+    {
+      "page": "/api/v1/account/delete/google",
+      "regex": "^/api/v1/account/delete/google(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/account/delete/google(?:/)?$"
+    },
+    {
+      "page": "/api/v1/account/restore",
+      "regex": "^/api/v1/account/restore(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/account/restore(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/catalog/courses",
+      "regex": "^/api/v1/admin/catalog/courses(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/catalog/courses(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/catalog/status",
+      "regex": "^/api/v1/admin/catalog/status(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/catalog/status(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/cohorts",
+      "regex": "^/api/v1/admin/cohorts(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/cohorts(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/content-review",
+      "regex": "^/api/v1/admin/content\\-review(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/content\\-review(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/intel/budget",
+      "regex": "^/api/v1/admin/intel/budget(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/intel/budget(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/intel/credit",
+      "regex": "^/api/v1/admin/intel/credit(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/intel/credit(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/intel/gate",
+      "regex": "^/api/v1/admin/intel/gate(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/intel/gate(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/intel/individual",
+      "regex": "^/api/v1/admin/intel/individual(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/intel/individual(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/intel/metrics",
+      "regex": "^/api/v1/admin/intel/metrics(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/intel/metrics(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/intel/restricted-alternatives",
+      "regex": "^/api/v1/admin/intel/restricted\\-alternatives(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/intel/restricted\\-alternatives(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/invites",
+      "regex": "^/api/v1/admin/invites(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/invites(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/packs",
+      "regex": "^/api/v1/admin/packs(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/packs(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/plans",
+      "regex": "^/api/v1/admin/plans(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/plans(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/plans/sample",
+      "regex": "^/api/v1/admin/plans/sample(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/plans/sample(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/staff",
+      "regex": "^/api/v1/admin/staff(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/staff(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/ai-consent",
+      "regex": "^/api/v1/auth/ai\\-consent(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/ai\\-consent(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/demo-admin-login",
+      "regex": "^/api/v1/auth/demo\\-admin\\-login(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/demo\\-admin\\-login(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/google/callback",
+      "regex": "^/api/v1/auth/google/callback(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/google/callback(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/google/start",
+      "regex": "^/api/v1/auth/google/start(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/google/start(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/google/status",
+      "regex": "^/api/v1/auth/google/status(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/google/status(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/login",
+      "regex": "^/api/v1/auth/login(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/login(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/logout",
+      "regex": "^/api/v1/auth/logout(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/logout(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/signup",
+      "regex": "^/api/v1/auth/signup(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/signup(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/signup/policy",
+      "regex": "^/api/v1/auth/signup/policy(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/signup/policy(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/staff-login",
+      "regex": "^/api/v1/auth/staff\\-login(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/staff\\-login(?:/)?$"
+    },
+    {
+      "page": "/api/v1/auth/student-login",
+      "regex": "^/api/v1/auth/student\\-login(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/auth/student\\-login(?:/)?$"
+    },
+    {
+      "page": "/api/v1/catalog/categories",
+      "regex": "^/api/v1/catalog/categories(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/catalog/categories(?:/)?$"
+    },
+    {
+      "page": "/api/v1/catalog/courses",
+      "regex": "^/api/v1/catalog/courses(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/catalog/courses(?:/)?$"
+    },
+    {
+      "page": "/api/v1/catalog/match",
+      "regex": "^/api/v1/catalog/match(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/catalog/match(?:/)?$"
+    },
+    {
+      "page": "/api/v1/catalog/search",
+      "regex": "^/api/v1/catalog/search(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/catalog/search(?:/)?$"
+    },
+    {
+      "page": "/api/v1/catalog/suggestions",
+      "regex": "^/api/v1/catalog/suggestions(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/catalog/suggestions(?:/)?$"
+    },
+    {
+      "page": "/api/v1/classes/join",
+      "regex": "^/api/v1/classes/join(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/classes/join(?:/)?$"
+    },
+    {
+      "page": "/api/v1/classes/leave",
+      "regex": "^/api/v1/classes/leave(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/classes/leave(?:/)?$"
+    },
+    {
+      "page": "/api/v1/classes/lookup",
+      "regex": "^/api/v1/classes/lookup(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/classes/lookup(?:/)?$"
+    },
+    {
+      "page": "/api/v1/classes/notice/seen",
+      "regex": "^/api/v1/classes/notice/seen(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/classes/notice/seen(?:/)?$"
+    },
+    {
+      "page": "/api/v1/health",
+      "regex": "^/api/v1/health(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/health(?:/)?$"
+    },
+    {
+      "page": "/api/v1/home",
+      "regex": "^/api/v1/home(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/home(?:/)?$"
+    },
+    {
+      "page": "/api/v1/map",
+      "regex": "^/api/v1/map(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/map(?:/)?$"
+    },
+    {
+      "page": "/api/v1/me",
+      "regex": "^/api/v1/me(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/me(?:/)?$"
+    },
+    {
+      "page": "/api/v1/profile/learning",
+      "regex": "^/api/v1/profile/learning(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/profile/learning(?:/)?$"
+    },
+    {
+      "page": "/api/v1/quests/today",
+      "regex": "^/api/v1/quests/today(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/quests/today(?:/)?$"
+    },
+    {
+      "page": "/api/v1/quests/today/start",
+      "regex": "^/api/v1/quests/today/start(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/quests/today/start(?:/)?$"
+    },
+    {
+      "page": "/api/v1/sessions",
+      "regex": "^/api/v1/sessions(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/sessions(?:/)?$"
+    },
+    {
+      "page": "/api/v1/sessions/start",
+      "regex": "^/api/v1/sessions/start(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/sessions/start(?:/)?$"
+    },
+    {
+      "page": "/api/v1/solve",
+      "regex": "^/api/v1/solve(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/solve(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/cohorts",
+      "regex": "^/api/v1/teacher/cohorts(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/teacher/cohorts(?:/)?$"
+    },
+    {
+      "page": "/api/v1/teacher/flags",
+      "regex": "^/api/v1/teacher/flags(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/teacher/flags(?:/)?$"
+    },
+    {
+      "page": "/api/v1/welcome",
+      "regex": "^/api/v1/welcome(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/welcome(?:/)?$"
+    },
+    {
+      "page": "/api/v1/welcome/complete",
+      "regex": "^/api/v1/welcome/complete(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/welcome/complete(?:/)?$"
+    },
+    {
+      "page": "/api/v1/welcome/level",
+      "regex": "^/api/v1/welcome/level(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/welcome/level(?:/)?$"
+    },
+    {
+      "page": "/api/v1/worlds",
+      "regex": "^/api/v1/worlds(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/worlds(?:/)?$"
+    },
+    {
+      "page": "/console",
+      "regex": "^/console(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console(?:/)?$"
+    },
+    {
+      "page": "/console/catalog",
+      "regex": "^/console/catalog(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/catalog(?:/)?$"
+    },
+    {
+      "page": "/console/classes",
+      "regex": "^/console/classes(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/classes(?:/)?$"
+    },
+    {
+      "page": "/console/components",
+      "regex": "^/console/components(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/components(?:/)?$"
+    },
+    {
+      "page": "/console/intel",
+      "regex": "^/console/intel(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/intel(?:/)?$"
+    },
+    {
+      "page": "/console/invites",
+      "regex": "^/console/invites(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/invites(?:/)?$"
+    },
+    {
+      "page": "/console/packs",
+      "regex": "^/console/packs(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/packs(?:/)?$"
+    },
+    {
+      "page": "/console/plans",
+      "regex": "^/console/plans(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/plans(?:/)?$"
+    },
+    {
+      "page": "/console/review",
+      "regex": "^/console/review(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/review(?:/)?$"
+    },
+    {
+      "page": "/console/staff",
+      "regex": "^/console/staff(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/staff(?:/)?$"
+    },
+    {
+      "page": "/dev/ui",
+      "regex": "^/dev/ui(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dev/ui(?:/)?$"
+    },
+    {
+      "page": "/gapmap",
+      "regex": "^/gapmap(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/gapmap(?:/)?$"
+    },
+    {
+      "page": "/home",
+      "regex": "^/home(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/home(?:/)?$"
+    },
+    {
+      "page": "/learn",
+      "regex": "^/learn(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/learn(?:/)?$"
+    },
+    {
+      "page": "/login",
+      "regex": "^/login(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/login(?:/)?$"
+    },
+    {
+      "page": "/map",
+      "regex": "^/map(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/map(?:/)?$"
+    },
+    {
+      "page": "/play",
+      "regex": "^/play(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/play(?:/)?$"
+    },
+    {
+      "page": "/profile",
+      "regex": "^/profile(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/profile(?:/)?$"
+    },
+    {
+      "page": "/robots.txt",
+      "regex": "^/robots\\.txt(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/robots\\.txt(?:/)?$"
+    },
+    {
+      "page": "/session",
+      "regex": "^/session(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/session(?:/)?$"
+    },
+    {
+      "page": "/signup",
+      "regex": "^/signup(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/signup(?:/)?$"
+    },
+    {
+      "page": "/solve",
+      "regex": "^/solve(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/solve(?:/)?$"
+    },
+    {
+      "page": "/staff-login",
+      "regex": "^/staff\\-login(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/staff\\-login(?:/)?$"
+    },
+    {
+      "page": "/teacher",
+      "regex": "^/teacher(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/teacher(?:/)?$"
+    },
+    {
+      "page": "/welcome",
+      "regex": "^/welcome(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/welcome(?:/)?$"
+    },
+    {
+      "page": "/worlds",
+      "regex": "^/worlds(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/worlds(?:/)?$"
+    },
+    {
+      "page": "/worlds/new",
+      "regex": "^/worlds/new(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/worlds/new(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "rsc",
+    "varyHeader": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+    "prefetchHeader": "next-router-prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSegmentHeader": "next-router-segment-prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments",
+    "clientParamParsing": false,
+    "dynamicRSCPrerender": false
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  }
+}
