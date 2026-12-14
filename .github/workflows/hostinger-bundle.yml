@@ -39,7 +39,7 @@ jobs:
 
       - name: Install (hoisted layout so standalone node_modules is flat with no .pnpm symlinks)
         run: |
-          echo "node-linker=hoisted" >> .npmrc
+          echo "nodeLinker: hoisted" >> pnpm-workspace.yaml
           pnpm install --frozen-lockfile
 
       - name: Secret scan (repository, this workflow included)
