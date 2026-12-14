@@ -37,8 +37,10 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: Install
-        run: pnpm install --frozen-lockfile
+      - name: Install (hoisted layout so standalone node_modules is flat with no .pnpm symlinks)
+        run: |
+          echo "node-linker=hoisted" >> .npmrc
+          pnpm install --frozen-lockfile
 
       - name: Secret scan (repository, this workflow included)
         run: pnpm check:secrets
@@ -79,10 +81,7 @@ jobs:
           cp -RL ../hostinger-bundle/. .
           : > .gitignore
           git add -f -A
-          if [ ! -d apps/web/node_modules/next ]; then
-            echo "ERROR: apps/web/node_modules/next missing from deploy bundle!" >&2
-            exit 1
-          fi
+          node -e "require.resolve('next', { paths: ['./apps/web'] }); require.resolve('@swc/helpers/_/_interop_require_default', { paths: ['./apps/web'] });"
           if git diff --cached --quiet; then
             echo "Bundle unchanged; nothing to publish."
             exit 0
