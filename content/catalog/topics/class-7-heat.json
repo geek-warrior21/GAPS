@@ -1,0 +1,2408 @@
+{
+  "standard": 1,
+  "slug": "class-7-heat",
+  "level": "7",
+  "subject": "school-science",
+  "title": "Heat",
+  "syllabusRef": "CBSE NCERT 2023-24 Class 7 Science ch 3",
+  "source": "plan",
+  "provenance": {
+    "authorSource": "agent",
+    "modelLabel": "Gem (original Class 7 demo authoring, no model API)",
+    "promptVersion": "agent-authoring-1",
+    "date": "2026-12-14"
+  },
+  "concepts": [
+    {
+      "key": "conduction",
+      "title": "Conduction, conductors, and insulators",
+      "studentTitle": "How heat moves through solids",
+      "objective": "I can explain conduction and tell conductors of heat from insulators.",
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "Heat flows from hotter objects to cooler ones. Conduction passes heat through solids by contact.",
+      "hook": "A steel bench in a sunny park feels hotter than a wooden bench.",
+      "misconceptions": [
+        {
+          "id": "ht-cold-flows",
+          "title": "Thinking cold flows into warm things",
+          "studentFeedback": "Touching ice makes your hand feel cold right away. Still, heat leaves your warm hand and flows into the ice.",
+          "teacherNote": "Learner thinks cold is a substance flowing into warm objects.",
+          "refutation": "Cold does not flow. Heat always travels from the hotter object to the cooler object.",
+          "diagnosticItemId": "ht-c1-flow"
+        },
+        {
+          "id": "ht-wool-makes-heat",
+          "title": "Thinking woollen clothes generate their own heat",
+          "studentFeedback": "A thick sweater keeps you cosy in winter. Yet wool makes no heat; it traps air to keep your body heat in.",
+          "teacherNote": "Learner thinks insulating materials are heat sources.",
+          "refutation": "Wool and trapped air are insulators. They slow heat from leaving your warm body into the cool air.",
+          "diagnosticItemId": "ht-c1-wool"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Compare conductors and insulators in the table. Metals pass heat along quickly by conduction. Wood, plastic, and trapped air slow heat down.",
+          "visual": {
+            "type": "table",
+            "caption": "Conductors vs insulators of heat",
+            "columns": [
+              "Group",
+              "How heat moves",
+              "Examples"
+            ],
+            "rows": [
+              [
+                "Conductors",
+                "Heat passes fast",
+                "Copper, steel, aluminium"
+              ],
+              [
+                "Insulators",
+                "Heat passes very slowly",
+                "Wood, plastic, wool, air"
+              ]
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "A cooking pan has a metal base and a plastic or wooden handle. Heat passes quickly through the metal base to cook food. The handle stays cooler because plastic is an insulator."
+        },
+        {
+          "route": "steps",
+          "body": "First, find which side is hotter and which is cooler. Heat always moves from hotter to cooler. Second, check the material. Metals conduct heat fast, while wood, plastic, and wool insulate."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "ht-c1-flow",
+          "difficulty": 1,
+          "skill": "heat-direction",
+          "targets": [
+            "ht-cold-flows"
+          ],
+          "prompt": "Raju holds a cool steel spoon in his warm hand. Which way does heat move?",
+          "hints": [
+            "Remember the direction heat always travels.",
+            "Compare which object starts warmer: the hand or the spoon.",
+            "Energy moves from the warmer body to the cooler one."
+          ],
+          "workedExample": {
+            "prompt": "A warm pebble sits on a cool marble floor. Which way does heat flow?",
+            "steps": [
+              "The pebble is warmer than the floor.",
+              "Heat always flows from warmer to cooler, so it moves into the floor."
+            ],
+            "result": "From the pebble into the floor"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "From Raju's warm hand into the cooler spoon"
+            },
+            {
+              "id": "opt_b",
+              "label": "Cold moves from the spoon into Raju's hand"
+            },
+            {
+              "id": "opt_c",
+              "label": "Heat moves from the cooler spoon to the warmer hand"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-cold-flows",
+            "opt_c": "ht-cold-flows"
+          }
+        },
+        {
+          "kind": "cloze",
+          "id": "ht-c1-cloze",
+          "difficulty": 1,
+          "skill": "conduction-definition",
+          "targets": [
+            "ht-cold-flows"
+          ],
+          "prompt": "Complete the sentence about heat transfer in solids.",
+          "hints": [
+            "Particles in a solid pass energy to neighbours by contact.",
+            "This mode of heat transfer happens mainly in solids.",
+            "Choose the heat-transfer word from the bank."
+          ],
+          "workedExample": {
+            "prompt": "Complete: Materials that block heat flow are called ___.",
+            "steps": [
+              "Poor conductors slow heat transfer.",
+              "They are called insulators."
+            ],
+            "result": "insulators"
+          },
+          "before": "Heat passes through a solid metal rod mainly by ",
+          "after": ".",
+          "wordBank": [
+            "conduction",
+            "evaporation",
+            "freezing",
+            "rusting"
+          ],
+          "blanks": [
+            [
+              "conduction"
+            ]
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c1-wool",
+          "difficulty": 1,
+          "skill": "insulator-wool",
+          "targets": [
+            "ht-wool-makes-heat"
+          ],
+          "prompt": "Why does a woollen shawl keep you warm on a chilly Shimla evening?",
+          "hints": [
+            "Does a folded shawl feel hot if nobody wears it?",
+            "Air trapped between wool fibres is a poor conductor.",
+            "An insulator keeps your own body warmth near your skin."
+          ],
+          "workedExample": {
+            "prompt": "Why do birds fluff up their feathers in winter?",
+            "steps": [
+              "Fluffed feathers trap a layer of air.",
+              "Trapped air slows heat loss from the bird's body."
+            ],
+            "result": "To trap insulating air"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Wool traps air, which slows body heat from escaping"
+            },
+            {
+              "id": "opt_b",
+              "label": "Wool produces fresh heat inside its threads"
+            },
+            {
+              "id": "opt_c",
+              "label": "Wool conducts cold air away rapidly"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-wool-makes-heat",
+            "opt_c": "ht-cold-flows"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c1-conductor",
+          "difficulty": 1,
+          "skill": "identify-conductor",
+          "targets": [
+            "ht-wool-makes-heat"
+          ],
+          "prompt": "Which material is a good conductor of heat?",
+          "hints": [
+            "Think about what cooking pots are made of.",
+            "Wood and plastic are used for handles, not bases.",
+            "Pick the metal in the list."
+          ],
+          "workedExample": {
+            "prompt": "Which conducts heat better: aluminium or cork?",
+            "steps": [
+              "Aluminium is a metal; cork is plant bark.",
+              "Metals are good conductors of heat."
+            ],
+            "result": "Aluminium"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Copper"
+            },
+            {
+              "id": "opt_b",
+              "label": "Dry wood"
+            },
+            {
+              "id": "opt_c",
+              "label": "Plastic"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "match",
+          "id": "ht-c1-match",
+          "difficulty": 2,
+          "skill": "match-material-role",
+          "targets": [
+            "ht-wool-makes-heat"
+          ],
+          "prompt": "Match each kitchen object part to its heat role.",
+          "hints": [
+            "Metals pass heat quickly to food.",
+            "Handles need a rigid insulator.",
+            "Cloth mitts trap air around your hand."
+          ],
+          "workedExample": {
+            "prompt": "Why does a steel pressure cooker have a plastic grip?",
+            "steps": [
+              "Steel conducts heat to cook food.",
+              "Plastic insulates so hands stay safe."
+            ],
+            "result": "Steel conducts; plastic insulates"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Copper bottom of a pan"
+            },
+            {
+              "id": "l2",
+              "label": "Wooden handle of a ladle"
+            },
+            {
+              "id": "l3",
+              "label": "Cotton oven mitt"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Conductor to pass heat quickly"
+            },
+            {
+              "id": "r2",
+              "label": "Hard insulator for a safe grip"
+            },
+            {
+              "id": "r3",
+              "label": "Soft insulator trapping air"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "multi_select",
+          "id": "ht-c1-multi",
+          "difficulty": 2,
+          "skill": "select-insulators",
+          "targets": [
+            "ht-wool-makes-heat"
+          ],
+          "prompt": "Select all the insulators (poor conductors) of heat.",
+          "hints": [
+            "Cross out the metal from the list.",
+            "Look for non-metals that slow heat flow.",
+            "Pick the three non-metal choices."
+          ],
+          "workedExample": {
+            "prompt": "Which are insulators: wool, copper, rubber?",
+            "steps": [
+              "Copper is a metal conductor.",
+              "Wool and rubber are insulators."
+            ],
+            "result": "Wool and rubber"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Dry wood"
+            },
+            {
+              "id": "opt_b",
+              "label": "Trapped air"
+            },
+            {
+              "id": "opt_c",
+              "label": "Plastic"
+            },
+            {
+              "id": "opt_d",
+              "label": "Aluminium"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_c"
+          ],
+          "distractorMap": {
+            "opt_d": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c1-tile",
+          "difficulty": 2,
+          "skill": "floor-feel",
+          "targets": [
+            "ht-cold-flows"
+          ],
+          "prompt": "In winter, a marble floor feels colder to bare feet than a jute rug in the same room. Why?",
+          "hints": [
+            "Both the floor and the rug sit at the same room temperature.",
+            "Your feet are warmer than the room.",
+            "Stone conducts heat out of your skin faster than a rug."
+          ],
+          "workedExample": {
+            "prompt": "Why does a metal spoon feel colder than a wooden spoon in a cool room?",
+            "steps": [
+              "Both are at room temperature.",
+              "Metal pulls heat from your hand faster."
+            ],
+            "result": "Metal conducts heat away faster"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Marble conducts heat away from your feet faster than jute"
+            },
+            {
+              "id": "opt_b",
+              "label": "Marble is always ten degrees colder than the room"
+            },
+            {
+              "id": "opt_c",
+              "label": "Jute generates heat on its own"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-cold-flows",
+            "opt_c": "ht-wool-makes-heat"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "ht-c1-order",
+          "difficulty": 2,
+          "skill": "order-conduction-steps",
+          "targets": [
+            "ht-cold-flows"
+          ],
+          "prompt": "Put these steps of conduction along a metal bar in order.",
+          "hints": [
+            "Start with heat entering one end.",
+            "Next, energy travels along the solid.",
+            "End with warmth reaching the far side."
+          ],
+          "workedExample": {
+            "prompt": "Order how a metal handle warms up.",
+            "steps": [
+              "Pan base warms first.",
+              "Heat conducts along the metal.",
+              "Handle gets warm."
+            ],
+            "result": "Base warms, heat conducts, handle warms"
+          },
+          "options": [
+            {
+              "id": "s1",
+              "label": "One end of the metal bar gets warmed"
+            },
+            {
+              "id": "s2",
+              "label": "Heat passes from particle to neighbour along the bar"
+            },
+            {
+              "id": "s3",
+              "label": "The far end of the bar feels warm too"
+            }
+          ],
+          "key": [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c1-blankets",
+          "difficulty": 3,
+          "skill": "two-thin-blankets",
+          "targets": [
+            "ht-wool-makes-heat"
+          ],
+          "prompt": "Two thin blankets often feel warmer than one thick blanket. Why?",
+          "hints": [
+            "Think about what sits in the gap between two blankets.",
+            "Still air is an excellent insulator.",
+            "Trapped air slows body heat from escaping."
+          ],
+          "workedExample": {
+            "prompt": "Why do double-pane windows keep rooms cooler in summer?",
+            "steps": [
+              "Air sits sealed between two glass panes.",
+              "That air layer slows outside heat from entering."
+            ],
+            "result": "Trapped air acts as an insulator"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "An extra layer of air is trapped between the two blankets"
+            },
+            {
+              "id": "opt_b",
+              "label": "Two blankets make twice as much heat"
+            },
+            {
+              "id": "opt_c",
+              "label": "Thin cloth conducts heat much faster"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-wool-makes-heat",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c1-ice-wrap",
+          "difficulty": 3,
+          "skill": "insulator-keeps-cold",
+          "targets": [
+            "ht-cold-flows",
+            "ht-wool-makes-heat"
+          ],
+          "prompt": "A vendor wraps a block of ice in a jute sack to slow melting. How does the sack help?",
+          "hints": [
+            "Insulators slow heat moving in either direction.",
+            "Outside air is warmer than the ice.",
+            "The sack blocks warm air heat from entering the ice."
+          ],
+          "workedExample": {
+            "prompt": "Why does a woollen wrap slow an ice block from melting?",
+            "steps": [
+              "Wool traps air and insulates.",
+              "It slows warm room heat from reaching the ice."
+            ],
+            "result": "It slows outside heat from entering"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "It slows outside heat from reaching the ice"
+            },
+            {
+              "id": "opt_b",
+              "label": "It warms the ice up faster"
+            },
+            {
+              "id": "opt_c",
+              "label": "It creates cold inside the jute fibres"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-wool-makes-heat",
+            "opt_c": "ht-cold-flows"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c1-equal",
+          "difficulty": 3,
+          "skill": "thermal-equilibrium",
+          "targets": [
+            "ht-cold-flows"
+          ],
+          "prompt": "Two metal blocks at the exact same temperature touch each other. What happens to heat flow between them?",
+          "hints": [
+            "Heat flows because of a temperature difference.",
+            "Here both blocks have the same temperature.",
+            "With no difference, net flow stops."
+          ],
+          "workedExample": {
+            "prompt": "When does heat stop flowing between a warm spoon and a cool bowl?",
+            "steps": [
+              "Heat moves until both reach the same temperature.",
+              "Then net heat flow stops."
+            ],
+            "result": "When both reach the same temperature"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "There is no net heat flow between them"
+            },
+            {
+              "id": "opt_b",
+              "label": "The heavier block sends all its heat to the lighter one"
+            },
+            {
+              "id": "opt_c",
+              "label": "Both blocks freeze immediately"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "ht-cold-flows"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c1-house",
+          "difficulty": 3,
+          "skill": "insulation-design",
+          "targets": [
+            "ht-wool-makes-heat"
+          ],
+          "prompt": "Hollow bricks with trapped air pockets help keep a home comfortable in summer. Why?",
+          "hints": [
+            "Remember whether trapped air is a conductor or an insulator.",
+            "Summer air outside is hotter than inside.",
+            "An insulating wall slows heat entering the home."
+          ],
+          "workedExample": {
+            "prompt": "Why do thatched roofs stay cooler under strong sun?",
+            "steps": [
+              "Dry straw traps air pockets.",
+              "Those pockets slow heat conduction downwards."
+            ],
+            "result": "Trapped air slows heat conduction"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Trapped air slows outside heat from conducting through the wall"
+            },
+            {
+              "id": "opt_b",
+              "label": "Hollow bricks blow cool wind into rooms"
+            },
+            {
+              "id": "opt_c",
+              "label": "Air is a better conductor than copper"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-cold-flows",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "choice",
+          "id": "ht-c1-ret1",
+          "difficulty": 1,
+          "skill": "heat-direction",
+          "targets": [
+            "ht-cold-flows"
+          ],
+          "prompt": "In which direction does heat always flow naturally?",
+          "hints": [
+            "Think of a warm cup sitting in a cool room.",
+            "Warm things cool down, never the other way on their own.",
+            "Heat leaves the hotter body."
+          ],
+          "workedExample": {
+            "prompt": "A warm stone touches cool soil. Where does heat go?",
+            "steps": [
+              "Stone is hotter than soil.",
+              "Heat flows from stone to soil."
+            ],
+            "result": "From the stone to the soil"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "From a hotter object to a cooler object"
+            },
+            {
+              "id": "opt_b",
+              "label": "From a cooler object to a hotter object"
+            },
+            {
+              "id": "opt_c",
+              "label": "Only upwards in solids"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-cold-flows",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c1-ret2",
+          "difficulty": 2,
+          "skill": "identify-conductor",
+          "targets": [
+            "ht-wool-makes-heat"
+          ],
+          "prompt": "Why are cooking pot handles made of plastic or wood?",
+          "hints": [
+            "You do not want heat racing into your hand.",
+            "Pick the word for a poor conductor.",
+            "Wood and plastic block fast heat flow."
+          ],
+          "workedExample": {
+            "prompt": "Why is a tea kettle handle wrapped in cane?",
+            "steps": [
+              "Cane is a poor conductor.",
+              "It keeps the handle comfortable to grip."
+            ],
+            "result": "Cane insulates the handle"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "They are insulators, so they stay cooler to hold"
+            },
+            {
+              "id": "opt_b",
+              "label": "They conduct heat faster than steel"
+            },
+            {
+              "id": "opt_c",
+              "label": "They make food cook twice as fast"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "choice",
+          "id": "ht-c1-ch1",
+          "difficulty": 3,
+          "skill": "insulator-keeps-cold",
+          "targets": [
+            "ht-cold-flows",
+            "ht-wool-makes-heat"
+          ],
+          "prompt": "A thermos bottle keeps chilled water cold in May AND warm soup warm in December. How can one bottle do both?",
+          "hints": [
+            "Does a thermos have a battery or heater?",
+            "In summer, heat tries to enter; in winter, heat tries to leave.",
+            "Good insulation slows heat transfer in both directions."
+          ],
+          "workedExample": {
+            "prompt": "Why can foam boxes carry either cold kulfi or warm food?",
+            "steps": [
+              "Foam traps air and slows heat flow.",
+              "It blocks heat entering cold items or leaving warm items."
+            ],
+            "result": "Insulation slows heat both ways"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Its insulating walls slow heat from entering OR leaving"
+            },
+            {
+              "id": "opt_b",
+              "label": "It has a tiny heater and a tiny freezer inside"
+            },
+            {
+              "id": "opt_c",
+              "label": "It stops cold from leaking out in summer only"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-wool-makes-heat",
+            "opt_c": "ht-cold-flows"
+          }
+        },
+        {
+          "kind": "multi_select",
+          "id": "ht-c1-ch2",
+          "difficulty": 3,
+          "skill": "conduction-definition",
+          "targets": [
+            "ht-cold-flows",
+            "ht-wool-makes-heat"
+          ],
+          "prompt": "Select every true statement about conduction.",
+          "hints": [
+            "Check each sentence against the core rules of heat.",
+            "Remember that cold is not a flowing substance.",
+            "Three statements are accurate."
+          ],
+          "workedExample": {
+            "prompt": "Is conduction the main heat transfer in a copper rod?",
+            "steps": [
+              "Copper is a solid metal.",
+              "Heat moves along solids by conduction."
+            ],
+            "result": "Yes"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Conduction happens mainly in solids by contact"
+            },
+            {
+              "id": "opt_b",
+              "label": "Heat moves from hotter regions to cooler regions"
+            },
+            {
+              "id": "opt_c",
+              "label": "Metals are generally good conductors of heat"
+            },
+            {
+              "id": "opt_d",
+              "label": "Cold moves from ice into your hand"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_c"
+          ],
+          "distractorMap": {
+            "opt_d": "ht-cold-flows"
+          }
+        }
+      ],
+      "sequence": [
+        "ht-c1-flow",
+        "ht-c1-cloze",
+        "ht-c1-wool",
+        "ht-c1-conductor",
+        "ht-c1-match",
+        "ht-c1-multi",
+        "ht-c1-tile",
+        "ht-c1-order",
+        "ht-c1-blankets",
+        "ht-c1-ice-wrap",
+        "ht-c1-equal",
+        "ht-c1-house"
+      ]
+    },
+    {
+      "key": "convection",
+      "title": "Convection in liquids and gases",
+      "studentTitle": "Rising warm fluids and convection",
+      "objective": "I can explain how convection currents transfer heat in liquids and gases.",
+      "verifiability": "keyed",
+      "prerequisites": [
+        "conduction"
+      ],
+      "minutes": 10,
+      "keyIdea": "In liquids and gases, warm fluid rises and cool fluid sinks in a loop.",
+      "hook": "Warm air rises above a sunny school playground and lifts paper kites high.",
+      "misconceptions": [
+        {
+          "id": "ht-conv-solids",
+          "title": "Thinking convection happens inside solid metal rods",
+          "studentFeedback": "Both conduction and convection move heat, so they are easy to mix up. Convection needs fluid particles to flow freely.",
+          "teacherNote": "Learner applies convection to solids.",
+          "refutation": "Solid particles stay fixed in place. Convection happens only in liquids and gases that can flow.",
+          "diagnosticItemId": "ht-c2-media"
+        },
+        {
+          "id": "ht-warm-sinks",
+          "title": "Thinking warm air or water sinks downwards",
+          "studentFeedback": "Warming makes a liquid or gas expand slightly and become lighter for its size. Lighter fluid floats upward, not down.",
+          "teacherNote": "Learner reverses the direction of warm and cool fluid movement.",
+          "refutation": "Warm air and warm water rise. Cooler, heavier fluid sinks down to replace them.",
+          "diagnosticItemId": "ht-c2-rise"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Follow the loop in the diagram. Warm air or water rises up. Cool air or water sinks down to fill its space, completing a convection current.",
+          "visual": {
+            "type": "flow",
+            "title": "How a convection loop moves",
+            "nodes": [
+              {
+                "id": "n1",
+                "label": "Fluid warms at bottom"
+              },
+              {
+                "id": "n2",
+                "label": "Warm fluid rises"
+              },
+              {
+                "id": "n3",
+                "label": "Fluid cools near top"
+              },
+              {
+                "id": "n4",
+                "label": "Cool fluid sinks down"
+              }
+            ],
+            "edges": [
+              {
+                "from": "n1",
+                "to": "n2"
+              },
+              {
+                "from": "n2",
+                "to": "n3"
+              },
+              {
+                "from": "n3",
+                "to": "n4"
+              },
+              {
+                "from": "n4",
+                "to": "n1"
+              }
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Look at where room air conditioners and exhaust fans are mounted. Both sit high on the wall. Warm indoor air rises toward the ceiling, while cool air from an AC sinks gently across the room."
+        },
+        {
+          "route": "steps",
+          "body": "Step 1: Check whether the material is a liquid or gas. Step 2: Remember warm fluid rises and cool fluid sinks. Step 3: Trace the circular loop that spreads heat through the whole fluid."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "ht-c2-media",
+          "difficulty": 1,
+          "skill": "convection-states",
+          "targets": [
+            "ht-conv-solids"
+          ],
+          "prompt": "In which states of matter can convection transfer heat?",
+          "hints": [
+            "Convection requires the material itself to flow in currents.",
+            "Can particles in a solid iron rod flow around in loops?",
+            "Pick the two states that can flow easily."
+          ],
+          "workedExample": {
+            "prompt": "Can convection happen in a glass of water?",
+            "steps": [
+              "Water is a liquid, so it can flow.",
+              "Yes, heat spreads in water by convection."
+            ],
+            "result": "Yes, in liquids"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Liquids and gases"
+            },
+            {
+              "id": "opt_b",
+              "label": "Solids only"
+            },
+            {
+              "id": "opt_c",
+              "label": "Empty space with no matter"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-conv-solids",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "cloze",
+          "id": "ht-c2-cloze",
+          "difficulty": 1,
+          "skill": "convection-term",
+          "targets": [
+            "ht-conv-solids"
+          ],
+          "prompt": "Complete the sentence about heat flow in water and air.",
+          "hints": [
+            "Conduction is for solids without bulk flow.",
+            "Pick the heat-transfer mode of liquids and gases.",
+            "It begins with the letters con-v."
+          ],
+          "workedExample": {
+            "prompt": "Complete: Cool air ___ to replace rising warm air.",
+            "steps": [
+              "Cool air is denser than warm air.",
+              "So it sinks downward."
+            ],
+            "result": "sinks"
+          },
+          "before": "The circular flow of rising warm fluid and sinking cool fluid is called a ",
+          "after": " current.",
+          "wordBank": [
+            "convection",
+            "conduction",
+            "magnetic",
+            "solid"
+          ],
+          "blanks": [
+            [
+              "convection"
+            ]
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c2-rise",
+          "difficulty": 1,
+          "skill": "warm-fluid-rises",
+          "targets": [
+            "ht-warm-sinks"
+          ],
+          "prompt": "Air near the ground warms on a sunny day. Which way does it move?",
+          "hints": [
+            "Warm air expands and becomes lighter for its size.",
+            "Think of how a hot-air balloon lifts off.",
+            "Lighter air floats upward."
+          ],
+          "workedExample": {
+            "prompt": "Which way does warm water at the bottom of a pot move?",
+            "steps": [
+              "Warm water is less dense than cool water.",
+              "It rises toward the surface."
+            ],
+            "result": "Upwards"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "It rises upwards"
+            },
+            {
+              "id": "opt_b",
+              "label": "It sinks into the soil"
+            },
+            {
+              "id": "opt_c",
+              "label": "It stops moving completely"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-warm-sinks",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c2-vent",
+          "difficulty": 1,
+          "skill": "exhaust-fan-placement",
+          "targets": [
+            "ht-warm-sinks"
+          ],
+          "prompt": "Why are kitchen exhaust fans and ventilators placed high up near the ceiling?",
+          "hints": [
+            "Where does warm air collect inside a room?",
+            "Warm air rises while cooler air stays lower.",
+            "High vents let the rising warm air escape."
+          ],
+          "workedExample": {
+            "prompt": "Why does an upstairs loft often feel warmer than the ground floor?",
+            "steps": [
+              "Warm air rises through the house.",
+              "Cooler air stays closer to the lower floor."
+            ],
+            "result": "Warm air rises upwards"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Warm, stale air rises up to the ceiling"
+            },
+            {
+              "id": "opt_b",
+              "label": "Warm air always gathers near the floor"
+            },
+            {
+              "id": "opt_c",
+              "label": "Walls are made of metal near the top"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-warm-sinks",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "match",
+          "id": "ht-c2-match",
+          "difficulty": 2,
+          "skill": "match-conduction-convection",
+          "targets": [
+            "ht-conv-solids"
+          ],
+          "prompt": "Match each event to conduction or convection.",
+          "hints": [
+            "Air is a gas, water is a liquid, and brass is a solid.",
+            "Solids transfer heat by conduction.",
+            "Fluids transfer heat by convection."
+          ],
+          "workedExample": {
+            "prompt": "Which mode warms a solid iron frying pan?",
+            "steps": [
+              "Iron is a solid.",
+              "Heat travels through solids by conduction."
+            ],
+            "result": "Conduction"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Warm air rising above a sunny road"
+            },
+            {
+              "id": "l2",
+              "label": "Heat moving along a solid brass spoon"
+            },
+            {
+              "id": "l3",
+              "label": "Water circulating while warming in a vessel"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Convection in a gas"
+            },
+            {
+              "id": "r2",
+              "label": "Conduction in a solid"
+            },
+            {
+              "id": "r3",
+              "label": "Convection in a liquid"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c2-ac",
+          "difficulty": 2,
+          "skill": "ac-placement",
+          "targets": [
+            "ht-warm-sinks"
+          ],
+          "prompt": "Why is an air conditioner installed high on a bedroom wall?",
+          "hints": [
+            "Compare how cool air and warm air move vertically.",
+            "Cool air is denser, so it sinks across the room.",
+            "Warm air rises up to the AC unit."
+          ],
+          "workedExample": {
+            "prompt": "Where should a room heater sit in winter, low or high?",
+            "steps": [
+              "Heated air rises.",
+              "Placing a heater low lets warm air rise and warm the room."
+            ],
+            "result": "Low near the floor"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Cool air sinks downwards while warm air rises to be cooled"
+            },
+            {
+              "id": "opt_b",
+              "label": "Cool air rises straight up to the roof"
+            },
+            {
+              "id": "opt_c",
+              "label": "Air cannot move by convection inside a room"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-warm-sinks",
+            "opt_c": "ht-conv-solids"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "ht-c2-order",
+          "difficulty": 2,
+          "skill": "order-convection-loop",
+          "targets": [
+            "ht-warm-sinks"
+          ],
+          "prompt": "Put the steps of a convection loop in air in order.",
+          "hints": [
+            "Start with the air getting warmed.",
+            "Next, warm air moves upward.",
+            "Finally, cooler air replaces it."
+          ],
+          "workedExample": {
+            "prompt": "What happens right after warm air rises off a sunny field?",
+            "steps": [
+              "Rising air leaves lower pressure behind.",
+              "Cooler nearby air flows in to replace it."
+            ],
+            "result": "Cooler air flows in"
+          },
+          "options": [
+            {
+              "id": "s1",
+              "label": "Air near a warm surface heats up and expands"
+            },
+            {
+              "id": "s2",
+              "label": "The lighter warm air rises upward"
+            },
+            {
+              "id": "s3",
+              "label": "Cooler surrounding air moves in and sinks to take its place"
+            }
+          ],
+          "key": [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        },
+        {
+          "kind": "multi_select",
+          "id": "ht-c2-multi",
+          "difficulty": 2,
+          "skill": "select-convection-examples",
+          "targets": [
+            "ht-conv-solids",
+            "ht-warm-sinks"
+          ],
+          "prompt": "Select all examples where convection plays the main role.",
+          "hints": [
+            "Cross out the solid metal wire.",
+            "Keep the three fluid-movement examples.",
+            "Air and water both form convection currents."
+          ],
+          "workedExample": {
+            "prompt": "Does convection move heat through a steel rod or through room air?",
+            "steps": [
+              "Steel is solid (conduction).",
+              "Room air is a gas (convection)."
+            ],
+            "result": "Through room air"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Cool air sinking from a high wall AC"
+            },
+            {
+              "id": "opt_b",
+              "label": "Warm air rising above a sunlit courtyard"
+            },
+            {
+              "id": "opt_c",
+              "label": "Water circulating in a solar water tank"
+            },
+            {
+              "id": "opt_d",
+              "label": "Heat moving along a solid copper wire"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_c"
+          ],
+          "distractorMap": {
+            "opt_d": "ht-conv-solids"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c2-heater",
+          "difficulty": 3,
+          "skill": "heater-placement",
+          "targets": [
+            "ht-warm-sinks"
+          ],
+          "prompt": "Why place a winter room heater near the floor instead of near the ceiling?",
+          "hints": [
+            "Think about what would happen if the heater sat at the ceiling.",
+            "Warm air would stay trapped near the ceiling.",
+            "Starting low lets rising warm air circulate everywhere."
+          ],
+          "workedExample": {
+            "prompt": "Why is a freezer compartment placed at the top of many fridges?",
+            "steps": [
+              "Cold air from the freezer sinks down.",
+              "It cools the shelves below by convection."
+            ],
+            "result": "Cold air sinks to cool the whole fridge"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Warm air from the heater rises and warms the whole room"
+            },
+            {
+              "id": "opt_b",
+              "label": "Warm air sinks down to the carpet"
+            },
+            {
+              "id": "opt_c",
+              "label": "Floors are always made of copper"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-warm-sinks",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c2-fridge",
+          "difficulty": 3,
+          "skill": "fridge-convection",
+          "targets": [
+            "ht-warm-sinks"
+          ],
+          "prompt": "In many single-door refrigerators, the freezer box sits at the very top. How does it cool the lower shelves?",
+          "hints": [
+            "Cold air is denser than warmer air.",
+            "Denser air sinks downward.",
+            "This sets up a cooling convection loop inside the fridge."
+          ],
+          "workedExample": {
+            "prompt": "Why does opening a fridge let cold air spill toward your feet?",
+            "steps": [
+              "Cold air inside is denser than room air.",
+              "It sinks downward out of the door."
+            ],
+            "result": "Dense cold air sinks"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Cold air sinks downwards while warmer air rises to the freezer"
+            },
+            {
+              "id": "opt_b",
+              "label": "Cold air floats upwards toward the roof"
+            },
+            {
+              "id": "opt_c",
+              "label": "Plastic shelves conduct heat like copper"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-warm-sinks",
+            "opt_c": "ht-conv-solids"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c2-soar",
+          "difficulty": 3,
+          "skill": "thermals-birds",
+          "targets": [
+            "ht-warm-sinks"
+          ],
+          "prompt": "Eagles circle high over sunny fields without flapping their wings. What lifts them?",
+          "hints": [
+            "Sunlight warms the ground, which warms the air above it.",
+            "Warm air rises in columns called thermals.",
+            "Birds ride these rising air currents."
+          ],
+          "workedExample": {
+            "prompt": "Why do paper lanterns rise when air inside them warms?",
+            "steps": [
+              "Warm air inside is less dense than cool outside air.",
+              "It floats upward."
+            ],
+            "result": "Warm air rises"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Upward convection currents of warm air rising off sunlit ground"
+            },
+            {
+              "id": "opt_b",
+              "label": "Conduction through the dry soil"
+            },
+            {
+              "id": "opt_c",
+              "label": "Downward currents of warm air"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-conv-solids",
+            "opt_c": "ht-warm-sinks"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c2-solid-why",
+          "difficulty": 3,
+          "skill": "convection-states",
+          "targets": [
+            "ht-conv-solids"
+          ],
+          "prompt": "Why can convection NOT happen inside a solid aluminium block?",
+          "hints": [
+            "Compare how particles move in a solid versus a liquid.",
+            "Convection needs parts of the substance to travel from place to place.",
+            "Solid particles only vibrate in place."
+          ],
+          "workedExample": {
+            "prompt": "How does heat move in a solid brick instead of convection?",
+            "steps": [
+              "Particles in brick stay fixed.",
+              "Heat moves by conduction."
+            ],
+            "result": "By conduction"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Solid particles stay locked in fixed places and cannot flow in currents"
+            },
+            {
+              "id": "opt_b",
+              "label": "Aluminium cannot ever get warm"
+            },
+            {
+              "id": "opt_c",
+              "label": "Aluminium is a liquid at room temperature"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "choice",
+          "id": "ht-c2-ret1",
+          "difficulty": 1,
+          "skill": "warm-fluid-rises",
+          "targets": [
+            "ht-warm-sinks"
+          ],
+          "prompt": "In a convection current, what does cool air do?",
+          "hints": [
+            "Warm air rises.",
+            "Cool air is denser than warm air.",
+            "So cool air moves the opposite way."
+          ],
+          "workedExample": {
+            "prompt": "Does warm water rise or sink in a tank?",
+            "steps": [
+              "Warm water is less dense.",
+              "So warm water rises."
+            ],
+            "result": "It rises"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "It sinks downwards"
+            },
+            {
+              "id": "opt_b",
+              "label": "It rises to the ceiling"
+            },
+            {
+              "id": "opt_c",
+              "label": "It turns into a solid"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-warm-sinks",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c2-ret2",
+          "difficulty": 2,
+          "skill": "convection-states",
+          "targets": [
+            "ht-conv-solids"
+          ],
+          "prompt": "Which pair of materials transfers heat mainly by convection?",
+          "hints": [
+            "Look for a gas and a liquid.",
+            "Metals, wood, and stone are solids.",
+            "Fluids carry heat by convection."
+          ],
+          "workedExample": {
+            "prompt": "Is heat transfer in ocean water conduction or convection?",
+            "steps": [
+              "Ocean water is a flowing liquid.",
+              "So convection is the main mode."
+            ],
+            "result": "Convection"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Air and water"
+            },
+            {
+              "id": "opt_b",
+              "label": "Copper and iron"
+            },
+            {
+              "id": "opt_c",
+              "label": "Wood and stone"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-conv-solids",
+            "opt_c": "ht-conv-solids"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "choice",
+          "id": "ht-c2-ch1",
+          "difficulty": 3,
+          "skill": "ac-placement",
+          "targets": [
+            "ht-warm-sinks"
+          ],
+          "prompt": "Suppose an AC sits right by the floor. What happens in the room?",
+          "hints": [
+            "Remember that cool air is denser and sinks.",
+            "If it starts at the floor, it has nowhere lower to sink.",
+            "Warm air would remain pooled higher up."
+          ],
+          "workedExample": {
+            "prompt": "What happens if a winter heater is mounted on the ceiling?",
+            "steps": [
+              "Warm air rises and stays near the ceiling.",
+              "The lower room stays chilly."
+            ],
+            "result": "Warm air pools near the ceiling"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Cool air would stay low near the floor while the upper room stayed warm"
+            },
+            {
+              "id": "opt_b",
+              "label": "Cool air would shoot straight up to the ceiling"
+            },
+            {
+              "id": "opt_c",
+              "label": "The room would cool twice as evenly"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-warm-sinks",
+            "opt_c": "ht-warm-sinks"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c2-ch2",
+          "difficulty": 3,
+          "skill": "match-conduction-convection",
+          "targets": [
+            "ht-conv-solids",
+            "ht-warm-sinks"
+          ],
+          "prompt": "A solar water heater warms water in dark tubes. Which two modes move heat from the metal tube into all the tank water?",
+          "hints": [
+            "Metal tube walls are solid.",
+            "Water inside is a liquid that circulates as it warms.",
+            "Combine the solid mode with the fluid mode."
+          ],
+          "workedExample": {
+            "prompt": "How does heat cross a steel pan base into soup?",
+            "steps": [
+              "Through solid steel by conduction.",
+              "Through liquid soup by convection."
+            ],
+            "result": "Conduction then convection"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Conduction through the metal wall, then convection in the water"
+            },
+            {
+              "id": "opt_b",
+              "label": "Convection through the metal wall only"
+            },
+            {
+              "id": "opt_c",
+              "label": "Conduction in the water with no movement"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-conv-solids",
+            "opt_c": "ht-warm-sinks"
+          }
+        }
+      ],
+      "sequence": [
+        "ht-c2-media",
+        "ht-c2-cloze",
+        "ht-c2-rise",
+        "ht-c2-vent",
+        "ht-c2-match",
+        "ht-c2-ac",
+        "ht-c2-order",
+        "ht-c2-multi",
+        "ht-c2-heater",
+        "ht-c2-fridge",
+        "ht-c2-soar",
+        "ht-c2-solid-why"
+      ]
+    },
+    {
+      "key": "radiation-breezes",
+      "title": "Radiation and land-sea breezes",
+      "studentTitle": "Radiation and coastal breezes",
+      "objective": "I can explain heat radiation, surface colours, and daytime sea and night land breezes.",
+      "verifiability": "keyed",
+      "prerequisites": [
+        "convection"
+      ],
+      "minutes": 10,
+      "keyIdea": "Radiation carries heat without any medium. Uneven heating of land and sea drives coastal breezes.",
+      "hook": "Families walk on Marina Beach in Chennai to enjoy the cool sea breeze.",
+      "misconceptions": [
+        {
+          "id": "ht-rad-needs-air",
+          "title": "Thinking sunlight heat needs air to reach Earth",
+          "studentFeedback": "We feel warmth in the air around us, so air seems necessary. Yet outer space is empty, and sunlight still reaches Earth.",
+          "teacherNote": "Learner assumes radiation requires a material medium like conduction or convection.",
+          "refutation": "Radiation travels as rays through empty space with no medium needed. That is how solar heat reaches Earth.",
+          "diagnosticItemId": "ht-c3-sun"
+        },
+        {
+          "id": "ht-breeze-swap",
+          "title": "Mixing up sea breeze and land breeze",
+          "studentFeedback": "Both breezes blow along the coast, so their names are easy to swap. A breeze is named for where it comes from.",
+          "teacherNote": "Learner confuses daytime sea breeze with night-time land breeze.",
+          "refutation": "By day, land heats faster, so cool air blows from the sea (sea breeze). At night, land cools faster, so air blows from land (land breeze).",
+          "diagnosticItemId": "ht-c3-day"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Compare daytime and night-time along a coast. Land warms faster than water in daylight, and cools faster than water at night.",
+          "visual": {
+            "type": "table",
+            "caption": "Sea breeze vs land breeze",
+            "columns": [
+              "Time",
+              "Warmer surface",
+              "Breeze direction",
+              "Name"
+            ],
+            "rows": [
+              [
+                "Day",
+                "Land",
+                "From sea to land",
+                "Sea breeze"
+              ],
+              [
+                "Night",
+                "Sea",
+                "From land to sea",
+                "Land breeze"
+              ]
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "In hot Indian summers, light cotton clothes feel cooler than black clothes. Light surfaces reflect most heat radiation, while dark surfaces absorb it fast. Sitting in winter sunshine warms you directly by radiation."
+        },
+        {
+          "route": "steps",
+          "body": "For radiation: no medium is needed; dark absorbs more, light reflects more. For coastal breezes: ask which surface is warmer right now. Air rises over the warmer surface, and breeze blows toward it."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "ht-c3-sun",
+          "difficulty": 1,
+          "skill": "radiation-no-medium",
+          "targets": [
+            "ht-rad-needs-air"
+          ],
+          "prompt": "How does heat from the Sun cross empty space to reach Earth?",
+          "hints": [
+            "Outer space has no air and no solids.",
+            "Only one mode of heat transfer works across a vacuum.",
+            "Pick the mode that travels as rays."
+          ],
+          "workedExample": {
+            "prompt": "Does heat radiation need air to travel?",
+            "steps": [
+              "Space between Sun and Earth has no air.",
+              "Yet sunlight warms Earth, so no medium is needed."
+            ],
+            "result": "No medium is needed"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "By radiation, which needs no medium"
+            },
+            {
+              "id": "opt_b",
+              "label": "By conduction through solid space"
+            },
+            {
+              "id": "opt_c",
+              "label": "By convection through air in space"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-rad-needs-air",
+            "opt_c": "ht-rad-needs-air"
+          }
+        },
+        {
+          "kind": "cloze",
+          "id": "ht-c3-cloze",
+          "difficulty": 1,
+          "skill": "radiation-term",
+          "targets": [
+            "ht-rad-needs-air"
+          ],
+          "prompt": "Complete the sentence about sunlight warming your face.",
+          "hints": [
+            "Conduction and convection both need matter.",
+            "Choose the mode that travels as rays through space.",
+            "It starts with the letters rad-."
+          ],
+          "workedExample": {
+            "prompt": "Complete: A breeze from land to sea at night is a ___ breeze.",
+            "steps": [
+              "It comes from the land.",
+              "So it is a land breeze."
+            ],
+            "result": "land"
+          },
+          "before": "Heat from the Sun reaches Earth through empty space by ",
+          "after": ".",
+          "wordBank": [
+            "radiation",
+            "conduction",
+            "convection",
+            "freezing"
+          ],
+          "blanks": [
+            [
+              "radiation"
+            ]
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c3-day",
+          "difficulty": 1,
+          "skill": "sea-breeze-day",
+          "targets": [
+            "ht-breeze-swap"
+          ],
+          "prompt": "On a sunny afternoon in Goa, which way does the coastal breeze blow?",
+          "hints": [
+            "Land heats up faster than the sea during the day.",
+            "Warm air rises over the land.",
+            "Cooler air from over the sea rushes in to take its place."
+          ],
+          "workedExample": {
+            "prompt": "What is the daytime breeze from sea to land called?",
+            "steps": [
+              "A breeze is named for where it starts.",
+              "It starts over the sea, so it is a sea breeze."
+            ],
+            "result": "Sea breeze"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "From the cooler sea toward the warmer land"
+            },
+            {
+              "id": "opt_b",
+              "label": "From the warmer land straight out to sea"
+            },
+            {
+              "id": "opt_c",
+              "label": "Straight down into the sand"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-breeze-swap",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c3-colour",
+          "difficulty": 1,
+          "skill": "surface-colour-summer",
+          "targets": [
+            "ht-rad-needs-air"
+          ],
+          "prompt": "Why are white or light-coloured clothes more comfortable in hot Indian summers?",
+          "hints": [
+            "Compare a white roof and a black roof in noon sun.",
+            "Dark colours soak up heat rays.",
+            "Light colours bounce most heat rays away."
+          ],
+          "workedExample": {
+            "prompt": "Why do people often wear darker colours in winter?",
+            "steps": [
+              "Dark surfaces absorb more heat radiation.",
+              "They help you feel warmer in winter sun."
+            ],
+            "result": "Dark colours absorb more heat"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Light colours reflect most of the heat radiation"
+            },
+            {
+              "id": "opt_b",
+              "label": "Light colours absorb all the sunlight"
+            },
+            {
+              "id": "opt_c",
+              "label": "White cloth creates cold breezes"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "match",
+          "id": "ht-c3-match",
+          "difficulty": 2,
+          "skill": "match-three-modes",
+          "targets": [
+            "ht-rad-needs-air"
+          ],
+          "prompt": "Match each heat-transfer mode to its everyday example.",
+          "hints": [
+            "A tawa is a solid metal.",
+            "Breezes are moving air currents.",
+            "Sunlight crosses empty space."
+          ],
+          "workedExample": {
+            "prompt": "Which mode warms your hands held beside a warm earthen lamp without touching it?",
+            "steps": [
+              "Air does not carry heat sideways well.",
+              "Warmth reaches sideways as radiation."
+            ],
+            "result": "Radiation"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Conduction"
+            },
+            {
+              "id": "l2",
+              "label": "Convection"
+            },
+            {
+              "id": "l3",
+              "label": "Radiation"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Warmth travelling through a metal tawa"
+            },
+            {
+              "id": "r2",
+              "label": "Daytime sea breeze along a beach"
+            },
+            {
+              "id": "r3",
+              "label": "Sunlight warming a terrace from afar"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c3-night",
+          "difficulty": 2,
+          "skill": "land-breeze-night",
+          "targets": [
+            "ht-breeze-swap"
+          ],
+          "prompt": "At night on the coast, why does a land breeze blow toward the sea?",
+          "hints": [
+            "Water holds its warmth longer than soil and sand.",
+            "So at night, air over the sea stays warmer and rises.",
+            "Cooler air from the land moves out to replace it."
+          ],
+          "workedExample": {
+            "prompt": "At night, which stays warmer: the coastal sand or the sea water?",
+            "steps": [
+              "Land loses heat faster than water.",
+              "So the sea stays warmer at night."
+            ],
+            "result": "The sea water"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Land cools faster than the sea, so cool land air flows toward the warmer sea"
+            },
+            {
+              "id": "opt_b",
+              "label": "The sea freezes every night while land stays hot"
+            },
+            {
+              "id": "opt_c",
+              "label": "Warm air sinks over the sea at night"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-breeze-swap",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "ht-c3-order",
+          "difficulty": 2,
+          "skill": "order-sea-breeze",
+          "targets": [
+            "ht-breeze-swap"
+          ],
+          "prompt": "Order the steps that create a daytime sea breeze.",
+          "hints": [
+            "Start with sunlight warming land and sea unevenly.",
+            "Next, air rises over the warmer surface.",
+            "Finally, cooler sea air moves in."
+          ],
+          "workedExample": {
+            "prompt": "What starts a land breeze at night?",
+            "steps": [
+              "Land cools faster than sea.",
+              "Warmer sea air rises.",
+              "Cool land air blows out to sea."
+            ],
+            "result": "Faster cooling of land"
+          },
+          "options": [
+            {
+              "id": "s1",
+              "label": "Sunlight heats coastal land faster than the sea"
+            },
+            {
+              "id": "s2",
+              "label": "Warm air over the land rises upward"
+            },
+            {
+              "id": "s3",
+              "label": "Cooler air from the sea blows onto the land"
+            }
+          ],
+          "key": [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        },
+        {
+          "kind": "multi_select",
+          "id": "ht-c3-multi",
+          "difficulty": 2,
+          "skill": "select-radiation-facts",
+          "targets": [
+            "ht-rad-needs-air"
+          ],
+          "prompt": "Select every true statement about heat radiation.",
+          "hints": [
+            "Check which option describes conduction instead.",
+            "Remember how sunlight reaches Earth.",
+            "Three statements are true."
+          ],
+          "workedExample": {
+            "prompt": "Do shiny silver surfaces reflect or absorb most heat radiation?",
+            "steps": [
+              "Shiny light surfaces do not soak up heat rays well.",
+              "Instead, they bounce most heat rays back."
+            ],
+            "result": "They reflect most radiation"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Radiation can travel through empty space"
+            },
+            {
+              "id": "opt_b",
+              "label": "Dark surfaces absorb more radiation than light surfaces"
+            },
+            {
+              "id": "opt_c",
+              "label": "Every warm object gives off some heat radiation"
+            },
+            {
+              "id": "opt_d",
+              "label": "Radiation works only inside solid copper"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_c"
+          ],
+          "distractorMap": {
+            "opt_d": "ht-rad-needs-air"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c3-solar-cooker",
+          "difficulty": 3,
+          "skill": "surface-colour-design",
+          "targets": [
+            "ht-rad-needs-air"
+          ],
+          "prompt": "Why is the inside of a solar cooker painted matte black?",
+          "hints": [
+            "A solar cooker wants to capture as much solar heat as possible.",
+            "Which colour absorbs radiation best?",
+            "Matte dark surfaces soak up rays instead of reflecting them."
+          ],
+          "workedExample": {
+            "prompt": "Why are summer rooftops in Rajasthan often painted white?",
+            "steps": [
+              "White reflects sunlight radiation.",
+              "Less heat enters the house below."
+            ],
+            "result": "To reflect heat radiation"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Black surfaces absorb the most sunlight radiation"
+            },
+            {
+              "id": "opt_b",
+              "label": "Black surfaces reflect all sunlight away"
+            },
+            {
+              "id": "opt_c",
+              "label": "Black paint makes the box heavier"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c3-windows",
+          "difficulty": 3,
+          "skill": "coastal-house-design",
+          "targets": [
+            "ht-breeze-swap"
+          ],
+          "prompt": "Houses along the coast often have large windows facing the sea. Why?",
+          "hints": [
+            "Think about when the hottest part of the day is.",
+            "During hot afternoons, cool air blows from the sea.",
+            "Sea-facing windows catch that breeze."
+          ],
+          "workedExample": {
+            "prompt": "When do coastal beaches feel a breeze coming off the water?",
+            "steps": [
+              "During the day, land is warmer than the sea.",
+              "Cool air blows from sea to land."
+            ],
+            "result": "During the day"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "To welcome the cool daytime sea breeze into the rooms"
+            },
+            {
+              "id": "opt_b",
+              "label": "Because sea breezes only blow at midnight"
+            },
+            {
+              "id": "opt_c",
+              "label": "To stop all air from moving indoors"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-breeze-swap",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c3-flask",
+          "difficulty": 3,
+          "skill": "thermos-shiny-wall",
+          "targets": [
+            "ht-rad-needs-air"
+          ],
+          "prompt": "A vacuum flask has a shiny silvered inner wall and a vacuum gap. What does the shiny coating reduce?",
+          "hints": [
+            "The vacuum gap already stops conduction and convection.",
+            "Radiation can still cross a vacuum!",
+            "A shiny mirror-like wall reflects heat rays back."
+          ],
+          "workedExample": {
+            "prompt": "Why does a vacuum gap stop conduction and convection?",
+            "steps": [
+              "Both conduction and convection need matter.",
+              "A vacuum has almost no matter."
+            ],
+            "result": "No matter is present"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Heat transfer by radiation"
+            },
+            {
+              "id": "opt_b",
+              "label": "Heat transfer by convection in solids"
+            },
+            {
+              "id": "opt_c",
+              "label": "Water freezing inside the flask"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-rad-needs-air",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c3-two-cans",
+          "difficulty": 3,
+          "skill": "surface-colour-experiment",
+          "targets": [
+            "ht-rad-needs-air"
+          ],
+          "prompt": "Two identical water cans sit in noon sunlight: Can A is painted black, Can B is white. Which water is warmer after an hour?",
+          "hints": [
+            "Both cans receive the same sunlight.",
+            "Compare how black and white surfaces treat radiation.",
+            "Black absorbs much more heat than white."
+          ],
+          "workedExample": {
+            "prompt": "If both cans then move into shade, which radiates heat away faster?",
+            "steps": [
+              "Good absorbers are also good radiators.",
+              "The black can loses heat faster too."
+            ],
+            "result": "The black can"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Can A (the black can)"
+            },
+            {
+              "id": "opt_b",
+              "label": "Can B (the white can)"
+            },
+            {
+              "id": "opt_c",
+              "label": "Both stay at the exact same temperature"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "choice",
+          "id": "ht-c3-ret1",
+          "difficulty": 1,
+          "skill": "sea-breeze-day",
+          "targets": [
+            "ht-breeze-swap"
+          ],
+          "prompt": "When does a sea breeze blow along the coast?",
+          "hints": [
+            "Sunlight heats the land faster than the sea.",
+            "Cool sea air rushes in to replace rising warm land air.",
+            "That happens while the sun is out."
+          ],
+          "workedExample": {
+            "prompt": "When does a land breeze blow?",
+            "steps": [
+              "Land cools faster after sunset.",
+              "Cool land air blows out to sea at night."
+            ],
+            "result": "At night"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "During the day"
+            },
+            {
+              "id": "opt_b",
+              "label": "Only at midnight"
+            },
+            {
+              "id": "opt_c",
+              "label": "Only during winter snow"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-breeze-swap",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c3-ret2",
+          "difficulty": 2,
+          "skill": "radiation-no-medium",
+          "targets": [
+            "ht-rad-needs-air"
+          ],
+          "prompt": "Which mode of heat transfer needs NO medium at all?",
+          "hints": [
+            "Conduction needs solids; convection needs fluids.",
+            "Think of how the Sun warms Earth across empty space.",
+            "Pick the mode that travels as rays."
+          ],
+          "workedExample": {
+            "prompt": "How does heat cross the vacuum inside a thermos?",
+            "steps": [
+              "No air is in the vacuum.",
+              "Only radiation can cross it."
+            ],
+            "result": "By radiation"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Radiation"
+            },
+            {
+              "id": "opt_b",
+              "label": "Conduction"
+            },
+            {
+              "id": "opt_c",
+              "label": "Convection"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-rad-needs-air",
+            "opt_c": "ht-rad-needs-air"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "choice",
+          "id": "ht-c3-ch1",
+          "difficulty": 3,
+          "skill": "coastal-house-design",
+          "targets": [
+            "ht-breeze-swap"
+          ],
+          "prompt": "Fishing boats along Kerala's coast sometimes sail out before dawn and return in the afternoon. Which breeze helps each trip?",
+          "hints": [
+            "Before dawn is still night-time: wind blows from land to sea.",
+            "Afternoon is daytime: wind blows from sea to land.",
+            "Match each direction to sailing out versus coming home."
+          ],
+          "workedExample": {
+            "prompt": "Which way does coastal air blow at 3 pm vs 3 am?",
+            "steps": [
+              "At 3 pm (day), sea to land.",
+              "At 3 am (night), land to sea."
+            ],
+            "result": "Sea to land at 3 pm; land to sea at 3 am"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Land breeze helps sail out at night; sea breeze helps return by day"
+            },
+            {
+              "id": "opt_b",
+              "label": "Sea breeze pushes them out to sea before dawn"
+            },
+            {
+              "id": "opt_c",
+              "label": "Land breeze pushes them back to shore in the afternoon"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-breeze-swap",
+            "opt_c": "ht-breeze-swap"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ht-c3-ch2",
+          "difficulty": 3,
+          "skill": "match-three-modes",
+          "targets": [
+            "ht-rad-needs-air",
+            "ht-breeze-swap"
+          ],
+          "prompt": "Sunlight warms a black terrace floor. The floor warms your bare feet, and warm air rises above it. Which modes appear in order?",
+          "hints": [
+            "Sunlight crosses space first.",
+            "Bare feet touch the solid floor directly.",
+            "Rising warm air is a fluid current."
+          ],
+          "workedExample": {
+            "prompt": "Sunlight hits a metal bench, warming air above it. Which two modes are these?",
+            "steps": [
+              "Sunlight arrives by radiation.",
+              "Warm air rises by convection."
+            ],
+            "result": "Radiation then convection"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Radiation, then conduction, then convection"
+            },
+            {
+              "id": "opt_b",
+              "label": "Conduction, then radiation, then freezing"
+            },
+            {
+              "id": "opt_c",
+              "label": "Convection, then conduction, then conduction"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ht-rad-needs-air",
+            "opt_c": "ht-rad-needs-air"
+          }
+        }
+      ],
+      "sequence": [
+        "ht-c3-sun",
+        "ht-c3-cloze",
+        "ht-c3-day",
+        "ht-c3-colour",
+        "ht-c3-match",
+        "ht-c3-night",
+        "ht-c3-order",
+        "ht-c3-multi",
+        "ht-c3-solar-cooker",
+        "ht-c3-windows",
+        "ht-c3-flask",
+        "ht-c3-two-cans"
+      ]
+    }
+  ],
+  "checks": {
+    "status": "passed",
+    "checkedAt": "2026-12-14T10:04:35.280Z",
+    "concepts": {
+      "conduction": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      },
+      "convection": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      },
+      "radiation-breezes": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      }
+    }
+  },
+  "contentHash": "ac5d94c959acbc146b5cd6886b34c5c1d23c29b79d6508c5dff56bc9cda88cdd"
+}
