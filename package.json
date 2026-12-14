@@ -19,7 +19,7 @@
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @gaps/db db:migrate",
-    "db:seed": "pnpm --filter @gaps/db db:seed",
+    "db:seed": "pnpm --filter @gaps/db db:seed && tsx --tsconfig apps/web/tsconfig.json scripts/seed-demo-catalog.ts",
     "db:reset": "pnpm --filter @gaps/db db:reset",
     "content:check": "pnpm --filter @gaps/content content:check",
     "content:preview": "pnpm --filter @gaps/content content:preview",

@@ -212,7 +212,7 @@ export async function getCatalogSuggestions(
   const levelKey = normalizeLevelKey(resolvedRaw);
   const numericGrade = parseNumericGrade(levelKey);
 
-  const [studentWorlds, catRows, curatedCourseRows, aiPermission] = await Promise.all([
+  const [studentWorlds, catRows, curatedCourseRows, aiPermission, catalogOnly] = await Promise.all([
     listStudentWorlds(db, studentId, { status: "active" }),
     listCategories(db),
     db
@@ -225,7 +225,27 @@ export async function getCatalogSuggestions(
       .where(eq(courses.status, "ready"))
       .orderBy(asc(categories.ord), asc(courses.title)),
     checkStudentAiPermission(studentId, db, env),
+    isCatalogSearchOnlyLearner(studentId, db),
   ]);
+
+  const catalogCourseIds = new Set(
+    (
+      await db
+        .select({ courseId: courseTopics.courseId })
+        .from(courseTopics)
+        .where(eq(courseTopics.createdFrom, "catalog"))
+    ).map((r) => r.courseId),
+  );
+  const reviewedCatalogIds = catalogOnly
+    ? new Set(
+        rowsOfResult<{ course_id: string }>(
+          await db.execute(sql`
+            SELECT ct.course_id FROM catalog_topics ct
+            WHERE ct.course_id IS NOT NULL AND ${reviewedForUnder13("ct")}
+          `),
+        ).map((r) => r.course_id),
+      )
+    : null;
 
   const activeCourseIds = new Set(studentWorlds.map((w) => w.course.id));
   const activeTopicRefs = new Set(
@@ -239,7 +259,11 @@ export async function getCatalogSuggestions(
   const seenCourseIds = new Set<string>();
 
   for (const row of curatedCourseRows) {
-    if (row.course.kind !== "curated") continue;
+    const isCurated = row.course.kind === "curated";
+    const isEligibleCatalog =
+      catalogCourseIds.has(row.course.id) &&
+      (!reviewedCatalogIds || reviewedCatalogIds.has(row.course.id));
+    if (!isCurated && !isEligibleCatalog) continue;
     if (activeCourseIds.has(row.course.id)) continue;
     if (numericGrade !== null) {
       if (row.course.gradeMin !== null && row.course.gradeMin > numericGrade) continue;
@@ -338,7 +362,7 @@ export async function getCatalogSuggestions(
   return {
     level: levelKey,
     aiAllowed: aiPermission.allowed && (await isTopicRequestEntryAllowed(studentId, db, env)),
-    catalogSearchOnly: await isCatalogSearchOnlyLearner(studentId, db),
+    catalogSearchOnly: catalogOnly,
     suggestions,
   };
 }
