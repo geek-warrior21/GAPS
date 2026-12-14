@@ -3777,3 +3777,51 @@ Fast build mode; per-commit checks in each commit message; one full `pnpm verify
 - A preview component for the hook and key idea (registry change).
 - Founders: check plan.csv against the new NCERT books; try MASTER_PROMPT on one topic and run `catalog:import --checks-later`, then `--queued` on key day.
 - Session 17: personal layer (voice variants, themes).
+
+## 2026-12-14 — 15 Dec school demo: premade library topics (Class 7 Science + beyond school)
+
+Fast build mode on branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (branched from `feat/intel` `5eb7d49`; Clau's `~/Desktop/GAPS-Gem` checkout was not touched). No model calls (`LLM_PROVIDER=disabled`), nothing pushed, merged or deployed.
+
+### Founder decision and Step 0
+
+- **Founder decision (14 Dec 2026):** These five topics are premade library topics (the Dec content approach: a stored library the engine reuses). This is the first use of that library and supersedes J1 for these topics.
+- **Step 0 (standard version):** Content Standard v2 (Show–Guide–Solo) has not started on `feat/intel`, so all five topics are written at **Content Standard v1** (`TopicFileSchema`, `standard: 1`) and validated through `checkConceptKit` (code stage) and `pnpm content:check`. **Follow-up:** upgrade these five files to Content Standard v2 once v2 lands.
+- **My school (`/school`):** The "My school" route and chapter-id spine have not landed on `feat/intel`. The three Class 7 Science topics link to their existing `content/catalog/plan.csv` syllabus rows (`CBSE NCERT 2023-24 Class 7 Science ch 5`, `ch 3`, `ch 9`) and appear in Browse, Search, and "Suggested for Class 7".
+
+### Built
+
+- **`3e709c9` gem: orientation after Clau's 1–13 Dec work** (`docs/GEM_ORIENTATION.md`, formatted in `5a27386`).
+- **`1048269` content: add Class 7 Physical and Chemical Changes library topic** (`content/catalog/topics/class-7-physical-and-chemical-changes.json`): 3 concepts (`reversible-irreversible`, `chemical-signs`, `rusting-prevention`), 12 items + 2 retrieval + 2 challenge per concept (48 questions total), 2 misconceptions per concept, `plan.csv` ch 5.
+- **`c6fd9df` content: add Class 7 Heat transfer library topic** (`content/catalog/topics/class-7-heat.json`): 3 concepts (`conduction`, `convection`, `radiation-breezes`), 12 items + 2 retrieval + 2 challenge per concept (48 questions total), 2 misconceptions per concept, `plan.csv` ch 3.
+- **`3037ab7` content: add Class 7 Motion and Time library topic** (`content/catalog/topics/class-7-motion-and-time.json`): 3 concepts (`time-and-pendulum`, `speed-distance-time`, `uniform-non-uniform`), 12 items + 2 retrieval + 2 challenge per concept (48 questions total, exact `expression` + SI/road units), 2 misconceptions per concept, `plan.csv` ch 9.
+- **`dbf6429` content: add Our Solar System library topic and allow explore subjects in plan.csv** (`packages/content/src/catalog-plan.ts`, `catalog-plan.test.ts`, `content/catalog/plan.csv`, `content/catalog/topics/class-7-our-solar-system.json`): 3 concepts (`sun-and-planets`, `day-and-night`, `moon-phases`), 12 items + 2 retrieval + 2 challenge per concept (48 questions total), `space` category, no chapter link.
+- **`e93b3de` content: add Money basics: budgets and saving library topic** (`content/catalog/topics/class-7-money-basics-budgets-and-saving.json`): 3 concepts (`needs-and-wants`, `simple-budget`, `simple-interest`), 12 items + 2 retrieval + 2 challenge per concept (48 questions total, exact `expression` + `₹`/`Rs`/`%`), `money-basics` category, no chapter link.
+- **`7021619` seed: load demo library topics, seed Ravi/Meera progress, and add teacher-scope tests**:
+  - `apps/web/server/worlds/catalog.ts`: `getCatalogSuggestions` now surfaces ready eligible catalog courses matching `numericGrade` (respecting `reviewedOnly` for under-13 learners).
+  - `scripts/seed-demo-catalog.ts` (hooked into `pnpm db:seed`): runs `syncCatalog` on committed `content/catalog/topics/*.json` with `LLM_PROVIDER=disabled`, then idempotently seeds **Ravi** (`Heat` in progress: `conduction` demonstrated via `class_item_approvals` + 3 real engine attempts, `convection` 2 attempts), **Meera** (`Physical and Chemical Changes` done: all 3 concepts demonstrated via `class_item_approvals` + real engine attempts; plus `Our Solar System` active with 2 E2 practice attempts, beyond school), leaving **Asha** empty and **Kabir** `pending_consent`. Zero direct writes to `concept_beliefs`.
+  - `apps/web/server/demo-catalog.test.ts`: verifies all 5 topics are `draft` + `built`, Ravi/Meera/Asha/Kabir states, `Heat` playable with `LLM_PROVIDER=disabled`, and Meera's `Our Solar System` never leaks into any teacher endpoint (`cohorts`, `overview`, `student`, `flags`) while `Physical and Chemical Changes` does.
+- **`b1f1140` fix: clean practice_status in seedDatabase and self-seed demo-catalog.test**: fixed a pre-existing cleanup gap in `packages/db/src/seed.ts` (deleting `attempts` for seed/non-seed students without clearing `practice_status`, which broke replay audit when E2 attempts were present) and made `demo-catalog.test.ts` call `seedDemoCatalog` in `beforeAll`.
+
+### Checks + results
+
+- `check:node`: Node 22.23.5 matches `.nvmrc`.
+- `check:secrets`, `typecheck`, `lint` (0 errors, 2 pre-existing warnings), `format:check`, `content:check`, `check:no-hardcoded-content`, `copy:check`, `check:no-mock-in-prod`: all passed.
+- `pnpm test`: **162/162 test files passed, 1,258/1,258 tests passed**.
+- `build:e2e` + `check:bundle`: **16 student routes within 200.0 KB gzipped** (max 184.3 KB).
+- `pnpm test:e2e` (run with loopback `NO_PROXY=127.0.0.1,localhost` because the sandbox environment sets `HTTP_PROXY` without loopback exclusion): **133/133 Playwright tests passed (4.9m)**.
+- `pnpm test:db:audit`: **replay audit passed (161 learners in `gaps_gem_open_topic_test` match a fresh replay)**.
+- `pnpm content:undemonstrable --test-db`: exited 0.
+
+### Assumptions & notes
+
+- **Bosses:** `computeWorldBossInfos` checks `hasEnoughT1BossItems(unitConceptIds, 8)` (curated T1 templates in `packages/content` only). Catalog library topics use `pack_items`, so **no boss appears** on these five worlds today.
+- **Draft status:** All 5 topics remain `planStatus = "draft"` with zero `content_reviews` rows. Staff preview them in `/console/review` → `/console/review/catalog/<slug>`; Prompt B flips them to reviewed before the demo.
+- **Teacher CSV export:** No CSV export endpoint exists in the repo yet; teacher-scope test covers all 4 existing teacher API routes.
+- **Skipped (stretch):** #6 `Light: shadows and reflections` and #7 `Coding: thinking in steps` were deferred so all 5 must-have topics, wire-up, tests and full `pnpm verify` landed cleanly.
+
+### Follow-ups
+
+- Upgrade the 5 library topic files from Content Standard v1 to Content Standard v2 once v2 lands.
+- Add stretch topics #6 (`Light: shadows and reflections`) and #7 (`Coding: thinking in steps`).
+- Extend `computeWorldBossInfos` (or boss generation) to support reviewed catalog / T3 packs if bosses are wanted on library worlds.
+- Wire `/school` chapter links once the "My school" feature lands.

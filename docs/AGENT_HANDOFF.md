@@ -16,12 +16,18 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-12-07, Asia/Kolkata.
-- **Status: AVAILABLE — Clau finished Session 16 (Session 15 answers + content standard v1) on
-  2026-12-07 and stopped for the founder's review.** Workspace `/Users/gyan/Desktop/GAPS-Gem` on
-  branch `feat/intel`. Nothing pushed or deployed. No real model call; `pnpm ai:ping` not run
-  (founder only). Final `pnpm verify` and `pnpm verify:intel`: see BUILD_LOG Session 16. Session
-  17 (personal layer: voice variants, themes) is next.
+- Updated: 2026-12-14, Asia/Kolkata.
+- **Status: AVAILABLE — Gem finished Prompt A (15 Dec school demo premade library topics) on
+  2026-12-14 in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work` (branched from `feat/intel`
+  `5eb7d49`).** Clau's checkout `/Users/gyan/Desktop/GAPS-Gem` (`feat/intel`) was not modified.
+  Nothing pushed, merged or deployed. No real model call (`LLM_PROVIDER=disabled`); `pnpm ai:ping`
+  not run. All checks green: `pnpm test` 162/162 files (1,258 tests), `check:bundle` 16/16 student
+  routes ≤ 200 KB gz, `pnpm test:e2e` 133/133 passed (with loopback `NO_PROXY=127.0.0.1,localhost`),
+  `pnpm test:db:audit` passed (161 learners). Next: founders skim the 5 draft topics in
+  `/console/review`, then Prompt B (review flip, deploy kit, smoke run, demo script).
+- **Previous baseline (Clau):** Clau finished Session 16 (Session 15 answers + content standard v1)
+  on 2026-12-07 in `/Users/gyan/Desktop/GAPS-Gem` on `feat/intel`. Session 17 (personal layer:
+  voice variants, themes) remains queued after the 15 Dec school demo.
 - **Session 16 rules to keep:**
   - Every topic, whoever wrote it, is a topic file of content standard v1
     (docs/CONTENT_STANDARD.md, `TopicFileSchema`). Do not add a parallel structure; change the
