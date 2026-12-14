@@ -112,7 +112,7 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => !(r.length === 1 && r[0]!.trim() === ""));
 }
 
-const SCHOOL_SUBJECTS = new Set(CATEGORIES.filter((c) => c.group === "school").map((c) => c.id));
+const CATALOG_SUBJECTS = new Set(CATEGORIES.map((c) => c.id));
 
 /**
  * Parses and validates the plan: exact header, known levels and subjects, priority 1–3, a known
@@ -156,7 +156,7 @@ export function parseCatalogPlan(csvText: string): CatalogPlanTopic[] {
     if (!(CATALOG_LEVELS as readonly string[]).includes(level)) {
       problems.push(`line ${line}: unknown level "${level}"`);
     }
-    if (!SCHOOL_SUBJECTS.has(subject)) problems.push(`line ${line}: unknown subject "${subject}"`);
+    if (!CATALOG_SUBJECTS.has(subject)) problems.push(`line ${line}: unknown subject "${subject}"`);
     if (title.length < 2 || title.length > 120) {
       problems.push(`line ${line}: topic title must be 2–120 characters`);
     }

@@ -1,0 +1,2376 @@
+{
+  "standard": 1,
+  "slug": "class-7-our-solar-system",
+  "level": "7",
+  "subject": "space",
+  "title": "Our Solar System",
+  "syllabusRef": "",
+  "source": "plan",
+  "provenance": {
+    "authorSource": "agent",
+    "modelLabel": "Gem (original Class 7 demo authoring, no model API)",
+    "promptVersion": "agent-authoring-1",
+    "date": "2026-12-14"
+  },
+  "concepts": [
+    {
+      "key": "sun-and-planets",
+      "title": "The Sun and the eight planets",
+      "studentTitle": "The Sun and the planets in order",
+      "objective": "I can name the eight planets in order and compare stars with planets.",
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "Eight planets orbit our star, the Sun. Planets shine by reflecting sunlight.",
+      "hook": "On a clear night in Ladakh, Venus shines brightly right after sunset.",
+      "misconceptions": [
+        {
+          "id": "ss-planet-light",
+          "title": "Thinking planets produce their own light",
+          "studentFeedback": "Venus and Jupiter shine brightly in our night sky. Still, planets make no light; they only reflect sunlight.",
+          "teacherNote": "Learner believes bright planets emit light like stars.",
+          "refutation": "Only stars like the Sun make their own light. Planets shine because sunlight bounces off them.",
+          "diagnosticItemId": "ss-c1-light"
+        },
+        {
+          "id": "ss-order-swap",
+          "title": "Mixing up the order of the inner planets",
+          "studentFeedback": "The four inner planets are close together, so Mars and Venus are easy to swap. Earth sits right between them.",
+          "teacherNote": "Learner places Mars closer to the Sun than Earth or Venus.",
+          "refutation": "The four inner rocky planets go in order: Mercury, Venus, Earth, and Mars.",
+          "diagnosticItemId": "ss-c1-order-inner"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "The table lists all eight planets in order outward from the Sun. The first four are rocky inner planets; the outer four are giant planets.",
+          "visual": {
+            "type": "table",
+            "caption": "The eight planets from the Sun outward",
+            "columns": [
+              "Order",
+              "Planet",
+              "Type"
+            ],
+            "rows": [
+              [
+                "1 to 4",
+                "Mercury, Venus, Earth, Mars",
+                "Inner rocky planets"
+              ],
+              [
+                "5 to 6",
+                "Jupiter, Saturn",
+                "Gas giants"
+              ],
+              [
+                "7 to 8",
+                "Uranus, Neptune",
+                "Ice giants"
+              ]
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Stand under a streetlamp holding a plain white ball. The lamp glows on its own, like the Sun. The ball looks bright only because lamp light bounces off it, just like a planet."
+        },
+        {
+          "route": "steps",
+          "body": "Learn the order in two groups of four. Inner four: Mercury, Venus, Earth, Mars. Outer four: Jupiter, Saturn, Uranus, Neptune. Remember that all eight travel along fixed paths called orbits."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "ss-c1-light",
+          "difficulty": 1,
+          "skill": "star-vs-planet",
+          "targets": [
+            "ss-planet-light"
+          ],
+          "prompt": "Why does the planet Jupiter look bright in the night sky?",
+          "hints": [
+            "Only stars make their own light.",
+            "Jupiter is a planet, not a star.",
+            "Sunlight hits Jupiter and bounces to our eyes."
+          ],
+          "workedExample": {
+            "prompt": "Why is the Sun a star while Earth is a planet?",
+            "steps": [
+              "The Sun produces its own heat and light.",
+              "Earth orbits the Sun and reflects sunlight."
+            ],
+            "result": "Stars emit light; planets reflect it"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "It reflects sunlight toward Earth"
+            },
+            {
+              "id": "opt_b",
+              "label": "It burns like a star and makes its own light"
+            },
+            {
+              "id": "opt_c",
+              "label": "It borrows light from distant city lamps"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-planet-light",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "ss-c1-count",
+          "difficulty": 1,
+          "skill": "planet-count",
+          "targets": [],
+          "prompt": "How many planets orbit the Sun in our Solar System?",
+          "hints": [
+            "There are 4 inner rocky planets.",
+            "There are 4 outer giant planets.",
+            "Add the two groups together."
+          ],
+          "workedExample": {
+            "prompt": "How many inner rocky planets are there?",
+            "steps": [
+              "Mercury, Venus, Earth, and Mars.",
+              "That makes 4 inner planets."
+            ],
+            "result": "4"
+          },
+          "value": "8",
+          "acceptedUnits": [],
+          "expression": "4 + 4"
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c1-order-inner",
+          "difficulty": 1,
+          "skill": "planet-order-inner",
+          "targets": [
+            "ss-order-swap"
+          ],
+          "prompt": "Which planet is third in order from the Sun?",
+          "hints": [
+            "Start at the Sun: first is Mercury.",
+            "Second is Venus.",
+            "Our home planet comes right after Venus."
+          ],
+          "workedExample": {
+            "prompt": "Which planet is closest to the Sun?",
+            "steps": [
+              "Count outward: Mercury, Venus, Earth, Mars.",
+              "Mercury is number 1."
+            ],
+            "result": "Mercury"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Earth"
+            },
+            {
+              "id": "opt_b",
+              "label": "Mars"
+            },
+            {
+              "id": "opt_c",
+              "label": "Venus"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-order-swap",
+            "opt_c": "ss-order-swap"
+          }
+        },
+        {
+          "kind": "cloze",
+          "id": "ss-c1-cloze",
+          "difficulty": 1,
+          "skill": "orbit-term",
+          "targets": [
+            "ss-planet-light"
+          ],
+          "prompt": "Complete the sentence about how planets travel.",
+          "hints": [
+            "Each planet stays on its own track around the Sun.",
+            "The word means a regular closed path in space.",
+            "Pick the space-path word from the bank."
+          ],
+          "workedExample": {
+            "prompt": "Complete: The Sun is the ___ at the centre of our Solar System.",
+            "steps": [
+              "The Sun emits its own light and heat.",
+              "So it is a star."
+            ],
+            "result": "star"
+          },
+          "before": "The curved path a planet follows around the Sun is called its ",
+          "after": ".",
+          "wordBank": [
+            "orbit",
+            "shadow",
+            "crater",
+            "breeze"
+          ],
+          "blanks": [
+            [
+              "orbit"
+            ]
+          ]
+        },
+        {
+          "kind": "order",
+          "id": "ss-c1-order1",
+          "difficulty": 2,
+          "skill": "order-inner-planets",
+          "targets": [
+            "ss-order-swap"
+          ],
+          "prompt": "Arrange the four inner rocky planets from closest to farthest from the Sun.",
+          "hints": [
+            "Mercury is closest to the Sun.",
+            "Earth sits between Venus and Mars.",
+            "Mars is the fourth planet."
+          ],
+          "workedExample": {
+            "prompt": "Order Earth, Mars, and Venus from the Sun.",
+            "steps": [
+              "Count outward from the Sun.",
+              "Venus is 2nd, Earth is 3rd, and Mars is 4th."
+            ],
+            "result": "Venus, Earth, Mars"
+          },
+          "options": [
+            {
+              "id": "p1",
+              "label": "Mercury"
+            },
+            {
+              "id": "p2",
+              "label": "Venus"
+            },
+            {
+              "id": "p3",
+              "label": "Earth"
+            },
+            {
+              "id": "p4",
+              "label": "Mars"
+            }
+          ],
+          "key": [
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ]
+        },
+        {
+          "kind": "match",
+          "id": "ss-c1-match",
+          "difficulty": 2,
+          "skill": "match-planet-trait",
+          "targets": [
+            "ss-order-swap"
+          ],
+          "prompt": "Match each planet to its well-known feature.",
+          "hints": [
+            "Iron-rich dust gives one inner planet a rusty colour.",
+            "The fifth planet is the giant king.",
+            "The sixth planet has icy rings visible in a small telescope."
+          ],
+          "workedExample": {
+            "prompt": "Which planet is called the Blue Planet?",
+            "steps": [
+              "Oceans cover most of Earth's surface.",
+              "So Earth looks blue from space."
+            ],
+            "result": "Earth"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Mars"
+            },
+            {
+              "id": "l2",
+              "label": "Jupiter"
+            },
+            {
+              "id": "l3",
+              "label": "Saturn"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Called the Red Planet"
+            },
+            {
+              "id": "r2",
+              "label": "Largest planet in the Solar System"
+            },
+            {
+              "id": "r3",
+              "label": "Famous for its wide bright rings"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "ss-c1-order2",
+          "difficulty": 2,
+          "skill": "order-outer-planets",
+          "targets": [
+            "ss-order-swap"
+          ],
+          "prompt": "Arrange the four outer planets from closest to farthest from the Sun.",
+          "hints": [
+            "Jupiter is the fifth planet and the largest.",
+            "Ringed Saturn comes right after Jupiter.",
+            "Neptune is the farthest of the eight."
+          ],
+          "workedExample": {
+            "prompt": "Which planet comes between Saturn and Neptune?",
+            "steps": [
+              "Outer planets are Jupiter, Saturn, Uranus, Neptune.",
+              "Uranus sits between them."
+            ],
+            "result": "Uranus"
+          },
+          "options": [
+            {
+              "id": "o1",
+              "label": "Jupiter"
+            },
+            {
+              "id": "o2",
+              "label": "Saturn"
+            },
+            {
+              "id": "o3",
+              "label": "Uranus"
+            },
+            {
+              "id": "o4",
+              "label": "Neptune"
+            }
+          ],
+          "key": [
+            "o1",
+            "o2",
+            "o3",
+            "o4"
+          ]
+        },
+        {
+          "kind": "multi_select",
+          "id": "ss-c1-multi",
+          "difficulty": 2,
+          "skill": "select-inner-planets",
+          "targets": [
+            "ss-order-swap"
+          ],
+          "prompt": "Select all the inner rocky planets.",
+          "hints": [
+            "The four inner planets are closer to the Sun than the asteroid belt.",
+            "Saturn is a gas giant in the outer group.",
+            "Pick the three rocky planets."
+          ],
+          "workedExample": {
+            "prompt": "Is Neptune an inner rocky planet or an outer ice giant?",
+            "steps": [
+              "Neptune is the 8th planet.",
+              "It is an outer ice giant."
+            ],
+            "result": "Outer ice giant"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Mercury"
+            },
+            {
+              "id": "opt_b",
+              "label": "Venus"
+            },
+            {
+              "id": "opt_c",
+              "label": "Mars"
+            },
+            {
+              "id": "opt_d",
+              "label": "Saturn"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_c"
+          ],
+          "distractorMap": {
+            "opt_d": "ss-order-swap"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c1-belt",
+          "difficulty": 3,
+          "skill": "asteroid-belt",
+          "targets": [
+            "ss-order-swap"
+          ],
+          "prompt": "Between which two planets does the main asteroid belt lie?",
+          "hints": [
+            "The asteroid belt separates the inner planets from the outer planets.",
+            "Which planet ends the inner group?",
+            "Which planet begins the outer group?"
+          ],
+          "workedExample": {
+            "prompt": "Which group sits outside the asteroid belt?",
+            "steps": [
+              "The belt lies beyond Mars.",
+              "Jupiter, Saturn, Uranus, and Neptune lie outside it."
+            ],
+            "result": "The four outer giant planets"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Mars and Jupiter"
+            },
+            {
+              "id": "opt_b",
+              "label": "Mercury and Venus"
+            },
+            {
+              "id": "opt_c",
+              "label": "Earth and Venus"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-order-swap",
+            "opt_c": "ss-order-swap"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c1-year",
+          "difficulty": 3,
+          "skill": "orbit-length-distance",
+          "targets": [
+            "ss-order-swap"
+          ],
+          "prompt": "Which planet takes the longest time to complete one orbit around the Sun?",
+          "hints": [
+            "Planets farther from the Sun have much larger orbits and move slower.",
+            "Find the farthest planet from the Sun.",
+            "It is the eighth planet."
+          ],
+          "workedExample": {
+            "prompt": "Which planet has the shortest year: Mercury or Mars?",
+            "steps": [
+              "Mercury is closest to the Sun.",
+              "Its small orbit takes only about 88 Earth days."
+            ],
+            "result": "Mercury"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Neptune"
+            },
+            {
+              "id": "opt_b",
+              "label": "Mercury"
+            },
+            {
+              "id": "opt_c",
+              "label": "Earth"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-order-swap",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c1-venus",
+          "difficulty": 3,
+          "skill": "venus-hottest",
+          "targets": [
+            "ss-order-swap"
+          ],
+          "prompt": "Mercury is closest to the Sun, yet Venus is hotter than Mercury. Why?",
+          "hints": [
+            "Venus is still the second planet, not the first.",
+            "Venus is a planet, not a star.",
+            "Thick carbon dioxide clouds act like a heavy blanket."
+          ],
+          "workedExample": {
+            "prompt": "Why does Mercury get freezing cold at night?",
+            "steps": [
+              "Mercury has almost no atmosphere to hold heat.",
+              "Heat escapes quickly into space at night."
+            ],
+            "result": "It has almost no atmosphere"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Venus has a thick atmosphere that traps heat strongly"
+            },
+            {
+              "id": "opt_b",
+              "label": "Venus is closer to the Sun than Mercury"
+            },
+            {
+              "id": "opt_c",
+              "label": "Venus is a star that makes its own heat"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-order-swap",
+            "opt_c": "ss-planet-light"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c1-gravity",
+          "difficulty": 3,
+          "skill": "sun-gravity",
+          "targets": [
+            "ss-planet-light"
+          ],
+          "prompt": "What keeps all eight planets moving in orbits around the Sun?",
+          "hints": [
+            "Space has no air and no wind.",
+            "The Sun holds almost all the mass in the Solar System.",
+            "Massive bodies pull on other objects with gravity."
+          ],
+          "workedExample": {
+            "prompt": "What keeps the Moon in orbit around Earth?",
+            "steps": [
+              "Earth pulls on the Moon with gravity.",
+              "That pull curves the Moon's path into an orbit."
+            ],
+            "result": "Earth's gravity"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "The Sun's gravitational pull"
+            },
+            {
+              "id": "opt_b",
+              "label": "Wind blowing across space"
+            },
+            {
+              "id": "opt_c",
+              "label": "Invisible metal rods in space"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "choice",
+          "id": "ss-c1-ret1",
+          "difficulty": 1,
+          "skill": "star-vs-planet",
+          "targets": [
+            "ss-planet-light"
+          ],
+          "prompt": "Which object in our Solar System makes its own light?",
+          "hints": [
+            "Mars and Saturn are planets.",
+            "Only stars emit their own light.",
+            "Pick the star at the centre."
+          ],
+          "workedExample": {
+            "prompt": "Does Earth make its own light?",
+            "steps": [
+              "Earth is a planet.",
+              "Planets reflect sunlight instead."
+            ],
+            "result": "No"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "The Sun"
+            },
+            {
+              "id": "opt_b",
+              "label": "Mars"
+            },
+            {
+              "id": "opt_c",
+              "label": "Saturn"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-planet-light",
+            "opt_c": "ss-planet-light"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c1-ret2",
+          "difficulty": 2,
+          "skill": "planet-order-inner",
+          "targets": [
+            "ss-order-swap"
+          ],
+          "prompt": "Which two planets are Earth's nearest neighbours?",
+          "hints": [
+            "Earth is the third planet.",
+            "Find the 2nd and 4th planets.",
+            "Count: Mercury, ___, Earth, ___."
+          ],
+          "workedExample": {
+            "prompt": "Which planet comes right after Mars?",
+            "steps": [
+              "Mars is 4th.",
+              "Jupiter is 5th."
+            ],
+            "result": "Jupiter"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Venus and Mars"
+            },
+            {
+              "id": "opt_b",
+              "label": "Mercury and Jupiter"
+            },
+            {
+              "id": "opt_c",
+              "label": "Saturn and Uranus"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-order-swap",
+            "opt_c": "ss-order-swap"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "choice",
+          "id": "ss-c1-ch1",
+          "difficulty": 3,
+          "skill": "star-vs-planet",
+          "targets": [
+            "ss-planet-light"
+          ],
+          "prompt": "A bright dot in the night sky shines steadily without twinkling and shifts against background stars over weeks. What is it?",
+          "hints": [
+            "Distant stars twinkle and stay fixed in constellation patterns.",
+            "Planets orbit the Sun, so their position shifts week by week.",
+            "They shine with steady reflected sunlight."
+          ],
+          "workedExample": {
+            "prompt": "Why did ancient astronomers call planets wanderers?",
+            "steps": [
+              "Planets slowly change position against star patterns.",
+              "They orbit the Sun."
+            ],
+            "result": "They move relative to background stars"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "A planet in our Solar System"
+            },
+            {
+              "id": "opt_b",
+              "label": "A distant star far outside our Solar System"
+            },
+            {
+              "id": "opt_c",
+              "label": "A cloud in Earth's sky"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-planet-light",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "ss-c1-ch2",
+          "difficulty": 3,
+          "skill": "order-outer-planets",
+          "targets": [
+            "ss-order-swap"
+          ],
+          "prompt": "Order these five planets from closest to farthest from the Sun.",
+          "hints": [
+            "Venus (2nd) and Mars (4th) are inner planets.",
+            "Jupiter (5th) and Saturn (6th) come next.",
+            "Neptune (8th) is farthest."
+          ],
+          "workedExample": {
+            "prompt": "Order Mercury, Earth, Uranus from the Sun.",
+            "steps": [
+              "Match each planet to its position from the Sun.",
+              "Mercury is 1st, Earth is 3rd, and Uranus is 7th."
+            ],
+            "result": "Mercury, Earth, Uranus"
+          },
+          "options": [
+            {
+              "id": "a1",
+              "label": "Venus"
+            },
+            {
+              "id": "a2",
+              "label": "Mars"
+            },
+            {
+              "id": "a3",
+              "label": "Jupiter"
+            },
+            {
+              "id": "a4",
+              "label": "Saturn"
+            },
+            {
+              "id": "a5",
+              "label": "Neptune"
+            }
+          ],
+          "key": [
+            "a1",
+            "a2",
+            "a3",
+            "a4",
+            "a5"
+          ]
+        }
+      ],
+      "sequence": [
+        "ss-c1-light",
+        "ss-c1-count",
+        "ss-c1-order-inner",
+        "ss-c1-cloze",
+        "ss-c1-order1",
+        "ss-c1-match",
+        "ss-c1-order2",
+        "ss-c1-multi",
+        "ss-c1-belt",
+        "ss-c1-year",
+        "ss-c1-venus",
+        "ss-c1-gravity"
+      ]
+    },
+    {
+      "key": "day-and-night",
+      "title": "Earth's rotation: day and night",
+      "studentTitle": "Why we have day and night",
+      "objective": "I can explain how Earth's rotation causes day and night.",
+      "verifiability": "keyed",
+      "prerequisites": [
+        "sun-and-planets"
+      ],
+      "minutes": 10,
+      "keyIdea": "Earth spins on its axis once every 24 hours. The sunlit side has day; the dark side has night.",
+      "hook": "At 8 am in Delhi, it is still dark night in New York.",
+      "misconceptions": [
+        {
+          "id": "ss-sun-moves",
+          "title": "Thinking the Sun moves around Earth each day",
+          "studentFeedback": "We see the Sun cross our sky from east to west. That happens because Earth spins from west to east.",
+          "teacherNote": "Learner attributes sunrise and sunset to the Sun orbiting Earth daily.",
+          "refutation": "The Sun stays at the centre. Earth's west-to-east spin makes the Sun appear to rise in the east.",
+          "diagnosticItemId": "ss-c2-cause"
+        },
+        {
+          "id": "ss-rev-daynight",
+          "title": "Confusing rotation with revolution",
+          "studentFeedback": "Both words describe Earth's motion, so they get swapped easily. Spinning in place makes day and night.",
+          "teacherNote": "Learner confuses Earth's 24-hour rotation with its 1-year revolution.",
+          "refutation": "Rotation (24 hours on Earth's axis) causes day and night. Revolution (1 year around the Sun) marks a year.",
+          "diagnosticItemId": "ss-c2-rot-rev"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Compare Earth's two motions in the table. Rotation is spinning like a top; revolution is travelling round the Sun.",
+          "visual": {
+            "type": "table",
+            "caption": "Rotation vs revolution of Earth",
+            "columns": [
+              "Motion",
+              "What Earth does",
+              "Time taken",
+              "Main effect"
+            ],
+            "rows": [
+              [
+                "Rotation",
+                "Spins on its axis",
+                "About 24 hours",
+                "Day and night"
+              ],
+              [
+                "Revolution",
+                "Orbits the Sun",
+                "About 365 days",
+                "One year and seasons"
+              ]
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Shine a torch on a globe in a dim room. Only half the globe is lit at once. Slowly spin the globe from west to east. India moves from shadow into light (sunrise) and back into shadow (sunset)."
+        },
+        {
+          "route": "steps",
+          "body": "Step 1: Sunlight always lights half of Earth. Step 2: Earth rotates west to east once every 24 hours. Step 3: Your city turns into sunlight for day and away from sunlight for night."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "ss-c2-cause",
+          "difficulty": 1,
+          "skill": "day-night-cause",
+          "targets": [
+            "ss-sun-moves",
+            "ss-rev-daynight"
+          ],
+          "prompt": "What causes day and night on Earth?",
+          "hints": [
+            "Earth spins like a top.",
+            "Only the side facing the Sun gets daylight.",
+            "One full spin takes 24 hours."
+          ],
+          "workedExample": {
+            "prompt": "How long does one full rotation of Earth take?",
+            "steps": [
+              "One rotation makes one full day and night.",
+              "That takes about 24 hours."
+            ],
+            "result": "About 24 hours"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Earth rotating on its axis"
+            },
+            {
+              "id": "opt_b",
+              "label": "The Sun circling Earth every 24 hours"
+            },
+            {
+              "id": "opt_c",
+              "label": "The Moon switching off the Sun at night"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-sun-moves",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "quantity",
+          "id": "ss-c2-hours",
+          "difficulty": 1,
+          "skill": "rotation-period",
+          "targets": [
+            "ss-rev-daynight"
+          ],
+          "prompt": "About how many hours does Earth take for one complete rotation?",
+          "hints": [
+            "One full rotation equals one full day and night.",
+            "Count the hours from one sunrise to the next.",
+            "Write the number and the unit h."
+          ],
+          "workedExample": {
+            "prompt": "How many hours are in 2 full rotations of Earth?",
+            "steps": [
+              "1 rotation = 24 h.",
+              "2 × 24 = 48 h."
+            ],
+            "result": "48 h"
+          },
+          "value": "24",
+          "acceptedUnits": [
+            "h",
+            "hr",
+            "hours"
+          ],
+          "expression": "12 + 12"
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c2-rot-rev",
+          "difficulty": 1,
+          "skill": "rotation-vs-revolution",
+          "targets": [
+            "ss-rev-daynight"
+          ],
+          "prompt": "Earth's trip once all the way around the Sun is called:",
+          "hints": [
+            "Rotation is spinning in place.",
+            "Travelling along the orbit around the Sun takes a year.",
+            "Pick the word meaning orbiting around another body."
+          ],
+          "workedExample": {
+            "prompt": "Does rotation or revolution define one Earth year?",
+            "steps": [
+              "One orbit around the Sun takes ~365 days.",
+              "That motion is revolution."
+            ],
+            "result": "Revolution"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Revolution (takes about 1 year)"
+            },
+            {
+              "id": "opt_b",
+              "label": "Rotation (takes 24 hours)"
+            },
+            {
+              "id": "opt_c",
+              "label": "Reflection"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-rev-daynight",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "cloze",
+          "id": "ss-c2-cloze",
+          "difficulty": 1,
+          "skill": "axis-term",
+          "targets": [
+            "ss-sun-moves"
+          ],
+          "prompt": "Complete the sentence about how Earth spins.",
+          "hints": [
+            "An orbit is the path around the Sun.",
+            "Think of the rod passing through the middle of a classroom globe.",
+            "Pick the four-letter word from the bank."
+          ],
+          "workedExample": {
+            "prompt": "Complete: Earth rotates from west to ___.",
+            "steps": [
+              "We see the Sun rise in the east.",
+              "So Earth spins from west to east."
+            ],
+            "result": "east"
+          },
+          "before": "The imaginary line through the North and South Poles that Earth spins around is its ",
+          "after": ".",
+          "wordBank": [
+            "axis",
+            "orbit",
+            "equator",
+            "crater"
+          ],
+          "blanks": [
+            [
+              "axis"
+            ]
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c2-east",
+          "difficulty": 2,
+          "skill": "sunrise-direction",
+          "targets": [
+            "ss-sun-moves"
+          ],
+          "prompt": "Why does the Sun appear to rise in the east each morning?",
+          "hints": [
+            "Look out of a moving train: trees seem to move backward.",
+            "As Earth turns eastward, the Sun appears to move westward.",
+            "So Earth spins west to east."
+          ],
+          "workedExample": {
+            "prompt": "Which Indian state sees sunrise first: Arunachal Pradesh (east) or Gujarat (west)?",
+            "steps": [
+              "Earth spins west to east.",
+              "Eastern places turn into sunlight first."
+            ],
+            "result": "Arunachal Pradesh"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Earth rotates from west to east"
+            },
+            {
+              "id": "opt_b",
+              "label": "Earth rotates from east to west"
+            },
+            {
+              "id": "opt_c",
+              "label": "The Sun jumps across the sky each morning"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "ss-sun-moves"
+          }
+        },
+        {
+          "kind": "match",
+          "id": "ss-c2-match",
+          "difficulty": 2,
+          "skill": "match-earth-motions",
+          "targets": [
+            "ss-rev-daynight"
+          ],
+          "prompt": "Match each Earth feature or motion to its meaning.",
+          "hints": [
+            "Spinning takes 24 hours.",
+            "Orbiting takes a year.",
+            "The pole-to-pole line is the axis."
+          ],
+          "workedExample": {
+            "prompt": "Which motion takes 365 days?",
+            "steps": [
+              "One orbit around the Sun takes a year.",
+              "That is revolution."
+            ],
+            "result": "Revolution"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Rotation"
+            },
+            {
+              "id": "l2",
+              "label": "Revolution"
+            },
+            {
+              "id": "l3",
+              "label": "Axis"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "24-hour spin causing day and night"
+            },
+            {
+              "id": "r2",
+              "label": "365-day orbit around the Sun"
+            },
+            {
+              "id": "r3",
+              "label": "Imaginary tilted line between the poles"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c2-half",
+          "difficulty": 2,
+          "skill": "half-lit-earth",
+          "targets": [
+            "ss-sun-moves"
+          ],
+          "prompt": "At any moment, how much of Earth's surface is lit by the Sun?",
+          "hints": [
+            "Picture shining a torch at a cricket ball.",
+            "The side facing the torch is bright.",
+            "The opposite side is in shadow."
+          ],
+          "workedExample": {
+            "prompt": "When it is noon in India, what time of day is it on the opposite side of Earth?",
+            "steps": [
+              "The opposite side faces away from the Sun.",
+              "So it is around midnight there."
+            ],
+            "result": "Midnight (night-time)"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "About half of Earth"
+            },
+            {
+              "id": "opt_b",
+              "label": "All of Earth at once"
+            },
+            {
+              "id": "opt_c",
+              "label": "Only a tiny patch around India"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "ss-c2-order",
+          "difficulty": 2,
+          "skill": "order-day-cycle",
+          "targets": [
+            "ss-sun-moves"
+          ],
+          "prompt": "Put these stages of one city's 24-hour rotation in order, starting at dawn.",
+          "hints": [
+            "Dawn is when your city enters the sunlit half.",
+            "Midday is halfway through the sunlit side.",
+            "Evening is when your city turns into shadow."
+          ],
+          "workedExample": {
+            "prompt": "What follows sunset as Earth keeps spinning?",
+            "steps": [
+              "The city moves through the dark half.",
+              "Night follows until the next sunrise."
+            ],
+            "result": "Night"
+          },
+          "options": [
+            {
+              "id": "s1",
+              "label": "City rotates into sunlight at sunrise"
+            },
+            {
+              "id": "s2",
+              "label": "City faces the Sun most directly near noon"
+            },
+            {
+              "id": "s3",
+              "label": "City rotates into shadow at sunset"
+            }
+          ],
+          "key": [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c2-assam",
+          "difficulty": 3,
+          "skill": "sunrise-direction",
+          "targets": [
+            "ss-sun-moves"
+          ],
+          "prompt": "Sunrise in Guwahati (east) happens about two hours earlier than in Ahmedabad (west). Why?",
+          "hints": [
+            "Recall the direction of Earth's spin.",
+            "Spinning eastward brings eastern longitudes into daylight first.",
+            "Western cities rotate into daylight a little later."
+          ],
+          "workedExample": {
+            "prompt": "Does Kolkata or Mumbai see sunset first?",
+            "steps": [
+              "Kolkata is farther east.",
+              "It enters daylight earlier and also enters shadow earlier."
+            ],
+            "result": "Kolkata"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Earth spins west to east, so eastern cities turn into sunlight first"
+            },
+            {
+              "id": "opt_b",
+              "label": "Guwahati is much closer to the Sun than Ahmedabad"
+            },
+            {
+              "id": "opt_c",
+              "label": "The Sun rises in the west over Gujarat"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "ss-sun-moves"
+          }
+        },
+        {
+          "kind": "multi_select",
+          "id": "ss-c2-multi",
+          "difficulty": 3,
+          "skill": "rotation-vs-revolution",
+          "targets": [
+            "ss-sun-moves",
+            "ss-rev-daynight"
+          ],
+          "prompt": "Select every true statement about Earth's rotation.",
+          "hints": [
+            "Cross out the sentence that describes revolution.",
+            "Check time, effect, and direction of rotation.",
+            "Three statements describe rotation."
+          ],
+          "workedExample": {
+            "prompt": "Is 365 days the period of rotation or revolution?",
+            "steps": [
+              "365 days is one year.",
+              "That is revolution around the Sun."
+            ],
+            "result": "Revolution"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "It takes about 24 hours"
+            },
+            {
+              "id": "opt_b",
+              "label": "It causes day and night"
+            },
+            {
+              "id": "opt_c",
+              "label": "It runs from west to east"
+            },
+            {
+              "id": "opt_d",
+              "label": "It is Earth's yearly orbit around the Sun"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_c"
+          ],
+          "distractorMap": {
+            "opt_d": "ss-rev-daynight"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c2-stop-spin",
+          "difficulty": 3,
+          "skill": "day-night-cause",
+          "targets": [
+            "ss-rev-daynight"
+          ],
+          "prompt": "Imagine a planet that never rotated at all while still orbiting its star. How long would one day-night cycle last?",
+          "hints": [
+            "Without rotation, the planet would not spin every 24 hours.",
+            "Only orbiting around the star would slowly change which side faces the star.",
+            "That takes a full year."
+          ],
+          "workedExample": {
+            "prompt": "Why does Jupiter have a 10-hour day?",
+            "steps": [
+              "Jupiter rotates much faster than Earth.",
+              "One spin takes only about 10 hours."
+            ],
+            "result": "Because it rotates very fast"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "One full orbital year instead of 24 hours"
+            },
+            {
+              "id": "opt_b",
+              "label": "Still 24 hours as usual"
+            },
+            {
+              "id": "opt_c",
+              "label": "Only 1 hour"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-rev-daynight",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c2-shadows",
+          "difficulty": 3,
+          "skill": "apparent-sun-motion",
+          "targets": [
+            "ss-sun-moves"
+          ],
+          "prompt": "A school flagpole casts a long shadow to the west at 8 am. Where does its shadow point at 4 pm?",
+          "hints": [
+            "In the morning the Sun is in the east, so shadows point west.",
+            "By 4 pm the Sun is in the west.",
+            "Shadows always point opposite the Sun."
+          ],
+          "workedExample": {
+            "prompt": "When is your outdoor shadow shortest during the day?",
+            "steps": [
+              "The Sun is highest near noon.",
+              "So shadows are shortest around noon."
+            ],
+            "result": "Around noon"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "To the east"
+            },
+            {
+              "id": "opt_b",
+              "label": "Still to the west"
+            },
+            {
+              "id": "opt_c",
+              "label": "Straight underground"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-sun-moves",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "choice",
+          "id": "ss-c2-ret1",
+          "difficulty": 1,
+          "skill": "day-night-cause",
+          "targets": [
+            "ss-rev-daynight"
+          ],
+          "prompt": "Which motion of Earth causes day and night?",
+          "hints": [
+            "Revolution takes a whole year.",
+            "Day and night repeat every 24 hours.",
+            "Pick the spinning motion."
+          ],
+          "workedExample": {
+            "prompt": "What does Earth's 24-hour spin cause?",
+            "steps": [
+              "Each side faces the Sun, then faces away.",
+              "That creates day and night."
+            ],
+            "result": "Day and night"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Rotation on its axis"
+            },
+            {
+              "id": "opt_b",
+              "label": "Revolution around the Sun"
+            },
+            {
+              "id": "opt_c",
+              "label": "Drifting of clouds"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-rev-daynight",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c2-ret2",
+          "difficulty": 2,
+          "skill": "sunrise-direction",
+          "targets": [
+            "ss-sun-moves"
+          ],
+          "prompt": "In which direction does Earth rotate?",
+          "hints": [
+            "The Sun appears to rise in the east.",
+            "Apparent motion is opposite to Earth's real spin.",
+            "So Earth spins toward the east."
+          ],
+          "workedExample": {
+            "prompt": "Why does the Sun appear to set in the west?",
+            "steps": [
+              "Earth turns away from the Sun eastward.",
+              "So the Sun seems to sink in the west."
+            ],
+            "result": "Earth rotates west to east"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "West to east"
+            },
+            {
+              "id": "opt_b",
+              "label": "East to west"
+            },
+            {
+              "id": "opt_c",
+              "label": "North to south"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "choice",
+          "id": "ss-c2-ch1",
+          "difficulty": 3,
+          "skill": "sunrise-direction",
+          "targets": [
+            "ss-sun-moves"
+          ],
+          "prompt": "Venus rotates from east to west, opposite to Earth. Where would the Sun appear to rise on Venus?",
+          "hints": [
+            "On Earth, west-to-east spin makes sunrise in the east.",
+            "Reverse the spin direction.",
+            "Then sunrise reverses to the opposite side."
+          ],
+          "workedExample": {
+            "prompt": "If a globe turns east to west under a torch, which side enters light first?",
+            "steps": [
+              "The western edge turns into the beam first.",
+              "So sunrise is in the west."
+            ],
+            "result": "The west"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "In the west"
+            },
+            {
+              "id": "opt_b",
+              "label": "In the east"
+            },
+            {
+              "id": "opt_c",
+              "label": "At the South Pole only"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-sun-moves",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c2-ch2",
+          "difficulty": 3,
+          "skill": "half-lit-earth",
+          "targets": [
+            "ss-rev-daynight"
+          ],
+          "prompt": "A friend calls you from London when it is 9 pm in Mumbai. It is still afternoon in London. Why?",
+          "hints": [
+            "Earth spins west to east.",
+            "Mumbai is east of London, so Mumbai reached sunset earlier.",
+            "London turns into night a few hours later."
+          ],
+          "workedExample": {
+            "prompt": "Why is Tokyo ahead of India in clock time?",
+            "steps": [
+              "Tokyo lies east of India.",
+              "It turns into morning sunlight earlier."
+            ],
+            "result": "Tokyo is farther east"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "London lies west of Mumbai, so it rotates into evening later"
+            },
+            {
+              "id": "opt_b",
+              "label": "Earth stopped rotating over London"
+            },
+            {
+              "id": "opt_c",
+              "label": "London orbits a different star"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "sequence": [
+        "ss-c2-cause",
+        "ss-c2-hours",
+        "ss-c2-rot-rev",
+        "ss-c2-cloze",
+        "ss-c2-east",
+        "ss-c2-match",
+        "ss-c2-half",
+        "ss-c2-order",
+        "ss-c2-assam",
+        "ss-c2-multi",
+        "ss-c2-stop-spin",
+        "ss-c2-shadows"
+      ]
+    },
+    {
+      "key": "moon-phases",
+      "title": "The Moon and its phases",
+      "studentTitle": "Why the Moon changes shape",
+      "objective": "I can explain why the Moon shows phases as it orbits Earth.",
+      "verifiability": "keyed",
+      "prerequisites": [
+        "day-and-night"
+      ],
+      "minutes": 10,
+      "keyIdea": "The Moon reflects sunlight. Phases happen because we see different parts of its lit half.",
+      "hook": "Families across India watch for the thin crescent Moon and bright Purnima.",
+      "misconceptions": [
+        {
+          "id": "ss-earth-shadow",
+          "title": "Thinking Earth's shadow causes monthly Moon phases",
+          "studentFeedback": "The dark part of the Moon looks like a shadow from Earth. Actually, it is simply the Moon's own night side.",
+          "teacherNote": "Learner attributes regular lunar phases to Earth's shadow (lunar eclipses).",
+          "refutation": "Monthly phases come from our viewing angle of the sunlit half. Earth's shadow causes rare lunar eclipses only.",
+          "diagnosticItemId": "ss-c3-why"
+        },
+        {
+          "id": "ss-moon-light",
+          "title": "Thinking the Moon shines with its own light",
+          "studentFeedback": "A full Moon lights up a whole courtyard at night. Yet the Moon is cold rock that only reflects sunlight.",
+          "teacherNote": "Learner thinks the Moon is self-luminous.",
+          "refutation": "The Moon makes no light of its own. We see it because sunlight reflects off its dusty surface.",
+          "diagnosticItemId": "ss-c3-reflect"
+        }
+      ],
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Follow the Moon's monthly cycle in the timeline. It takes about 29.5 days to go from one Full Moon to the next.",
+          "visual": {
+            "type": "timeline",
+            "title": "Main phases in one lunar cycle",
+            "events": [
+              {
+                "label": "Day 0: New Moon",
+                "detail": "Dark side faces Earth"
+              },
+              {
+                "label": "Day 7: First Quarter",
+                "detail": "Half of the face looks lit"
+              },
+              {
+                "label": "Day 15: Full Moon",
+                "detail": "Whole lit half faces Earth"
+              },
+              {
+                "label": "Day 22: Last Quarter",
+                "detail": "Opposite half looks lit"
+              }
+            ]
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Hold a white ball at arm's length near a single lamp. Half the ball is always bright. Slowly turn in a circle holding the ball: you see a sliver, a half, a full circle, and back again."
+        },
+        {
+          "route": "steps",
+          "body": "Remember two rules. First, the Sun always lights half the Moon. Second, as the Moon orbits Earth each month, our viewing angle changes, creating New, Crescent, Quarter, Gibbous, and Full phases."
+        }
+      ],
+      "items": [
+        {
+          "kind": "choice",
+          "id": "ss-c3-why",
+          "difficulty": 1,
+          "skill": "phase-cause",
+          "targets": [
+            "ss-earth-shadow"
+          ],
+          "prompt": "Why does the Moon appear to change shape over a month?",
+          "hints": [
+            "The Moon is a solid rocky sphere; it never changes size.",
+            "Earth's shadow only hits the Moon during rare lunar eclipses.",
+            "Our viewing angle changes as the Moon orbits Earth."
+          ],
+          "workedExample": {
+            "prompt": "Does the Moon's actual shape change between Crescent and Full Moon?",
+            "steps": [
+              "The Moon stays a sphere.",
+              "Only the lit portion facing us changes."
+            ],
+            "result": "No, only our view changes"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "We see different amounts of its sunlit half as it orbits Earth"
+            },
+            {
+              "id": "opt_b",
+              "label": "Earth's shadow covers part of the Moon every night"
+            },
+            {
+              "id": "opt_c",
+              "label": "The Moon physically shrinks and grows each month"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-earth-shadow",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "cloze",
+          "id": "ss-c3-cloze",
+          "difficulty": 1,
+          "skill": "satellite-term",
+          "targets": [
+            "ss-moon-light"
+          ],
+          "prompt": "Complete the sentence about the Moon.",
+          "hints": [
+            "A star makes its own light.",
+            "An object orbiting a planet has a special name.",
+            "Pick the word also used for weather craft orbiting Earth."
+          ],
+          "workedExample": {
+            "prompt": "Complete: A full cycle of Moon phases takes about ___ days.",
+            "steps": [
+              "From one Full Moon to the next is about 29.5 days.",
+              "That is roughly 30 days (one month)."
+            ],
+            "result": "29.5 (about 30) days"
+          },
+          "before": "Because the Moon orbits Earth, it is Earth's natural ",
+          "after": ".",
+          "wordBank": [
+            "satellite",
+            "star",
+            "comet",
+            "galaxy"
+          ],
+          "blanks": [
+            [
+              "satellite"
+            ]
+          ]
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c3-reflect",
+          "difficulty": 1,
+          "skill": "moon-reflects-light",
+          "targets": [
+            "ss-moon-light"
+          ],
+          "prompt": "How are we able to see the Moon shining in the night sky?",
+          "hints": [
+            "Is the Moon a star or a rocky satellite?",
+            "Rocks do not make their own light.",
+            "It bounces light from the Sun."
+          ],
+          "workedExample": {
+            "prompt": "What kind of body is the Moon?",
+            "steps": [
+              "It orbits a planet (Earth).",
+              "It is Earth's natural satellite."
+            ],
+            "result": "A natural satellite"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Sunlight reflects off the Moon's surface toward Earth"
+            },
+            {
+              "id": "opt_b",
+              "label": "The Moon glows with fire like the Sun"
+            },
+            {
+              "id": "opt_c",
+              "label": "Electric lights on the Moon shine down"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-moon-light",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c3-full",
+          "difficulty": 1,
+          "skill": "full-moon-phase",
+          "targets": [
+            "ss-earth-shadow"
+          ],
+          "prompt": "The whole sunlit half of the Moon faces Earth. Which phase do we see?",
+          "hints": [
+            "The whole circular disc looks bright.",
+            "In India this night is called Purnima.",
+            "Choose the phase where the whole face is lit."
+          ],
+          "workedExample": {
+            "prompt": "Which phase happens when the unlit side of the Moon faces Earth?",
+            "steps": [
+              "None of the sunlit side faces us.",
+              "That is New Moon (Amavasya)."
+            ],
+            "result": "New Moon"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Full Moon"
+            },
+            {
+              "id": "opt_b",
+              "label": "New Moon"
+            },
+            {
+              "id": "opt_c",
+              "label": "Thin crescent"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "order",
+          "id": "ss-c3-order",
+          "difficulty": 2,
+          "skill": "order-waxing-phases",
+          "targets": [
+            "ss-earth-shadow"
+          ],
+          "prompt": "Order these four phases as the visible lit part grows from dark to bright.",
+          "hints": [
+            "Start with the completely dark phase.",
+            "Next comes a thin sliver, then half a circle.",
+            "End with the fully lit disc."
+          ],
+          "workedExample": {
+            "prompt": "What phase comes halfway between New Moon and Full Moon?",
+            "steps": [
+              "Day 0 is New Moon; Day 15 is Full Moon.",
+              "Around Day 7 is First Quarter."
+            ],
+            "result": "First Quarter"
+          },
+          "options": [
+            {
+              "id": "m1",
+              "label": "New Moon"
+            },
+            {
+              "id": "m2",
+              "label": "Waxing crescent"
+            },
+            {
+              "id": "m3",
+              "label": "First Quarter"
+            },
+            {
+              "id": "m4",
+              "label": "Full Moon"
+            }
+          ],
+          "key": [
+            "m1",
+            "m2",
+            "m3",
+            "m4"
+          ]
+        },
+        {
+          "kind": "match",
+          "id": "ss-c3-match",
+          "difficulty": 2,
+          "skill": "match-phase-look",
+          "targets": [
+            "ss-earth-shadow"
+          ],
+          "prompt": "Match each Moon phase name to how it looks from Earth.",
+          "hints": [
+            "New Moon turns its dark side to us.",
+            "A crescent looks like a curved fingernail.",
+            "Full Moon is a whole round disc."
+          ],
+          "workedExample": {
+            "prompt": "What does a gibbous Moon look like?",
+            "steps": [
+              "It is between Quarter and Full.",
+              "More than half the disc looks lit."
+            ],
+            "result": "More than half lit, not quite full"
+          },
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "New Moon"
+            },
+            {
+              "id": "l2",
+              "label": "Crescent Moon"
+            },
+            {
+              "id": "l3",
+              "label": "Full Moon"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Dark face, barely visible"
+            },
+            {
+              "id": "r2",
+              "label": "Thin curved sliver of light"
+            },
+            {
+              "id": "r3",
+              "label": "Complete bright circle"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2",
+            "l3": "r3"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c3-cycle",
+          "difficulty": 2,
+          "skill": "lunar-month-length",
+          "targets": [],
+          "prompt": "Roughly how many days pass between one Full Moon and the next Full Moon?",
+          "hints": [
+            "The word month comes from the Moon's cycle.",
+            "24 hours is Earth's rotation; 365 days is Earth's orbit.",
+            "Pick the duration close to 30 days."
+          ],
+          "workedExample": {
+            "prompt": "How many days from New Moon to Full Moon?",
+            "steps": [
+              "Full cycle is about 29.5 days.",
+              "Half a cycle is about 14 to 15 days."
+            ],
+            "result": "About 15 days"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "About 29.5 days (nearly a month)"
+            },
+            {
+              "id": "opt_b",
+              "label": "About 24 hours (one day)"
+            },
+            {
+              "id": "opt_c",
+              "label": "About 365 days (one year)"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "multi_select",
+          "id": "ss-c3-multi",
+          "difficulty": 2,
+          "skill": "select-moon-facts",
+          "targets": [
+            "ss-earth-shadow",
+            "ss-moon-light"
+          ],
+          "prompt": "Select all true statements about the Moon.",
+          "hints": [
+            "Check which sentence mixes up phases with eclipses.",
+            "Remember the Moon is a sphere near a bright Sun.",
+            "Three statements are true."
+          ],
+          "workedExample": {
+            "prompt": "Is half the Moon lit even on New Moon night?",
+            "steps": [
+              "Yes, the Sun still shines on the far side.",
+              "We just cannot see that lit side from Earth."
+            ],
+            "result": "Yes, the far half is lit"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Half of the Moon is always lit by the Sun"
+            },
+            {
+              "id": "opt_b",
+              "label": "The Moon reflects sunlight"
+            },
+            {
+              "id": "opt_c",
+              "label": "The Moon orbits Earth"
+            },
+            {
+              "id": "opt_d",
+              "label": "Earth's shadow causes the Moon's monthly phases"
+            }
+          ],
+          "key": [
+            "opt_a",
+            "opt_b",
+            "opt_c"
+          ],
+          "distractorMap": {
+            "opt_d": "ss-earth-shadow"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c3-eclipse",
+          "difficulty": 3,
+          "skill": "phase-vs-eclipse",
+          "targets": [
+            "ss-earth-shadow"
+          ],
+          "prompt": "When Earth's shadow actually DOES fall on the Moon, what event happens?",
+          "hints": [
+            "For Earth's shadow to hit the Moon, Sun, Earth, and Moon must line up.",
+            "That alignment happens only at Full Moon, and only rarely.",
+            "It is called a lunar eclipse."
+          ],
+          "workedExample": {
+            "prompt": "Why does a lunar eclipse not happen every Full Moon?",
+            "steps": [
+              "The Moon's orbit is slightly tilted.",
+              "Usually it passes above or below Earth's shadow."
+            ],
+            "result": "The Moon's orbit is tilted"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "A lunar eclipse (only during some Full Moons)"
+            },
+            {
+              "id": "opt_b",
+              "label": "Every regular Crescent Moon"
+            },
+            {
+              "id": "opt_c",
+              "label": "Every sunrise on Earth"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-earth-shadow",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c3-new-pos",
+          "difficulty": 3,
+          "skill": "new-moon-position",
+          "targets": [
+            "ss-earth-shadow"
+          ],
+          "prompt": "During New Moon, where is the Moon located relative to Earth and the Sun?",
+          "hints": [
+            "At New Moon, the sunlit half faces away from Earth.",
+            "That means sunlight hits the Moon's far side.",
+            "So the Moon sits on the Sun side of Earth."
+          ],
+          "workedExample": {
+            "prompt": "Where is the Moon at Full Moon?",
+            "steps": [
+              "Sunlight hits the side facing Earth.",
+              "So the Moon is opposite the Sun across Earth."
+            ],
+            "result": "Opposite the Sun"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Roughly between Earth and the Sun"
+            },
+            {
+              "id": "opt_b",
+              "label": "On the opposite side of Earth from the Sun"
+            },
+            {
+              "id": "opt_c",
+              "label": "Outside Jupiter's orbit"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c3-daytime",
+          "difficulty": 3,
+          "skill": "daytime-moon",
+          "targets": [
+            "ss-moon-light"
+          ],
+          "prompt": "Sometimes you can spot a pale Quarter Moon in the blue morning sky. Why is it visible in daytime?",
+          "hints": [
+            "The Moon orbits Earth all day and night.",
+            "For many phases, it is in the sky during daytime hours.",
+            "Reflected sunlight makes it bright enough to see against blue sky."
+          ],
+          "workedExample": {
+            "prompt": "Is the Moon only in the sky at night?",
+            "steps": [
+              "As the Moon orbits Earth, it rises at a different hour each day.",
+              "Often it is up during the day too."
+            ],
+            "result": "No, it is often up by day"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "It is above the horizon and reflects bright sunlight"
+            },
+            {
+              "id": "opt_b",
+              "label": "The Moon turns into a second Sun by day"
+            },
+            {
+              "id": "opt_c",
+              "label": "It is a cloud shaped like a ball"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-moon-light",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c3-wax-wane",
+          "difficulty": 3,
+          "skill": "waxing-vs-waning",
+          "targets": [
+            "ss-earth-shadow"
+          ],
+          "prompt": "During the two weeks from Full Moon back to New Moon, the bright part looks smaller each night. This is called:",
+          "hints": [
+            "Waxing means growing larger from New to Full.",
+            "Look for the word meaning shrinking from Full back to New.",
+            "Both words start with W."
+          ],
+          "workedExample": {
+            "prompt": "Is the Moon waxing or waning between New Moon and Full Moon?",
+            "steps": [
+              "The lit portion appears to grow each night.",
+              "Growing phases are called waxing."
+            ],
+            "result": "Waxing"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Waning"
+            },
+            {
+              "id": "opt_b",
+              "label": "Waxing"
+            },
+            {
+              "id": "opt_c",
+              "label": "Rotating"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "patterns": [],
+      "retrieval": [
+        {
+          "kind": "choice",
+          "id": "ss-c3-ret1",
+          "difficulty": 1,
+          "skill": "moon-reflects-light",
+          "targets": [
+            "ss-moon-light"
+          ],
+          "prompt": "Does the Moon produce its own light?",
+          "hints": [
+            "The Moon is made of rock.",
+            "Its brightness comes from the Sun.",
+            "It acts like a giant light reflector."
+          ],
+          "workedExample": {
+            "prompt": "Why does the Moon shine at night?",
+            "steps": [
+              "Sunlight hits the Moon.",
+              "The Moon reflects that light to Earth."
+            ],
+            "result": "It reflects sunlight"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "No, it reflects sunlight"
+            },
+            {
+              "id": "opt_b",
+              "label": "Yes, like a small star"
+            },
+            {
+              "id": "opt_c",
+              "label": "Only during Full Moon"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-moon-light",
+            "opt_c": "ss-moon-light"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c3-ret2",
+          "difficulty": 2,
+          "skill": "phase-cause",
+          "targets": [
+            "ss-earth-shadow"
+          ],
+          "prompt": "What causes the regular monthly phases of the Moon?",
+          "hints": [
+            "Earth's shadow causes eclipses, not monthly phases.",
+            "The Moon takes about a month to orbit Earth.",
+            "At each spot we see a different fraction of its lit half."
+          ],
+          "workedExample": {
+            "prompt": "Why is half the Moon always dark?",
+            "steps": [
+              "Sunlight comes from one direction.",
+              "The side facing away from the Sun is in its own night."
+            ],
+            "result": "It faces away from the Sun"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Our changing view of the Moon's sunlit half as it orbits Earth"
+            },
+            {
+              "id": "opt_b",
+              "label": "Earth's shadow blocking the Moon every week"
+            },
+            {
+              "id": "opt_c",
+              "label": "Clouds covering part of the Moon"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-earth-shadow",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "challenge": [
+        {
+          "kind": "choice",
+          "id": "ss-c3-ch1",
+          "difficulty": 3,
+          "skill": "phase-vs-eclipse",
+          "targets": [
+            "ss-earth-shadow"
+          ],
+          "prompt": "A friend says a Quarter Moon happens because Earth's shadow covers half the Moon. How do you explain the truth?",
+          "hints": [
+            "At Quarter Moon, Earth is not between the Sun and the Moon.",
+            "We look at the Moon from the side, seeing half day and half night.",
+            "Earth's shadow only hits the Moon during a lunar eclipse."
+          ],
+          "workedExample": {
+            "prompt": "Can a lunar eclipse happen at Quarter Moon?",
+            "steps": [
+              "Earth is not between Sun and Moon at Quarter Moon.",
+              "So no lunar eclipse can happen then."
+            ],
+            "result": "No, only at Full Moon"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "The dark half is the Moon's own night side, not Earth's shadow"
+            },
+            {
+              "id": "opt_b",
+              "label": "Earth's shadow really does cover half the Moon every week"
+            },
+            {
+              "id": "opt_c",
+              "label": "Half of the Moon disappears into space"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "ss-earth-shadow",
+            "opt_c": "careless"
+          }
+        },
+        {
+          "kind": "choice",
+          "id": "ss-c3-ch2",
+          "difficulty": 3,
+          "skill": "lunar-month-length",
+          "targets": [
+            "ss-earth-shadow"
+          ],
+          "prompt": "Tonight is a bright Full Moon on the 1st of the month. Roughly when will the next New Moon appear?",
+          "hints": [
+            "A full cycle from Full Moon to Full Moon is about 29.5 days.",
+            "New Moon sits halfway through the cycle.",
+            "Half of 29.5 days is about 15 days."
+          ],
+          "workedExample": {
+            "prompt": "If New Moon is on 5 March, when is Full Moon?",
+            "steps": [
+              "Add about 15 days to 5 March.",
+              "Around 20 March."
+            ],
+            "result": "Around 20 March"
+          },
+          "options": [
+            {
+              "id": "opt_a",
+              "label": "Around the 15th or 16th of the month"
+            },
+            {
+              "id": "opt_b",
+              "label": "Tomorrow night on the 2nd"
+            },
+            {
+              "id": "opt_c",
+              "label": "Not until next year"
+            }
+          ],
+          "key": "opt_a",
+          "distractorMap": {
+            "opt_b": "careless",
+            "opt_c": "careless"
+          }
+        }
+      ],
+      "sequence": [
+        "ss-c3-why",
+        "ss-c3-cloze",
+        "ss-c3-reflect",
+        "ss-c3-full",
+        "ss-c3-order",
+        "ss-c3-match",
+        "ss-c3-cycle",
+        "ss-c3-multi",
+        "ss-c3-eclipse",
+        "ss-c3-new-pos",
+        "ss-c3-daytime",
+        "ss-c3-wax-wane"
+      ]
+    }
+  ],
+  "checks": {
+    "status": "passed",
+    "checkedAt": "2026-12-14T10:12:06.879Z",
+    "concepts": {
+      "sun-and-planets": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      },
+      "day-and-night": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      },
+      "moon-phases": {
+        "attempts": 0,
+        "computedLane": {},
+        "reports": {
+          "codeChecked": true,
+          "modelChecksDeferred": true,
+          "note": "Demo library topic: code checks passed; founders skim in /console/review before approval."
+        }
+      }
+    }
+  },
+  "contentHash": "e1a5ce299910f33b4ef531415875583e461d6d937b1b265700eacb6aab3d54c1"
+}

@@ -140,3 +140,5 @@ level,subject,topic_title,aliases,syllabus_ref,priority,status,source
 8,school-maths,Playing with Numbers,divisibility tests,CBSE NCERT (removed in 2023-24 rationalisation),3,draft,plan
 9,school-science,Why Do We Fall Ill?,diseases|immunity,CBSE NCERT (removed in 2023-24 rationalisation),3,draft,plan
 10,school-science,Sources of Energy,renewable energy,CBSE NCERT (removed in 2023-24 rationalisation),3,draft,plan
+7,space,Our Solar System,solar system|planets|moon phases,,1,draft,plan
+7,money-basics,Money basics: budgets and saving,budgets|saving|pocket money,,1,draft,plan

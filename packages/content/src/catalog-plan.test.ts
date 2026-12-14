@@ -29,7 +29,7 @@ describe("catalog plan (Session 15)", () => {
     expect(topics.length).toBeLessThanOrEqual(150);
     expect(new Set(topics.map((t) => t.level))).toEqual(new Set(["6", "7", "8", "9", "10"]));
     expect(new Set(topics.map((t) => t.subject))).toEqual(
-      new Set(["school-maths", "school-science"]),
+      new Set(["school-maths", "school-science", "space", "money-basics"]),
     );
     expect(topics.every((t) => t.status === "draft")).toBe(true);
     expect(new Set(topics.map((t) => t.slug)).size).toBe(topics.length);
