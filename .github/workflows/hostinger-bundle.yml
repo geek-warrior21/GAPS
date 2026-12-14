@@ -76,8 +76,13 @@ jobs:
             git checkout -q -B hostinger-deploy FETCH_HEAD
             git rm -rq --ignore-unmatch .
           fi
-          cp -a ../hostinger-bundle/. .
-          git add -A
+          cp -RL ../hostinger-bundle/. .
+          : > .gitignore
+          git add -f -A
+          if [ ! -d apps/web/node_modules/next ]; then
+            echo "ERROR: apps/web/node_modules/next missing from deploy bundle!" >&2
+            exit 1
+          fi
           if git diff --cached --quiet; then
             echo "Bundle unchanged; nothing to publish."
             exit 0
