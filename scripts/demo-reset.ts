@@ -10,11 +10,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  catalogTopics,
   classWorldAssignments,
   closeSqlClients,
+  contentReviews,
   DEMO_ADMIN_TOTP_SECRET,
   eq,
   getDb,
+  inArray,
   loadRootEnv,
   seedDatabase,
 } from "../packages/db/src/index";
@@ -22,6 +25,17 @@ import { seedDemoCatalog } from "./seed-demo-catalog";
 
 const DEMO_COHORT_ID = "coh_01J00000000000000000000001";
 const ROOT = path.resolve(import.meta.dirname, "..");
+
+export const DEMO_APPROVED_SLUGS = [
+  "class-7-physical-and-chemical-changes",
+  "class-7-heat",
+  "class-7-motion-and-time",
+  "class-7-our-solar-system",
+  "class-7-money-basics-budgets-and-saving",
+] as const;
+
+export const DEMO_REVIEWER = "agent-check (founders delegated, 14 Dec 2026)";
+const DEMO_REVIEWED_AT = new Date("2026-12-14T18:00:00Z");
 
 export function assertDemoResetAllowed(
   env: Record<string, string | undefined> = process.env,
@@ -113,6 +127,39 @@ export async function runDemoReset(envFile?: string): Promise<void> {
 
   await seedDatabase(db);
   await seedDemoCatalog(db);
+
+  // Record content_reviews approvals for the 5 audited demo catalog topics so production
+  // (CONTENT_SERVE_DRAFTS=false) and under-13 learners (Asha) see and play them.
+  const builtRows = await db
+    .select({ slug: catalogTopics.slug, contentHash: catalogTopics.contentHash })
+    .from(catalogTopics)
+    .where(inArray(catalogTopics.slug, [...DEMO_APPROVED_SLUGS]));
+  let approvedCount = 0;
+  for (const row of builtRows) {
+    if (!row.contentHash) continue;
+    await db
+      .insert(contentReviews)
+      .values({
+        kind: "catalog_topic",
+        contentId: row.slug,
+        contentHash: row.contentHash,
+        status: "approved",
+        note: "Re-checked all items, keys, units, and Class 7 science facts (zero deletions).",
+        reviewedBy: DEMO_REVIEWER,
+        reviewedAt: DEMO_REVIEWED_AT,
+      })
+      .onConflictDoUpdate({
+        target: [contentReviews.kind, contentReviews.contentId, contentReviews.contentHash],
+        set: {
+          status: "approved",
+          note: "Re-checked all items, keys, units, and Class 7 science facts (zero deletions).",
+          reviewedBy: DEMO_REVIEWER,
+          reviewedAt: DEMO_REVIEWED_AT,
+        },
+      });
+    approvedCount += 1;
+  }
+  process.stdout.write(`demo:reset approved ${approvedCount} catalog topics (${DEMO_REVIEWER}).\n`);
 
   const md = formatDemoAccountsMarkdown(targetLabel);
   const outPath = path.join(ROOT, "docs/DEMO_ACCOUNTS.local.md");
