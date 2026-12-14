@@ -65,10 +65,17 @@ export function checkProductionEnv(env: SwitchEnv): ProductionEnvProblem[] {
     } catch {
       url = null;
     }
-    // https, except a loopback address (a local production run behind no proxy).
+    // https, except a loopback address (or RFC1918 LAN address when SEED_DEMO=true for laptop demo).
+    const isPrivateLanDemo =
+      env.SEED_DEMO === "true" &&
+      url !== null &&
+      url.protocol === "http:" &&
+      /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
     const ok =
       url !== null &&
-      (url.protocol === "https:" || (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname)));
+      (url.protocol === "https:" ||
+        (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname)) ||
+        isPrivateLanDemo);
     if (!ok)
       problems.push({ key: "APP_BASE_URL", reason: "invalid", expected: "https://<domain>" });
   }

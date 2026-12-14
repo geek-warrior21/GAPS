@@ -2,7 +2,7 @@
 
 ## Tomorrow morning (laptop)
 
-- **Start:** `cd ~/Desktop/GAPS-Gem-wt && NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 APP_BASE_URL=http://127.0.0.1:3000 COOKIE_INSECURE=true DB_SSL=disable LLM_PROVIDER=disabled SIGNUP_MODE=invite CONTENT_SERVE_DRAFTS=false SEED_DEMO=true SESSION_SECRET="$(openssl rand -base64 48)" TOTP_SECRET_KEY="$(openssl rand -base64 32)" OPS_TICK_TOKEN="$(openssl rand -hex 32)" GOOGLE_CLIENT_ID="" GOOGLE_CLIENT_SECRET="" pnpm exec node apps/web/.next/standalone/apps/web/server.js`
+- **Start:** `cd ~/Desktop/GAPS-Gem-wt && NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 APP_BASE_URL=http://172.20.10.2:3000 COOKIE_INSECURE=true DB_SSL=disable LLM_PROVIDER=disabled SIGNUP_MODE=invite CONTENT_SERVE_DRAFTS=false SEED_DEMO=true SESSION_SECRET="$(openssl rand -base64 48)" TOTP_SECRET_KEY="$(openssl rand -base64 32)" OPS_TICK_TOKEN="$(openssl rand -hex 32)" GOOGLE_CLIENT_ID="" GOOGLE_CLIENT_SECRET="" pnpm exec node apps/web/.next/standalone/apps/web/server.js`
 - **Phone LAN URL (same Wi-Fi):** `http://172.20.10.2:3000` (if Wi-Fi IP changed, run `ipconfig getifaddr en0`)
 - **Demo accounts:** `docs/DEMO_ACCOUNTS.local.md` (class code `DEMO7A`, teacher `teacher@demo.gaps`)
 - **Reset between runs:** `cd ~/Desktop/GAPS-Gem-wt && SEED_DEMO=true pnpm demo:reset`
