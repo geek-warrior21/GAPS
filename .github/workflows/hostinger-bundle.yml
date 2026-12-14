@@ -81,7 +81,8 @@ jobs:
           cp -RL ../hostinger-bundle/. .
           : > .gitignore
           git add -f -A
-          node -e "require.resolve('next', { paths: ['./apps/web'] }); require.resolve('@swc/helpers/_/_interop_require_default', { paths: ['./apps/web'] });"
+          test -f apps/web/node_modules/next/package.json
+          node -e "const n = require.resolve('next', { paths: ['./apps/web'] }); const s = require.resolve('@swc/helpers/_/_interop_require_default', { paths: ['./apps/web'] }); if (!n.includes('/apps/web/node_modules/') || !s.includes('/apps/web/node_modules/')) throw new Error('Resolved outside apps/web/node_modules: ' + n + ' | ' + s);"
           if git diff --cached --quiet; then
             echo "Bundle unchanged; nothing to publish."
             exit 0

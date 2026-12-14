@@ -36,6 +36,28 @@ fs.rmSync(OUT, { recursive: true, force: true });
 // Dereference pnpm's relative symlinks into real files so Git/Hostinger never lose node_modules.
 execFileSync("cp", ["-RL", STANDALONE, OUT], { stdio: "inherit" });
 
+// Move root node_modules into apps/web/node_modules (apps/web wins on conflict) so Hostinger's
+// root install step cannot wipe the runtime dependencies apps/web/server.js resolves.
+const rootModules = path.join(OUT, "node_modules");
+const webModules = path.join(OUT, "apps/web/node_modules");
+if (fs.existsSync(rootModules)) {
+  fs.mkdirSync(webModules, { recursive: true });
+  const mergeDir = (src: string, dst: string): void => {
+    for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+      const s = path.join(src, entry.name);
+      const d = path.join(dst, entry.name);
+      if (!fs.existsSync(d)) {
+        fs.renameSync(s, d);
+      } else if (entry.isDirectory() && entry.name.startsWith("@")) {
+        mergeDir(s, d);
+      }
+      // Otherwise apps/web already has this package; apps/web wins.
+    }
+  };
+  mergeDir(rootModules, webModules);
+  fs.rmSync(rootModules, { recursive: true, force: true });
+}
+
 // Copy apps/web/public if present (Next standalone does not copy public/ automatically).
 const PUBLIC_DIR = path.join(ROOT, "apps/web/public");
 if (fs.existsSync(PUBLIC_DIR)) {
