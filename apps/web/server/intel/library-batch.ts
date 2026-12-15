@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   type AuthorPipelineRunner,
@@ -17,11 +17,15 @@ import {
   type CatalogPlanTopic,
 } from "@gaps/content/catalog-plan";
 import {
+  AUTHOR_PROMPT_VERSION,
   normalizeGradeBand,
+  TOPIC_FILE_STANDARD_V2,
   type AuthorTopicMapInput,
   type KnowledgeType,
   type SnapshotGradeBand,
   type TopicFileConceptV2,
+  type TopicFileV2,
+  validateTopicFileV2,
 } from "@gaps/contracts";
 import {
   and,
@@ -676,4 +680,143 @@ export async function reviewV2Topic(
   });
 
   return { ok: true, courseId: params.courseId, status: nextPackStatus };
+}
+
+export interface ExportApprovedV2Result {
+  readonly exported: number;
+  readonly unchanged: number;
+  readonly files: readonly string[];
+}
+
+/**
+ * Exports every approved generated Content Standard v2 topic as an idempotent v2 topic file
+ * in `outDir` (default `content/catalog/topics/`), carrying its review record, prompt versions,
+ * and `rights: "original"`. Validates every exported file with `validateTopicFileV2` before writing.
+ */
+export async function exportApprovedV2TopicsToDir(
+  db: DbClient,
+  outDir: string = path.join(findWorkspaceRoot(), "content/catalog/topics"),
+  options: { readonly courseIdFilter?: string } = {},
+): Promise<ExportApprovedV2Result> {
+  const approvedPacks = await db
+    .select({
+      courseId: contentPacks.courseId,
+      conceptId: contentPacks.conceptId,
+      reviewedBy: contentPacks.reviewedBy,
+      reviewedAt: contentPacks.reviewedAt,
+      authorPromptVersion: contentPacks.authorPromptVersion,
+      kit: contentPacks.kit,
+    })
+    .from(contentPacks)
+    .where(and(eq(contentPacks.version, 2), eq(contentPacks.reviewStatus, "approved")));
+
+  const byCourse = new Map<
+    string,
+    {
+      conceptIds: string[];
+      reviewedBy: string;
+      reviewedAt: Date;
+      promptVersion: string;
+      report: LibraryTopicReport | null;
+    }
+  >();
+
+  for (const row of approvedPacks) {
+    if (!row.courseId || row.courseId.startsWith("FIXTURE-")) continue;
+    if (options.courseIdFilter && row.courseId !== options.courseIdFilter) continue;
+    const entry = byCourse.get(row.courseId) ?? {
+      conceptIds: [],
+      reviewedBy: row.reviewedBy ?? "founders",
+      reviewedAt: row.reviewedAt ?? new Date(),
+      promptVersion: row.authorPromptVersion ?? AUTHOR_PROMPT_VERSION,
+      report: null,
+    };
+    entry.conceptIds.push(row.conceptId);
+    if (!entry.report && row.kit && typeof row.kit === "object") {
+      const rep = (row.kit as Record<string, unknown>)._batchReport;
+      if (rep && typeof rep === "object") entry.report = rep as LibraryTopicReport;
+    }
+    byCourse.set(row.courseId, entry);
+  }
+
+  mkdirSync(outDir, { recursive: true });
+  let exported = 0;
+  let unchanged = 0;
+  const files: string[] = [];
+
+  for (const [courseId, entry] of byCourse.entries()) {
+    const [course] = await db.select().from(courses).where(eq(courses.id, courseId)).limit(1);
+    const [ct] = await db
+      .select()
+      .from(courseTopics)
+      .where(eq(courseTopics.courseId, courseId))
+      .limit(1);
+    const [catTopic] = await db
+      .select()
+      .from(catalogTopics)
+      .where(eq(catalogTopics.courseId, courseId))
+      .limit(1);
+    if (!course) continue;
+
+    const slug = catTopic?.slug ?? ct?.slug ?? course.generatedTopicRef ?? courseId.toLowerCase();
+    const sortedConceptIds = [...entry.conceptIds].sort();
+    const loadedConcepts: TopicFileConceptV2[] = [];
+    for (const cid of sortedConceptIds) {
+      const loaded = await loadV2ConceptFromDb(db, cid);
+      if (loaded) {
+        loadedConcepts.push({
+          ...loaded.concept,
+          prerequisites: loaded.concept.prerequisites.map((p) =>
+            p.startsWith(`${courseId}::`) ? p.slice(`${courseId}::`.length) : p,
+          ),
+        });
+      }
+    }
+    if (loadedConcepts.length === 0) continue;
+
+    const baseFile: TopicFileV2 = {
+      standard: TOPIC_FILE_STANDARD_V2,
+      slug,
+      level: catTopic?.level ?? ct?.gradeBand ?? String(course.gradeMin ?? "7"),
+      subject: catTopic?.subjectId ?? course.categoryId,
+      title: course.title,
+      syllabusRef: catTopic?.syllabusRef ?? "",
+      source: "plan",
+      icon: course.icon,
+      provenance: {
+        authorSource: "pipeline",
+        modelLabel: "author-v2",
+        promptVersion: entry.promptVersion,
+        date: entry.reviewedAt.toISOString().slice(0, 10),
+        ...(entry.report?.promptVersions ? { promptVersions: entry.report.promptVersions } : {}),
+        ...(entry.report?.costInr !== undefined ? { costInr: entry.report.costInr } : {}),
+      },
+      concepts: loadedConcepts,
+      review: {
+        reviewedBy: entry.reviewedBy,
+        reviewedAt: entry.reviewedAt.toISOString(),
+        note: "Approved in /console/review; exported via pnpm library:export",
+      },
+    };
+
+    const contentHash = createHash("sha256").update(JSON.stringify(baseFile)).digest("hex");
+    const fullFile: TopicFileV2 = { ...baseFile, contentHash };
+
+    const problems = validateTopicFileV2(fullFile);
+    if (problems.length > 0) {
+      throw new Error(`Exported topic ${slug} failed validateTopicFileV2: ${problems[0]}`);
+    }
+
+    const filePath = path.join(outDir, `${slug}.json`);
+    const nextText = `${JSON.stringify(fullFile, null, 2)}\n`;
+    if (existsSync(filePath) && readFileSync(filePath, "utf8") === nextText) {
+      unchanged += 1;
+    } else {
+      writeFileSync(filePath, nextText, "utf8");
+      exported += 1;
+    }
+    files.push(filePath);
+  }
+
+  return { exported, unchanged, files };
 }

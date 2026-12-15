@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { CATEGORIES_BY_ID } from "@gaps/content";
@@ -6,12 +7,14 @@ import {
   and,
   catalogTopics,
   contentPacks,
+  contentReviews,
   courses,
   eq,
   inArray,
   not,
   packItems,
   sql,
+  syncV2TopicFileToDb,
   type DbClient,
 } from "@gaps/db";
 import { seededIntelIds } from "../intel/ids";
@@ -19,7 +22,12 @@ import { persistAuthoredTopic } from "../intel/author";
 import { changePackItemTrust } from "../intel/trust-store";
 import { slugifyTopicRef } from "../worlds/catalog";
 import { courseContentHash, findCuratedCatalogCourse } from "./curated";
-import { topicFileContentHash, type CatalogTopicFile } from "./files";
+import {
+  committedCatalogTopicsDir,
+  readCatalogV2TopicFiles,
+  topicFileContentHash,
+  type CatalogTopicFile,
+} from "./files";
 import { catalogCourseId, catalogDisplayTitle } from "./names";
 
 export { catalogCourseId, catalogDisplayTitle };
@@ -256,6 +264,81 @@ export async function syncCatalog(
       throw new Error(`${file.slug}.json was built with the mock provider; delete it`);
     }
     counts[await loadCatalogTopicFile(db, file, { now })] += 1;
+  }
+  const v2Files = readCatalogV2TopicFiles(committedCatalogTopicsDir(dir));
+  for (const v2File of v2Files) {
+    if (v2File.provenance.provider === "mock") {
+      throw new Error(`${v2File.slug}.json was built with the mock provider; delete it`);
+    }
+    const contentHash =
+      v2File.contentHash ?? createHash("sha256").update(JSON.stringify(v2File)).digest("hex");
+    const [existing] = await db
+      .select({ contentHash: catalogTopics.contentHash, buildStatus: catalogTopics.buildStatus })
+      .from(catalogTopics)
+      .where(eq(catalogTopics.slug, v2File.slug))
+      .limit(1);
+    if (existing?.buildStatus === "built" && existing.contentHash === contentHash) {
+      counts.unchanged += 1;
+      continue;
+    }
+    const synced = await syncV2TopicFileToDb(db, v2File, {
+      categoryId: v2File.subject,
+      ...(v2File.icon ? { icon: v2File.icon } : {}),
+      createdFrom: "catalog",
+      authorPromptVersion: v2File.provenance.promptVersion,
+      reviewStatus: v2File.review ? "approved" : "pending",
+    });
+    await db
+      .insert(catalogTopics)
+      .values({
+        slug: v2File.slug,
+        level: v2File.level,
+        subjectId: v2File.subject,
+        title: v2File.title,
+        syllabusRef: v2File.syllabusRef,
+        source: v2File.source === "curated" ? "curated" : "plan",
+        courseId: synced.courseId,
+        buildStatus: "built",
+        buildError: null,
+        contentHash,
+        builtAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: catalogTopics.slug,
+        set: {
+          courseId: synced.courseId,
+          title: v2File.title,
+          buildStatus: "built",
+          buildError: null,
+          contentHash,
+          builtAt: now,
+          updatedAt: now,
+        },
+      });
+    if (v2File.review) {
+      await db
+        .insert(contentReviews)
+        .values({
+          kind: "catalog_topic",
+          contentId: v2File.slug,
+          contentHash,
+          status: "approved",
+          note: v2File.review.note ?? null,
+          reviewedBy: v2File.review.reviewedBy,
+          reviewedAt: new Date(v2File.review.reviewedAt),
+        })
+        .onConflictDoUpdate({
+          target: [contentReviews.kind, contentReviews.contentId, contentReviews.contentHash],
+          set: {
+            status: "approved",
+            note: v2File.review.note ?? null,
+            reviewedBy: v2File.review.reviewedBy,
+            reviewedAt: new Date(v2File.review.reviewedAt),
+          },
+        });
+    }
+    counts[existing?.buildStatus === "built" ? "replaced" : "loaded"] += 1;
   }
   return { planned, ...counts };
 }

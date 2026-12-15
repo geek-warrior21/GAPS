@@ -152,7 +152,7 @@ function extractServerOnlyKeyPayload(item: ItemV2): Record<string, unknown> {
   }
   return {
     kind: item.kind,
-    key: "key" in item ? item.key : null,
+    ...("key" in item ? { key: item.key } : {}),
     ...("buggyAnswers" in item && item.buggyAnswers ? { buggyAnswers: item.buggyAnswers } : {}),
     ...("distractorMap" in item && item.distractorMap ? { distractorMap: item.distractorMap } : {}),
   };
@@ -500,9 +500,9 @@ export async function loadV2ConceptFromDb(
       base.acceptedUnits = keyObj.acceptedUnits;
       if (keyObj.buggyAnswers) base.buggyAnswers = keyObj.buggyAnswers;
     } else if (row.kind !== "checklist_plan" && row.kind !== "off_app_task") {
-      if ("key" in keyObj) base.key = keyObj.key;
-      if ("buggyAnswers" in keyObj) base.buggyAnswers = keyObj.buggyAnswers;
-      if ("distractorMap" in keyObj) base.distractorMap = keyObj.distractorMap;
+      if (keyObj.key !== undefined && keyObj.key !== null) base.key = keyObj.key;
+      if (keyObj.buggyAnswers !== undefined) base.buggyAnswers = keyObj.buggyAnswers;
+      if (keyObj.distractorMap !== undefined) base.distractorMap = keyObj.distractorMap;
     }
     reconstructedItems.push(base as unknown as ItemV2);
   }

@@ -14,10 +14,12 @@ import {
   CURATED_CONCEPT_ID_RE,
   TOPIC_FILE_STANDARD,
   TopicFileSchema,
+  TopicFileV2Schema,
   topicFileSchemaErrors,
   type PackAuthorOutput,
   type TopicFile,
   type TopicFileConcept,
+  type TopicFileV2,
 } from "@gaps/contracts";
 import { stableStringify } from "../content-review/catalog";
 
@@ -355,13 +357,46 @@ export function parseCatalogTopicFile(text: string, name: string): CatalogTopicF
 
 export function readCatalogTopicFiles(topicsDir: string): CatalogTopicFile[] {
   if (!fs.existsSync(topicsDir)) return [];
-  return fs
+  const out: CatalogTopicFile[] = [];
+  for (const f of fs
     .readdirSync(topicsDir)
-    .filter((f) => f.endsWith(".json"))
-    .sort()
-    .map((f) => {
-      const file = parseCatalogTopicFile(fs.readFileSync(path.join(topicsDir, f), "utf8"), f);
-      if (`${file.slug}.json` !== f) throw new Error(`${f}: slug ${file.slug} does not match`);
-      return file;
-    });
+    .filter((name) => name.endsWith(".json"))
+    .sort()) {
+    const text = fs.readFileSync(path.join(topicsDir, f), "utf8");
+    try {
+      const peek = JSON.parse(text) as { standard?: unknown };
+      if (peek && peek.standard === 2) continue;
+    } catch {
+      // let parseCatalogTopicFile report the JSON error
+    }
+    const file = parseCatalogTopicFile(text, f);
+    if (`${file.slug}.json` !== f) throw new Error(`${f}: slug ${file.slug} does not match`);
+    out.push(file);
+  }
+  return out;
+}
+
+/** Reads committed Content Standard v2 topic files from content/catalog/topics/. */
+export function readCatalogV2TopicFiles(topicsDir: string): TopicFileV2[] {
+  if (!fs.existsSync(topicsDir)) return [];
+  const out: TopicFileV2[] = [];
+  for (const f of fs
+    .readdirSync(topicsDir)
+    .filter((name) => name.endsWith(".json"))
+    .sort()) {
+    const text = fs.readFileSync(path.join(topicsDir, f), "utf8");
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      continue;
+    }
+    if (!raw || typeof raw !== "object" || (raw as { standard?: unknown }).standard !== 2) {
+      continue;
+    }
+    const file = TopicFileV2Schema.parse(raw);
+    if (`${file.slug}.json` !== f) throw new Error(`${f}: slug ${file.slug} does not match`);
+    out.push(file);
+  }
+  return out;
 }

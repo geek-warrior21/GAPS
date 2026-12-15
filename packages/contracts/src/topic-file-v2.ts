@@ -582,6 +582,14 @@ export const TopicFileV2Schema = z
     provenance: TopicFileProvenanceSchema,
     concepts: z.array(TopicFileConceptV2Schema).min(1).max(10),
     checks: TopicFileChecksSchema.optional(),
+    review: z
+      .object({
+        reviewedBy: z.string().min(1).max(120),
+        reviewedAt: z.string().min(1).max(64),
+        note: z.string().max(500).optional(),
+      })
+      .strict()
+      .optional(),
     contentHash: z.string().max(80).optional(),
   })
   .strict();
