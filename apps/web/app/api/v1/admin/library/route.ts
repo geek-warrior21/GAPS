@@ -100,7 +100,7 @@ export async function POST(req: Request) {
 
     if (!body.confirm) {
       return NextResponse.json(
-        { error: { code: "CONFIRM_REQUIRED", message: "Explicit confirmation is required to start a batch run." } },
+        { error: { code: "CONFIRM_REQUIRED", message: "confirm_required" } },
         { status: 400 },
       );
     }
@@ -109,7 +109,7 @@ export async function POST(req: Request) {
         {
           error: {
             code: "BATCH_CAP_EXCEEDED",
-            message: `Estimated cost ₹${estimate.totalCostInr} exceeds LIBRARY_BATCH_CAP_INR (₹${estimate.capInr}).`,
+            message: `cap_exceeded:${estimate.totalCostInr}>${estimate.capInr}`,
           },
         },
         { status: 400 },
@@ -120,7 +120,7 @@ export async function POST(req: Request) {
         {
           error: {
             code: "MONTHLY_BUDGET_EXCEEDED",
-            message: `Estimated cost ₹${estimate.totalCostInr} exceeds remaining monthly budget (₹${estimate.monthlyBudgetRemainingInr}).`,
+            message: `monthly_budget_exceeded:${estimate.totalCostInr}>${estimate.monthlyBudgetRemainingInr}`,
           },
         },
         { status: 400 },
