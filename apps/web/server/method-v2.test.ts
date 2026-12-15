@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { eq, getDb, packItems } from "@gaps/db";
 import { replayBeliefs, VERIFIER_VERSION, type CheckedAttempt } from "@gaps/domain";
 import {
   gradeMethodV2FixtureItem,
@@ -7,6 +8,7 @@ import {
   runMethodV1FixtureJourney,
   stripMethodV2ItemForClient,
 } from "./method-v2/fixture-world";
+import { loadV2ConceptFromDb, syncMethodV2FixturesToDb } from "./method-v2/sync-v2";
 
 const ENABLED_ENV: NodeJS.ProcessEnv = {
   NODE_ENV: "test",
@@ -213,6 +215,46 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
       const fastRun = runMethodV1FixtureJourney(fixture, { probeCorrectUnaided: true });
       expect(fastRun.phaseSequence).toEqual(["PREVIEW", "SOLO", "REFLECT", "ADVANCE"]);
       expect(fastRun.rulesFired).toContain("R1_FAST_LANE");
+    }
+  });
+
+  it("syncs all 4 v2 fixtures into catalog DB tables with keys strictly server-only (I9)", async () => {
+    const db = getDb();
+    // Refused in production
+    expect(
+      await syncMethodV2FixturesToDb(db, {
+        NODE_ENV: "production",
+        METHOD_V2_FIXTURE_WORLD: "true",
+      }),
+    ).toEqual([]);
+
+    const synced = await syncMethodV2FixturesToDb(db, ENABLED_ENV);
+    expect(synced).toHaveLength(4);
+
+    for (const topic of synced) {
+      const conceptId = topic.conceptIds[0]!;
+      const loaded = await loadV2ConceptFromDb(db, conceptId);
+      expect(loaded).not.toBeNull();
+      expect(loaded!.concept.model).toBeDefined();
+      expect(loaded!.concept.explanations).toHaveLength(3);
+      expect(loaded!.concept.misconceptions.length).toBeGreaterThanOrEqual(2);
+      expect(loaded!.concept.items.length).toBeGreaterThan(0);
+
+      // Verify pack_items.prompt in DB contains ZERO keys/buggyAnswers/modelAnswer (I9)
+      const rows = await db
+        .select({ prompt: packItems.prompt, itemRefId: packItems.itemRefId })
+        .from(packItems)
+        .where(eq(packItems.packId, loaded!.packId));
+      expect(rows.length).toBe(loaded!.concept.items.length);
+      for (const row of rows) {
+        const json = JSON.stringify(row.prompt);
+        expect(json, `${topic.slug}/${row.itemRefId} leaked key in DB prompt`).not.toContain(
+          '"key":',
+        );
+        expect(json).not.toContain('"answerKey":');
+        expect(json).not.toContain('"buggyAnswers":');
+        expect(json).not.toContain('"modelAnswer":');
+      }
     }
   });
 });
