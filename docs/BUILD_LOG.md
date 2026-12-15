@@ -3925,3 +3925,30 @@ Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). N
   - **Cross-session persistence:** R4 route uses/successes in `pedagogy_stats` (`EXPLAIN_PICTURE` / `EXPLAIN_STEPS` / `EXPLAIN_EVERYDAY`) + chronological window (`ROUTE_WINDOW`), R3 `spareCountByConcept`, and mid-concept `resumePhaseByConcept` in `users.settings.methodV1`.
   - **Console trace view:** `apps/web/server/admin/console-service.ts` surfaces `phase` and `ruleFired` from `decision_traces.result` into `/console/plans/[id]`.
   - **Tests:** extended `apps/web/server/method-v2.test.ts` with DB sync I9 test and full live-engine journey on the `procedure` fixture (`PREVIEW → SHOW → GUIDE`, I9 zero-key-leak on live `StepDto`s, hint help, `EXPLAIN_STEPS` logged in `pedagogy_stats`, `decision_traces` carrying `policyVersion: "method-1.0"` and `phase`).
+
+## 2026-12-16 — Content Standard v2 author pipeline & staff library batch job (Session 4)
+
+Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). No real model calls, nothing pushed, merged, or deployed.
+
+### Built
+
+- **`414def1` `seed: fixture world syncs on seed`:**
+  - Moved unified v2 DB writer (`syncV2TopicFileToDb`, `syncMethodV2FixturesToDb`, `loadV2ConceptFromDb`, `stripMethodV2ItemForClient`) into `packages/db/src/content-sync-v2.ts` (re-exported by `apps/web/server/method-v2/sync-v2.ts`).
+  - Wired `syncMethodV2FixturesToDb(db)` into `packages/db/src/seed.ts` when `METHOD_V2_FIXTURE_WORLD=true` in dev (no-op in production).
+  - Confirmed `fixtures/content-v2/` contains one clean set of 4 fixtures (`procedure-quadratics.json`, `concept-electric-current.json`, `interpretation-household-budget.json`, `skill-graphic-design-contrast.json`).
+- **`fd5b85e` `prompts: C4, C5, C6, C7 write and check Content Standard v2`:**
+  - Bumped prompt versions: C4 `map-1.1 → map-2.0`, C5 `author-1.2 → author-2.0`, C6 `solve-1.0 → solve-2.0`, C7 `critic-1.1 → critic-2.0`.
+  - C4 adds `knowledgeType` tagging rule from `docs/CONTENT_STANDARD.md` + `resolveKnowledgeTypeFallback`.
+  - C5 splits each v2 concept into 2 ordered calls (`buildAuthorPackV2CorePrompt` at 4,500 max output tokens + `buildAuthorPackV2ItemsPrompt` at 5,500 max output tokens) because a complete v2 concept (hook + 3 explanations + misconceptions w/ refutation & contrast + 4-instance model block + 17–24 items) is ~6.5k–9k JSON output tokens, exceeding DeepSeek V4.1 Flash's safe single-call JSON budget.
+  - C6 handles v2 scored kinds (`worked_step`, `text_pick` set/order, `exemplar_compare`, `answer_reason`) and skips unscored kinds (`checklist_plan`, `off_app_task`).
+  - C7 checks model blocks (`MODEL_STEP_WRONG`, `BLANK_UNANSWERABLE`, `FADE_MISMATCH`), refutations/contrasts (`REFUTATION_WEAK`), and originality (`NOT_ORIGINAL`).
+- **`b22f909` `author: generated packs pass the v2 content checks`:**
+  - `packages/ai/src/pipelines/author-v2.ts`: `checkV2ConceptKit`, `runV2ConceptAuthorPipeline`, `runV2TopicAuthorPipeline` share `validateTopicFileV2` directly from `@gaps/contracts` (same rules as `content:check`), run blind solvers ×2 + critic, re-check post-drop role minimums & twins (regenerate once, else reject T4), and reject topics with fewer than 3 surviving concepts.
+  - `apps/web/server/intel/author.ts`: `persistGeneratedV2Topic` writes generated v2 topics through the unified `syncV2TopicFileToDb` writer.
+- **`587c767` `console: library batch generation`:**
+  - `apps/web/server/intel/library-batch.ts`: `loadCatalogPlanChapters`, `estimateLibraryBatch` (using ISOQUANT published DeepSeek/GLM prices × `USD_INR`), `buildLibraryBatchMapInput` (I14 zero learner fields), `runLibraryBatch` (explicit `confirm` required, refuses over `LIBRARY_BATCH_CAP_INR=500` or remaining monthly budget, skips ready v2 chapters, resumes from finished concepts), `listUnreviewedV2Topics` (2 random concepts in full + per-topic report), `reviewV2Topic` (skim-and-approve writes `content_reviews` so production Browse serves the chapter).
+  - Founders' CLI: `pnpm library:generate --subject maths --class 6 [--dry-run] [--confirm]` (`scripts/library-generate.ts`).
+  - Staff Console UI & APIs: `/console/library` (`/api/v1/admin/library`), `/console/review` skim-and-approve (`/api/v1/admin/review/v2-topics`).
+- **`8393639` `author: v2 mock fixtures`:**
+  - `packages/ai/src/providers/mock-author-v2-fixtures.ts`: deterministic mock v2 runner covering all 4 passing `knowledgeType` chapters + 4 failure cases (`v2_model_step_wrong`, `v2_buggy_equals_key`, `v2_too_few_items_after_drops`, `v2_type_mismatch`).
+  - Extended `packages/ai/src/author.test.ts` and `apps/web/server/method-v2.test.ts` with I14 batch check, cap refusal, and 1-chapter batch → review approve → production Browse → live `method-1.0` journey.
