@@ -10,6 +10,7 @@ import type {
 } from "@gaps/contracts";
 import type { EvidenceGrade } from "@gaps/contracts/intel";
 import {
+  and,
   attempts,
   createStudentRepo,
   decisionTraces,
@@ -231,23 +232,45 @@ async function createLiveItemInstance(
   item: ItemV2,
 ): Promise<string> {
   const instanceId = makeId("itemInstance", Date.now(), cryptoRng);
+  const templateId = `v2:${item.id}`;
   const packItemId = loaded.packItemIdByRef.get(item.id) ?? null;
   const safeClientPrompt = stripMethodV2ItemForClient(item);
-  await db.insert(itemInstances).values({
-    id: instanceId,
-    templateId: `v2:${item.id}`,
-    templateVersion: 2,
-    seed: 1,
-    conceptId: loaded.conceptId,
-    source: "pack",
-    packItemId,
-    prompt: safeClientPrompt,
-    answer: { kind: item.kind, itemRefId: item.id },
-    misconceptionAnswers: {},
-    hints: item.hints,
-    workedExample: { model: loaded.concept.model },
-  });
-  return instanceId;
+  const inserted = await db
+    .insert(itemInstances)
+    .values({
+      id: instanceId,
+      templateId,
+      templateVersion: 2,
+      seed: 1,
+      conceptId: loaded.conceptId,
+      source: "pack",
+      packItemId,
+      prompt: safeClientPrompt,
+      answer: { kind: item.kind, itemRefId: item.id },
+      misconceptionAnswers: {},
+      hints: item.hints,
+      workedExample: { model: loaded.concept.model },
+    })
+    .onConflictDoNothing({
+      target: [itemInstances.templateId, itemInstances.templateVersion, itemInstances.seed],
+    })
+    .returning({ id: itemInstances.id });
+  if (inserted[0]) return inserted[0].id;
+  const existing = await db
+    .select({ id: itemInstances.id })
+    .from(itemInstances)
+    .where(
+      and(
+        eq(itemInstances.templateId, templateId),
+        eq(itemInstances.templateVersion, 2),
+        eq(itemInstances.seed, 1),
+      ),
+    )
+    .limit(1);
+  if (!existing[0]) {
+    throw new Error(`Failed to create or load item instance for ${templateId}`);
+  }
+  return existing[0].id;
 }
 
 function buildStepDtoForMethodStep(params: {
