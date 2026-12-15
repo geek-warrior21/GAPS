@@ -9,18 +9,24 @@ interface ChapterEstimate {
   subject: string;
   level: string;
   calls: number;
+  worstCaseCalls: number;
   totalTokens: number;
+  worstCaseTokens: number;
   costInr: number;
+  worstCaseCostInr: number;
 }
 
 interface BatchEstimate {
   chapters: ChapterEstimate[];
   chapterCount: number;
   totalCalls: number;
+  totalWorstCaseCalls: number;
   totalInputTokens: number;
   totalOutputTokens: number;
   totalTokens: number;
+  totalWorstCaseTokens: number;
   totalCostInr: number;
+  totalWorstCaseCostInr: number;
   capInr: number;
   monthlyBudgetInr: number;
   monthlyBudgetRemainingInr: number;
@@ -181,11 +187,16 @@ export function LibraryConsoleClient() {
         <section className="space-y-3" data-testid="library-estimate-result">
           <div className="rounded-[var(--radius-md)] border border-line bg-surface p-4 font-body text-[14px]">
             <p className="font-semibold text-ink">
-              Total: {estimate.chapterCount} chapter(s) · {estimate.totalCalls.toLocaleString()} calls ·{" "}
-              {estimate.totalTokens.toLocaleString()} tokens · ₹{estimate.totalCostInr.toFixed(2)}
+              Expected: {estimate.chapterCount} chapter(s) · {estimate.totalCalls.toLocaleString()} calls ·{" "}
+              {estimate.totalTokens.toLocaleString()} tok · ₹{estimate.totalCostInr.toFixed(2)}
+            </p>
+            <p className="font-semibold text-ink">
+              Worst case (with reasoning + regenerate-once): {estimate.totalWorstCaseCalls.toLocaleString()}{" "}
+              calls · {estimate.totalWorstCaseTokens.toLocaleString()} tok · ₹
+              {estimate.totalWorstCaseCostInr.toFixed(2)}
             </p>
             <p className="text-text">
-              Batch cap: ₹{estimate.capInr.toFixed(2)} ({estimate.exceedsCap ? "EXCEEDS CAP" : "OK"}) ·
+              Batch cap (on worst case): ₹{estimate.capInr.toFixed(2)} ({estimate.exceedsCap ? "EXCEEDS CAP" : "OK"}) ·
               Monthly remaining: ₹{estimate.monthlyBudgetRemainingInr.toFixed(2)}
             </p>
             <button
@@ -201,15 +212,19 @@ export function LibraryConsoleClient() {
 
           <DataTable
             caption="Estimated chapters"
-            headers={["Class", "Chapter", "Calls", "Tokens", "Est. ₹"]}
+            headers={["Class", "Chapter", "Expected", "Worst case"]}
           >
             {estimate.chapters.map((ch) => (
               <tr key={ch.slug} className="border-t border-line">
                 <td className="px-3 py-2">{ch.level}</td>
                 <td className="px-3 py-2 font-semibold">{ch.title}</td>
-                <td className="px-3 py-2">{ch.calls}</td>
-                <td className="px-3 py-2">{ch.totalTokens.toLocaleString()}</td>
-                <td className="px-3 py-2">₹{ch.costInr.toFixed(2)}</td>
+                <td className="px-3 py-2">
+                  {ch.calls} calls · {ch.totalTokens.toLocaleString()} tok · ₹{ch.costInr.toFixed(2)}
+                </td>
+                <td className="px-3 py-2">
+                  {ch.worstCaseCalls} calls · {ch.worstCaseTokens.toLocaleString()} tok · ₹
+                  {ch.worstCaseCostInr.toFixed(2)}
+                </td>
               </tr>
             ))}
           </DataTable>

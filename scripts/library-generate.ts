@@ -86,19 +86,26 @@ async function main(): Promise<void> {
   }
 
   const estimate = estimateLibraryBatch(chapters, process.env, monthlySpendInr);
-  process.stdout.write(`\nLibrary Batch Estimate (${estimate.chapterCount} chapters)\n`);
-  process.stdout.write(`------------------------------------------------------------\n`);
+  process.stdout.write(
+    `\nLibrary Batch Estimate (${estimate.chapterCount} chapters; reasoning allowance ${estimate.reasoningAllowanceTokens} tok/call)\n`,
+  );
+  process.stdout.write(`----------------------------------------------------------------------------\n`);
   for (const ch of estimate.chapters) {
     process.stdout.write(
-      `  [Class ${ch.level}] ${ch.title} — ${ch.calls} calls, ${ch.totalTokens.toLocaleString()} tok, ₹${ch.costInr.toFixed(2)}\n`,
+      `  [Class ${ch.level}] ${ch.title}\n` +
+        `    expected:   ${ch.calls} calls, ${ch.totalTokens.toLocaleString()} tok, ₹${ch.costInr.toFixed(2)}\n` +
+        `    worst case: ${ch.worstCaseCalls} calls, ${ch.worstCaseTokens.toLocaleString()} tok, ₹${ch.worstCaseCostInr.toFixed(2)}\n`,
     );
   }
-  process.stdout.write(`------------------------------------------------------------\n`);
+  process.stdout.write(`----------------------------------------------------------------------------\n`);
   process.stdout.write(
-    `TOTAL: ${estimate.chapterCount} chapters | ${estimate.totalCalls.toLocaleString()} calls | ${estimate.totalTokens.toLocaleString()} tokens (${estimate.totalInputTokens.toLocaleString()} in + ${estimate.totalOutputTokens.toLocaleString()} out) | ₹${estimate.totalCostInr.toFixed(2)}\n`,
+    `TOTAL expected:   ${estimate.chapterCount} chapters | ${estimate.totalCalls.toLocaleString()} calls | ${estimate.totalTokens.toLocaleString()} tokens | ₹${estimate.totalCostInr.toFixed(2)}\n`,
   );
   process.stdout.write(
-    `Cap: ₹${estimate.capInr.toFixed(2)} (${estimate.exceedsCap ? "EXCEEDS CAP" : "within cap"}) | Monthly remaining: ₹${estimate.monthlyBudgetRemainingInr.toFixed(2)}\n`,
+    `TOTAL worst case: ${estimate.chapterCount} chapters | ${estimate.totalWorstCaseCalls.toLocaleString()} calls | ${estimate.totalWorstCaseTokens.toLocaleString()} tokens | ₹${estimate.totalWorstCaseCostInr.toFixed(2)}\n`,
+  );
+  process.stdout.write(
+    `Cap (applies to worst case): ₹${estimate.capInr.toFixed(2)} (${estimate.exceedsCap ? "EXCEEDS CAP" : "within cap"}) | Monthly remaining: ₹${estimate.monthlyBudgetRemainingInr.toFixed(2)}\n`,
   );
 
   if (args.dryRun) {

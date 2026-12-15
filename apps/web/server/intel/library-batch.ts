@@ -4,6 +4,7 @@ import path from "node:path";
 import {
   type AuthorPipelineRunner,
   callCostMicroInr,
+  DEFAULT_REASONING_ALLOWANCE_TOKENS,
   readModelPrices,
   readMonthlyBudgetInr,
   runV2TopicAuthorPipeline,
@@ -65,18 +66,31 @@ export function isLibraryGenerationEnabled(
 /**
  * Per-chapter token estimates for Content Standard v2 (assuming 4 concepts/chapter):
  * - C4 Topic Map (writer): 1 call (~900 in, 600 out)
- * - C5 Pack Author split into 2 calls/concept (writer): 8 calls (~14,000 in, 26,000 out total)
- * - C6 Blind Solver ×2 on ~18 scored items/concept (checker): 144 calls (~50,000 in, 14,400 out)
+ * - C5 Pack Author split into 2 calls/concept (writer): 8 calls (~14,000 in, 26,000 out)
+ * - C6 Blind Solver ×2 on ~18 scored items/concept (checker): 144 calls (~50,400 in, 14,400 out)
  * - C7 Critic per concept (checker): 4 calls (~16,000 in, 2,400 out)
- * Total per chapter: 157 calls (9 writer + 148 checker), ~80,900 input + 43,400 output tokens.
+ * Reasoning tokens bill as output tokens (packages/ai/src/roles.ts, default 2048 allowance/call):
+ * - Expected: 1 attempt/concept + ~25% of reasoning allowance per call.
+ * - Worst case: regenerate-once path (2 attempts/concept for C5+C6+C7) + full reasoning allowance
+ *   per call. LIBRARY_BATCH_CAP_INR and monthly budget checks apply to the worst case.
  */
 const EST_CONCEPTS_PER_CHAPTER = 4;
-const EST_WRITER_CALLS_PER_CHAPTER = 1 + EST_CONCEPTS_PER_CHAPTER * 2;
-const EST_CHECKER_CALLS_PER_CHAPTER = EST_CONCEPTS_PER_CHAPTER * (18 * 2 + 1);
-const EST_WRITER_IN_TOK = 900 + EST_CONCEPTS_PER_CHAPTER * 3500;
-const EST_WRITER_OUT_TOK = 600 + EST_CONCEPTS_PER_CHAPTER * 6500;
-const EST_CHECKER_IN_TOK = EST_CONCEPTS_PER_CHAPTER * (36 * 350 + 4000);
-const EST_CHECKER_OUT_TOK = EST_CONCEPTS_PER_CHAPTER * (36 * 100 + 600);
+const EST_MAP_CALLS = 1;
+const EST_C5_CALLS_PER_ATTEMPT = EST_CONCEPTS_PER_CHAPTER * 2;
+const EST_CHECKER_CALLS_PER_ATTEMPT = EST_CONCEPTS_PER_CHAPTER * (18 * 2 + 1);
+const EST_MAP_IN_TOK = 900;
+const EST_MAP_OUT_TOK = 600;
+const EST_C5_IN_TOK_PER_ATTEMPT = EST_CONCEPTS_PER_CHAPTER * 3500;
+const EST_C5_OUT_TOK_PER_ATTEMPT = EST_CONCEPTS_PER_CHAPTER * 6500;
+const EST_CHECKER_IN_TOK_PER_ATTEMPT = EST_CONCEPTS_PER_CHAPTER * (36 * 350 + 4000);
+const EST_CHECKER_OUT_TOK_PER_ATTEMPT = EST_CONCEPTS_PER_CHAPTER * (36 * 100 + 600);
+
+function readReasoningAllowance(env: Record<string, string | undefined>): number {
+  const raw = env.LLM_REASONING_ALLOWANCE_TOKENS?.trim();
+  if (!raw) return DEFAULT_REASONING_ALLOWANCE_TOKENS;
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_REASONING_ALLOWANCE_TOKENS;
+}
 
 export function readLibraryBatchCapInr(
   env: Record<string, string | undefined> = process.env,
@@ -101,25 +115,33 @@ export interface LibraryChapterEstimate {
   readonly subject: string;
   readonly level: string;
   readonly calls: number;
+  readonly worstCaseCalls: number;
   readonly writerCalls: number;
   readonly checkerCalls: number;
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly totalTokens: number;
+  readonly worstCaseTokens: number;
   readonly costInr: number;
+  readonly worstCaseCostInr: number;
 }
 
 export interface LibraryBatchEstimate {
   readonly chapters: readonly LibraryChapterEstimate[];
   readonly chapterCount: number;
   readonly totalCalls: number;
+  readonly totalWorstCaseCalls: number;
   readonly totalInputTokens: number;
   readonly totalOutputTokens: number;
   readonly totalTokens: number;
+  readonly totalWorstCaseTokens: number;
   readonly totalCostInr: number;
+  readonly totalWorstCaseCostInr: number;
+  readonly reasoningAllowanceTokens: number;
   readonly capInr: number;
   readonly monthlyBudgetInr: number;
   readonly monthlyBudgetRemainingInr: number;
+  /** Cap applies to worst-case cost (reasoning allowance + regenerate-once path). */
   readonly exceedsCap: boolean;
   readonly exceedsMonthlyBudget: boolean;
 }
@@ -220,43 +242,80 @@ export function estimateLibraryBatch(
   const capInr = readLibraryBatchCapInr(env);
   const monthlyBudgetInr = readMonthlyBudgetInr(env);
   const monthlyBudgetRemainingInr = Math.max(0, Number((monthlyBudgetInr - monthlySpendInr).toFixed(2)));
+  const reasoningAllowance = readReasoningAllowance(env);
+  const expectedReasoningPerCall = Math.round(reasoningAllowance * 0.25);
 
-  const perChapterMicro =
-    callCostMicroInr(EST_WRITER_IN_TOK, EST_WRITER_OUT_TOK, prices.writer) +
-    callCostMicroInr(EST_CHECKER_IN_TOK, EST_CHECKER_OUT_TOK, prices.checker);
-  const perChapterInr = Number((perChapterMicro / 1_000_000).toFixed(4));
-  const perChapterCalls = EST_WRITER_CALLS_PER_CHAPTER + EST_CHECKER_CALLS_PER_CHAPTER;
-  const perChapterIn = EST_WRITER_IN_TOK + EST_CHECKER_IN_TOK;
-  const perChapterOut = EST_WRITER_OUT_TOK + EST_CHECKER_OUT_TOK;
+  // Expected: 1 attempt per concept + ~25% reasoning allowance per call
+  const expWriterCalls = EST_MAP_CALLS + EST_C5_CALLS_PER_ATTEMPT;
+  const expCheckerCalls = EST_CHECKER_CALLS_PER_ATTEMPT;
+  const expWriterIn = EST_MAP_IN_TOK + EST_C5_IN_TOK_PER_ATTEMPT;
+  const expWriterOut =
+    EST_MAP_OUT_TOK + EST_C5_OUT_TOK_PER_ATTEMPT + expWriterCalls * expectedReasoningPerCall;
+  const expCheckerIn = EST_CHECKER_IN_TOK_PER_ATTEMPT;
+  const expCheckerOut =
+    EST_CHECKER_OUT_TOK_PER_ATTEMPT + expCheckerCalls * expectedReasoningPerCall;
+
+  const perChapterExpMicro =
+    callCostMicroInr(expWriterIn, expWriterOut, prices.writer) +
+    callCostMicroInr(expCheckerIn, expCheckerOut, prices.checker);
+  const perChapterExpInr = Number((perChapterExpMicro / 1_000_000).toFixed(4));
+  const perChapterExpCalls = expWriterCalls + expCheckerCalls;
+  const perChapterExpIn = expWriterIn + expCheckerIn;
+  const perChapterExpOut = expWriterOut + expCheckerOut;
+
+  // Worst case: regenerate-once path (2 attempts/concept) + full reasoning allowance on every call
+  const worstWriterCalls = EST_MAP_CALLS + EST_C5_CALLS_PER_ATTEMPT * 2;
+  const worstCheckerCalls = EST_CHECKER_CALLS_PER_ATTEMPT * 2;
+  const worstWriterIn = EST_MAP_IN_TOK + EST_C5_IN_TOK_PER_ATTEMPT * 2;
+  const worstWriterOut =
+    EST_MAP_OUT_TOK + EST_C5_OUT_TOK_PER_ATTEMPT * 2 + worstWriterCalls * reasoningAllowance;
+  const worstCheckerIn = EST_CHECKER_IN_TOK_PER_ATTEMPT * 2;
+  const worstCheckerOut =
+    EST_CHECKER_OUT_TOK_PER_ATTEMPT * 2 + worstCheckerCalls * reasoningAllowance;
+
+  const perChapterWorstMicro =
+    callCostMicroInr(worstWriterIn, worstWriterOut, prices.writer) +
+    callCostMicroInr(worstCheckerIn, worstCheckerOut, prices.checker);
+  const perChapterWorstInr = Number((perChapterWorstMicro / 1_000_000).toFixed(4));
+  const perChapterWorstCalls = worstWriterCalls + worstCheckerCalls;
+  const perChapterWorstTokens = worstWriterIn + worstWriterOut + worstCheckerIn + worstCheckerOut;
 
   const estimated: LibraryChapterEstimate[] = chapters.map((c) => ({
     slug: c.slug,
     title: c.title,
     subject: c.subject,
     level: c.level,
-    calls: perChapterCalls,
-    writerCalls: EST_WRITER_CALLS_PER_CHAPTER,
-    checkerCalls: EST_CHECKER_CALLS_PER_CHAPTER,
-    inputTokens: perChapterIn,
-    outputTokens: perChapterOut,
-    totalTokens: perChapterIn + perChapterOut,
-    costInr: perChapterInr,
+    calls: perChapterExpCalls,
+    worstCaseCalls: perChapterWorstCalls,
+    writerCalls: expWriterCalls,
+    checkerCalls: expCheckerCalls,
+    inputTokens: perChapterExpIn,
+    outputTokens: perChapterExpOut,
+    totalTokens: perChapterExpIn + perChapterExpOut,
+    worstCaseTokens: perChapterWorstTokens,
+    costInr: perChapterExpInr,
+    worstCaseCostInr: perChapterWorstInr,
   }));
 
-  const totalCostInr = Number((perChapterInr * chapters.length).toFixed(2));
+  const totalCostInr = Number((perChapterExpInr * chapters.length).toFixed(2));
+  const totalWorstCaseCostInr = Number((perChapterWorstInr * chapters.length).toFixed(2));
   return {
     chapters: estimated,
     chapterCount: chapters.length,
-    totalCalls: perChapterCalls * chapters.length,
-    totalInputTokens: perChapterIn * chapters.length,
-    totalOutputTokens: perChapterOut * chapters.length,
-    totalTokens: (perChapterIn + perChapterOut) * chapters.length,
+    totalCalls: perChapterExpCalls * chapters.length,
+    totalWorstCaseCalls: perChapterWorstCalls * chapters.length,
+    totalInputTokens: perChapterExpIn * chapters.length,
+    totalOutputTokens: perChapterExpOut * chapters.length,
+    totalTokens: (perChapterExpIn + perChapterExpOut) * chapters.length,
+    totalWorstCaseTokens: perChapterWorstTokens * chapters.length,
     totalCostInr,
+    totalWorstCaseCostInr,
+    reasoningAllowanceTokens: reasoningAllowance,
     capInr,
     monthlyBudgetInr,
     monthlyBudgetRemainingInr,
-    exceedsCap: totalCostInr > capInr,
-    exceedsMonthlyBudget: totalCostInr > monthlyBudgetRemainingInr,
+    exceedsCap: totalWorstCaseCostInr > capInr,
+    exceedsMonthlyBudget: totalWorstCaseCostInr > monthlyBudgetRemainingInr,
   };
 }
 
@@ -328,12 +387,12 @@ export async function runLibraryBatch(
   }
   if (estimate.exceedsCap) {
     throw new Error(
-      `LIBRARY_BATCH_CAP_EXCEEDED: estimated ₹${estimate.totalCostInr} exceeds LIBRARY_BATCH_CAP_INR (₹${estimate.capInr}).`,
+      `LIBRARY_BATCH_CAP_EXCEEDED: worst-case estimated ₹${estimate.totalWorstCaseCostInr} exceeds LIBRARY_BATCH_CAP_INR (₹${estimate.capInr}).`,
     );
   }
   if (estimate.exceedsMonthlyBudget) {
     throw new Error(
-      `LIBRARY_BATCH_MONTHLY_BUDGET_EXCEEDED: estimated ₹${estimate.totalCostInr} exceeds remaining monthly budget (₹${estimate.monthlyBudgetRemainingInr}).`,
+      `LIBRARY_BATCH_MONTHLY_BUDGET_EXCEEDED: worst-case estimated ₹${estimate.totalWorstCaseCostInr} exceeds remaining monthly budget (₹${estimate.monthlyBudgetRemainingInr}).`,
     );
   }
 
