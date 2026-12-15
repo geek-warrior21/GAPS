@@ -1,0 +1,794 @@
+{
+  "standard": 2,
+  "slug": "fixture-v2-concept-electric-current",
+  "level": "7",
+  "subject": "school-science",
+  "title": "Electric current",
+  "syllabusRef": "Fixture only — not seeded",
+  "source": "fixture",
+  "provenance": {
+    "authorSource": "staff",
+    "modelLabel": "gaps-fixture-author",
+    "promptVersion": "content-standard-v2",
+    "date": "2026-12-16"
+  },
+  "concepts": [
+    {
+      "key": "closed-loop-current",
+      "title": "Electric current in a closed circuit",
+      "studentTitle": "How electric current flows",
+      "objective": "I can explain why current is steady around a single closed loop.",
+      "knowledgeType": "concept",
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "A cell pushes charges already in the wire around a closed loop without using them up.",
+      "hook": {
+        "line": "Fill in <<hook text>> here."
+      },
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Picture a bicycle chain: every link moves together when you turn the pedal.",
+          "visual": {
+            "type": "visual.flow",
+            "alt": "Closed loop arrows moving together from cell to bulb and back"
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Water already fills a garden hose; turning the tap pushes water out the far end right away."
+        },
+        {
+          "route": "steps",
+          "body": "1) Close the loop. 2) The cell pushes free charges everywhere in the wire. 3) Current is equal at every point."
+        }
+      ],
+      "misconceptions": [
+        {
+          "id": "cur-used-up",
+          "title": "Thinking a bulb uses up electric current",
+          "refutation": {
+            "expect": "The bulb glows bright, so it seems to consume current as it passes.",
+            "actually": "The same amount of current leaves the bulb as enters it.",
+            "because": "The bulb transfers energy from moving charges, while the charges keep circulating."
+          },
+          "contrast": {
+            "wrong": "Current is large before the bulb and shrinks after the bulb.",
+            "right": "Current is identical before and after the bulb in a single loop."
+          }
+        },
+        {
+          "id": "cur-one-wire",
+          "title": "Thinking one wire from a cell can light a bulb",
+          "refutation": {
+            "expect": "Connecting the positive end to the bulb looks like enough to send electricity.",
+            "actually": "Charges need a complete closed path back to the cell's other terminal.",
+            "because": "Without a return path, charges cannot keep circulating around the wire."
+          },
+          "contrast": {
+            "wrong": "One wire from cell to bulb lights the bulb.",
+            "right": "Two wires forming a closed loop light the bulb."
+          }
+        }
+      ],
+      "model": {
+        "type": "concept",
+        "phenomenon": {
+          "visual": {
+            "type": "visual.flow",
+            "alt": "Simple single-loop circuit with cell, closed switch, and glowing bulb",
+            "params": {
+              "nodes": ["Cell", "Switch", "Bulb", "Return"]
+            }
+          },
+          "pauseAt": "Switch closed",
+          "caption": "Closing the switch lets charges circulate through every part of the loop."
+        },
+        "frames": {
+          "real": {
+            "text": "A torch glows instantly when you press its switch."
+          },
+          "simplified": {
+            "text": "Free charges already sit inside the copper wires and filament."
+          },
+          "rule": {
+            "text": "Current flows only in a closed loop and has the same size everywhere in one loop."
+          }
+        },
+        "workedExplanation": [
+          {
+            "observation": "Switch closes the metal contacts.",
+            "reason": "The conducting path becomes unbroken."
+          },
+          {
+            "observation": "Cell creates a push around the loop.",
+            "reason": "Charges throughout the wire begin drifting together."
+          },
+          {
+            "observation": "Bulb filament warms and glows.",
+            "reason": "Moving charges transfer energy without disappearing."
+          }
+        ],
+        "practiceCases": [
+          {
+            "id": "case-b",
+            "situation": "A torch has two cells, a switch, and a bulb in one loop. An ammeter before the bulb reads 0.5 A.",
+            "steps": [
+              {
+                "observation": "The circuit forms a single unbroken loop.",
+                "reason": "There are no branches for current to split."
+              },
+              {
+                "observation": "Current entering the bulb is 0.5 A.",
+                "reason": "Measured by the first ammeter."
+              },
+              {
+                "observation": "Predict the ammeter reading right after the bulb.",
+                "reason": "Charges circulate without being used up.",
+                "options": [
+                  {
+                    "id": "a",
+                    "label": "0.5 A (the same)",
+                    "correct": true
+                  },
+                  {
+                    "id": "b",
+                    "label": "0.2 A (smaller after the bulb)"
+                  },
+                  {
+                    "id": "c",
+                    "label": "0 A (all used by the bulb)"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "case-c",
+            "situation": "A student disconnects only the return wire between the bulb and the negative terminal.",
+            "steps": [
+              {
+                "observation": "The positive wire still touches the bulb.",
+                "reason": "One side remains attached."
+              },
+              {
+                "observation": "What happened to the loop?",
+                "reason": "Check whether charges can return to the cell.",
+                "options": [
+                  {
+                    "id": "a",
+                    "label": "The loop is now open (broken)",
+                    "correct": true
+                  },
+                  {
+                    "id": "b",
+                    "label": "The loop is still closed"
+                  },
+                  {
+                    "id": "c",
+                    "label": "Current doubles on the positive wire"
+                  }
+                ]
+              },
+              {
+                "observation": "What happens to the bulb?",
+                "reason": "Continuous current needs a closed path.",
+                "options": [
+                  {
+                    "id": "a",
+                    "label": "It goes dark immediately",
+                    "correct": true
+                  },
+                  {
+                    "id": "b",
+                    "label": "It glows at half brightness"
+                  },
+                  {
+                    "id": "c",
+                    "label": "It glows brighter"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "case-spare",
+            "situation": "Two identical bulbs sit in one single loop with a fresh cell.",
+            "steps": [
+              {
+                "observation": "Both bulbs share the same single path.",
+                "reason": "No branches exist."
+              },
+              {
+                "observation": "Current through bulb 1 equals current through bulb 2.",
+                "reason": "Charges are conserved."
+              },
+              {
+                "observation": "Both bulbs glow equally.",
+                "reason": "Same current transfers equal energy in identical filaments."
+              }
+            ]
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "ec-probe",
+          "role": "probe",
+          "difficulty": 1,
+          "kind": "choice",
+          "prompt": "Ammeter A before a bulb reads 0.4 A. What does Ammeter B after the bulb read?",
+          "options": [
+            {
+              "id": "a",
+              "label": "0.4 A"
+            },
+            {
+              "id": "b",
+              "label": "0.2 A"
+            },
+            {
+              "id": "c",
+              "label": "0 A"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "cur-used-up",
+            "c": "cur-used-up"
+          },
+          "hints": [
+            "Think of a bicycle chain.",
+            "Does a bulb consume charges or transfer energy?",
+            "In one loop, current stays equal everywhere."
+          ]
+        },
+        {
+          "id": "ec-why",
+          "role": "why",
+          "difficulty": 1,
+          "kind": "answer_reason",
+          "prompt": "Why does a bulb go out when you open a switch placed AFTER the bulb?",
+          "answerOptions": [
+            {
+              "id": "a1",
+              "label": "Current stops everywhere in the loop at once."
+            },
+            {
+              "id": "a2",
+              "label": "Current keeps reaching the bulb from the cell side."
+            }
+          ],
+          "reasonOptions": [
+            {
+              "id": "r1",
+              "label": "Breaking any spot stops the closed path needed for circulation."
+            },
+            {
+              "id": "r2",
+              "label": "Switches only block electricity when placed before a bulb."
+            }
+          ],
+          "answerKey": "a1",
+          "reasonKey": "r1",
+          "distractorMap": {
+            "a2": "cur-one-wire",
+            "r2": "cur-one-wire"
+          },
+          "hints": [
+            "Check whether the loop is closed.",
+            "A chain stops everywhere if one link opens.",
+            "Position of the switch in one loop does not matter."
+          ]
+        },
+        {
+          "id": "ec-g1a",
+          "role": "guided",
+          "difficulty": 1,
+          "variantGroup": "ec-vg1",
+          "kind": "choice",
+          "prompt": "Which setup will light a torch bulb?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Closed loop from + terminal through bulb to - terminal"
+            },
+            {
+              "id": "b",
+              "label": "One wire from + terminal to bulb only"
+            },
+            {
+              "id": "c",
+              "label": "Both bulb wires attached to the + terminal"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "cur-one-wire",
+            "c": "cur-one-wire"
+          },
+          "hints": [
+            "Check both terminals of the cell.",
+            "Charges must leave one end and return to the other.",
+            "Look for an unbroken loop between + and -."
+          ]
+        },
+        {
+          "id": "ec-g1b",
+          "role": "guided",
+          "difficulty": 1,
+          "variantGroup": "ec-vg1",
+          "kind": "choice",
+          "prompt": "A buzzer is connected to a cell. Which wiring makes it sound?",
+          "options": [
+            {
+              "id": "a",
+              "label": "One wire to + terminal and one wire back to - terminal"
+            },
+            {
+              "id": "b",
+              "label": "One thick wire from + terminal only"
+            },
+            {
+              "id": "c",
+              "label": "Both buzzer wires on the - terminal"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "cur-one-wire",
+            "c": "cur-one-wire"
+          },
+          "hints": [
+            "A buzzer needs a closed circuit just like a bulb.",
+            "Check that both + and - terminals are connected.",
+            "Without a return wire, no current circulates."
+          ]
+        },
+        {
+          "id": "ec-g2a",
+          "role": "guided",
+          "difficulty": 2,
+          "variantGroup": "ec-vg2",
+          "kind": "worked_step",
+          "mode": "pick_reason",
+          "prompt": "In a single loop, current before a motor is 0.6 A and after it is 0.6 A. Pick the right reason.",
+          "steps": [
+            {
+              "id": "s1",
+              "text": "Current enters the motor at 0.6 A."
+            },
+            {
+              "id": "s2",
+              "text": "Current leaves the motor at 0.6 A.",
+              "blank": true
+            }
+          ],
+          "options": [
+            {
+              "id": "o1",
+              "label": "The motor transfers energy from charges without destroying charges."
+            },
+            {
+              "id": "o2",
+              "label": "The motor creates new charges to replace lost ones."
+            },
+            {
+              "id": "o3",
+              "label": "Motors never use energy."
+            }
+          ],
+          "key": "o1",
+          "distractorMap": {
+            "o2": "cur-used-up",
+            "o3": "careless"
+          },
+          "hints": [
+            "Separate energy from electric charge.",
+            "Charges circulate; energy is transferred.",
+            "The cell supplies energy, not extra charge."
+          ]
+        },
+        {
+          "id": "ec-g2b",
+          "role": "guided",
+          "difficulty": 2,
+          "variantGroup": "ec-vg2",
+          "kind": "worked_step",
+          "mode": "pick_reason",
+          "prompt": "Current before a heater coil is 1.2 A and after it is 1.2 A. Why are both readings equal?",
+          "steps": [
+            {
+              "id": "s1",
+              "text": "Current enters the coil at 1.2 A."
+            },
+            {
+              "id": "s2",
+              "text": "Current leaves the coil at 1.2 A.",
+              "blank": true
+            }
+          ],
+          "options": [
+            {
+              "id": "o1",
+              "label": "Charges pass through the coil and keep circulating while transferring heat energy."
+            },
+            {
+              "id": "o2",
+              "label": "Heater coils store half the current for later."
+            },
+            {
+              "id": "o3",
+              "label": "The second ammeter is always stuck."
+            }
+          ],
+          "key": "o1",
+          "distractorMap": {
+            "o2": "cur-used-up",
+            "o3": "careless"
+          },
+          "hints": [
+            "Does current disappear in a coil?",
+            "Energy becomes heat while charges continue.",
+            "Conserved flow means equal current."
+          ]
+        },
+        {
+          "id": "ec-s1a",
+          "role": "solo",
+          "difficulty": 1,
+          "variantGroup": "ec-vs1",
+          "kind": "choice",
+          "prompt": "What does a cell supply to a closed circuit?",
+          "options": [
+            {
+              "id": "a",
+              "label": "A push (energy) that moves charges already in the wires"
+            },
+            {
+              "id": "b",
+              "label": "All the metal atoms that travel through the bulb"
+            },
+            {
+              "id": "c",
+              "label": "Air bubbles that light the filament"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "cur-used-up",
+            "c": "careless"
+          },
+          "hints": [
+            "Remember the garden hose analogy.",
+            "Charges are already in copper wires.",
+            "The cell acts like a pump."
+          ]
+        },
+        {
+          "id": "ec-s1b",
+          "role": "solo",
+          "difficulty": 1,
+          "variantGroup": "ec-vs1",
+          "kind": "choice",
+          "prompt": "Why does a classroom fan start almost immediately when switched on?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Charges already fill the wire and begin moving together at once"
+            },
+            {
+              "id": "b",
+              "label": "New charges race from the power station in a millisecond"
+            },
+            {
+              "id": "c",
+              "label": "Only one wire is needed to spin the fan"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "cur-used-up",
+            "c": "cur-one-wire"
+          },
+          "hints": [
+            "Think of a full bicycle chain.",
+            "Do charges wait empty inside copper?",
+            "Every part of the loop responds together."
+          ]
+        },
+        {
+          "id": "ec-s2a",
+          "role": "solo",
+          "difficulty": 2,
+          "variantGroup": "ec-vs2",
+          "kind": "choice",
+          "prompt": "Two identical bulbs sit in one closed loop. Bulb 1 is closer to the cell. How do their currents compare?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Same current through both bulbs"
+            },
+            {
+              "id": "b",
+              "label": "Bulb 1 gets more current than Bulb 2"
+            },
+            {
+              "id": "c",
+              "label": "Bulb 2 gets zero current"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "cur-used-up",
+            "c": "cur-used-up"
+          },
+          "hints": [
+            "Is there any branch in the loop?",
+            "Does current get used up along a single loop?",
+            "Both bulbs are on the same path."
+          ]
+        },
+        {
+          "id": "ec-s2b",
+          "role": "solo",
+          "difficulty": 2,
+          "variantGroup": "ec-vs2",
+          "kind": "choice",
+          "prompt": "A bell and a bulb are wired in one single loop. Current through the bell is 0.3 A. What is current through the bulb?",
+          "options": [
+            {
+              "id": "a",
+              "label": "0.3 A"
+            },
+            {
+              "id": "b",
+              "label": "Less than 0.3 A"
+            },
+            {
+              "id": "c",
+              "label": "More than 0.3 A"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "cur-used-up",
+            "c": "careless"
+          },
+          "hints": [
+            "Count how many paths exist.",
+            "In one path, current is identical everywhere.",
+            "Neither device destroys charge."
+          ]
+        },
+        {
+          "id": "ec-s3-transfer",
+          "role": "solo",
+          "difficulty": 3,
+          "transfer": true,
+          "kind": "choice",
+          "prompt": "In a festive string of lights wired in one single loop, one bulb's filament snaps. What happens to the other bulbs?",
+          "options": [
+            {
+              "id": "a",
+              "label": "All the bulbs go out because the single loop is broken"
+            },
+            {
+              "id": "b",
+              "label": "Only bulbs after the broken one go out"
+            },
+            {
+              "id": "c",
+              "label": "The remaining bulbs glow brighter"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "cur-used-up",
+            "c": "careless"
+          },
+          "hints": [
+            "A snapped filament acts like an open switch.",
+            "Can current circulate if one gap opens?",
+            "All bulbs share one loop."
+          ]
+        },
+        {
+          "id": "ec-s4",
+          "role": "solo",
+          "difficulty": 3,
+          "kind": "cloze",
+          "prompt": "Complete the key rule about single-loop circuits.",
+          "before": "In a single closed loop, electric current is ",
+          "after": " at every point.",
+          "blanks": [["equal", "the same", "identical"]],
+          "buggyAnswers": [
+            {
+              "value": "smaller",
+              "misconceptionId": "cur-used-up"
+            }
+          ],
+          "hints": [
+            "Think about ammeters before and after a bulb.",
+            "Does charge vanish?",
+            "Use a word meaning unchanged in size."
+          ]
+        },
+        {
+          "id": "ec-s5",
+          "role": "solo",
+          "difficulty": 2,
+          "kind": "order",
+          "prompt": "Put the chain of events in order when a torch switch closes.",
+          "options": [
+            {
+              "id": "o1",
+              "label": "Metal switch contacts close the gap"
+            },
+            {
+              "id": "o2",
+              "label": "Cell pushes charges all around the closed loop"
+            },
+            {
+              "id": "o3",
+              "label": "Bulb filament heats up and emits light"
+            }
+          ],
+          "key": ["o1", "o2", "o3"],
+          "hints": [
+            "Start with the switch.",
+            "Next comes the push on charges.",
+            "Glow is the final observable effect."
+          ]
+        },
+        {
+          "id": "ec-err",
+          "role": "errorSpot",
+          "difficulty": 2,
+          "kind": "worked_step",
+          "mode": "error_spot",
+          "prompt": "Spot the faulty step in this student's explanation of a single-loop circuit.",
+          "steps": [
+            {
+              "id": "s1",
+              "text": "Step 1: Closing the switch completes the conducting loop."
+            },
+            {
+              "id": "s2",
+              "text": "Step 2: Current leaves the cell at 0.5 A and enters the bulb."
+            },
+            {
+              "id": "s3",
+              "text": "Step 3: The bulb uses up 0.5 A, so 0 A returns to the cell."
+            }
+          ],
+          "options": [
+            {
+              "id": "s1",
+              "label": "Step 1"
+            },
+            {
+              "id": "s2",
+              "label": "Step 2"
+            },
+            {
+              "id": "s3",
+              "label": "Step 3"
+            }
+          ],
+          "key": "s3",
+          "distractorMap": {
+            "s1": "careless",
+            "s2": "careless"
+          },
+          "hints": [
+            "Check what happens to current after the bulb.",
+            "Is current consumed or conserved?",
+            "Look at the return wire claim."
+          ]
+        },
+        {
+          "id": "ec-rev1",
+          "role": "review",
+          "difficulty": 1,
+          "kind": "choice",
+          "prompt": "Which material lets electric current flow easily in a wire?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Copper"
+            },
+            {
+              "id": "b",
+              "label": "Dry rubber"
+            },
+            {
+              "id": "c",
+              "label": "Dry wood"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "careless",
+            "c": "careless"
+          },
+          "hints": [
+            "Distinguish conductors from insulators.",
+            "Metals carry free charges well.",
+            "Wires inside cables are made of this metal."
+          ]
+        },
+        {
+          "id": "ec-rev2",
+          "role": "review",
+          "difficulty": 2,
+          "kind": "choice",
+          "prompt": "What is the role of a switch in a circuit?",
+          "options": [
+            {
+              "id": "a",
+              "label": "To open or close the conducting loop safely"
+            },
+            {
+              "id": "b",
+              "label": "To manufacture electric charges"
+            },
+            {
+              "id": "c",
+              "label": "To absorb leftover current"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "careless",
+            "c": "cur-used-up"
+          },
+          "hints": [
+            "Think of a drawbridge on a road.",
+            "Opening creates an air gap.",
+            "Closing completes the loop."
+          ]
+        },
+        {
+          "id": "ec-chal",
+          "role": "challenge",
+          "difficulty": 3,
+          "kind": "answer_reason",
+          "prompt": "Two ammeters sit on opposite sides of a dim bulb in one loop. How do their readings compare, and why?",
+          "answerOptions": [
+            {
+              "id": "a1",
+              "label": "Both ammeters show the exact same reading."
+            },
+            {
+              "id": "a2",
+              "label": "The ammeter before the bulb shows a higher reading."
+            }
+          ],
+          "reasonOptions": [
+            {
+              "id": "r1",
+              "label": "A single loop has equal current everywhere; dimness means less energy per second, not lost charge."
+            },
+            {
+              "id": "r2",
+              "label": "A dim bulb uses up less current than a bright bulb."
+            }
+          ],
+          "answerKey": "a1",
+          "reasonKey": "r1",
+          "distractorMap": {
+            "a2": "cur-used-up",
+            "r2": "cur-used-up"
+          },
+          "hints": [
+            "Does dimness break charge conservation?",
+            "Compare current on both sides of the bulb.",
+            "Separate energy transfer from charge count."
+          ]
+        }
+      ]
+    }
+  ]
+}

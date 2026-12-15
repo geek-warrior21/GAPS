@@ -1,0 +1,635 @@
+{
+  "standard": 2,
+  "slug": "fixture-v2-procedure-quadratics",
+  "level": "9",
+  "subject": "school-maths",
+  "title": "Quadratic equations: solving by factorisation",
+  "syllabusRef": "Fixture only — not seeded",
+  "source": "fixture",
+  "provenance": {
+    "authorSource": "staff",
+    "modelLabel": "gaps-fixture-author",
+    "promptVersion": "content-standard-v2",
+    "date": "2026-12-16"
+  },
+  "concepts": [
+    {
+      "key": "factorise-monic",
+      "title": "Solving monic quadratics by factorisation",
+      "studentTitle": "Solving quadratics by factoring",
+      "objective": "I can solve x^2 + bx + c = 0 by splitting into two factors.",
+      "knowledgeType": "procedure",
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "Split c into two factors whose sum is b, then set each bracket to zero.",
+      "hook": {
+        "line": "A garden border adds equal width all around a plot; factoring finds that exact width."
+      },
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Arrange x^2, bx strips, and c unit squares into one clean rectangle with sides (x + p) and (x + q).",
+          "visual": {
+            "type": "visual.area_model",
+            "alt": "Area rectangle split into x^2, px, qx, and pq regions"
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Like pairing two tile counts that multiply to the total area and add to the perimeter adjustment."
+        },
+        {
+          "route": "steps",
+          "body": "1) Find p and q with p*q = c and p+q = b. 2) Write (x+p)(x+q)=0. 3) Solve x=-p and x=-q."
+        }
+      ],
+      "misconceptions": [
+        {
+          "id": "quad-sign-flip",
+          "title": "Forgetting to flip the sign when solving (x + p) = 0",
+          "refutation": {
+            "expect": "From (x + 2) = 0, it feels natural to write x = 2.",
+            "actually": "Subtracting 2 from both sides gives x = -2.",
+            "because": "Substituting x = -2 makes (-2 + 2) = 0, whereas 2 + 2 = 4."
+          },
+          "contrast": {
+            "wrong": "(x + 2)(x + 3) = 0 gives x = 2 or x = 3.",
+            "right": "(x + 2)(x + 3) = 0 gives x = -2 or x = -3."
+          }
+        },
+        {
+          "id": "quad-sum-prod-swap",
+          "title": "Swapping the sum and product conditions",
+          "refutation": {
+            "expect": "Picking two numbers that add to c and multiply to b looks tidy.",
+            "actually": "The numbers must multiply to the constant c and add to the middle coefficient b.",
+            "because": "Expanding (x + p)(x + q) gives x^2 + (p + q)x + pq."
+          },
+          "contrast": {
+            "wrong": "For x^2 + 5x + 6 = 0, pick 1 and 5 because 1 + 5 = 6.",
+            "right": "For x^2 + 5x + 6 = 0, pick 2 and 3 because 2*3 = 6 and 2+3 = 5."
+          }
+        }
+      ],
+      "model": {
+        "type": "procedure",
+        "workedExamples": [
+          {
+            "id": "we-a",
+            "problem": "Solve x^2 + 5x + 6 = 0.",
+            "steps": [
+              {
+                "action": "Find factors of 6 that sum to 5: 2 and 3.",
+                "reason": "p*q = 6 and p+q = 5."
+              },
+              {
+                "action": "Factor into (x + 2)(x + 3) = 0.",
+                "reason": "Rewrite as a zero product."
+              },
+              {
+                "action": "Set each bracket to zero: x = -2 or x = -3.",
+                "reason": "Zero-product property."
+              }
+            ],
+            "result": "x = -2 or x = -3"
+          },
+          {
+            "id": "we-b",
+            "problem": "Solve x^2 + 7x + 12 = 0.",
+            "steps": [
+              {
+                "action": "Find factors of 12 that sum to 7: 3 and 4.",
+                "reason": "3*4 = 12 and 3+4 = 7."
+              },
+              {
+                "action": "Write (x + 3)(x + 4) = 0.",
+                "reason": "Product of linear factors."
+              },
+              {
+                "action": "Solve each factor for x.",
+                "reason": "Flip the sign when moving the constant across.",
+                "blankAnswer": "-3, -4"
+              }
+            ],
+            "result": "x = -3 or x = -4"
+          },
+          {
+            "id": "we-c",
+            "problem": "Solve x^2 - 5x + 6 = 0.",
+            "steps": [
+              {
+                "action": "Find factors of +6 summing to -5: -2 and -3.",
+                "reason": "Both must be negative."
+              },
+              {
+                "action": "Write the factored equation.",
+                "reason": "Insert -2 and -3 into the brackets.",
+                "blankOptions": [
+                  {
+                    "id": "a",
+                    "label": "(x - 2)(x - 3) = 0",
+                    "correct": true
+                  },
+                  {
+                    "id": "b",
+                    "label": "(x + 2)(x + 3) = 0"
+                  },
+                  {
+                    "id": "c",
+                    "label": "(x - 1)(x - 6) = 0"
+                  }
+                ]
+              },
+              {
+                "action": "Read off both roots.",
+                "reason": "Each bracket equals zero when x cancels its constant.",
+                "blankAnswer": "2, 3"
+              }
+            ],
+            "result": "x = 2 or x = 3"
+          },
+          {
+            "id": "we-spare",
+            "problem": "Solve x^2 + 8x + 15 = 0.",
+            "steps": [
+              {
+                "action": "Find factors of 15 summing to 8: 3 and 5.",
+                "reason": "3*5 = 15 and 3+5 = 8."
+              },
+              {
+                "action": "Factor into (x + 3)(x + 5) = 0.",
+                "reason": "Equivalent product form."
+              },
+              {
+                "action": "Solve x + 3 = 0 and x + 5 = 0 to get -3 and -5.",
+                "reason": "Zero-product rule."
+              }
+            ],
+            "result": "x = -3 or x = -5"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "q-probe",
+          "role": "probe",
+          "difficulty": 1,
+          "kind": "choice",
+          "prompt": "Which pair of numbers multiplies to 10 and adds to 7?",
+          "options": [
+            {
+              "id": "a",
+              "label": "2 and 5"
+            },
+            {
+              "id": "b",
+              "label": "3 and 7"
+            },
+            {
+              "id": "c",
+              "label": "1 and 10"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "quad-sum-prod-swap",
+            "c": "careless"
+          },
+          "hints": [
+            "Check product first.",
+            "List factor pairs of 10.",
+            "For 12 and 7, 3 and 4 work."
+          ]
+        },
+        {
+          "id": "q-why",
+          "role": "why",
+          "difficulty": 1,
+          "kind": "answer_reason",
+          "prompt": "If (x + 4)(x + 1) = 0, what is the larger root and why?",
+          "answerOptions": [
+            {
+              "id": "a1",
+              "label": "x = -1"
+            },
+            {
+              "id": "a2",
+              "label": "x = 4"
+            }
+          ],
+          "reasonOptions": [
+            {
+              "id": "r1",
+              "label": "Setting x + 1 = 0 gives x = -1, which is greater than -4."
+            },
+            {
+              "id": "r2",
+              "label": "The numbers inside the brackets are already the roots."
+            }
+          ],
+          "answerKey": "a1",
+          "reasonKey": "r1",
+          "distractorMap": {
+            "a2": "quad-sign-flip",
+            "r2": "quad-sign-flip"
+          },
+          "hints": [
+            "Set each bracket to zero.",
+            "Check -1 vs -4 on a number line.",
+            "For (x+2)(x+5)=0, roots are -2 and -5."
+          ]
+        },
+        {
+          "id": "q-g1a",
+          "role": "guided",
+          "difficulty": 1,
+          "variantGroup": "vg-g1",
+          "kind": "quantity",
+          "prompt": "Solve (x - 6)(x - 2) = 0. Enter the larger root.",
+          "value": "6",
+          "acceptedUnits": [],
+          "expression": "6",
+          "buggyAnswers": [
+            {
+              "value": "6",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": [
+            "Set each factor to zero.",
+            "Solve x - 6 = 0 and x - 2 = 0.",
+            "For (x - 5)(x - 1) = 0, larger root is 5."
+          ]
+        },
+        {
+          "id": "q-g1b",
+          "role": "guided",
+          "difficulty": 1,
+          "variantGroup": "vg-g1",
+          "kind": "quantity",
+          "prompt": "Solve (x - 8)(x - 3) = 0. Enter the larger root.",
+          "value": "8",
+          "acceptedUnits": [],
+          "expression": "8",
+          "buggyAnswers": [
+            {
+              "value": "-8",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": [
+            "Set each factor to zero.",
+            "Solve x - 8 = 0 and x - 3 = 0.",
+            "For (x - 7)(x - 2) = 0, larger root is 7."
+          ]
+        },
+        {
+          "id": "q-g2a",
+          "role": "guided",
+          "difficulty": 2,
+          "variantGroup": "vg-g2",
+          "kind": "worked_step",
+          "mode": "fill_step",
+          "prompt": "Fill the missing positive root of x^2 - 7x + 10 = 0.",
+          "steps": [
+            {
+              "id": "s1",
+              "text": "Factors of 10 summing to -7 are -2 and -5."
+            },
+            {
+              "id": "s2",
+              "text": "(x - 2)(x - 5) = 0"
+            },
+            {
+              "id": "s3",
+              "text": "Smaller root is 2; larger root is ___.",
+              "blank": true
+            }
+          ],
+          "key": "5",
+          "buggyAnswers": [
+            {
+              "value": "-5",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": ["Use the second bracket.", "Solve x - 5 = 0.", "For (x - 4) = 0, x is 4."]
+        },
+        {
+          "id": "q-g2b",
+          "role": "guided",
+          "difficulty": 2,
+          "variantGroup": "vg-g2",
+          "kind": "worked_step",
+          "mode": "fill_step",
+          "prompt": "Fill the missing positive root of x^2 - 9x + 14 = 0.",
+          "steps": [
+            {
+              "id": "s1",
+              "text": "Factors of 14 summing to -9 are -2 and -7."
+            },
+            {
+              "id": "s2",
+              "text": "(x - 2)(x - 7) = 0"
+            },
+            {
+              "id": "s3",
+              "text": "Smaller root is 2; larger root is ___.",
+              "blank": true
+            }
+          ],
+          "key": "7",
+          "buggyAnswers": [
+            {
+              "value": "-7",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": ["Use the second bracket.", "Solve x - 7 = 0.", "For (x - 3) = 0, x is 3."]
+        },
+        {
+          "id": "q-s1a",
+          "role": "solo",
+          "difficulty": 1,
+          "variantGroup": "vg-s1",
+          "kind": "quantity",
+          "prompt": "Solve x^2 - 6x + 8 = 0. Enter the larger root.",
+          "value": "4",
+          "acceptedUnits": [],
+          "expression": "4",
+          "buggyAnswers": [
+            {
+              "value": "-4",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": [
+            "Find two numbers with product 8 and sum -6.",
+            "Factor as (x - 2)(x - 4) = 0.",
+            "For x^2 - 5x + 6 = 0, roots are 2 and 3."
+          ]
+        },
+        {
+          "id": "q-s1b",
+          "role": "solo",
+          "difficulty": 1,
+          "variantGroup": "vg-s1",
+          "kind": "quantity",
+          "prompt": "Solve x^2 - 8x + 15 = 0. Enter the larger root.",
+          "value": "5",
+          "acceptedUnits": [],
+          "expression": "5",
+          "buggyAnswers": [
+            {
+              "value": "-5",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": [
+            "Find two numbers with product 15 and sum -8.",
+            "Factor as (x - 3)(x - 5) = 0.",
+            "For x^2 - 7x + 12 = 0, roots are 3 and 4."
+          ]
+        },
+        {
+          "id": "q-s2a",
+          "role": "solo",
+          "difficulty": 2,
+          "variantGroup": "vg-s2",
+          "kind": "quantity",
+          "prompt": "Solve x^2 + 2x - 15 = 0. Enter the positive root.",
+          "value": "3",
+          "acceptedUnits": [],
+          "expression": "3",
+          "buggyAnswers": [
+            {
+              "value": "5",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": [
+            "Product is -15, sum is +2.",
+            "Try +5 and -3 inside brackets.",
+            "For x^2 + x - 6 = 0, (x+3)(x-2)=0 gives 2."
+          ]
+        },
+        {
+          "id": "q-s2b",
+          "role": "solo",
+          "difficulty": 2,
+          "variantGroup": "vg-s2",
+          "kind": "quantity",
+          "prompt": "Solve x^2 + 3x - 10 = 0. Enter the positive root.",
+          "value": "2",
+          "acceptedUnits": [],
+          "expression": "2",
+          "buggyAnswers": [
+            {
+              "value": "5",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": [
+            "Product is -10, sum is +3.",
+            "Try +5 and -2 inside brackets.",
+            "For x^2 + 2x - 8 = 0, (x+4)(x-2)=0 gives 2."
+          ]
+        },
+        {
+          "id": "q-s3-transfer",
+          "role": "solo",
+          "difficulty": 3,
+          "transfer": true,
+          "kind": "quantity",
+          "prompt": "A rectangle has length (x + 3) m, width x m, and area 28 m^2. Find x in m.",
+          "value": "4",
+          "acceptedUnits": ["m"],
+          "expression": "4",
+          "buggyAnswers": [
+            {
+              "value": "7",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": [
+            "Write x(x + 3) = 28.",
+            "Move 28 left: x^2 + 3x - 28 = 0.",
+            "A width must be positive."
+          ]
+        },
+        {
+          "id": "q-s4",
+          "role": "solo",
+          "difficulty": 2,
+          "kind": "choice",
+          "prompt": "Which factored form matches x^2 - x - 12 = 0?",
+          "options": [
+            {
+              "id": "a",
+              "label": "(x - 4)(x + 3) = 0"
+            },
+            {
+              "id": "b",
+              "label": "(x + 4)(x - 3) = 0"
+            },
+            {
+              "id": "c",
+              "label": "(x - 6)(x + 2) = 0"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "quad-sign-flip",
+            "c": "quad-sum-prod-swap"
+          },
+          "hints": [
+            "Check the sum of the two constants.",
+            "We need product -12 and sum -1.",
+            "-4 + 3 = -1 and (-4)(3) = -12."
+          ]
+        },
+        {
+          "id": "q-s5",
+          "role": "solo",
+          "difficulty": 3,
+          "kind": "cloze",
+          "prompt": "Complete the zero-product rule.",
+          "before": "If (x - 9)(x + 2) = 0, then x = 9 or x = ",
+          "after": ".",
+          "blanks": [["-2"]],
+          "buggyAnswers": [
+            {
+              "value": "2",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": [
+            "Set the second bracket equal to zero.",
+            "Solve x + 2 = 0.",
+            "Subtract 2 from both sides."
+          ]
+        },
+        {
+          "id": "q-err",
+          "role": "errorSpot",
+          "difficulty": 2,
+          "kind": "worked_step",
+          "mode": "error_spot",
+          "prompt": "Spot the first wrong step in solving x^2 + 6x + 8 = 0.",
+          "steps": [
+            {
+              "id": "e1",
+              "text": "Step 1: Find factors of 8 summing to 6: 2 and 4."
+            },
+            {
+              "id": "e2",
+              "text": "Step 2: Write (x + 2)(x + 4) = 0."
+            },
+            {
+              "id": "e3",
+              "text": "Step 3: Therefore x = 2 or x = 4."
+            }
+          ],
+          "options": [
+            {
+              "id": "e1",
+              "label": "Step 1"
+            },
+            {
+              "id": "e2",
+              "label": "Step 2"
+            },
+            {
+              "id": "e3",
+              "label": "Step 3"
+            }
+          ],
+          "key": "e3",
+          "distractorMap": {
+            "e1": "careless",
+            "e2": "careless"
+          },
+          "hints": [
+            "Check each step by substituting back.",
+            "Test x = 2 in (x + 2)(x + 4).",
+            "2 + 2 is not zero."
+          ]
+        },
+        {
+          "id": "q-rev1",
+          "role": "review",
+          "difficulty": 1,
+          "kind": "choice",
+          "prompt": "Expand (x + 3)(x + 4).",
+          "options": [
+            {
+              "id": "a",
+              "label": "x^2 + 7x + 12"
+            },
+            {
+              "id": "b",
+              "label": "x^2 + 12x + 7"
+            },
+            {
+              "id": "c",
+              "label": "x^2 + 7x + 7"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "quad-sum-prod-swap",
+            "c": "careless"
+          },
+          "hints": [
+            "Multiply each term in the first bracket by the second.",
+            "Add the middle x terms.",
+            "3 + 4 = 7 and 3 * 4 = 12."
+          ]
+        },
+        {
+          "id": "q-rev2",
+          "role": "review",
+          "difficulty": 2,
+          "kind": "quantity",
+          "prompt": "Solve x^2 - 11x + 24 = 0. Enter the smaller root.",
+          "value": "3",
+          "acceptedUnits": [],
+          "expression": "3",
+          "buggyAnswers": [
+            {
+              "value": "-3",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": [
+            "Factors of 24 summing to -11.",
+            "Try -3 and -8.",
+            "Smaller positive root comes from x - 3 = 0."
+          ]
+        },
+        {
+          "id": "q-chal",
+          "role": "challenge",
+          "difficulty": 3,
+          "kind": "quantity",
+          "prompt": "Solve (x + 1)(x + 5) = 12. Enter the positive root.",
+          "value": "1",
+          "acceptedUnits": [],
+          "expression": "1",
+          "buggyAnswers": [
+            {
+              "value": "7",
+              "misconceptionId": "quad-sign-flip"
+            }
+          ],
+          "hints": [
+            "Expand the left side first.",
+            "Bring 12 across to make zero on the right.",
+            "Factor x^2 + 6x - 7 = 0."
+          ]
+        }
+      ]
+    }
+  ]
+}

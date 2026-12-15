@@ -1,0 +1,793 @@
+{
+  "standard": 2,
+  "slug": "fixture-v2-interpretation-household-budget",
+  "level": "8",
+  "subject": "money-basics",
+  "title": "A household budget case",
+  "syllabusRef": "Fixture only — not seeded",
+  "source": "fixture",
+  "provenance": {
+    "authorSource": "staff",
+    "modelLabel": "gaps-fixture-author",
+    "promptVersion": "content-standard-v2",
+    "date": "2026-12-16"
+  },
+  "concepts": [
+    {
+      "key": "budget-tradeoffs-case",
+      "title": "Evaluating trade-offs in a household budget case",
+      "studentTitle": "Reading a household budget case",
+      "objective": "I can evaluate a family budget case using evidence from the text.",
+      "knowledgeType": "interpretation",
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "Judge budget choices by matching stated income, fixed needs, and evidence in the case.",
+      "hook": {
+        "line": "When a surprise school fee arrives mid-month, which bill can wait and which cannot?"
+      },
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Map the case into four boxes: situation, problem, options, and choice with result.",
+          "visual": {
+            "type": "visual.table",
+            "alt": "Four-row case analysis table showing situation, problem, options, and choice and result"
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Before judging a family's decision, check the exact rupee numbers they actually had that month."
+        },
+        {
+          "route": "steps",
+          "body": "1) Spot the situation. 2) Name the exact rupee shortfall. 3) List options. 4) Weigh choice and result."
+        }
+      ],
+      "misconceptions": [
+        {
+          "id": "case-no-evidence",
+          "title": "Making a claim without pointing to a sentence in the case",
+          "refutation": {
+            "expect": "General money advice feels right even without checking the case text.",
+            "actually": "A case claim must be backed by the exact numbers and facts written in the passage.",
+            "because": "Different households face different fixed costs and emergencies."
+          },
+          "contrast": {
+            "wrong": "The family wasted money on clothes (not mentioned in the text).",
+            "right": "Sentence s3 shows the Rs 1,200 shortfall came from an unexpected repair."
+          }
+        },
+        {
+          "id": "case-cut-needs",
+          "title": "Cutting essential needs before discretionary wants",
+          "refutation": {
+            "expect": "Groceries are a big line item, so cutting them looks fastest.",
+            "actually": "Check optional spending and emergency savings before cutting core needs.",
+            "because": "Skipping rent or medicines creates larger costs later."
+          },
+          "contrast": {
+            "wrong": "Skip the Rs 1,000 electricity bill to keep weekend outings.",
+            "right": "Pause Rs 1,200 of weekend outings so electricity stays paid on time."
+          }
+        }
+      ],
+      "model": {
+        "type": "interpretation",
+        "texts": [
+          {
+            "id": "t-main",
+            "role": "main",
+            "kind": "case",
+            "body": "The Nair family earns Rs 30,000 a month in Kochi. Fixed bills for rent, groceries, and school transport take Rs 24,000. In July, their ceiling fan motor failed and repair cost Rs 1,800. They had Rs 3,000 planned for dining out and Rs 3,000 in an emergency fund. They paused dining out for two weeks and paid for the repair without borrowing.",
+            "sentences": [
+              {
+                "id": "m1",
+                "text": "The Nair family earns Rs 30,000 a month in Kochi."
+              },
+              {
+                "id": "m2",
+                "text": "Fixed bills for rent, groceries, and school transport take Rs 24,000."
+              },
+              {
+                "id": "m3",
+                "text": "In July, their ceiling fan motor failed and repair cost Rs 1,800."
+              },
+              {
+                "id": "m4",
+                "text": "They had Rs 3,000 planned for dining out and Rs 3,000 in an emergency fund."
+              },
+              {
+                "id": "m5",
+                "text": "They paused dining out for two weeks and paid for the repair without borrowing."
+              }
+            ],
+            "attribution": "Original classroom case study",
+            "rights": "original",
+            "walkthrough": [
+              {
+                "move": "situation",
+                "answer": "Monthly income is Rs 30,000 with Rs 24,000 in fixed bills."
+              },
+              {
+                "move": "problem",
+                "answer": "An unexpected Rs 1,800 fan repair arrived in July."
+              },
+              {
+                "move": "options",
+                "answer": "Pause dining out, tap the emergency fund, or borrow money."
+              },
+              {
+                "move": "choice and result",
+                "answer": "Pausing dining out covered the repair with zero debt and kept the emergency fund intact."
+              }
+            ]
+          },
+          {
+            "id": "t-practice",
+            "role": "practice",
+            "kind": "case",
+            "body": "Ramesh earns Rs 18,000 a month in Nagpur. Essential bills take Rs 15,000, leaving Rs 3,000 for savings and small outings. His bicycle tyre burst and cost Rs 600 to replace. He used Rs 600 from his outings budget instead of taking a short loan.",
+            "sentences": [
+              {
+                "id": "p1",
+                "text": "Ramesh earns Rs 18,000 a month in Nagpur."
+              },
+              {
+                "id": "p2",
+                "text": "Essential bills take Rs 15,000, leaving Rs 3,000 for savings and small outings."
+              },
+              {
+                "id": "p3",
+                "text": "His bicycle tyre burst and cost Rs 600 to replace."
+              },
+              {
+                "id": "p4",
+                "text": "He used Rs 600 from his outings budget instead of taking a short loan."
+              }
+            ],
+            "attribution": "Original classroom case study",
+            "rights": "original",
+            "walkthrough": [
+              {
+                "move": "situation",
+                "answer": "Rs 18,000 income with Rs 15,000 essential bills."
+              },
+              {
+                "move": "problem",
+                "answer": "Sudden Rs 600 bicycle tyre replacement."
+              },
+              {
+                "move": "options",
+                "answer": "Use outings budget, dip into savings, or borrow."
+              },
+              {
+                "move": "choice and result",
+                "answer": "Using the outings budget fixed his commute with no debt.",
+                "options": [
+                  {
+                    "id": "a",
+                    "label": "Used outings budget; stayed debt-free and kept savings",
+                    "correct": true
+                  },
+                  {
+                    "id": "b",
+                    "label": "Took a loan and paid interest"
+                  },
+                  {
+                    "id": "c",
+                    "label": "Skipped essential bills"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "t-contrast",
+            "role": "contrast",
+            "kind": "case",
+            "body": "Sana had Rs 2,000 saved for a science kit. When her school shoes tore (Rs 900), she bought a Rs 1,400 streaming pass first and borrowed Rs 900 from a friend for shoes.",
+            "sentences": [
+              {
+                "id": "c1",
+                "text": "Sana had Rs 2,000 saved for a science kit."
+              },
+              {
+                "id": "c2",
+                "text": "When her school shoes tore (Rs 900), she bought a Rs 1,400 streaming pass first and borrowed Rs 900 from a friend for shoes."
+              }
+            ],
+            "attribution": "Original classroom case study",
+            "rights": "original",
+            "sharedIdea": "Both cases weigh a sudden essential repair against discretionary wants.",
+            "walkthrough": [
+              {
+                "move": "situation",
+                "answer": "Sana had Rs 2,000 saved."
+              },
+              {
+                "move": "problem",
+                "answer": "School shoes tore and needed Rs 900."
+              },
+              {
+                "move": "options",
+                "answer": "Pay for shoes first, or buy the streaming pass first.",
+                "options": [
+                  {
+                    "id": "a",
+                    "label": "Cover the Rs 900 shoes before optional wants",
+                    "correct": true
+                  },
+                  {
+                    "id": "b",
+                    "label": "Ignore the torn shoes all year"
+                  },
+                  {
+                    "id": "c",
+                    "label": "Borrow even more money"
+                  }
+                ]
+              },
+              {
+                "move": "choice and result",
+                "answer": "Buying a want first forced unnecessary borrowing.",
+                "options": [
+                  {
+                    "id": "a",
+                    "label": "She bought a want first and ended up owing Rs 900",
+                    "correct": true
+                  },
+                  {
+                    "id": "b",
+                    "label": "She stayed completely debt-free"
+                  },
+                  {
+                    "id": "c",
+                    "label": "She doubled her savings"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "t-solo",
+            "role": "solo",
+            "kind": "case",
+            "body": "The Das household earns Rs 25,000 a month in Bhubaneswar. Rent, food, and utilities take Rs 20,000. A clinic visit cost Rs 2,200 in October. They paid from their Rs 4,000 medical buffer and trimmed snacks by Rs 500 to refill the buffer over four months.",
+            "sentences": [
+              {
+                "id": "x1",
+                "text": "The Das household earns Rs 25,000 a month in Bhubaneswar."
+              },
+              {
+                "id": "x2",
+                "text": "Rent, food, and utilities take Rs 20,000."
+              },
+              {
+                "id": "x3",
+                "text": "A clinic visit cost Rs 2,200 in October."
+              },
+              {
+                "id": "x4",
+                "text": "They paid from their Rs 4,000 medical buffer and trimmed snacks by Rs 500 to refill the buffer over four months."
+              }
+            ],
+            "attribution": "Original classroom case study",
+            "rights": "original"
+          }
+        ],
+        "claims": [
+          {
+            "claim": "The Nair family avoided debt by pausing discretionary dining out.",
+            "textId": "t-main",
+            "sentenceIds": ["m4", "m5", "s999"]
+          },
+          {
+            "claim": "The Das household planned how to rebuild their medical buffer.",
+            "textId": "t-solo",
+            "sentenceIds": ["x4"]
+          }
+        ],
+        "keyTerms": [
+          {
+            "term": "Fixed bills",
+            "meaning": "Essential recurring costs like rent and groceries."
+          },
+          {
+            "term": "Emergency buffer",
+            "meaning": "Savings kept aside specifically for unexpected costs."
+          }
+        ],
+        "openTask": {
+          "prompt": "Compare the Nair family's choice with Sana's choice in 3–4 sentences using numbers from the cases.",
+          "modelAnswer": "The Nair family paused Rs 3,000 dining out to pay a Rs 1,800 fan repair with zero debt. Sana spent Rs 1,400 on a streaming pass before her Rs 900 shoes and had to borrow. Covering needs before wants avoids debt.",
+          "checklist": [
+            "Cite at least one rupee figure from each case.",
+            "Contrast needs-first vs wants-first choices.",
+            "State the result (debt-free vs borrowing)."
+          ]
+        }
+      },
+      "items": [
+        {
+          "id": "hb-probe",
+          "role": "probe",
+          "difficulty": 1,
+          "kind": "text_pick",
+          "mode": "pick_evidence",
+          "textId": "t-main",
+          "prompt": "Which sentence proves the Nair family avoided borrowing?",
+          "key": ["m5"],
+          "hints": [
+            "Read the end of the main case.",
+            "Look for the word borrowing.",
+            "Sentence m5 states their final choice."
+          ]
+        },
+        {
+          "id": "hb-why",
+          "role": "why",
+          "difficulty": 1,
+          "kind": "answer_reason",
+          "prompt": "Why was pausing dining out better than skipping rent in the Nair case?",
+          "answerOptions": [
+            {
+              "id": "a1",
+              "label": "Dining out is a discretionary want while rent is a fixed need."
+            },
+            {
+              "id": "a2",
+              "label": "Dining out costs more than rent."
+            }
+          ],
+          "reasonOptions": [
+            {
+              "id": "r1",
+              "label": "Sentence m2 lists rent under fixed bills and m4 shows Rs 3,000 set for dining out."
+            },
+            {
+              "id": "r2",
+              "label": "The text says landlords never charge late fees."
+            }
+          ],
+          "answerKey": "a1",
+          "reasonKey": "r1",
+          "distractorMap": {
+            "a2": "case-no-evidence",
+            "r2": "case-no-evidence"
+          },
+          "hints": [
+            "Compare sentences m2 and m4.",
+            "Match the claim to exact text evidence.",
+            "Needs stay paid before optional wants."
+          ]
+        },
+        {
+          "id": "hb-g1a",
+          "role": "guided",
+          "difficulty": 1,
+          "variantGroup": "hb-vg1",
+          "kind": "text_pick",
+          "mode": "pick_evidence",
+          "textId": "t-main",
+          "prompt": "Select the sentence that states the unexpected problem in the Nair case.",
+          "key": ["m3"],
+          "hints": [
+            "Look for what broke in July.",
+            "Find the sentence with Rs 1,800.",
+            "It is the third sentence."
+          ]
+        },
+        {
+          "id": "hb-g1b",
+          "role": "guided",
+          "difficulty": 1,
+          "variantGroup": "hb-vg1",
+          "kind": "text_pick",
+          "mode": "pick_evidence",
+          "textId": "t-practice",
+          "prompt": "Select the sentence that states the unexpected problem in Ramesh's case.",
+          "key": ["p3"],
+          "hints": [
+            "Look for what broke suddenly.",
+            "Find the sentence with Rs 600.",
+            "It is sentence p3."
+          ]
+        },
+        {
+          "id": "hb-g2a",
+          "role": "guided",
+          "difficulty": 2,
+          "variantGroup": "hb-vg2",
+          "kind": "text_pick",
+          "mode": "pick_claim",
+          "textId": "t-main",
+          "prompt": "Which claim is directly supported by the Nair family case?",
+          "options": [
+            {
+              "id": "a",
+              "label": "They covered the Rs 1,800 repair without borrowing."
+            },
+            {
+              "id": "b",
+              "label": "They moved to a cheaper apartment."
+            },
+            {
+              "id": "c",
+              "label": "They sold their ceiling fan."
+            }
+          ],
+          "key": "a",
+          "hints": [
+            "Check every claim against the five sentences.",
+            "Eliminate claims that invent new facts.",
+            "Sentence m5 directly confirms option a."
+          ]
+        },
+        {
+          "id": "hb-g2b",
+          "role": "guided",
+          "difficulty": 2,
+          "variantGroup": "hb-vg2",
+          "kind": "text_pick",
+          "mode": "pick_claim",
+          "textId": "t-practice",
+          "prompt": "Which claim is directly supported by Ramesh's case?",
+          "options": [
+            {
+              "id": "a",
+              "label": "He paid for the tyre from his outings budget instead of borrowing."
+            },
+            {
+              "id": "b",
+              "label": "He bought a brand-new bicycle."
+            },
+            {
+              "id": "c",
+              "label": "His employer paid for the tyre."
+            }
+          ],
+          "key": "a",
+          "hints": ["Check sentence p4.", "Ignore invented details.", "Option a matches p4."]
+        },
+        {
+          "id": "hb-s1a",
+          "role": "solo",
+          "difficulty": 1,
+          "variantGroup": "hb-vs1",
+          "kind": "text_pick",
+          "mode": "pick_evidence",
+          "textId": "t-solo",
+          "prompt": "In the Das household case, which sentence states the October medical cost?",
+          "key": ["x3"],
+          "hints": ["Scan for the word October.", "Look for Rs 2,200.", "That is sentence x3."]
+        },
+        {
+          "id": "hb-s1b",
+          "role": "solo",
+          "difficulty": 1,
+          "variantGroup": "hb-vs1",
+          "kind": "text_pick",
+          "mode": "pick_evidence",
+          "textId": "t-solo",
+          "prompt": "In the Das household case, which sentence explains how they refilled their buffer?",
+          "key": ["x4"],
+          "hints": [
+            "Look at the final sentence.",
+            "Find the mention of trimming snacks.",
+            "That is sentence x4."
+          ]
+        },
+        {
+          "id": "hb-s2a",
+          "role": "solo",
+          "difficulty": 2,
+          "variantGroup": "hb-vs2",
+          "kind": "text_pick",
+          "mode": "pick_claim",
+          "textId": "t-contrast",
+          "prompt": "Which claim is supported by Sana's contrast case?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Buying a streaming pass first left her needing to borrow Rs 900 for shoes."
+            },
+            {
+              "id": "b",
+              "label": "Sana had zero savings at the start."
+            },
+            {
+              "id": "c",
+              "label": "Her school gave her free shoes."
+            }
+          ],
+          "key": "a",
+          "hints": [
+            "Check sentences c1 and c2.",
+            "Sana started with Rs 2,000.",
+            "Option a matches c2."
+          ]
+        },
+        {
+          "id": "hb-s2b",
+          "role": "solo",
+          "difficulty": 2,
+          "variantGroup": "hb-vs2",
+          "kind": "text_pick",
+          "mode": "pick_claim",
+          "textId": "t-solo",
+          "prompt": "Which claim is supported by the Das household case?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Their medical buffer covered the Rs 2,200 clinic visit with money to spare."
+            },
+            {
+              "id": "b",
+              "label": "They skipped rent in October."
+            },
+            {
+              "id": "c",
+              "label": "They borrowed Rs 2,200 from a bank."
+            }
+          ],
+          "key": "a",
+          "hints": [
+            "Compare Rs 4,000 buffer vs Rs 2,200 cost.",
+            "Check sentence x4.",
+            "4,000 > 2,200 leaves buffer remaining."
+          ]
+        },
+        {
+          "id": "hb-s3-transfer",
+          "role": "solo",
+          "difficulty": 3,
+          "transfer": true,
+          "kind": "choice",
+          "prompt": "A club has Rs 5,000 for sports gear and Rs 2,000 for snacks. A Rs 1,500 first-aid kit is urgently required. What mirrors the Nair and Das cases?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Reallocate Rs 1,500 from snacks to buy the first-aid kit without borrowing"
+            },
+            {
+              "id": "b",
+              "label": "Spend all Rs 2,000 on snacks first and borrow for first aid"
+            },
+            {
+              "id": "c",
+              "label": "Skip the first-aid kit completely"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "case-cut-needs",
+            "c": "case-cut-needs"
+          },
+          "hints": [
+            "Separate urgent needs from optional snacks.",
+            "Avoid unnecessary debt.",
+            "Apply the same priority order."
+          ]
+        },
+        {
+          "id": "hb-s4",
+          "role": "solo",
+          "difficulty": 2,
+          "kind": "text_pick",
+          "mode": "order_events",
+          "textId": "t-main",
+          "prompt": "Order the four Case moves for the Nair family.",
+          "options": [
+            {
+              "id": "o1",
+              "label": "Income Rs 30,000, fixed bills Rs 24,000"
+            },
+            {
+              "id": "o2",
+              "label": "Ceiling fan motor failed (Rs 1,800)"
+            },
+            {
+              "id": "o3",
+              "label": "Weighed dining out, buffer, or borrowing"
+            },
+            {
+              "id": "o4",
+              "label": "Paused dining out and stayed debt-free"
+            }
+          ],
+          "key": ["o1", "o2", "o3", "o4"],
+          "hints": [
+            "Follow situation -> problem -> options -> choice and result.",
+            "Start with the baseline income.",
+            "End with the final outcome."
+          ]
+        },
+        {
+          "id": "hb-s5",
+          "role": "solo",
+          "difficulty": 3,
+          "kind": "text_pick",
+          "mode": "match_cause_effect",
+          "textId": "t-contrast",
+          "prompt": "Match each budget action to its result across the cases.",
+          "leftItems": [
+            {
+              "id": "l1",
+              "label": "Nair family paused dining out"
+            },
+            {
+              "id": "l2",
+              "label": "Sana bought streaming pass before shoes"
+            }
+          ],
+          "rightOptions": [
+            {
+              "id": "r1",
+              "label": "Paid repair with zero debt"
+            },
+            {
+              "id": "r2",
+              "label": "Had to borrow Rs 900"
+            }
+          ],
+          "key": {
+            "l1": "r1",
+            "l2": "r2"
+          },
+          "hints": [
+            "Check m5 for the Nair family.",
+            "Check c2 for Sana.",
+            "Needs-first avoids borrowing."
+          ]
+        },
+        {
+          "id": "hb-err",
+          "role": "errorSpot",
+          "difficulty": 2,
+          "kind": "worked_step",
+          "mode": "error_spot",
+          "prompt": "Spot the faulty step in this student's case summary of the Nair family.",
+          "steps": [
+            {
+              "id": "s1",
+              "text": "Situation: Rs 30,000 income, Rs 24,000 fixed bills."
+            },
+            {
+              "id": "s2",
+              "text": "Problem: Rs 1,800 ceiling fan repair in July."
+            },
+            {
+              "id": "s3",
+              "text": "Choice: They emptied their entire emergency fund and borrowed Rs 500."
+            }
+          ],
+          "options": [
+            {
+              "id": "s1",
+              "label": "Step 1"
+            },
+            {
+              "id": "s2",
+              "label": "Step 2"
+            },
+            {
+              "id": "s3",
+              "label": "Step 3"
+            }
+          ],
+          "key": "s3",
+          "distractorMap": {
+            "s1": "careless",
+            "s2": "careless"
+          },
+          "hints": [
+            "Re-read sentence m5.",
+            "Did they borrow any money?",
+            "Check what actually paid for the repair."
+          ]
+        },
+        {
+          "id": "hb-rev1",
+          "role": "review",
+          "difficulty": 1,
+          "kind": "choice",
+          "prompt": "In a budget case, what counts as strongest evidence for a claim?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Exact sentences and rupee figures stated in the case"
+            },
+            {
+              "id": "b",
+              "label": "A guess about what most families spend"
+            },
+            {
+              "id": "c",
+              "label": "Personal preference without checking the text"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "case-no-evidence",
+            "c": "case-no-evidence"
+          },
+          "hints": [
+            "Look at how claims link to sentenceIds.",
+            "Guesses are not case evidence.",
+            "Stick to what the text actually states."
+          ]
+        },
+        {
+          "id": "hb-rev2",
+          "role": "review",
+          "difficulty": 2,
+          "kind": "choice",
+          "prompt": "After using part of an emergency buffer, what is the smartest next step?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Make a small monthly plan to refill the buffer"
+            },
+            {
+              "id": "b",
+              "label": "Close the buffer permanently"
+            },
+            {
+              "id": "c",
+              "label": "Skip fixed utility bills"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "careless",
+            "c": "case-cut-needs"
+          },
+          "hints": [
+            "Look at what the Das household did in x4.",
+            "Buffers protect against future surprises.",
+            "Small steady savings rebuild it."
+          ]
+        },
+        {
+          "id": "hb-chal",
+          "role": "challenge",
+          "difficulty": 3,
+          "kind": "answer_reason",
+          "prompt": "In the Das case, did trimming Rs 500/month for 4 months fully refill the Rs 2,200 clinic visit?",
+          "answerOptions": [
+            {
+              "id": "a1",
+              "label": "Almost — it refills Rs 2,000, leaving Rs 200 still to top up."
+            },
+            {
+              "id": "a2",
+              "label": "Yes — it refills Rs 2,500."
+            }
+          ],
+          "reasonOptions": [
+            {
+              "id": "r1",
+              "label": "4 months × Rs 500 = Rs 2,000, which is Rs 200 short of Rs 2,200."
+            },
+            {
+              "id": "r2",
+              "label": "4 months × Rs 500 = Rs 2,500."
+            }
+          ],
+          "answerKey": "a1",
+          "reasonKey": "r1",
+          "distractorMap": {
+            "a2": "careless",
+            "r2": "careless"
+          },
+          "hints": [
+            "Multiply Rs 500 by 4 months.",
+            "Compare 2,000 with 2,200.",
+            "Find the exact difference."
+          ]
+        }
+      ]
+    }
+  ]
+}

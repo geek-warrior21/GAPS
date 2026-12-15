@@ -1,0 +1,707 @@
+{
+  "standard": 2,
+  "slug": "fixture-v2-skill-graphic-design-contrast",
+  "level": "8",
+  "subject": "art-design",
+  "title": "Graphic design basics: contrast",
+  "syllabusRef": "Fixture only — not seeded",
+  "source": "fixture",
+  "provenance": {
+    "authorSource": "staff",
+    "modelLabel": "gaps-fixture-author",
+    "promptVersion": "content-standard-v2",
+    "date": "2026-12-16"
+  },
+  "concepts": [
+    {
+      "key": "visual-contrast-hierarchy",
+      "title": "Using light-dark and size contrast in a poster",
+      "studentTitle": "Making posters easy to read with contrast",
+      "objective": "I can make a readable poster using clear light-dark and size contrast.",
+      "knowledgeType": "skill",
+      "involvesBodyOrTools": true,
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "Pair dark text with a light background and give the main headline clear size priority.",
+      "hook": {
+        "line": "Why can you read a railway sign from twenty metres away, while some posters blur at two?"
+      },
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "Compare pale yellow text on white against deep navy text on cream: contrast creates instant legibility.",
+          "visual": {
+            "type": "visual.table",
+            "alt": "Side-by-side comparison of low-contrast grey-on-grey text versus high-contrast navy-on-cream text"
+          }
+        },
+        {
+          "route": "everyday",
+          "body": "Road signs use bold dark letters on bright yellow or white so drivers spot them in one glance."
+        },
+        {
+          "route": "steps",
+          "body": "1) Pick one dark-on-light pair. 2) Make the title 2x larger than body text. 3) Squint-test from arm's length."
+        }
+      ],
+      "misconceptions": [
+        {
+          "id": "des-low-contrast",
+          "title": "Putting light text on a light or busy background",
+          "refutation": {
+            "expect": "Pastel colours look soft and pretty together on a screen.",
+            "actually": "Light text on a light background disappears from a distance.",
+            "because": "Eyes read letter shapes by brightness difference, not hue alone."
+          },
+          "contrast": {
+            "wrong": "Pale yellow headline placed over a bright white photo.",
+            "right": "Deep navy headline placed over a solid cream banner."
+          }
+        },
+        {
+          "id": "des-same-size",
+          "title": "Making every line on a poster the exact same size",
+          "refutation": {
+            "expect": "Making every line big feels like everything will get noticed.",
+            "actually": "When every line shouts at the same size, nothing stands out first.",
+            "because": "Clear size hierarchy guides the eye from title to date to details."
+          },
+          "contrast": {
+            "wrong": "Title, date, and venue all set in 18 pt bold.",
+            "right": "Title in 36 pt bold, date in 20 pt, venue in 14 pt."
+          }
+        }
+      ],
+      "model": {
+        "type": "skill",
+        "exemplars": [
+          {
+            "id": "ex-1",
+            "good": "Science Fair poster: deep navy 36 pt title on solid cream card, 16 pt body, clean margin.",
+            "weak": "Science Fair poster: pale yellow 18 pt title over a busy sunlit photo, 18 pt body.",
+            "flawTags": ["des-low-contrast", "des-same-size"],
+            "rights": "original"
+          },
+          {
+            "id": "ex-2",
+            "good": "Book club notice: charcoal headline twice the size of time/room details on white background.",
+            "weak": "Book club notice: light grey text on light blue card, every line identical size.",
+            "flawTags": ["des-low-contrast", "des-same-size"],
+            "rights": "original"
+          },
+          {
+            "id": "ex-3",
+            "good": "Sports day banner: crisp white bold title on dark blue bar, clear 14 pt schedule below.",
+            "weak": "Sports day banner: medium orange text on red background, headline smaller than schedule.",
+            "flawTags": ["des-low-contrast", "des-same-size"],
+            "rights": "original"
+          }
+        ],
+        "demoMoves": [
+          {
+            "principle": "Anchor brightness",
+            "caption": "Choose a dark text colour over a light solid surface (or vice versa)."
+          },
+          {
+            "principle": "Create size hierarchy",
+            "caption": "Set the main title at least twice as large as body details.",
+            "options": [
+              {
+                "id": "a",
+                "label": "Make title 36 pt and body 16 pt",
+                "correct": true
+              },
+              {
+                "id": "b",
+                "label": "Make title and body both 18 pt"
+              },
+              {
+                "id": "c",
+                "label": "Make body larger than title"
+              }
+            ]
+          },
+          {
+            "principle": "Run the arm's-length squint test",
+            "caption": "Step back and check that the headline reads first in one second.",
+            "options": [
+              {
+                "id": "a",
+                "label": "Verify headline stands out clearly from arm's length",
+                "correct": true
+              },
+              {
+                "id": "b",
+                "label": "Add three more background patterns"
+              },
+              {
+                "id": "c",
+                "label": "Fade the headline colour to light grey"
+              }
+            ]
+          }
+        ],
+        "offAppTask": {
+          "steps": [
+            "Sketch a small notice for a school club on plain paper.",
+            "Write the title twice as tall as the date and room.",
+            "Hold it at arm's length and check that the title reads first."
+          ],
+          "minutes": 15
+        },
+        "checklist": [
+          "Text and background have strong light-dark contrast.",
+          "Main headline is clearly larger than supporting details.",
+          "Title reads easily from arm's length in one second."
+        ],
+        "ifThenTemplates": [
+          "If my text sits on a busy photo, then I will place a solid contrasting bar behind it.",
+          "If every line looks equally loud, then I will double the headline size and shrink details.",
+          "If I squint and lose the words, then I will darken the text or lighten the background."
+        ]
+      },
+      "items": [
+        {
+          "id": "gd-probe",
+          "role": "probe",
+          "difficulty": 1,
+          "kind": "exemplar_compare",
+          "mode": "pick_better",
+          "exemplarId": "ex-1",
+          "prompt": "Which Science Fair poster is easier to read across a hallway?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Deep navy 36 pt title on solid cream card"
+            },
+            {
+              "id": "b",
+              "label": "Pale yellow 18 pt title on a bright sunlit photo"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "des-low-contrast"
+          },
+          "hints": [
+            "Check brightness difference between letters and background.",
+            "Avoid light text on light backgrounds.",
+            "Option a pairs dark ink with a light card."
+          ]
+        },
+        {
+          "id": "gd-why",
+          "role": "why",
+          "difficulty": 1,
+          "kind": "answer_reason",
+          "prompt": "Why does making the headline twice as large as the body improve a poster?",
+          "answerOptions": [
+            {
+              "id": "a1",
+              "label": "Readers immediately know what the poster is about first."
+            },
+            {
+              "id": "a2",
+              "label": "Large letters use less ink."
+            }
+          ],
+          "reasonOptions": [
+            {
+              "id": "r1",
+              "label": "Size contrast creates a clear reading order from title to details."
+            },
+            {
+              "id": "r2",
+              "label": "Every line on a poster should be identical in size."
+            }
+          ],
+          "answerKey": "a1",
+          "reasonKey": "r1",
+          "distractorMap": {
+            "a2": "careless",
+            "r2": "des-same-size"
+          },
+          "hints": [
+            "Think about where your eye lands first.",
+            "Compare 36 pt + 16 pt vs all 18 pt.",
+            "Hierarchy orders attention."
+          ]
+        },
+        {
+          "id": "gd-g1a",
+          "role": "guided",
+          "difficulty": 1,
+          "variantGroup": "gd-vg1",
+          "kind": "exemplar_compare",
+          "mode": "spot_mistake",
+          "exemplarId": "ex-2",
+          "prompt": "What is the main mistake in the weak Book Club notice?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Light grey text on light blue has too little brightness contrast"
+            },
+            {
+              "id": "b",
+              "label": "It uses a plain background instead of five patterns"
+            },
+            {
+              "id": "c",
+              "label": "The headline is too readable"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "des-low-contrast",
+            "c": "careless"
+          },
+          "hints": [
+            "Look at the text and card colours.",
+            "Both are light tones.",
+            "Low brightness gap hurts readability."
+          ]
+        },
+        {
+          "id": "gd-g1b",
+          "role": "guided",
+          "difficulty": 1,
+          "variantGroup": "gd-vg1",
+          "kind": "exemplar_compare",
+          "mode": "spot_mistake",
+          "exemplarId": "ex-3",
+          "prompt": "What hurts readability in the weak Sports Day banner?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Medium orange text on red has low contrast and the headline is too small"
+            },
+            {
+              "id": "b",
+              "label": "White text on dark blue is too easy to read"
+            },
+            {
+              "id": "c",
+              "label": "Having a clear schedule below the title"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "careless",
+            "c": "des-same-size"
+          },
+          "hints": [
+            "Check both colour contrast and size order.",
+            "Orange and red have close brightness.",
+            "The title should be largest."
+          ]
+        },
+        {
+          "id": "gd-g2a",
+          "role": "guided",
+          "difficulty": 2,
+          "variantGroup": "gd-vg2",
+          "kind": "exemplar_compare",
+          "mode": "pick_fix",
+          "exemplarId": "ex-1",
+          "prompt": "Pick the best single fix for pale yellow text over a bright photo.",
+          "options": [
+            {
+              "id": "a",
+              "label": "Place dark navy text inside a solid light banner"
+            },
+            {
+              "id": "b",
+              "label": "Change pale yellow to pale pink"
+            },
+            {
+              "id": "c",
+              "label": "Make the text smaller"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "des-low-contrast",
+            "c": "des-same-size"
+          },
+          "hints": [
+            "Increase the brightness gap.",
+            "A solid bar removes photo clutter.",
+            "Dark on light fixes both issues."
+          ]
+        },
+        {
+          "id": "gd-g2b",
+          "role": "guided",
+          "difficulty": 2,
+          "variantGroup": "gd-vg2",
+          "kind": "exemplar_compare",
+          "mode": "pick_fix",
+          "exemplarId": "ex-2",
+          "prompt": "Pick the best fix for a notice where title, date, and room are all 18 pt.",
+          "options": [
+            {
+              "id": "a",
+              "label": "Set the title to 36 pt bold and keep room details at 14 pt"
+            },
+            {
+              "id": "b",
+              "label": "Change every line to 22 pt"
+            },
+            {
+              "id": "c",
+              "label": "Make the room number bigger than the title"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "des-same-size",
+            "c": "des-same-size"
+          },
+          "hints": [
+            "Create size hierarchy.",
+            "One element must lead.",
+            "Double the title relative to details."
+          ]
+        },
+        {
+          "id": "gd-s1a",
+          "role": "solo",
+          "difficulty": 1,
+          "variantGroup": "gd-vs1",
+          "kind": "choice",
+          "prompt": "Which colour pair gives the strongest readability for body text?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Charcoal text on white"
+            },
+            {
+              "id": "b",
+              "label": "Light green text on yellow"
+            },
+            {
+              "id": "c",
+              "label": "Sky blue text on white"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "des-low-contrast",
+            "c": "des-low-contrast"
+          },
+          "hints": [
+            "Compare dark vs light.",
+            "Two light colours blend together.",
+            "Dark charcoal on white is crisp."
+          ]
+        },
+        {
+          "id": "gd-s1b",
+          "role": "solo",
+          "difficulty": 1,
+          "variantGroup": "gd-vs1",
+          "kind": "choice",
+          "prompt": "Which dark-background banner is easiest to read?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Crisp white bold letters on deep navy"
+            },
+            {
+              "id": "b",
+              "label": "Dark purple letters on black"
+            },
+            {
+              "id": "c",
+              "label": "Brown letters on dark green"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "des-low-contrast",
+            "c": "des-low-contrast"
+          },
+          "hints": [
+            "Pair light ink with dark backgrounds.",
+            "Dark on dark disappears.",
+            "White on navy has huge brightness contrast."
+          ]
+        },
+        {
+          "id": "gd-s2a",
+          "role": "solo",
+          "difficulty": 2,
+          "variantGroup": "gd-vs2",
+          "kind": "choice",
+          "prompt": "A poster has a busy playground photo behind the event name. What fixes readability fastest?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Add a solid dark strip behind white title letters"
+            },
+            {
+              "id": "b",
+              "label": "Make the letters thinner"
+            },
+            {
+              "id": "c",
+              "label": "Use three pastel colours in the title"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "des-low-contrast",
+            "c": "des-low-contrast"
+          },
+          "hints": [
+            "Separate text from background noise.",
+            "A solid strip creates a clean surface.",
+            "White on dark strip pops out."
+          ]
+        },
+        {
+          "id": "gd-s2b",
+          "role": "solo",
+          "difficulty": 2,
+          "variantGroup": "gd-vs2",
+          "kind": "choice",
+          "prompt": "You squint at your slide from arm's length and cannot tell the heading from the bullet points. What is missing?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Clear size and weight contrast between heading and bullets"
+            },
+            {
+              "id": "b",
+              "label": "More clip-art stickers"
+            },
+            {
+              "id": "c",
+              "label": "Lighter grey ink"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "careless",
+            "c": "des-low-contrast"
+          },
+          "hints": [
+            "The squint test checks hierarchy.",
+            "Headings should stand out immediately.",
+            "Increase heading size and weight."
+          ]
+        },
+        {
+          "id": "gd-s3-transfer",
+          "role": "solo",
+          "difficulty": 3,
+          "transfer": true,
+          "kind": "choice",
+          "prompt": "You are designing a mobile app button for a noisy train station screen. Which choice applies contrast best?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Bold white label on a deep blue button with clear margin"
+            },
+            {
+              "id": "b",
+              "label": "Thin silver label on a white button"
+            },
+            {
+              "id": "c",
+              "label": "Tiny label matching the grey footer text"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "des-low-contrast",
+            "c": "des-same-size"
+          },
+          "hints": [
+            "Bright sunlight lowers screen contrast.",
+            "Pick maximum brightness separation.",
+            "Option a stays legible in glare."
+          ]
+        },
+        {
+          "id": "gd-s4-checklist",
+          "role": "solo",
+          "difficulty": 2,
+          "kind": "checklist_plan",
+          "mode": "if_then_plan",
+          "prompt": "Check your poster draft against the contrast checklist and pick an if–then plan.",
+          "checklist": [
+            "Text and background have strong light-dark contrast.",
+            "Main headline is clearly larger than supporting details.",
+            "Title reads easily from arm's length in one second."
+          ],
+          "ifThenTemplates": [
+            "If my text sits on a busy photo, then I will place a solid contrasting bar behind it.",
+            "If every line looks equally loud, then I will double the headline size and shrink details.",
+            "If I squint and lose the words, then I will darken the text or lighten the background."
+          ],
+          "hints": [
+            "Check each observable point honestly.",
+            "Pick the plan that matches your toughest habit.",
+            "Keep it concrete."
+          ]
+        },
+        {
+          "id": "gd-s5-offapp",
+          "role": "solo",
+          "difficulty": 3,
+          "kind": "off_app_task",
+          "prompt": "Create a quick high-contrast school club notice on paper and check in when done.",
+          "steps": [
+            "Sketch a small notice on plain paper.",
+            "Make the title twice as tall as the date and room.",
+            "Hold it at arm's length and confirm the title reads first."
+          ],
+          "minutes": 15,
+          "hints": [
+            "Use a dark pen on plain white paper.",
+            "Leave clean margins around the edges.",
+            "Test from arm's length."
+          ]
+        },
+        {
+          "id": "gd-err",
+          "role": "errorSpot",
+          "difficulty": 2,
+          "kind": "worked_step",
+          "mode": "error_spot",
+          "prompt": "Spot the weak design step in making a hallway poster.",
+          "steps": [
+            {
+              "id": "s1",
+              "text": "Step 1: Pick a clean cream background card."
+            },
+            {
+              "id": "s2",
+              "text": "Step 2: Write the title, date, and venue all in pale yellow 16 pt."
+            },
+            {
+              "id": "s3",
+              "text": "Step 3: Pin the poster at eye level."
+            }
+          ],
+          "options": [
+            {
+              "id": "s1",
+              "label": "Step 1"
+            },
+            {
+              "id": "s2",
+              "label": "Step 2"
+            },
+            {
+              "id": "s3",
+              "label": "Step 3"
+            }
+          ],
+          "key": "s2",
+          "distractorMap": {
+            "s1": "careless",
+            "s3": "careless"
+          },
+          "hints": [
+            "Check colour contrast and size hierarchy.",
+            "Pale yellow on cream is unreadable.",
+            "Step 2 breaks both rules."
+          ]
+        },
+        {
+          "id": "gd-rev1",
+          "role": "review",
+          "difficulty": 1,
+          "kind": "choice",
+          "prompt": "What does the arm's-length squint test check?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Whether the main headline reads first at a glance"
+            },
+            {
+              "id": "b",
+              "label": "How many colours you used"
+            },
+            {
+              "id": "c",
+              "label": "Whether every word is spelled in capitals"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "careless",
+            "c": "des-same-size"
+          },
+          "hints": [
+            "Squinting blurs fine detail.",
+            "Only strong contrast and size survive.",
+            "Check which element leads."
+          ]
+        },
+        {
+          "id": "gd-rev2",
+          "role": "review",
+          "difficulty": 2,
+          "kind": "choice",
+          "prompt": "Why do road signs pair black letters with bright yellow?",
+          "options": [
+            {
+              "id": "a",
+              "label": "High light-dark contrast stays readable from far away"
+            },
+            {
+              "id": "b",
+              "label": "Yellow ink is heavier"
+            },
+            {
+              "id": "c",
+              "label": "Drivers prefer small text"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "careless",
+            "c": "des-same-size"
+          },
+          "hints": [
+            "Think about brightness difference.",
+            "Black is darkest; yellow is very bright.",
+            "Maximum contrast aids quick reading."
+          ]
+        },
+        {
+          "id": "gd-chal",
+          "role": "challenge",
+          "difficulty": 3,
+          "kind": "exemplar_compare",
+          "mode": "pick_better",
+          "exemplarId": "ex-3",
+          "prompt": "Which Sports Day banner works best outdoors in bright afternoon sun?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Crisp white bold title on dark blue bar with 14 pt schedule below"
+            },
+            {
+              "id": "b",
+              "label": "Medium orange text on red background with tiny title"
+            }
+          ],
+          "key": "a",
+          "distractorMap": {
+            "b": "des-low-contrast"
+          },
+          "hints": [
+            "Sunlight washes out similar colours.",
+            "Look for strong light-dark separation and a big title.",
+            "Option a passes both."
+          ]
+        }
+      ]
+    }
+  ]
+}
