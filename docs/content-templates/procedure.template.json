@@ -1,0 +1,138 @@
+{
+  "standard": 2,
+  "slug": "<<class-level-topic-slug>>",
+  "level": "<<7>>",
+  "subject": "<<school-maths>>",
+  "title": "<<Topic Title>>",
+  "syllabusRef": "<<Optional syllabus reference>>",
+  "source": "plan",
+  "provenance": {
+    "authorSource": "staff",
+    "modelLabel": "<<author or model label>>",
+    "promptVersion": "content-standard-v2",
+    "date": "2026-12-16"
+  },
+  "concepts": [
+    {
+      "key": "<<concept-key>>",
+      "title": "<<Concept Title>>",
+      "studentTitle": "<<Student-friendly concept title>>",
+      "objective": "<<I can ... (<= 15 words)>>",
+      "knowledgeType": "procedure",
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "<<One key idea to remember>>",
+      "hook": {
+        "line": "<<Short hook line (<= 20 words)>>"
+      },
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "<<Visual explanation>>",
+          "visual": { "type": "visual.area_model", "alt": "<<Alt text for visual>>" }
+        },
+        { "route": "everyday", "body": "<<Everyday explanation>>" },
+        { "route": "steps", "body": "<<Step-by-step explanation>>" }
+      ],
+      "misconceptions": [
+        {
+          "id": "<<misc-1>>",
+          "title": "<<Wrong idea name>>",
+          "refutation": {
+            "expect": "<<What learners expect>>",
+            "actually": "<<What is actually true>>",
+            "because": "<<Why it works that way>>"
+          },
+          "contrast": {
+            "wrong": "<<Faulty step (<= 30 words)>>",
+            "right": "<<Correct step (<= 30 words)>>"
+          }
+        },
+        {
+          "id": "<<misc-2>>",
+          "title": "<<Second wrong idea name>>",
+          "refutation": {
+            "expect": "<<What learners expect>>",
+            "actually": "<<What is actually true>>",
+            "because": "<<Why it works that way>>"
+          },
+          "contrast": {
+            "wrong": "<<Faulty step (<= 30 words)>>",
+            "right": "<<Correct step (<= 30 words)>>"
+          }
+        }
+      ],
+      "model": {
+        "type": "procedure",
+        "workedExamples": [
+          {
+            "id": "we-a",
+            "problem": "<<Model A problem (complete)>>",
+            "steps": [
+              { "action": "<<Step 1>>", "reason": "<<Reason 1>>" },
+              { "action": "<<Step 2>>", "reason": "<<Reason 2>>" },
+              { "action": "<<Step 3>>", "reason": "<<Reason 3>>" }
+            ],
+            "result": "<<Result A>>"
+          },
+          {
+            "id": "we-b",
+            "problem": "<<Model B problem (last 1 step blank)>>",
+            "steps": [
+              { "action": "<<Step 1>>", "reason": "<<Reason 1>>" },
+              { "action": "<<Step 2>>", "reason": "<<Reason 2>>" },
+              {
+                "action": "<<Blank step 3>>",
+                "reason": "<<Reason 3>>",
+                "blankAnswer": "<<Exact answer>>"
+              }
+            ],
+            "result": "<<Result B>>"
+          },
+          {
+            "id": "we-c",
+            "problem": "<<Model C problem (last 2 steps blank)>>",
+            "steps": [
+              { "action": "<<Step 1>>", "reason": "<<Reason 1>>" },
+              {
+                "action": "<<Blank step 2>>",
+                "reason": "<<Reason 2>>",
+                "blankAnswer": "<<Exact answer 2>>"
+              },
+              {
+                "action": "<<Blank step 3>>",
+                "reason": "<<Reason 3>>",
+                "blankAnswer": "<<Exact answer 3>>"
+              }
+            ],
+            "result": "<<Result C>>"
+          },
+          {
+            "id": "we-spare",
+            "problem": "<<Spare complete model for R3>>",
+            "steps": [
+              { "action": "<<Step 1>>", "reason": "<<Reason 1>>" },
+              { "action": "<<Step 2>>", "reason": "<<Reason 2>>" },
+              { "action": "<<Step 3>>", "reason": "<<Reason 3>>" }
+            ],
+            "result": "<<Result spare>>"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "<<item-1>>",
+          "role": "probe",
+          "difficulty": 1,
+          "kind": "quantity",
+          "prompt": "<<Add 17-24 items meeting role minimums, >=3 per difficulty, twins on guided + >=2 solo>>",
+          "value": "<<42>>",
+          "acceptedUnits": [],
+          "buggyAnswers": [{ "value": "<<24>>", "misconceptionId": "<<misc-1>>" }],
+          "hints": ["<<Goal/strategy>>", "<<Exact place>>", "<<Solved twin>>"]
+        }
+      ]
+    }
+  ]
+}

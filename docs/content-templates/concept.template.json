@@ -1,0 +1,155 @@
+{
+  "standard": 2,
+  "slug": "<<class-level-topic-slug>>",
+  "level": "<<7>>",
+  "subject": "<<school-science>>",
+  "title": "<<Topic Title>>",
+  "syllabusRef": "<<Optional syllabus reference>>",
+  "source": "plan",
+  "provenance": {
+    "authorSource": "staff",
+    "modelLabel": "<<author or model label>>",
+    "promptVersion": "content-standard-v2",
+    "date": "2026-12-16"
+  },
+  "concepts": [
+    {
+      "key": "<<concept-key>>",
+      "title": "<<Concept Title>>",
+      "studentTitle": "<<Student-friendly concept title>>",
+      "objective": "<<I can explain ... (<= 15 words)>>",
+      "knowledgeType": "concept",
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "<<One key idea to remember>>",
+      "hook": {
+        "line": "<<Short hook line (<= 20 words)>>"
+      },
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "<<Visual explanation>>",
+          "visual": { "type": "visual.flow", "alt": "<<Alt text for visual>>" }
+        },
+        { "route": "everyday", "body": "<<Everyday explanation>>" },
+        { "route": "steps", "body": "<<Step-by-step explanation>>" }
+      ],
+      "misconceptions": [
+        {
+          "id": "<<misc-1>>",
+          "title": "<<Wrong idea name>>",
+          "refutation": {
+            "expect": "<<What learners expect>>",
+            "actually": "<<What is actually true>>",
+            "because": "<<Why it works that way>>"
+          },
+          "contrast": {
+            "wrong": "<<Faulty idea (<= 30 words)>>",
+            "right": "<<Correct idea (<= 30 words)>>"
+          }
+        },
+        {
+          "id": "<<misc-2>>",
+          "title": "<<Second wrong idea name>>",
+          "refutation": {
+            "expect": "<<What learners expect>>",
+            "actually": "<<What is actually true>>",
+            "because": "<<Why it works that way>>"
+          },
+          "contrast": {
+            "wrong": "<<Faulty idea (<= 30 words)>>",
+            "right": "<<Correct idea (<= 30 words)>>"
+          }
+        }
+      ],
+      "model": {
+        "type": "concept",
+        "phenomenon": {
+          "visual": { "type": "visual.flow", "alt": "<<Alt text for phenomenon visual>>" },
+          "caption": "<<Caption (<= 20 words)>>"
+        },
+        "frames": {
+          "real": { "text": "<<Real-world frame>>" },
+          "simplified": { "text": "<<Simplified model frame>>" },
+          "rule": { "text": "<<Underlying rule frame>>" }
+        },
+        "workedExplanation": [
+          { "observation": "<<Observation 1>>", "reason": "<<Reason 1>>" },
+          { "observation": "<<Observation 2>>", "reason": "<<Reason 2>>" },
+          { "observation": "<<Observation 3>>", "reason": "<<Reason 3>>" }
+        ],
+        "practiceCases": [
+          {
+            "id": "case-b",
+            "situation": "<<Practice case B (last 1 step blank)>>",
+            "steps": [
+              { "observation": "<<Obs 1>>", "reason": "<<Reason 1>>" },
+              { "observation": "<<Obs 2>>", "reason": "<<Reason 2>>" },
+              {
+                "observation": "<<Obs 3>>",
+                "reason": "<<Reason 3>>",
+                "options": [
+                  { "id": "a", "label": "<<Right option>>", "correct": true },
+                  { "id": "b", "label": "<<Distractor 1>>" },
+                  { "id": "c", "label": "<<Distractor 2>>" }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "case-c",
+            "situation": "<<Practice case C (last 2 steps blank)>>",
+            "steps": [
+              { "observation": "<<Obs 1>>", "reason": "<<Reason 1>>" },
+              {
+                "observation": "<<Obs 2>>",
+                "reason": "<<Reason 2>>",
+                "options": [
+                  { "id": "a", "label": "<<Right option>>", "correct": true },
+                  { "id": "b", "label": "<<Distractor 1>>" },
+                  { "id": "c", "label": "<<Distractor 2>>" }
+                ]
+              },
+              {
+                "observation": "<<Obs 3>>",
+                "reason": "<<Reason 3>>",
+                "options": [
+                  { "id": "a", "label": "<<Right option>>", "correct": true },
+                  { "id": "b", "label": "<<Distractor 1>>" },
+                  { "id": "c", "label": "<<Distractor 2>>" }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "case-spare",
+            "situation": "<<Spare complete case for R3>>",
+            "steps": [
+              { "observation": "<<Obs 1>>", "reason": "<<Reason 1>>" },
+              { "observation": "<<Obs 2>>", "reason": "<<Reason 2>>" },
+              { "observation": "<<Obs 3>>", "reason": "<<Reason 3>>" }
+            ]
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "<<item-1>>",
+          "role": "probe",
+          "difficulty": 1,
+          "kind": "choice",
+          "prompt": "<<Add 17-24 items meeting role minimums, >=3 per difficulty, twins on guided + >=2 solo>>",
+          "options": [
+            { "id": "a", "label": "<<Option A>>" },
+            { "id": "b", "label": "<<Option B>>" },
+            { "id": "c", "label": "<<Option C>>" }
+          ],
+          "key": "a",
+          "distractorMap": { "b": "<<misc-1>>", "c": "<<misc-2>>" },
+          "hints": ["<<Goal/strategy>>", "<<Exact place>>", "<<Solved twin>>"]
+        }
+      ]
+    }
+  ]
+}

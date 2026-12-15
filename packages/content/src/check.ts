@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { CatalogPlanError, parseCatalogPlan } from "./catalog-plan";
@@ -29,7 +29,7 @@ import type {
   EdgeDefinition,
   Template,
 } from "./types";
-import { LessonPlanSchema } from "@gaps/contracts";
+import { LessonPlanSchema, TopicFileSchema, validateTopicFileV2 } from "@gaps/contracts";
 
 export interface CheckFailure {
   readonly templateId?: string;
@@ -621,6 +621,56 @@ function catalogPlanFailures(): CheckFailure[] {
   }
 }
 
+function topicFilesFailures(): { failures: CheckFailure[]; v1Count: number; v2Count: number } {
+  const failures: CheckFailure[] = [];
+  let v1Count = 0;
+  let v2Count = 0;
+  const repoRoot = path.resolve(import.meta.dirname, "../../..");
+  const dirs = [
+    path.join(repoRoot, "content/catalog/topics"),
+    path.join(repoRoot, "fixtures/content-v2"),
+  ];
+  for (const dir of dirs) {
+    if (!existsSync(dir)) continue;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
+      const full = path.join(dir, entry.name);
+      const rel = path.relative(repoRoot, full);
+      let raw: unknown;
+      try {
+        raw = JSON.parse(readFileSync(full, "utf8"));
+      } catch (err) {
+        failures.push({
+          check: "topic-file-json",
+          templateId: rel,
+          message: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+        });
+        continue;
+      }
+      const std =
+        raw && typeof raw === "object" ? (raw as Record<string, unknown>).standard : undefined;
+      if (std === 2) {
+        v2Count += 1;
+        for (const msg of validateTopicFileV2(raw)) {
+          failures.push({ check: "content-standard-v2", templateId: rel, message: msg });
+        }
+      } else {
+        v1Count += 1;
+        const parsed = TopicFileSchema.safeParse(raw);
+        if (!parsed.success) {
+          failures.push({
+            check: "content-standard-v1",
+            templateId: rel,
+            message: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
+          });
+        }
+      }
+    }
+  }
+  process.stdout.write(`Topic files: ${v1Count} at v1, ${v2Count} at v2.\n`);
+  return { failures, v1Count, v2Count };
+}
+
 if (isEntrypoint) {
   process.stdout.write("Running Gaps content:check validation...\n");
   const base = runContentCheck({ numSeeds: 500, verbose: true });
@@ -630,6 +680,8 @@ if (isEntrypoint) {
   ).map((message) => ({ check: "template-source-manifest", message }));
   // Session 15: the premade topic catalog plan parses (known levels and subjects, no duplicates).
   manifestFailures.push(...catalogPlanFailures());
+  // Content Standard v1/v2 topic files + v2 fixtures check.
+  manifestFailures.push(...topicFilesFailures().failures);
   const result =
     manifestFailures.length === 0
       ? base

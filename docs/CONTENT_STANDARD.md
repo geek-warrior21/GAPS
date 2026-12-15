@@ -1,197 +1,171 @@
-# Content standard v1
+# Content standard v2 (Show–Guide–Solo)
 
-One structure for every topic, whoever writes it: the API pipeline (C4–C7), a founder working in a
-chat with their own AI subscription, a coding agent writing into the inbox, or staff. Every topic is
-one **topic file** that passes one **gate**.
+One structure for every topic, whoever writes it: founders, staff, coding agents, or the API author pipeline.
 
-- Schema: `TopicFileSchema` in `packages/contracts/src/topic-file.ts`, published as JSON Schema in
-  `packages/contracts/schema/topic-file.schema.json` (`pnpm content:schema` regenerates it; a test
-  fails when it is stale).
-- Gate: `pnpm catalog:import` for hand- and agent-written files (docs/authoring/), and the author
-  pipeline for API-written ones. Both run the same `checkConceptKit` (`packages/ai`).
-- Example: `content/catalog/examples/class-6-mensuration.json`, an original Class 6 topic that
-  passes every code check.
-- Authoring kits: `docs/authoring/MASTER_PROMPT.md` (a chat) and `docs/authoring/AGENT_AUTHORING.md`
-  (a coding agent).
+- **Versioning:** v1 files (`"standard": 1`) continue to validate unchanged (`TopicFileSchema`). New Show–Guide–Solo files use `"standard": 2` (`TopicFileV2Schema` + `validateTopicFileV2` in `packages/contracts/src/topic-file-v2.ts`).
+- **Checks:** `pnpm content:check` validates v1 and v2 files and prints how many files are at v1 and how many at v2.
+- **Blank templates:** `docs/content-templates/{procedure,concept,interpretation,skill}.template.json`. Copy one and replace every `<<...>>` placeholder (unfilled placeholders fail `content:check`).
+- **Fixtures (test-only, never seeded to learners):** `fixtures/content-v2/`.
 
-The standard is built from what the code already has: the curriculum model (subject → level →
-course → concept), content tiers (T1/T3/T4), the component registry and its refs, the lesson-plan
-beats (`ARC_ACTIONS`), the C5 pack contract (`PackAuthorOutputSchema`), §A4/§A12 of
-docs/INTELLIGENCE.md and the computed lane (§A20.14). Where this document and the code disagree,
-the code wins; the differences found while writing it are listed at the end.
+---
 
-## 1. Hierarchy and ids
+## 1. The Show–Guide–Solo method and `knowledgeType`
 
-**subject → level → topic → concept → pieces.**
+Every v2 concept supplies material for the six-phase lesson arc:
 
-| Level   | What it is                                                                   | Id rule                                                                                                                                                            |
-| ------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| subject | An Explore category (`school-maths`, `school-science`, …)                    | the category id                                                                                                                                                    |
-| level   | A class (`6`–`12`), `college` or `other`                                     | as in plan.csv                                                                                                                                                     |
-| topic   | One plan.csv row; one file; becomes one course (world)                       | slug `class-<level>-<title words>`, lowercase, hyphens (`class-6-mensuration`). It must equal the plan's slug, and the file's `title` must equal the plan's title. |
-| concept | 3–10 per topic (§A4)                                                         | `key`: lowercase letters and digits joined by `-` or `_`, at most 32 characters, unique in the file (`perimeter`, `c2`)                                            |
-| piece   | A misconception, explanation, question, pattern, retrieval item or challenge | `id`: at most 40 characters, unique within its concept (`p1-pat-sum`, `GMC-1`)                                                                                     |
+1. **PREVIEW:** `hook` (`line` ≤ 20 words, optional `visual`), prerequisite check (≤ 2), and 1 `probe` item.
+2. **SHOW:** All three `explanations` (`picture`, `everyday`, `steps` — rule R4 switches between them), complete worked **model A**, and 1 `why` item.
+3. **GUIDE:** **Model B** (last 1 step/move blank), **Model C** (last 2 steps/moves blank), 2 `guided` items (with "peek at the model"), and **spare** complete model for rule R3.
+4. **SOLO:** 5+ `solo` items (at least 1 with `transfer: true`), mixed with `review` items.
+5. **REFLECT:** 1 `errorSpot` item plus unscored reflection (`checklist_plan` / `off_app_task` for skills).
+6. **ADVANCE:** `review` items on spaced schedule + 1 `challenge` item.
 
-**Prerequisites** (per concept, at most 6):
+### Tagging rule: choosing `knowledgeType`
 
-- a concept `key` from **earlier** in the same file (so the file is in prerequisite order, which
-  also makes the graph acyclic);
-- a curated concept id (`MATH-FRAC-PART`);
-- `topic:<slug>`, a link to another topic. It stays in the file; the course graph keeps only the
-  topic's own concepts and curated ids.
+1. Read the concept's `"I can …"` objective.
+2. Carries out steps with one right result → **`procedure`**.
+3. Explains how or why something happens, or what an idea means → **`concept`**.
+4. Reads, judges, or argues from a text, source, case, or data → **`interpretation`**.
+5. Does something off-screen → **`skill`**.
+6. **Verb tie-breaker:** `calculate` → `procedure`; `explain` → `concept`; `evaluate` → `interpretation`; `make` or `practise` → `skill`.
+7. **Generated-content fallback (when type is missing):** `procedure` if the items are numeric, otherwise `concept`.
 
-The prerequisite chain inside a topic is at most 4 deep (§A4).
+---
 
-## 2. The concept kit
+## 2. The four `knowledgeType` model blocks
 
-Every concept carries the map fields (`key`, `title`, `studentTitle`, `objective`, `verifiability`
-(`keyed` or `open`), `prerequisites`, `minutes` (5, 10 or 15)) and its kit:
+Every blankable step/move in B (last 1) and C (last 2) must carry either `blankAnswer` (exact-checked) or 3–4 `options` (`blankOptions` on procedure) with **exactly one** marked `"correct": true`.
 
-| Piece                | Required       | Limits and rules                                                                                                                                                                                                                              |
-| -------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `objective`          | 1              | One learner-facing sentence, at most 15 words ("I can …").                                                                                                                                                                                    |
-| `keyIdea`            | 1              | The one idea to remember, at most 25 words.                                                                                                                                                                                                   |
-| `hook`               | 1              | One line linking the concept to everyday life in India, at most 25 words.                                                                                                                                                                     |
-| `explanations`       | exactly 3      | Routes `picture` (with a visual built from data: `fraction_bar`, `number_line`, `area_model`, `table`, `bar_chart`, `timeline`, `flow`), `everyday` and `steps`; each at most 90 words. Every question also carries a worked example (below). |
-| `misconceptions`     | 2–5            | `id`, `title`, `studentFeedback` (≤ 40 words: why it is tempting and what is true), `teacherNote` (≤ 25 words), `refutation` (≤ 40 words: the true idea), `diagnosticItemId` (a choice question or pattern with a wrong option mapped to it). |
-| `items` + `patterns` | 10–14 together | Three tiers: `difficulty` 1 warm-up, 2 core, 3 stretch, at least 3 in each. Kinds: `choice`, `multi_select`, `order`, `match`, `cloze`, `quantity`.                                                                                           |
-| `retrieval`          | 2–3            | Short questions for spaced review, same shape as items.                                                                                                                                                                                       |
-| `challenge`          | 1–2            | Multi-step questions at difficulty 3, same shape as items.                                                                                                                                                                                    |
+### 2.1 `procedure`
 
-Every question (item, pattern, retrieval item, challenge) has:
+- **A, B, C, spare:** `model.workedExamples` is an ordered array of **4** worked examples (`[A, B, C, spare]`), each with `problem`, `steps` (≥ 3 `{ action, reason, visual?, blankAnswer?, blankOptions? }`), and `result`. Optional `proofVariant` (`heuristicMoves`, `proofSteps`, `stepJustifications`, `flawedProof`).
+- **Mini example:**
 
-- `skill`: a short tag for what it practises (`perimeter-rectangle`);
-- `targets`: the misconception ids it can catch (may be empty);
-- its key and input fields (see the schema); a number answer carries `expression` (digits,
-  `+ - * /`, brackets), whose exact value is the answer;
-- for choice and multi-select: a `distractorMap` giving every wrong option a misconception id, or
-  `careless`;
-- `hints`: exactly three rungs, **nudge → method → worked step**. No rung may state the answer (the
-  leak guard checks all three, which is stricter than "hints 1 and 2");
-- `workedExample`: a fully worked sibling question with different details (2–6 steps and a
-  result).
+```json
+{
+  "type": "procedure",
+  "workedExamples": [
+    {
+      "id": "we-a",
+      "problem": "Solve x^2 + 5x + 6 = 0 by factorisation.",
+      "steps": [
+        {
+          "action": "Find two numbers with product 6 and sum 5: 2 and 3.",
+          "reason": "Factor pairs of the constant term give the middle term."
+        },
+        {
+          "action": "Write (x + 2)(x + 3) = 0.",
+          "reason": "Rewrite the quadratic as a product of two linear factors."
+        },
+        {
+          "action": "Set each factor to zero: x = -2 or x = -3.",
+          "reason": "If a product is zero, at least one factor is zero."
+        }
+      ],
+      "result": "x = -2 or x = -3"
+    }
+  ]
+}
+```
 
-Question prompts are at most 50 words; hints at most 40.
+### 2.2 `concept`
 
-## 3. What to show when
+- **A:** `model.workedExplanation` (≥ 3 `{ observation, reason }`), plus `frames: { real, simplified, rule }` and optional `phenomenon: { visual, pauseAt?, caption ≤ 20 words }` (`visual` uses an existing registry visual id + `alt`; `animationPartId` is reserved and rejected for now).
+- **B, C, spare:** `model.practiceCases` is an ordered array of **3** cases (`[B, C, spare]`), each with `situation` and `steps` (≥ 3 `{ observation, reason, blankAnswer?, options? }`). B leaves its last step blank; C leaves its last 2 blank; spare is complete.
+- **Mini example:**
 
-The planner chooses among the pieces; the standard guarantees every beat has material. Beats are
-`ARC_ACTIONS` in `packages/contracts/src/intel.ts`; refs are the component refs the planner names.
+```json
+{
+  "type": "concept",
+  "phenomenon": {
+    "visual": {
+      "type": "visual.flow",
+      "alt": "Closed circuit showing steady charge flow through a bulb"
+    },
+    "caption": "Every point in a closed loop carries the same steady current."
+  },
+  "frames": {
+    "real": { "text": "A torch bulb lights the instant you slide the switch closed." },
+    "simplified": { "text": "Charges already sit all around the copper wire loop." },
+    "rule": {
+      "text": "A cell pushes charges around a closed path; current is equal everywhere in a single loop."
+    }
+  },
+  "workedExplanation": [
+    {
+      "observation": "The switch closes the copper loop.",
+      "reason": "Charges now have an unbroken path."
+    },
+    {
+      "observation": "The cell pushes charges at once.",
+      "reason": "Electric force acts throughout the wire."
+    },
+    {
+      "observation": "The bulb filament glows.",
+      "reason": "Moving charges transfer energy to the filament."
+    }
+  ],
+  "practiceCases": []
+}
+```
 
-| Beat (code name)                  | Piece the screen uses                                                                                   | Ref / how it is drawn                                                                                                             |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `PREVIEW`                         | objective (goal banner); hook and key idea are stored for it                                            | `goal.banner`. The hook and key idea are stored (`content_packs.kit`) but no registry component shows them yet (see differences). |
-| `DIAGNOSE`                        | a question whose wrong options map to misconceptions; each misconception's `diagnosticItemId` names one | `$item`                                                                                                                           |
-| `EXPLAIN`                         | `everyday` or `steps` explanation                                                                       | `$explanation.everyday`, `$explanation.steps`                                                                                     |
-| `EXPLAIN` (refutation move)       | the misconception's `title`, `studentFeedback` and `refutation`                                         | `$misconception.<id>` → `explain.refutation` (tempting idea, why it slips, true idea)                                             |
-| `VISUALIZE`                       | the `picture` explanation and its visual                                                                | `$explanation.picture`                                                                                                            |
-| `WORKED_EXAMPLE`                  | the current question's `workedExample`                                                                  | `$workedExample`                                                                                                                  |
-| `GUIDED_PRACTICE`                 | warm-up and core questions with the hint ladder                                                         | `$item`, `$hint.next`                                                                                                             |
-| `INDEPENDENT_PRACTICE`            | core and stretch questions; patterns give fresh numbers each time                                       | `$item`                                                                                                                           |
-| `RETRIEVAL_REVIEW`                | `retrieval` items                                                                                       | `$reviewItem`; the engine draws the kit's retrieval rows                                                                          |
-| `CHALLENGE`                       | `challenge` items                                                                                       | `$challengeItem`; the engine draws the kit's challenge rows (they also join difficulty-3 practice)                                |
-| `REVIEW_PREREQUISITE`             | the prerequisite concept's questions                                                                    | `$prereqItem`                                                                                                                     |
-| `REFLECT`, `CELEBRATE`, `ADVANCE` | no kit piece (reflection prompts and the summary)                                                       | `$summary`                                                                                                                        |
+### 2.3 `interpretation`
 
-## 4. Arrangement
+- **Texts (4):** `model.texts` has one text per role:
+  - `main` (≤ 200 words) → **Model A** (full 4-move walkthrough).
+  - `practice` (≤ 150 words) → **Model B** (4-move walkthrough, move 4 blankable; shown complete as **spare** for R3).
+  - `contrast` (≤ 120 words, plus `sharedIdea`) → **Model C** (4-move walkthrough, moves 3 & 4 blankable).
+  - `solo` (≤ 150 words) → no walkthrough; used by `solo` items.
+- **Move sets (exact 4 moves by `kind`):**
+  - `source`: `who made it, when and why` → `what was happening then` → `what it says and leaves out` → `does another source agree?`
+  - `case`: `situation` → `problem` → `options` → `choice and result`
+  - `story` / `poem`: `who is speaking` → `what happens` → `what it means` → `how it is said`
+  - `data`: `what is measured` → `what changes` → `compared with what` → `what is the claim`
+- Also includes `claims` (`[{ claim, textId, sentenceIds }]`), `keyTerms` (`[{ term, meaning }]`), and `openTask` (`{ prompt, modelAnswer, checklist[3] }`).
 
-- Concepts are in prerequisite order (checked).
-- Questions are arranged by the checks, not the author: tiers in order (warm-up, core, stretch),
-  and inside a tier no two neighbours of the same surface form (the answer kind) where the pack
-  allows it. The order is stored as `sequence`. The planner still picks by difficulty and by what
-  the learner needs; `sequence` is the authored order a reviewer reads.
-- Every question is tagged with its tier (`difficulty`), `skill` and `targets`.
+### 2.4 `skill`
 
-## 5. House style (every author)
+- **`involvesBodyOrTools`:** required boolean on every skill concept. When `true`, `offAppTask.safetyNote` is required.
+- **A, B, C, spare:** `model.demoMoves` (3–5 `{ principle, visual?, caption, blankAnswer?, options? }`) is **Model A**; B blanks the last move, C blanks the last 2 moves, and **spare** replays the demo step by step.
+- **Exemplars:** `model.exemplars` has **3** good-vs-weak pairs (`pair 1` SHOW, `pair 2` GUIDE, `pair 3` SOLO), each with `flawTags` pointing to misconception ids and `rights` (+ `source` if not `original`).
+- Also includes `offAppTask` (`{ steps, minutes | days, safetyNote? }`), `checklist` (3–6 observable points), and `ifThenTemplates` (≥ 3).
 
-- Plain, warm, second person ("you"). Average sentence at most 14 words. This is one level for
-  every band in code today (the reading-level guidance below is for authors):
-  - Classes 6–8: everyday words, one idea per sentence;
-  - Classes 9–12: subject words are fine once explained;
-  - college and adult: plain English, no jargon left unexplained.
-- Indian context: ₹ for money, metric and SI units, names from many regions and genders (Kavya,
-  Imran, Lata, Raju, Sana, Aman…), local examples (markets, festivals, school, home, sport,
-  nature). No stereotypes.
-- Neutral wording that does not sound like any particular AI. The banned-phrase list
-  (`BANNED_PHRASES` in `packages/contracts/src/content-style.ts`: "delve", "dive into", "in
-  today's world", "it is important to note", "tapestry", "unlock the", …) is checked in every
-  learner-facing text; a hit drops the piece.
-- No brand names (`BANNED_BRANDS`, matched with their capital letter, so "apple" the fruit is
-  fine) and no copied textbook text: write your own words and your own examples.
-- No links, emails or phone numbers; no "all of the above" / "none of the above"; no trick or
-  negatively worded questions.
-- Length limits: objective 15 words, key idea 25, hook 25, explanation 90, misconception feedback
-  40, refutation 40, teacher note 25, question prompt 50, hint 40 (`CONTENT_WORD_LIMITS`).
-- Learner-facing labels for AI-made content stay as decided (D-I4): AI-made content keeps the AI
-  label and the dispute button.
+---
 
-## 6. Number patterns
+## 3. Misconceptions, items, visuals, and rights
 
-For a numeric concept a pattern can replace fixed questions; the C5 prompt prefers them, and the
-mock provider writes one for a numeric concept. A pattern has:
+- **Misconceptions (2–6 per concept):** each has `refutation: { expect, actually, because }` (≤ 50 words total) and `contrast: { wrong, right, visual? }` (≤ 30 words each).
+- **Items (17–24 per concept, ≥ 3 per difficulty 1/2/3):**
+  - Roles: `probe` (≥ 1), `why` (≥ 1), `guided` (≥ 2), `solo` (≥ 5, at least 1 with `transfer: true`), `errorSpot` (≥ 1), `review` (≥ 2), `challenge` (≥ 1).
+  - Twins: every `guided` item and at least 2 `solo` items must share a `variantGroup` with at least one twin in the same group.
+  - Exact-checked items (`quantity`, `cloze`): must include `buggyAnswers: [{ value, misconceptionId }]`; no buggy answer may equal the key.
+  - Optional `pairWith` for answer + reason pairs.
+  - Hints: 3 rungs (`goal/strategy` → `exact place` → `solved twin`); no rung may contain the key.
+- **Visuals:** every visual anywhere carries a non-empty `alt` for screen readers.
+- **Rights & sources:** every text and exemplar carries `rights: "original" | "public-domain" | "adapted"`; `source` is required unless `rights` is `"original"`. Never copy NCERT or copyrighted textbooks verbatim.
 
-- one `stem` with named variables: `{rows}` shows a variable, `{=rows * per}` shows an exact value
-  worked out from them (also allowed in hints and the worked example);
-- `variables`, 1–4 of them, each a range (`min`, `max`, optional `step` and `exclude`) or a list
-  of `values`. All numbers are written as strings ("2", "0.5", "3/4") and handled exactly;
-- optional `constraints`: an expression with `min`, `max` or `integer: true` that every draw must
-  meet;
-- `answer`: an `expression` in the computed-lane language (digits, variable names, `+ - * /`,
-  brackets), a `form` (`integer`; `fraction`: denominator at most 12; `decimal`: at most 3 places;
-  `any`), a `unit` (`""` for a plain number) and optional `min`/`max`;
-- optional `distractors` (2–4): an expression and the misconception it comes from. With
-  distractors the pattern is served as a choice question with numeric options; without, as a
-  number answer.
+---
 
-Rules (code, `checkPattern` in `packages/domain/src/pattern.ts`):
+## 4. Before you run `content:check`
 
-- 50 instances (seeds 1–50) must all work: finite answers within range, no division by zero, the
-  stated form, distractors never equal to the answer or to each other;
-- at least 30 different questions among the 50;
-- every instance also passes the ordinary item checks (the leak guard, option uniqueness, word
-  limits, house style);
-- instances are served from the pattern plus a seed, and code computes the answer, so a pattern
-  counts at once (computed lane, C1 = D) once its sample question (seed 1) passed both blind solvers
-  and the critic;
-- trust and disputes roll up to the pattern: it is one `pack_items` row, every served instance
-  points at it;
-- the review hash covers the stem, the allowed values, the expressions and the sample outputs of
-  seeds 1–5.
+- [ ] `standard: 2` and `knowledgeType` set on every concept.
+- [ ] Zero `<<...>>` placeholders remain anywhere in the file.
+- [ ] All 3 explanations (`picture`, `everyday`, `steps`) + `hook` (≤ 20 words) present.
+- [ ] Every misconception has `refutation` (≤ 50 words total) and `contrast` (≤ 30 words each).
+- [ ] Model block has all 4 instances (A, B, C, spare) and every blankable step/move has `blankAnswer` or 3–4 options with 1 right.
+- [ ] Role minimums met (`probe` 1, `why` 1, `guided` 2, `solo` 5 w/ 1 `transfer`, `errorSpot` 1, `review` 2, `challenge` 1), 17–24 items total, ≥ 3 per difficulty, twins on every `guided` and ≥ 2 `solo`.
+- [ ] Every visual has `alt`; every non-original text/exemplar has `source`; `involvesBodyOrTools: true` skills have `offAppTask.safetyNote`.
 
-## 7. Provenance (internal only)
+---
 
-`provenance` is never shown to learners: `authorSource` (`pipeline`, `subscription`, `agent` or
-`staff`), `modelLabel` (free text), `promptVersion` (`author-1.2`, `master-prompt-1`) and `date`.
-Pipeline exports add the provider, model ids, prompt versions and cost.
+## 5. Founder AI prompt (paste with a blank template and a topic)
 
-## 8. The gate
-
-1. **Schema.** Errors come back as plain sentences that name the concept and piece, ready to paste
-   into the chat that wrote the file ("concept 2 ("area") → misconception 1 ("ar-add") →
-   "refutation" is missing.").
-2. **Topic checks** (`topicFileProblems`): slug and title match the plan, keys unique,
-   prerequisites known and earlier, depth ≤ 4, objective length, house style in titles.
-3. **Code checks per concept** (`checkConceptKit`, no model): counts, word limits, reading level,
-   house style, keys and computed keys, pattern validation, the hint leak guard, option
-   uniqueness, distractor maps, targets, diagnostics.
-4. **Model checks** (the same as the pipeline's): moderation, both blind solvers on every question
-   and the critic, within `CATALOG_BUDGET_INR`. `--checks-later` queues them; a queued topic is
-   never loaded, so it is never served.
-
-Imported topics are AI-made content: they start as practice and earn trust (C1 = D; patterns and
-computed answers count at once), and under-13s see them only after staff review the topic in
-/console/review (A3).
-
-## 9. Where the code differs from the Session 16 brief
-
-- Misconceptions: the code requires 2–5 per concept (§A12); the brief said 2–4.
-- Explanations: the code requires exactly three (picture, everyday, steps), not "at least two".
-- Hints: the leak guard checks all three rungs, not only 1 and 2.
-- Reading level: one limit (average sentence ≤ 14 words) for every band; per-band guidance is for
-  authors only.
-- Retrieval and challenge: the brief's counts (2–3, 1–2) are checked before drops; after the
-  model checks at least one of each must survive.
-- The hook and key idea are stored, but no registry component shows them yet; showing them on the
-  preview screen needs a component change.
-- The E-codes (E3–E6, E9) are not in the repository; this standard uses the code they map to
-  (3–10 concepts, 10–14 questions, `PACK_ITEM_KINDS`, `PACK_VISUAL_TYPES`).
+> You are authoring one Gaps Content Standard v2 topic file in neutral, clear Class 7–10 Indian English.
+> Use the attached JSON template from `docs/content-templates/<knowledgeType>.template.json` and fill every `<<...>>` slot for the topic **"<TOPIC TITLE>"** (level `<LEVEL>`, subject `<SUBJECT>`).
+> Rules:
+>
+> 1. Original text only (`"rights": "original"`). Never copy or closely paraphrase NCERT or any textbook.
+> 2. Keep `hook.line` ≤ 20 words, each misconception `refutation` ≤ 50 words total, and `contrast.wrong` / `contrast.right` ≤ 30 words each.
+> 3. Include all 3 explanation routes (`picture`, `everyday`, `steps`), all 4 models (A, B with last 1 blank, C with last 2 blank, spare), and 17–20 items meeting the role minimums (`probe` 1, `why` 1, `guided` 2, `solo` 5 with 1 `transfer: true`, `errorSpot` 1, `review` 2, `challenge` 1) with ≥ 3 items per difficulty (1, 2, 3) and `variantGroup` twins for every `guided` item and at least 2 `solo` items.
+> 4. Every exact-checked item needs `buggyAnswers` referencing existing misconception ids; no hint rung may contain the answer; every visual needs a descriptive `alt`.
+> 5. Return valid JSON only, with zero `<<...>>` placeholders remaining.

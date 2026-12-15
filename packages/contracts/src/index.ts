@@ -231,6 +231,7 @@ export {
 export * from "./plan-schema-exporter";
 export * from "./content-style";
 export * from "./topic-file";
+export * from "./topic-file-v2";
 
 export * from "./auth";
 export * from "./auth-codes";

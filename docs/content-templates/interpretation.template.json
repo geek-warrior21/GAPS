@@ -1,0 +1,175 @@
+{
+  "standard": 2,
+  "slug": "<<class-level-topic-slug>>",
+  "level": "<<8>>",
+  "subject": "<<money-basics>>",
+  "title": "<<Topic Title>>",
+  "syllabusRef": "",
+  "source": "plan",
+  "provenance": {
+    "authorSource": "staff",
+    "modelLabel": "<<author or model label>>",
+    "promptVersion": "content-standard-v2",
+    "date": "2026-12-16"
+  },
+  "concepts": [
+    {
+      "key": "<<concept-key>>",
+      "title": "<<Concept Title>>",
+      "studentTitle": "<<Student-friendly concept title>>",
+      "objective": "<<I can evaluate ... (<= 15 words)>>",
+      "knowledgeType": "interpretation",
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "<<One key idea to remember>>",
+      "hook": {
+        "line": "<<Short hook line (<= 20 words)>>"
+      },
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "<<Visual explanation>>",
+          "visual": { "type": "visual.table", "alt": "<<Alt text for visual>>" }
+        },
+        { "route": "everyday", "body": "<<Everyday explanation>>" },
+        { "route": "steps", "body": "<<Step-by-step explanation>>" }
+      ],
+      "misconceptions": [
+        {
+          "id": "<<misc-1>>",
+          "title": "<<Wrong idea name>>",
+          "refutation": {
+            "expect": "<<What learners expect>>",
+            "actually": "<<What is actually true>>",
+            "because": "<<Why it works that way>>"
+          },
+          "contrast": {
+            "wrong": "<<Faulty reading (<= 30 words)>>",
+            "right": "<<Accurate reading (<= 30 words)>>"
+          }
+        },
+        {
+          "id": "<<misc-2>>",
+          "title": "<<Second wrong idea name>>",
+          "refutation": {
+            "expect": "<<What learners expect>>",
+            "actually": "<<What is actually true>>",
+            "because": "<<Why it works that way>>"
+          },
+          "contrast": {
+            "wrong": "<<Faulty reading (<= 30 words)>>",
+            "right": "<<Accurate reading (<= 30 words)>>"
+          }
+        }
+      ],
+      "model": {
+        "type": "interpretation",
+        "texts": [
+          {
+            "id": "t-main",
+            "role": "main",
+            "kind": "case",
+            "body": "<<Main text <= 200 words>>",
+            "sentences": [
+              { "id": "s1", "text": "<<Sentence 1>>" },
+              { "id": "s2", "text": "<<Sentence 2>>" }
+            ],
+            "attribution": "<<Original classroom case>>",
+            "rights": "original",
+            "walkthrough": [
+              { "move": "situation", "answer": "<<Move 1>>" },
+              { "move": "problem", "answer": "<<Move 2>>" },
+              { "move": "options", "answer": "<<Move 3>>" },
+              { "move": "choice and result", "answer": "<<Move 4>>" }
+            ]
+          },
+          {
+            "id": "t-practice",
+            "role": "practice",
+            "kind": "case",
+            "body": "<<Practice text <= 150 words (Model B + spare)>>",
+            "sentences": [{ "id": "p1", "text": "<<Sentence 1>>" }],
+            "attribution": "<<Original classroom case>>",
+            "rights": "original",
+            "walkthrough": [
+              { "move": "situation", "answer": "<<Move 1>>" },
+              { "move": "problem", "answer": "<<Move 2>>" },
+              { "move": "options", "answer": "<<Move 3>>" },
+              {
+                "move": "choice and result",
+                "answer": "<<Move 4>>",
+                "options": [
+                  { "id": "a", "label": "<<Right choice>>", "correct": true },
+                  { "id": "b", "label": "<<Distractor 1>>" },
+                  { "id": "c", "label": "<<Distractor 2>>" }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "t-contrast",
+            "role": "contrast",
+            "kind": "case",
+            "body": "<<Contrast text <= 120 words (Model C)>>",
+            "sentences": [{ "id": "c1", "text": "<<Sentence 1>>" }],
+            "attribution": "<<Original classroom case>>",
+            "rights": "original",
+            "sharedIdea": "<<What it shares with main text>>",
+            "walkthrough": [
+              { "move": "situation", "answer": "<<Move 1>>" },
+              { "move": "problem", "answer": "<<Move 2>>" },
+              {
+                "move": "options",
+                "answer": "<<Move 3>>",
+                "options": [
+                  { "id": "a", "label": "<<Right option>>", "correct": true },
+                  { "id": "b", "label": "<<Distractor 1>>" },
+                  { "id": "c", "label": "<<Distractor 2>>" }
+                ]
+              },
+              {
+                "move": "choice and result",
+                "answer": "<<Move 4>>",
+                "options": [
+                  { "id": "a", "label": "<<Right option>>", "correct": true },
+                  { "id": "b", "label": "<<Distractor 1>>" },
+                  { "id": "c", "label": "<<Distractor 2>>" }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "t-solo",
+            "role": "solo",
+            "kind": "case",
+            "body": "<<Solo text <= 150 words (no walkthrough)>>",
+            "sentences": [{ "id": "x1", "text": "<<Sentence 1>>" }],
+            "attribution": "<<Original classroom case>>",
+            "rights": "original"
+          }
+        ],
+        "claims": [{ "claim": "<<Supported claim>>", "textId": "t-main", "sentenceIds": ["s1"] }],
+        "keyTerms": [{ "term": "<<Key term>>", "meaning": "<<Plain meaning>>" }],
+        "openTask": {
+          "prompt": "<<Open judgement prompt>>",
+          "modelAnswer": "<<Model response>>",
+          "checklist": ["<<Point 1>>", "<<Point 2>>", "<<Point 3>>"]
+        }
+      },
+      "items": [
+        {
+          "id": "<<item-1>>",
+          "role": "probe",
+          "difficulty": 1,
+          "kind": "text_pick",
+          "mode": "pick_evidence",
+          "textId": "t-main",
+          "prompt": "<<Add 17-24 items meeting role minimums, >=3 per difficulty, twins on guided + >=2 solo>>",
+          "key": ["s1"],
+          "hints": ["<<Goal/strategy>>", "<<Exact place>>", "<<Solved twin>>"]
+        }
+      ]
+    }
+  ]
+}

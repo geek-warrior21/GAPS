@@ -306,6 +306,20 @@
           "items": {
             "$ref": "#/$defs/__schema35"
           }
+        },
+        "knowledgeType": {
+          "type": "string",
+          "enum": ["procedure", "concept", "interpretation", "skill"]
+        },
+        "involvesBodyOrTools": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
         }
       },
       "required": [

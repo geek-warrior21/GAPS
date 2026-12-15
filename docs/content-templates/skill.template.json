@@ -1,0 +1,144 @@
+{
+  "standard": 2,
+  "slug": "<<class-level-topic-slug>>",
+  "level": "<<8>>",
+  "subject": "<<art-design>>",
+  "title": "<<Topic Title>>",
+  "syllabusRef": "",
+  "source": "plan",
+  "provenance": {
+    "authorSource": "staff",
+    "modelLabel": "<<author or model label>>",
+    "promptVersion": "content-standard-v2",
+    "date": "2026-12-16"
+  },
+  "concepts": [
+    {
+      "key": "<<concept-key>>",
+      "title": "<<Concept Title>>",
+      "studentTitle": "<<Student-friendly concept title>>",
+      "objective": "<<I can make/practise ... (<= 15 words)>>",
+      "knowledgeType": "skill",
+      "involvesBodyOrTools": false,
+      "verifiability": "keyed",
+      "prerequisites": [],
+      "minutes": 10,
+      "keyIdea": "<<One key idea to remember>>",
+      "hook": {
+        "line": "<<Short hook line (<= 20 words)>>"
+      },
+      "explanations": [
+        {
+          "route": "picture",
+          "body": "<<Visual explanation>>",
+          "visual": { "type": "visual.table", "alt": "<<Alt text for visual>>" }
+        },
+        { "route": "everyday", "body": "<<Everyday explanation>>" },
+        { "route": "steps", "body": "<<Step-by-step explanation>>" }
+      ],
+      "misconceptions": [
+        {
+          "id": "<<misc-1>>",
+          "title": "<<Wrong habit name>>",
+          "refutation": {
+            "expect": "<<What beginners expect>>",
+            "actually": "<<What actually works>>",
+            "because": "<<Why it works>>"
+          },
+          "contrast": {
+            "wrong": "<<Weak version (<= 30 words)>>",
+            "right": "<<Strong version (<= 30 words)>>"
+          }
+        },
+        {
+          "id": "<<misc-2>>",
+          "title": "<<Second wrong habit name>>",
+          "refutation": {
+            "expect": "<<What beginners expect>>",
+            "actually": "<<What actually works>>",
+            "because": "<<Why it works>>"
+          },
+          "contrast": {
+            "wrong": "<<Weak version (<= 30 words)>>",
+            "right": "<<Strong version (<= 30 words)>>"
+          }
+        }
+      ],
+      "model": {
+        "type": "skill",
+        "exemplars": [
+          {
+            "id": "ex-1",
+            "good": "<<Strong exemplar 1>>",
+            "weak": "<<Weak exemplar 1>>",
+            "flawTags": ["<<misc-1>>"],
+            "rights": "original"
+          },
+          {
+            "id": "ex-2",
+            "good": "<<Strong exemplar 2>>",
+            "weak": "<<Weak exemplar 2>>",
+            "flawTags": ["<<misc-2>>"],
+            "rights": "original"
+          },
+          {
+            "id": "ex-3",
+            "good": "<<Strong exemplar 3>>",
+            "weak": "<<Weak exemplar 3>>",
+            "flawTags": ["<<misc-1>>"],
+            "rights": "original"
+          }
+        ],
+        "demoMoves": [
+          { "principle": "<<Principle 1>>", "caption": "<<Move 1 caption>>" },
+          {
+            "principle": "<<Principle 2>>",
+            "caption": "<<Move 2 caption (blankable for C)>>",
+            "options": [
+              { "id": "a", "label": "<<Right move>>", "correct": true },
+              { "id": "b", "label": "<<Distractor 1>>" },
+              { "id": "c", "label": "<<Distractor 2>>" }
+            ]
+          },
+          {
+            "principle": "<<Principle 3>>",
+            "caption": "<<Move 3 caption (blankable for B & C)>>",
+            "options": [
+              { "id": "a", "label": "<<Right move>>", "correct": true },
+              { "id": "b", "label": "<<Distractor 1>>" },
+              { "id": "c", "label": "<<Distractor 2>>" }
+            ]
+          }
+        ],
+        "offAppTask": {
+          "steps": ["<<Off-app step 1>>", "<<Off-app step 2>>"],
+          "minutes": 15
+        },
+        "checklist": ["<<Observable point 1>>", "<<Observable point 2>>", "<<Observable point 3>>"],
+        "ifThenTemplates": [
+          "If <<situation 1>>, then <<action 1>>.",
+          "If <<situation 2>>, then <<action 2>>.",
+          "If <<situation 3>>, then <<action 3>>."
+        ]
+      },
+      "items": [
+        {
+          "id": "<<item-1>>",
+          "role": "probe",
+          "difficulty": 1,
+          "kind": "exemplar_compare",
+          "mode": "pick_better",
+          "exemplarId": "ex-1",
+          "prompt": "<<Add 17-24 items meeting role minimums, >=3 per difficulty, twins on guided + >=2 solo>>",
+          "options": [
+            { "id": "a", "label": "<<Option A>>" },
+            { "id": "b", "label": "<<Option B>>" }
+          ],
+          "key": "a",
+          "distractorMap": { "b": "<<misc-1>>" },
+          "hints": ["<<Goal/strategy>>", "<<Exact place>>", "<<Solved twin>>"]
+        }
+      ]
+    }
+  ]
+}

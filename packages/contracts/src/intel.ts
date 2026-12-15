@@ -1142,6 +1142,10 @@ export const PackAuthorOutputSchema = z
      * order (§4: tiers in order, no two neighbours of the same surface form where possible).
      */
     sequence: z.array(z.string().min(1).max(40)).max(40).optional(),
+    // Phase 2: optional Content Standard v2 fields so generated packs converge on the same v2 shape.
+    knowledgeType: z.enum(["procedure", "concept", "interpretation", "skill"]).optional(),
+    involvesBodyOrTools: z.boolean().optional(),
+    model: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 export type PackAuthorOutput = z.infer<typeof PackAuthorOutputSchema>;
