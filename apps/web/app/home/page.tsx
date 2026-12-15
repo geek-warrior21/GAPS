@@ -101,14 +101,16 @@ export default function HomePage() {
         if (!res.ok) {
           throw new Error("Could not load your home page.");
         }
-        const json = (await res.json()) as WorldsHomeResponse;
+        const json = (await res.json()) as WorldsHomeResponse & {
+          schoolFeaturesEnabled?: boolean;
+        };
         if (json.student.onboardedAt === null) {
           redirecting = true;
           router.replace("/welcome");
           return;
         }
-        // Back from logging in to join a class: show the class confirm card.
-        const pendingCode = takePendingClassCode();
+        // Back from logging in to join a class: show the class confirm card (only when school features are on).
+        const pendingCode = json.schoolFeaturesEnabled !== false ? takePendingClassCode() : null;
         if (pendingCode) {
           redirecting = true;
           router.replace(joinPathFor(pendingCode));

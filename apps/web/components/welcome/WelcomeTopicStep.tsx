@@ -101,16 +101,17 @@ export default function WelcomeTopicStep(props: WelcomeTopicStepProps) {
               {isBusy ? COPY.customTopicStarting : COPY.customTopicSubmit}
             </Button>
           </form>
-        ) : props.catalogSearchOnly ? (
-          <div className="pt-2">
+        ) : (
+          <div className="pt-2 space-y-2">
             <CatalogSearchBox
               testIdPrefix="welcome-search"
               disabled={isBusy}
               onPick={(courseId) => props.onSuggestionPick({ kind: "course", courseId })}
             />
+            {!props.catalogSearchOnly ? (
+              <p className="font-body text-xs text-muted">{COPY.topicNeedsAi}</p>
+            ) : null}
           </div>
-        ) : (
-          <p className="font-body text-sm text-muted">{COPY.topicNeedsAi}</p>
         )}
 
         {props.readyNow && props.readyNow.length > 0 ? (
