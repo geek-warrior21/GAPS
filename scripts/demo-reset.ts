@@ -35,7 +35,10 @@ export const DEMO_APPROVED_SLUGS = [
 ] as const;
 
 export const DEMO_REVIEWER = "agent-check (founders delegated, 14 Dec 2026)";
-const DEMO_REVIEWED_AT = new Date("2026-12-14T18:00:00Z");
+export const DEMO_TOPIC_REVIEW_STATUS = "needs_changes" as const;
+export const DEMO_TOPIC_REVIEW_NOTE =
+  "agent-check only, 15 Dec demo; needs founder read and v2 upgrade";
+const DEMO_REVIEWED_AT = new Date("2026-12-16T00:00:00Z");
 
 export function assertDemoResetAllowed(
   env: Record<string, string | undefined> = process.env,
@@ -128,13 +131,14 @@ export async function runDemoReset(envFile?: string): Promise<void> {
   await seedDatabase(db);
   await seedDemoCatalog(db);
 
-  // Record content_reviews approvals for the 5 audited demo catalog topics so production
-  // (CONTENT_SERVE_DRAFTS=false) and under-13 learners (Asha) see and play them.
+  // Mark the 5 demo catalog topics unapproved ("needs_changes") until founders review and
+  // upgrade them to Content Standard v2. Production (CONTENT_SERVE_DRAFTS=false) stops serving
+  // them; dev and test still serve drafts.
   const builtRows = await db
     .select({ slug: catalogTopics.slug, contentHash: catalogTopics.contentHash })
     .from(catalogTopics)
     .where(inArray(catalogTopics.slug, [...DEMO_APPROVED_SLUGS]));
-  let approvedCount = 0;
+  let markedDraftCount = 0;
   for (const row of builtRows) {
     if (!row.contentHash) continue;
     await db
@@ -143,23 +147,25 @@ export async function runDemoReset(envFile?: string): Promise<void> {
         kind: "catalog_topic",
         contentId: row.slug,
         contentHash: row.contentHash,
-        status: "approved",
-        note: "Re-checked all items, keys, units, and Class 7 science facts (zero deletions).",
+        status: DEMO_TOPIC_REVIEW_STATUS,
+        note: DEMO_TOPIC_REVIEW_NOTE,
         reviewedBy: DEMO_REVIEWER,
         reviewedAt: DEMO_REVIEWED_AT,
       })
       .onConflictDoUpdate({
         target: [contentReviews.kind, contentReviews.contentId, contentReviews.contentHash],
         set: {
-          status: "approved",
-          note: "Re-checked all items, keys, units, and Class 7 science facts (zero deletions).",
+          status: DEMO_TOPIC_REVIEW_STATUS,
+          note: DEMO_TOPIC_REVIEW_NOTE,
           reviewedBy: DEMO_REVIEWER,
           reviewedAt: DEMO_REVIEWED_AT,
         },
       });
-    approvedCount += 1;
+    markedDraftCount += 1;
   }
-  process.stdout.write(`demo:reset approved ${approvedCount} catalog topics (${DEMO_REVIEWER}).\n`);
+  process.stdout.write(
+    `demo:reset marked ${markedDraftCount} demo catalog topics ${DEMO_TOPIC_REVIEW_STATUS} (${DEMO_TOPIC_REVIEW_NOTE}).\n`,
+  );
 
   const md = formatDemoAccountsMarkdown(targetLabel);
   const outPath = path.join(ROOT, "docs/DEMO_ACCOUNTS.local.md");

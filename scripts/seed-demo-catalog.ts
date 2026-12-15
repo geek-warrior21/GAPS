@@ -36,6 +36,7 @@ import {
   readCatalogTopicFiles,
 } from "../apps/web/server/catalog/files";
 import { catalogCourseId, syncCatalog } from "../apps/web/server/catalog/store";
+import { areDraftsServable } from "../apps/web/server/runtime-policy";
 import { extractItemViewFromStep } from "../apps/web/server/intel/runtime-helper";
 import {
   advanceLearningSessionStep,
@@ -201,6 +202,13 @@ export async function seedDemoCatalog(db: DbClient = getDb()): Promise<void> {
     process.stdout.write(
       `demo-catalog: synced ${synced.planned} planned rows (${synced.loaded} loaded, ${synced.replaced} replaced, ${synced.unchanged} unchanged).\n`,
     );
+
+    if (process.env.NODE_ENV === "production" && !areDraftsServable()) {
+      process.stdout.write(
+        "demo-catalog: skipping demo topic attempts in production (topics are draft until founders review).\n",
+      );
+      return;
+    }
 
     const [teacher] = await db
       .select({ id: users.id })
