@@ -1,3 +1,4 @@
+import type { ItemV2 } from "@gaps/contracts";
 import { describe, expect, it } from "vitest";
 import { createRng } from "@gaps/domain";
 import { buildSnapshot, bucketAgo, bucketSeconds, bandEstimate } from "./snapshot";
@@ -16,6 +17,16 @@ import {
   type PracticeAttempt,
 } from "./practice-reducer";
 import { validateFrameText, validatePlan } from "./validate";
+import {
+  chooseLeadRouteR4,
+  evaluateR1FastLane,
+  evaluateR2PrereqLoop,
+  evaluateR3FadeSpeed,
+  evaluateR5Misconception,
+  extractRouteUsesFromTrace,
+  planR6Review,
+  selectTwinItem,
+} from "./method/referee";
 
 describe("snapshot & PII canary (§B4, §A7)", () => {
   it("strips all PII, names, classes, phone numbers, free-text answers, and internal IDs (canary test)", () => {
@@ -520,5 +531,184 @@ describe("rules-compiler, refs, assistance (I18), text guards, pedagogy stats & 
       },
     ];
     expect(projectPedagogyStats(oldOrFarEvents, now, 30).stats).toEqual([]);
+  });
+});
+
+describe("Show–Guide–Solo (method-1.0) referee rules R1–R6 and twin serving", () => {
+  it("table test covering R1–R6, mid-concept route lock, and never-same-item-twice twin serving", () => {
+    // R1: fast lane
+    expect(
+      evaluateR1FastLane({
+        phase: "PREVIEW",
+        role: "probe",
+        outcome: "correct",
+        assistanceLevel: 0,
+      }),
+    ).toEqual({ jumpToPhase: "SOLO", ruleFired: "R1_FAST_LANE" });
+    expect(
+      evaluateR1FastLane({
+        phase: "PREVIEW",
+        role: "probe",
+        outcome: "correct",
+        assistanceLevel: 1,
+      }),
+    ).toEqual({ jumpToPhase: null, ruleFired: null });
+
+    // R2: prerequisite loop
+    expect(
+      evaluateR2PrereqLoop({
+        phase: "PREVIEW",
+        isPrereqCheck: true,
+        prereqConceptId: "pre_1",
+        outcome: "not_yet",
+      }),
+    ).toEqual({
+      insertPrereqLoop: true,
+      prereqConceptId: "pre_1",
+      itemCount: 3,
+      ruleFired: "R2_PREREQ_LOOP",
+    });
+
+    // R3: early exit on 2 unassisted streak; spare model on 2 rung-2+ items (capped at 1)
+    expect(
+      evaluateR3FadeSpeed({
+        phase: "GUIDE",
+        guideUnassistedStreak: 2,
+        guideRung2PlusCount: 0,
+        extraModelsUsed: 0,
+      }),
+    ).toEqual({ action: "early_exit_to_solo", ruleFired: "R3_EARLY_EXIT" });
+    expect(
+      evaluateR3FadeSpeed({
+        phase: "GUIDE",
+        guideUnassistedStreak: 0,
+        guideRung2PlusCount: 2,
+        extraModelsUsed: 0,
+      }),
+    ).toEqual({ action: "serve_spare_model", ruleFired: "R3_SPARE_MODEL" });
+    expect(
+      evaluateR3FadeSpeed({
+        phase: "GUIDE",
+        guideUnassistedStreak: 0,
+        guideRung2PlusCount: 2,
+        extraModelsUsed: 1,
+      }),
+    ).toEqual({ action: "continue", ruleFired: null });
+
+    // R4: route selection, §A14 trace extraction, cohort default, switch to untried, and NEVER mid-concept
+    const extracted = extractRouteUsesFromTrace(
+      [
+        {
+          kind: "show_route",
+          sessionId: "s1",
+          conceptId: "c1",
+          knowledgeType: "procedure",
+          route: "steps",
+        },
+        {
+          kind: "attempt",
+          sessionId: "s1",
+          conceptId: "c1",
+          knowledgeType: "procedure",
+          outcome: "not_yet",
+          assistanceLevel: 0,
+          evidenceGrade: "E1",
+        },
+      ],
+      "procedure",
+    );
+    expect(extracted).toEqual([{ route: "steps", succeeded: false }]);
+
+    const poorSteps = [
+      { route: "steps" as const, succeeded: false },
+      { route: "steps" as const, succeeded: false },
+      { route: "steps" as const, succeeded: false },
+    ];
+    // At concept start -> switches from steps to untried picture (order: picture -> steps -> everyday)
+    const r4Switch = chooseLeadRouteR4({
+      knowledgeType: "procedure",
+      learnerHistory: poorSteps,
+      currentRoute: "steps",
+      midConcept: false,
+    });
+    expect(r4Switch.route).toBe("picture");
+    expect(r4Switch.switched).toBe(true);
+    expect(r4Switch.ruleFired).toBe("R4_ROUTE_SWITCH");
+
+    // Mid-concept -> NEVER switches even with poor score
+    const r4Mid = chooseLeadRouteR4({
+      knowledgeType: "procedure",
+      learnerHistory: poorSteps,
+      currentRoute: "steps",
+      midConcept: true,
+    });
+    expect(r4Mid.route).toBe("steps");
+    expect(r4Mid.switched).toBe(false);
+
+    // Cohort >= 50 uses -> starts from cohort best
+    const r4Cohort = chooseLeadRouteR4({
+      knowledgeType: "procedure",
+      learnerHistory: [],
+      cohortTotals: {
+        picture: { uses: 30, successes: 27 },
+        steps: { uses: 25, successes: 10 },
+      },
+    });
+    expect(r4Cohort.route).toBe("picture");
+    expect(r4Cohort.ruleFired).toBe("R4_COHORT_DEFAULT");
+
+    // R5: first misconception -> refute + twin; second same misconception -> picture + transfer
+    expect(evaluateR5Misconception("mc_sign", {})).toEqual({
+      action: "refute_and_twin",
+      ruleFired: "R5_REFUTE_TWIN",
+    });
+    expect(evaluateR5Misconception("mc_sign", { mc_sign: 1 })).toEqual({
+      action: "picture_and_transfer",
+      ruleFired: "R5_PICTURE_TRANSFER",
+    });
+
+    // R6: mixed spaced review across concepts
+    expect(planR6Review("c_curr", ["c_prev_1", "c_prev_2"])).toEqual({
+      conceptIds: ["c_curr", "c_prev_1", "c_prev_2"],
+      ruleFired: "R6_SPACED_REVIEW",
+    });
+
+    // Twin serving: same variantGroup first, fallback to same role+difficulty, NEVER same item twice
+    const mkItem = (
+      id: string,
+      role: "solo",
+      difficulty: 1 | 2,
+      variantGroup?: string,
+    ): ItemV2 => ({
+      id,
+      kind: "choice",
+      role,
+      difficulty,
+      prompt: "p",
+      options: [
+        { id: "a", label: "A" },
+        { id: "b", label: "B" },
+        { id: "c", label: "C" },
+      ],
+      key: "a",
+      distractorMap: { b: "mc_1", c: "careless" },
+      hints: ["h1", "h2", "h3"],
+      ...(variantGroup ? { variantGroup } : {}),
+    });
+
+    const pool = [
+      mkItem("i1", "solo", 1, "vg1"),
+      mkItem("i2", "solo", 1, "vg1"),
+      mkItem("i3", "solo", 1, "vg2"),
+    ];
+    const seen = new Set<string>(["i1"]);
+    const firstTwin = selectTwinItem(pool, pool[0]!, seen);
+    expect(firstTwin?.id).toBe("i2");
+    seen.add("i2");
+    // No twin left in vg1 -> falls back to same role+difficulty (i3), never repeats i1 or i2
+    const secondTwin = selectTwinItem(pool, pool[0]!, seen);
+    expect(secondTwin?.id).toBe("i3");
+    seen.add("i3");
+    expect(selectTwinItem(pool, pool[0]!, seen)).toBeNull();
   });
 });
