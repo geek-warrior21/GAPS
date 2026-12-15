@@ -348,7 +348,6 @@ export async function syncV2TopicFileToDb(
           targets: [],
           tier: "T3",
           status: "active",
-          trustStatus: "practice",
         })
         .onConflictDoUpdate({
           target: packItems.id,
