@@ -33,6 +33,7 @@ import {
   desc,
   eq,
   findWorkspaceRoot,
+  gte,
   llmCalls,
   loadV2ConceptFromDb,
   sql,
@@ -187,7 +188,7 @@ export async function readMonthlySpendInr(db: DbClient): Promise<number> {
   const [row] = await db
     .select({ total: sql<number>`coalesce(sum(${llmCalls.costMicroInr}), 0)::bigint` })
     .from(llmCalls)
-    .where(sql`${llmCalls.createdAt} >= ${monthStart}`);
+    .where(gte(llmCalls.createdAt, monthStart));
   const micro = Number(row?.total ?? 0);
   return micro / 1_000_000;
 }

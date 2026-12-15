@@ -327,7 +327,7 @@ function wrapSingleConceptAsTopicFile(
       promptVersion: AUTHOR_PROMPT_VERSION,
       date: new Date().toISOString().slice(0, 10),
     },
-    concepts: [concept],
+    concepts: [{ ...concept, prerequisites: [] }],
   };
 }
 

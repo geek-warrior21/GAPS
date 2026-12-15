@@ -100,6 +100,11 @@ export {
   AUTHOR_TRUST_FIXTURE_NAMES,
   type AuthorTrustFixtureName,
 } from "./providers/mock-author-fixtures";
+export {
+  V2_AUTHOR_FAULT_FIXTURE_NAMES,
+  createMockV2AuthorRunner,
+  type V2AuthorFaultFixtureName,
+} from "./providers/mock-author-v2-fixtures";
 
 export {
   AUTHOR_V2_CORE_MAX_OUTPUT_TOKENS,

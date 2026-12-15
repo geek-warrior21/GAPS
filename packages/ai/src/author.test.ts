@@ -9,7 +9,9 @@ import {
   BlindSolverInputSchema,
   type CriticInput,
   CriticInputSchema,
+  KNOWLEDGE_TYPES,
   formatGradeBandForPrompt,
+  validateTopicFileV2,
 } from "@gaps/contracts";
 import {
   MockProvider,
@@ -20,11 +22,13 @@ import {
   buildTopicGatePrompt,
   buildTopicMapPrompt,
   computedLaneKind,
+  createMockV2AuthorRunner,
   readAuthorEnv,
   resolveGroqModelForPurpose,
   resolveOpenAiModelForPurpose,
   runAuthorTopicPipeline,
   runPackAuthorPipeline,
+  runV2TopicAuthorPipeline,
 } from "./index";
 
 const EXPLORE_CATEGORIES = new Set([
@@ -580,5 +584,79 @@ describe("E1.2 computed lane (§A20.14)", () => {
       'Every question whose answer is a number must carry "expression"',
     );
     expect(prompt.system).toContain('"acceptedUnits": []');
+  });
+});
+
+describe("Content Standard v2 author pipeline & mock fixtures", () => {
+  it("passing v2 mock fixtures for all 4 knowledgeTypes pass shared validateTopicFileV2 checks", async () => {
+    for (const kt of KNOWLEDGE_TYPES) {
+      const runner = createMockV2AuthorRunner({ knowledgeType: kt });
+      const res = await runV2TopicAuthorPipeline({
+        mapInput: {
+          gradeBand: 7,
+          canonicalTitle: `Mock ${kt} chapter`,
+          curatedConceptIds: ["MATH-FRAC-PART-WHOLE"],
+          exploreCategoryIds: [...EXPLORE_CATEGORIES],
+          iconIds: [...ICON_IDS],
+        },
+        slug: `class-7-mock-${kt}`,
+        subject: "school-maths",
+        gradeBand: 7,
+        fallbackCategoryId: "school-maths",
+        fallbackIcon: "sparkles",
+        knownCuratedConceptIds: new Set(["MATH-FRAC-PART-WHOLE"]),
+        exploreCategoryIds: EXPLORE_CATEGORIES,
+        iconIds: ICON_IDS,
+        authorRunner: runner,
+      });
+
+      expect(res.status).toBe("ready");
+      expect(res.topicFile).not.toBeNull();
+      expect(res.topicFile!.concepts.length).toBe(3);
+      expect(validateTopicFileV2(res.topicFile!)).toEqual([]);
+      expect(res.promptVersions).toEqual({
+        map: "map-2.0",
+        author: "author-2.0",
+        solver: "solve-2.0",
+        critic: "critic-2.0",
+      });
+    }
+  });
+
+  it("v2 failure fixtures (model step wrong, buggy=key, too few items after drops, type mismatch) end in rejected state", async () => {
+    const cases = [
+      { fault: "v2_model_step_wrong" as const, expected: /MODEL_STEP_WRONG/ },
+      { fault: "v2_buggy_equals_key" as const, expected: /role|items|buggy|surviving|minimum/i },
+      { fault: "v2_too_few_items_after_drops" as const, expected: /solo|items|minimum|surviving/i },
+      { fault: "v2_type_mismatch" as const, expected: /knowledge_type_mismatch|surviving/i },
+    ];
+
+    for (const c of cases) {
+      const runner = createMockV2AuthorRunner({ knowledgeType: "procedure", fault: c.fault });
+      const res = await runV2TopicAuthorPipeline({
+        mapInput: {
+          gradeBand: 7,
+          canonicalTitle: `Fault ${c.fault}`,
+          curatedConceptIds: ["MATH-FRAC-PART-WHOLE"],
+          exploreCategoryIds: [...EXPLORE_CATEGORIES],
+          iconIds: [...ICON_IDS],
+        },
+        slug: `class-7-${c.fault.replace(/_/g, "-")}`,
+        subject: "school-maths",
+        gradeBand: 7,
+        fallbackCategoryId: "school-maths",
+        fallbackIcon: "sparkles",
+        knownCuratedConceptIds: new Set(["MATH-FRAC-PART-WHOLE"]),
+        exploreCategoryIds: EXPLORE_CATEGORIES,
+        iconIds: ICON_IDS,
+        authorRunner: runner,
+      });
+
+      expect(res.status).toBe("rejected");
+      expect(res.topicFile).toBeNull();
+      expect(res.failureCode).toBe("v2_too_few_concepts");
+      const firstConceptFailure = res.conceptResults[0]?.result.failureReason ?? "";
+      expect(firstConceptFailure).toMatch(c.expected);
+    }
   });
 });

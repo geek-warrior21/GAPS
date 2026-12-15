@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createMockV2AuthorRunner } from "@gaps/ai";
 import {
   and,
   createOrUnarchiveWorld,
@@ -10,6 +11,13 @@ import {
   users,
 } from "@gaps/db";
 import { replayBeliefs, VERIFIER_VERSION, type CheckedAttempt } from "@gaps/domain";
+import {
+  buildLibraryBatchMapInput,
+  listUnreviewedV2Topics,
+  reviewV2Topic,
+  runLibraryBatch,
+} from "./intel/library-batch";
+import { getCatalogCourses } from "./worlds/catalog";
 import {
   advanceLearningSessionStep,
   processSessionAttempt,
@@ -370,5 +378,114 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
     expect(traces.length).toBeGreaterThanOrEqual(4);
     expect(traces.every((t) => t.policyVersion === "method-1.0")).toBe(true);
     expect(traces.every((t) => Boolean((t.result as { phase?: string } | null)?.phase))).toBe(true);
+  });
+
+  it("library batch safety (I14 zero learner fields + cap refusal) and happy path: 1-chapter batch -> review approve -> prod Browse -> live method-1.0", async () => {
+    const db = getDb();
+    const slug = `class-6-batch-test-${Date.now()}`;
+    const courseId = `CAT-${slug.toUpperCase()}`;
+    const chapter = {
+      slug,
+      title: "Knowing Our Numbers",
+      subject: "school-maths",
+      level: "6",
+    };
+
+    // Safety 1 (I14): batch input serializes zero learner fields
+    const mapInput = buildLibraryBatchMapInput(chapter);
+    const serialized = JSON.stringify(mapInput);
+    for (const forbidden of [
+      "studentId",
+      "userId",
+      "email",
+      "birthDate",
+      "displayName",
+      "cohortId",
+      "beliefs",
+    ]) {
+      expect(serialized).not.toContain(forbidden);
+    }
+
+    // Safety 2: refuses to start when estimated cost exceeds LIBRARY_BATCH_CAP_INR
+    const runner = createMockV2AuthorRunner({ knowledgeType: "procedure" });
+    await expect(
+      runLibraryBatch(db, {
+        chapters: [chapter],
+        dryRun: false,
+        confirm: true,
+        runner,
+        env: { ...process.env, LIBRARY_BATCH_CAP_INR: "0.01" },
+      }),
+    ).rejects.toThrow(/LIBRARY_BATCH_CAP_EXCEEDED/);
+
+    // Happy path: run 1-chapter batch on mock provider
+    const batchRes = await runLibraryBatch(db, {
+      chapters: [chapter],
+      dryRun: false,
+      confirm: true,
+      runner,
+      env: { ...process.env, LIBRARY_BATCH_CAP_INR: "500" },
+    });
+    expect(batchRes.outcomes).toHaveLength(1);
+    expect(batchRes.outcomes[0]?.status).toBe("ready");
+    expect(batchRes.outcomes[0]?.courseId).toBe(courseId);
+
+    const prodEnv = { NODE_ENV: "production", CONTENT_SERVE_DRAFTS: "false" };
+
+    // Before approval: hidden in production Browse, visible in /console/review with 2 sampled concepts
+    const browseBefore = await getCatalogCourses(
+      { categoryId: "school-maths", level: "6" },
+      db,
+      prodEnv,
+    );
+    expect(browseBefore.courses.some((c) => c.id === courseId)).toBe(false);
+
+    const unreviewed = await listUnreviewedV2Topics(db);
+    const pendingItem = unreviewed.find((u) => u.courseId === courseId);
+    expect(pendingItem).toBeDefined();
+    expect(pendingItem!.sampledConcepts).toHaveLength(2);
+    expect(pendingItem!.report?.promptVersions.author).toBe("author-2.0");
+
+    // Approve in /console/review -> immediately visible in production Browse for Class 6 Maths
+    const approved = await reviewV2Topic(db, {
+      courseId,
+      action: "approve",
+      staffId: "usr_01J00000000000000000000002",
+    });
+    expect(approved.ok).toBe(true);
+
+    const browseAfter = await getCatalogCourses(
+      { categoryId: "school-maths", level: "6" },
+      db,
+      prodEnv,
+    );
+    expect(browseAfter.courses.some((c) => c.id === courseId)).toBe(true);
+
+    // Live session on the generated & approved v2 chapter runs method-1.0 phases
+    const studentId = "stu_01J00000000000000000000007";
+    const firstConceptId = `${courseId}::c1`;
+    await db.update(users).set({ settings: {} }).where(eq(users.id, studentId));
+    const { world } = await createOrUnarchiveWorld(db, {
+      id: `wld_batch_${Date.now()}`,
+      studentId,
+      courseId,
+      origin: "suggested",
+      startConceptId: firstConceptId,
+    });
+    const started = await startLearningSession(
+      studentId,
+      { mode: "learn", worldId: world.id, conceptId: firstConceptId, budgetS: 900 },
+      db,
+    );
+    const firstStep = started.initialStep as unknown as {
+      screen?: { phase?: string };
+    };
+    expect(firstStep.screen?.phase).toBe("PREVIEW");
+    const batchTraces = await db
+      .select()
+      .from(decisionTraces)
+      .where(eq(decisionTraces.sessionId, started.session.id));
+    expect(batchTraces.length).toBeGreaterThanOrEqual(1);
+    expect(batchTraces.every((t) => t.policyVersion === "method-1.0")).toBe(true);
   });
 });
