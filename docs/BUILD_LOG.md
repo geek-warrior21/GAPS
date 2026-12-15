@@ -3884,3 +3884,29 @@ Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line of commits). No mode
 - Founder decision: confirm which Class 6–10 Maths and Science chapters to author at Content Standard v2 and review before opening the 50–100 learner pilot.
 - Founder decision: confirm ISOQUANT written no-retention terms (H6) before enabling typed AI topics.
 - Engineering: Session 2 (method-1.0 Show–Guide–Solo lesson engine arc, rules R1–R6, twin serving) is ready to build on top of Session 1's v2 schema, fixtures, and 6 components.
+
+## 2026-12-16 — Session 2: Show–Guide–Solo (method-1.0) lesson engine in rules mode
+
+Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). No real model calls (`LLM_PROVIDER=mock`/`disabled`), nothing pushed, merged, or deployed.
+
+### Built
+
+- **`31f9a67` `method: method-1.0 record and settings`:**
+  - `packages/intelligence/src/method/record.ts`: versioned `METHOD_V1_RECORD` (`id: "method-1.0"`, name `"Show–Guide–Solo"`, fallback `"rules-1.0"`), `readMethodSettings`, `selectConceptMethod`.
+  - Settings defaults added to `.env.example` and `.env.production.example`: `METHOD_V1_ENABLED=true`, `METHOD_FAST_LANE=on`, `PREREQ_LOOP_ITEMS=3`, `GUIDE_EARLY_EXIT_STREAK=2`, `GUIDE_EXTRA_MODEL_MAX=1`, `ROUTE_WINDOW=10`, `ROUTE_MIN_USES=3`, `ROUTE_SWITCH_BELOW=0.5`, `ROUTE_SWITCH_MARGIN=0.15`, `ROUTE_COHORT_MIN_USES=50`.
+- **`a2f87e5` `method: Show–Guide–Solo arc in rules mode`:**
+  - `packages/intelligence/src/method/arc.ts`: `compileMethodV1Arc` compiles the 6-phase script (`PREVIEW → SHOW → GUIDE → SOLO → REFLECT → ADVANCE`) from any Content Standard v2 concept using item roles (`probe`, `why`, `guided`, `solo`, `review`, `errorSpot`, `challenge`), model block (`A`, `B`, `C`, `spare`), and Session 1 components; `isValidMethodPhaseTransition` enforces phase-boundary transitions; every trace records `phase` and `ruleFired`.
+- **`637b427` `method: rules R1–R6 and twin serving`:**
+  - `packages/intelligence/src/method/referee.ts`: pure deterministic referee for `R1` fast lane (`PREVIEW → SOLO`), `R2` prerequisite loop (`PREREQ_LOOP_ITEMS`), `R3` fade speed (early exit on `GUIDE_EARLY_EXIT_STREAK` unassisted; spare model on 2 rung-2+ items up to `GUIDE_EXTRA_MODEL_MAX`), `R4` per-learner × knowledge-type lead route with smoothed `(successes + 1)/(uses + 2)` scoring, §A14 trace extraction, cohort default at `ROUTE_COHORT_MIN_USES`, and strict mid-concept lock, `R5` misconception refutation+twin / 2nd-time picture+transfer, `R6` mixed spaced review, and `selectTwinItem` / `resolveShowMeReveal` (never serves the same item twice in a session).
+  - Table test covering R1–R6, mid-concept route lock, and never-same-item-twice added to `packages/intelligence/src/core.test.ts`.
+- **`ce3a9de` `planner: stays inside method-1.0`:**
+  - `packages/intelligence/src/method/validator.ts`: `validatePlanInsideMethodV1` rejects any AI plan on a v2 concept that skips, reorders, or adds phases outside the 6 phases or chooses an invalid route; v1 concepts continue on `rules-1.0` unchanged.
+- **`2f10d39` `method: fixture journeys and trace view`:**
+  - `apps/web/server/method-v2/fixture-world.ts`: `runMethodV1FixtureJourney` runs all 4 v2 fixture types (`procedure`, `concept`, `interpretation`, `skill`) end to end in rules mode with I9 key stripping and E2/E3 evidence grades.
+  - `apps/web/app/(staff)/console/plans/[id]/PlanDetailClient.tsx` + `packages/contracts/src/admin.ts`: Console trace table now displays `phase` and `rule` (`R1`–`R6`) columns.
+  - `apps/web/server/method-v2.test.ts`: extended with all 4 v2 fixture journeys (standard 6-phase + R1 fast-lane), I9 zero-key-leak checks across all phases, and never-repeated-item checks.
+
+### Concepts running `method-1.0` vs `rules-1.0`
+
+- **`method-1.0`:** Every concept with Content Standard v2 content (`fixtures/content-v2/` — `procedure-quadratics`, `concept-electric-current`, `interpretation-household-budget`, `skill-graphic-design-contrast` — and any future v2 catalog or generated topic).
+- **`rules-1.0` (unchanged):** All v1 concepts — `MATH-FRACTIONS`, `SCI-ELECTRICITY`, and the 5 draft v1 demo library topics.

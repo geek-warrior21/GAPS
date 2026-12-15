@@ -17,11 +17,12 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-16, Asia/Kolkata.
-- **Status: AVAILABLE — Gem finished Session 1 (Content Standard v2 + 6 item components) and the 16 Dec Individual Learner Pilot (13+) task in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work`.**
-  - School features are parked behind `SCHOOL_FEATURES_ENABLED` (default `false` in production and `.env.example`/`.env.demo.example`; defaults `true` only inside automated tests when unset so existing school/teacher suites stay green).
+- **Status: AVAILABLE — Gem finished Session 1 (Content Standard v2 + 6 item components), Session 3 (16 Dec Individual Learner Pilot 13+), and Session 2 (Show–Guide–Solo `method-1.0` in rules mode) in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work`.**
+  - `method-1.0` (`packages/intelligence/src/method/{record,arc,referee,validator}.ts`) runs the 6-phase Show–Guide–Solo arc + rules R1–R6 + twin serving in rules mode for every v2 concept; v1 concepts (`MATH-FRACTIONS`, `SCI-ELECTRICITY`, 5 draft demo topics) keep `rules-1.0` unchanged.
+  - School features are parked behind `SCHOOL_FEATURES_ENABLED` (default `false` in production and `.env*.example`; `VITEST` ignored when `NODE_ENV=production`).
   - Pilot invite batches live on `/console/invites` (`POST /api/v1/admin/invites/batch`, `POST /api/v1/admin/invites/batch/revoke`, 130-bit single-use tokens, CSV of links only, `INVITE_EXPIRY_DAYS=30`, `PILOT_MIN_AGE=13`).
   - Clau's checkout `/Users/gyan/Desktop/GAPS-Gem` (`feat/intel`) was not modified. Nothing pushed, merged or deployed. No real model calls (`LLM_PROVIDER=mock`/`disabled`).
-  - Next: Session 2 (method-1.0 Show–Guide–Solo lesson engine arc, rules R1–R6, twin serving) or Session 5 (pilot polish: privacy/terms, feedback, metrics, PWA, logo).
+  - Next: Session 4 (v2 AI authoring prompts C4/C5/C7) or Session 5 (pilot polish: privacy/terms, feedback, metrics, PWA, logo) or QA checkpoint (`pnpm verify`).
 - **Previous baseline (Clau):** Clau finished Session 16 (Session 15 answers + content standard v1)
   on 2026-12-07 in `/Users/gyan/Desktop/GAPS-Gem` on `feat/intel`. Session 17 (personal layer:
   voice variants, themes) remains queued after the 15 Dec school demo.
