@@ -182,7 +182,11 @@ function normalizeSubjectFilter(raw?: string): string | null {
 
 /** Loads chapters from content/catalog/plan.csv filtered by subject and/or class level. */
 export function loadCatalogPlanChapters(
-  filter: { readonly subject?: string; readonly classLevel?: string; readonly slugs?: readonly string[] } = {},
+  filter: {
+    readonly subject?: string;
+    readonly classLevel?: string;
+    readonly slugs?: readonly string[];
+  } = {},
 ): readonly CatalogPlanTopic[] {
   const csvPath = path.join(findWorkspaceRoot(), "content/catalog/plan.csv");
   const rows = parseCatalogPlan(readFileSync(csvPath, "utf8")).filter(
@@ -241,7 +245,10 @@ export function estimateLibraryBatch(
   const prices = readModelPrices(env);
   const capInr = readLibraryBatchCapInr(env);
   const monthlyBudgetInr = readMonthlyBudgetInr(env);
-  const monthlyBudgetRemainingInr = Math.max(0, Number((monthlyBudgetInr - monthlySpendInr).toFixed(2)));
+  const monthlyBudgetRemainingInr = Math.max(
+    0,
+    Number((monthlyBudgetInr - monthlySpendInr).toFixed(2)),
+  );
   const reasoningAllowance = readReasoningAllowance(env);
   const expectedReasoningPerCall = Math.round(reasoningAllowance * 0.25);
 
@@ -410,7 +417,11 @@ export async function runLibraryBatch(
       .where(eq(courses.id, courseId))
       .limit(1);
 
-    if (existingCourse && existingCourse.status === "ready" && existingCourse.contentVersion === 2) {
+    if (
+      existingCourse &&
+      existingCourse.status === "ready" &&
+      existingCourse.contentVersion === 2
+    ) {
       outcomes.push({
         slug: chapter.slug,
         title: chapter.title,
@@ -611,7 +622,9 @@ export interface UnreviewedV2TopicForSkim {
 }
 
 /** Lists unreviewed v2 generated topics with their report + 2 random concepts in full. */
-export async function listUnreviewedV2Topics(db: DbClient): Promise<readonly UnreviewedV2TopicForSkim[]> {
+export async function listUnreviewedV2Topics(
+  db: DbClient,
+): Promise<readonly UnreviewedV2TopicForSkim[]> {
   const pendingPacks = await db
     .select({
       courseId: contentPacks.courseId,
@@ -718,7 +731,11 @@ export async function reviewV2Topic(
         contentId: catTopic.slug,
         contentHash,
         status: params.action === "approve" ? "approved" : "needs_changes",
-        note: params.note ?? (params.action === "approve" ? "Skim-approved in /console/review" : "Rejected in /console/review"),
+        note:
+          params.note ??
+          (params.action === "approve"
+            ? "Skim-approved in /console/review"
+            : "Rejected in /console/review"),
         reviewedBy: params.staffId,
         reviewedAt: now,
       })

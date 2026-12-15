@@ -39,8 +39,7 @@ function parseArgs(argv: readonly string[]): {
     } else if (arg === "--class" && argv[i + 1]) {
       classLevel = argv[++i];
     } else if (arg === "--titles" && argv[i + 1]) {
-      titles = argv[++i]!
-        .split(",")
+      titles = argv[++i]!.split(",")
         .map((t) => t.trim())
         .filter(Boolean);
     } else if (arg === "--dry-run") {
@@ -59,7 +58,11 @@ async function main(): Promise<void> {
 
   let chapters: readonly LibraryBatchChapterInput[];
   if (args.titles && args.titles.length > 0) {
-    chapters = buildCustomTitlesInput(args.titles, args.classLevel ?? "7", args.subject ?? "how-things-work");
+    chapters = buildCustomTitlesInput(
+      args.titles,
+      args.classLevel ?? "7",
+      args.subject ?? "how-things-work",
+    );
   } else {
     const planRows = loadCatalogPlanChapters({
       ...(args.subject ? { subject: args.subject } : {}),
@@ -89,7 +92,9 @@ async function main(): Promise<void> {
   process.stdout.write(
     `\nLibrary Batch Estimate (${estimate.chapterCount} chapters; reasoning allowance ${estimate.reasoningAllowanceTokens} tok/call)\n`,
   );
-  process.stdout.write(`----------------------------------------------------------------------------\n`);
+  process.stdout.write(
+    `----------------------------------------------------------------------------\n`,
+  );
   for (const ch of estimate.chapters) {
     process.stdout.write(
       `  [Class ${ch.level}] ${ch.title}\n` +
@@ -97,7 +102,9 @@ async function main(): Promise<void> {
         `    worst case: ${ch.worstCaseCalls} calls, ${ch.worstCaseTokens.toLocaleString()} tok, ₹${ch.worstCaseCostInr.toFixed(2)}\n`,
     );
   }
-  process.stdout.write(`----------------------------------------------------------------------------\n`);
+  process.stdout.write(
+    `----------------------------------------------------------------------------\n`,
+  );
   process.stdout.write(
     `TOTAL expected:   ${estimate.chapterCount} chapters | ${estimate.totalCalls.toLocaleString()} calls | ${estimate.totalTokens.toLocaleString()} tokens | ₹${estimate.totalCostInr.toFixed(2)}\n`,
   );
@@ -123,7 +130,9 @@ async function main(): Promise<void> {
 
   const aiCfg = readAiEnv(process.env);
   if (aiCfg.provider === "disabled") {
-    process.stderr.write("LLM_PROVIDER is disabled; set LLM_PROVIDER=isoquant (on key day) or mock.\n");
+    process.stderr.write(
+      "LLM_PROVIDER is disabled; set LLM_PROVIDER=isoquant (on key day) or mock.\n",
+    );
     process.exitCode = 1;
     return;
   }
@@ -148,7 +157,9 @@ async function main(): Promise<void> {
 }
 
 main().catch(async (err: unknown) => {
-  process.stderr.write(`library:generate failed: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.stderr.write(
+    `library:generate failed: ${err instanceof Error ? err.message : String(err)}\n`,
+  );
   await closeSqlClients().catch(() => undefined);
   process.exitCode = 1;
 });

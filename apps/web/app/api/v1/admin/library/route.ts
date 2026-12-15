@@ -96,7 +96,10 @@ export async function POST(req: Request) {
     const estimate = estimateLibraryBatch(chapters, process.env, monthlySpendInr);
 
     if (body.action === "estimate") {
-      return NextResponse.json({ dryRun: true, estimate }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json(
+        { dryRun: true, estimate },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
 
     if (!isLibraryGenerationEnabled(process.env)) {

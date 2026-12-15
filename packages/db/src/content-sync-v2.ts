@@ -165,7 +165,8 @@ export async function syncV2TopicFileToDb(
 ): Promise<SyncedV2Topic> {
   const file = TopicFileV2Schema.parse(rawFile);
   const isFixture = Boolean(options.isFixture);
-  const courseId = options.courseId ?? `${isFixture ? "FIXTURE" : "CAT"}-${file.slug.toUpperCase()}`;
+  const courseId =
+    options.courseId ?? `${isFixture ? "FIXTURE" : "CAT"}-${file.slug.toUpperCase()}`;
   const chapterId = options.chapterId ?? `${courseId}-CH1`;
   const categoryId = options.categoryId ?? categoryIdForSubject(file.subject);
   const icon = options.icon ?? "sparkles";
@@ -377,11 +378,7 @@ export async function syncV2TopicFileToDb(
       const safeClientPrompt = stripMethodV2ItemForClient(item);
       const serverKeyPayload = extractServerOnlyKeyPayload(item);
       const dbRole =
-        item.role === "review"
-          ? "retrieval"
-          : item.role === "challenge"
-            ? "challenge"
-            : "question";
+        item.role === "review" ? "retrieval" : item.role === "challenge" ? "challenge" : "question";
       const serverDistractors =
         "distractorMap" in item && item.distractorMap
           ? item.distractorMap

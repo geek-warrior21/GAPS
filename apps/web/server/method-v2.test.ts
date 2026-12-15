@@ -2,11 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  areProviderTermsConfirmed,
-  createMockV2AuthorRunner,
-  isPlannerAiEnabled,
-} from "@gaps/ai";
+import { areProviderTermsConfirmed, createMockV2AuthorRunner, isPlannerAiEnabled } from "@gaps/ai";
 import {
   and,
   createOrUnarchiveWorld,
@@ -515,10 +511,14 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
     // A2: idempotent export of approved v2 topic file (passes validateTopicFileV2; re-run unchanged)
     const tmpExportDir = mkdtempSync(path.join(os.tmpdir(), "gaps-v2-export-"));
     try {
-      const exp1 = await exportApprovedV2TopicsToDir(db, tmpExportDir, { courseIdFilter: courseId });
+      const exp1 = await exportApprovedV2TopicsToDir(db, tmpExportDir, {
+        courseIdFilter: courseId,
+      });
       expect(exp1.exported).toBe(1);
       expect(exp1.unchanged).toBe(0);
-      const exp2 = await exportApprovedV2TopicsToDir(db, tmpExportDir, { courseIdFilter: courseId });
+      const exp2 = await exportApprovedV2TopicsToDir(db, tmpExportDir, {
+        courseIdFilter: courseId,
+      });
       expect(exp2.exported).toBe(0);
       expect(exp2.unchanged).toBe(1);
     } finally {

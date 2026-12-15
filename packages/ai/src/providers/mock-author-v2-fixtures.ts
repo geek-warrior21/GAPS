@@ -34,7 +34,11 @@ function loadBaseFixtureForType(knowledgeType: KnowledgeType): TopicFileV2 {
   return TopicFileV2Schema.parse(JSON.parse(readFileSync(filePath, "utf8")) as unknown);
 }
 
-function cloneConceptForKey(base: TopicFileConceptV2, key: string, idx: number): TopicFileConceptV2 {
+function cloneConceptForKey(
+  base: TopicFileConceptV2,
+  key: string,
+  idx: number,
+): TopicFileConceptV2 {
   const cloned = JSON.parse(JSON.stringify(base)) as TopicFileConceptV2;
   return {
     ...cloned,
@@ -133,7 +137,8 @@ export function createMockV2AuthorRunner(options: {
           const wrongType: KnowledgeType =
             options.knowledgeType === "procedure" ? "concept" : "procedure";
           const payload = {
-            knowledgeType: options.fault === "v2_type_mismatch" ? wrongType : baseConcept.knowledgeType,
+            knowledgeType:
+              options.fault === "v2_type_mismatch" ? wrongType : baseConcept.knowledgeType,
             ...(baseConcept.involvesBodyOrTools !== undefined
               ? { involvesBodyOrTools: baseConcept.involvesBodyOrTools }
               : {}),

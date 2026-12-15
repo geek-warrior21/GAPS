@@ -45,11 +45,7 @@ import {
   TopicMapOutputSchema,
   validateAuthorTopicMap,
 } from "../prompts/topic-map";
-import type {
-  AuthorPipelineRunner,
-  DroppedElementRecord,
-  ItemSolverAudit,
-} from "./author";
+import type { AuthorPipelineRunner, DroppedElementRecord, ItemSolverAudit } from "./author";
 
 /** Call 1 output schema for split C5 v2 pack authoring. */
 export const V2ConceptCoreOutputSchema = z.object({
@@ -277,8 +273,8 @@ export function verifyV2ItemSolverAnswer(item: ItemV2, answer: unknown): boolean
       }
       if (answer && typeof answer === "object" && !Array.isArray(answer)) {
         return (
-          verifyKeyed({ kind: "match", key: item.key }, answer as Record<string, string>).outcome ===
-          "correct"
+          verifyKeyed({ kind: "match", key: item.key }, answer as Record<string, string>)
+            .outcome === "correct"
         );
       }
       return false;
@@ -311,7 +307,12 @@ export function verifyV2ItemSolverAnswer(item: ItemV2, answer: unknown): boolean
 
 function wrapSingleConceptAsTopicFile(
   concept: TopicFileConceptV2,
-  meta: { readonly slug: string; readonly title: string; readonly level: string; readonly subject: string },
+  meta: {
+    readonly slug: string;
+    readonly title: string;
+    readonly level: string;
+    readonly subject: string;
+  },
 ): TopicFileV2 {
   return {
     standard: TOPIC_FILE_STANDARD_V2,
