@@ -53,6 +53,7 @@
     "ai:usage": "tsx --tsconfig apps/web/tsconfig.json scripts/ai-usage.ts",
     "catalog:build": "tsx --tsconfig apps/web/tsconfig.json scripts/catalog-build.ts",
     "catalog:import": "tsx --tsconfig apps/web/tsconfig.json scripts/catalog-import.ts",
+    "library:generate": "tsx --tsconfig apps/web/tsconfig.json scripts/library-generate.ts",
     "check:node": "node scripts/check-node.mjs",
     "settle:pending": "tsx --tsconfig apps/web/tsconfig.json scripts/settle-pending-tries.ts",
     "messages:groups": "tsx scripts/messages-groups.ts",

@@ -254,6 +254,7 @@
     "opsOverBudget": "Over",
     "navReview": "Review",
     "homeReview": "Review: approve curated lessons and questions before learners see them",
+    "homeLibrary": "Library: batch-generate Content Standard v2 chapters with dry-run cost estimates",
     "reviewHeading": "Content review",
     "reviewLead": "Production serves only reviewed content. Each entry shows exactly what a learner sees, with the correct answer and what the answer checker says about it. Approve it, or say what needs to change. If the content changes after approval, it goes back to draft.",
     "reviewCounts": "{reviewed} reviewed, {draft} to review",
