@@ -1,14 +1,23 @@
 Agents working on the intelligence layer read docs/INTEL_AGENT_BRIEF.md and docs/INTEL_ORIENTATION.md first.
 
-# AGENTS.md — Gaps V0.1
+# AGENTS.md — Gaps
 
-You are building Gaps, a dynamic teaching system for Class 6–8 maths and science.
-The current demonstration content is Class 6 fractions and circuits. The full
-specification is docs/SPEC.md; Appendix F supersedes the original maths-only scope and
-Appendix G (open-topic teaching) supersedes the requirement to author every topic by hand.
-Read the specification before implementing product changes.
+You are building Gaps, a dynamic learning engine for Classes 6–12 and beyond, plus open topics
+outside school.
+The full specification is docs/SPEC.md; Appendix F supersedes the original maths-only scope,
+Appendix G (open-topic teaching) supersedes the requirement to author every topic by hand, and
+Appendix H (Worlds) supersedes the single-focus layout. Read the specification before implementing
+product changes.
 Spec precedence when sections disagree:
 invariants + safety (§10, §12) > build specs (§14–27) > design (§7–13) > narrative (§1–6)
+
+## Agents
+
+- **Gem and Clau** build Gaps and take turns; Gyan chooses the active agent.
+- **One agent per folder.** Only the active agent edits a given checkout; any other agent works in
+  its own `git worktree` and branch.
+- **Node 22.23.5** (`.nvmrc`, `.node-version`). Run checks through `pnpm` (or switch the shell with
+  `nvm use` / `fnm use`) so Node 22.23.5 is active.
 
 ## Agent coordination
 
@@ -85,7 +94,8 @@ docs/ SPEC.md, INTELLIGENCE.md, INTEL_PLAN.md, BUILD_PLAN.md, BUILD_LOG.md, AGEN
   `serverErrorText` (components/common/server-error-text.ts). Contracts name learner validation
   copy by key (`"serverErrors.enterYourName"`). check:no-hardcoded-content refuses a sentence
   literal in a learner-facing server error.
-- Tests sit next to code (*.test.ts). packages/domain needs >= 90% line coverage.
+- Tests sit next to code (*.test.ts). `packages/domain` and `packages/intelligence` need >= 90% line
+  coverage (enforced in `vitest.config.ts`).
 - Tests use their own database (TEST_DATABASE_URL, default: the DATABASE_URL name + `_test`;
   `pnpm test:db:prepare` recreates it), never the one used to try the app. Tests build a learner's
   beliefs from answers (apps/web/test/evidence.ts), never by writing concept_beliefs; `pnpm verify`
@@ -95,8 +105,12 @@ docs/ SPEC.md, INTELLIGENCE.md, INTEL_PLAN.md, BUILD_PLAN.md, BUILD_LOG.md, AGEN
 
 - Follow SPEC §24 phase by phase. At each phase end: run the exit checks, commit
   "phase N: <summary>", and append to docs/BUILD_LOG.md: built / checks + results / assumptions / follow-ups.
-- When the spec is silent, choose the simplest option consistent with it and log it under Assumptions.
-  Do not stop to ask.
+- When the spec is silent:
+  - **Engineering choices:** decide the simplest option consistent with the docs, log it under
+    Assumptions in `docs/BUILD_LOG.md`, and carry on.
+  - **Product choices:** take the safest default, log it in `docs/BUILD_LOG.md` as an open question,
+    and carry on.
+  - **Safety, privacy or evidence:** never guess — stop and ask.
 - Stop and report only if: a check still fails after 3 genuine attempts; two sections conflict beyond the
   precedence rule; or a change would weaken a non-negotiable.
 - Never weaken, skip or delete a test to make a check pass.
