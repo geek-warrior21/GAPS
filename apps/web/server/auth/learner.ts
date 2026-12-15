@@ -2,6 +2,7 @@ import { SERVER_ERRORS } from "../server-errors";
 import {
   checkSignupPass,
   consumeSignupPass,
+  readPilotMinAge,
   readSignupMode,
   recordSignupPass,
 } from "./signup-pass";
@@ -126,6 +127,32 @@ export function assertSignupBirthAllowed(
   }
 }
 
+/** Count-only counter of under-minimum-age invite sign-up attempts (zero PII stored). */
+let pilotUnderMinAgeAttemptCount = 0;
+export function getPilotUnderMinAgeAttemptCount(): number {
+  return pilotUnderMinAgeAttemptCount;
+}
+
+/**
+ * Pilot age gate (PILOT_MIN_AGE, default 13): checks exact age before an invite is ever
+ * consumed. Under the minimum, throws 403 PILOT_MIN_AGE_REQUIRED and stores nothing beyond a count.
+ */
+export function assertPilotInviteAgeAllowed(
+  birth: { readonly year: number; readonly month: number; readonly day: number },
+  now: Date = new Date(),
+  minAge: number = readPilotMinAge(),
+): void {
+  const today = todayInKolkata(now);
+  let age = today.year - birth.year;
+  if (today.month < birth.month || (today.month === birth.month && today.day < birth.day)) {
+    age -= 1;
+  }
+  if (age < minAge) {
+    pilotUnderMinAgeAttemptCount += 1;
+    throw new AuthError(SERVER_ERRORS.pilotMinAgeNotYet, 403, "PILOT_MIN_AGE_REQUIRED");
+  }
+}
+
 export interface CreateSelfSignupLearnerInput {
   readonly displayName: string;
   readonly email: string;
@@ -208,6 +235,9 @@ export async function signupLearner(
 ): Promise<AuthResult> {
   const birth = { year: req.birthYear, month: req.birthMonth, day: req.birthDay };
   assertSignupBirthAllowed(birth, policy, now);
+  if (mode === "invite" || Boolean(req.inviteCode?.trim())) {
+    assertPilotInviteAgeAllowed(birth, now);
+  }
   // Session 10: invite-only sign-up checks the code first (so no code, no hint whether an email
   // has an account), and takes a use in the same transaction as the account below.
   await checkSignupPass(db, req.inviteCode, now, mode);

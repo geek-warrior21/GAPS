@@ -533,7 +533,8 @@
     "solveClassDisabled": "Solve With Me is not enabled for your class.",
     "solveNeedsAiConsent": "Turn on AI help in Profile to use Solve With Me.",
     "worldNotFound": "World not found.",
-    "inviteCodeNeeded": "Gaps is invite-only for now. Enter the invite or class code you were given."
+    "inviteCodeNeeded": "Gaps is invite-only for now. Enter the invite or class code you were given.",
+    "pilotMinAgeNotYet": "Not yet — this pilot is for learners aged 13 and up. Check back soon!"
   },
   "serverText": {
     "answerCarefully": "Answer the question carefully.",

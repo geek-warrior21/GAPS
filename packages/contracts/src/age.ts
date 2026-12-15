@@ -195,7 +195,7 @@ export function normalizeSignupCode(raw: string): string {
   return raw
     .replace(/[\s-]+/g, "")
     .toUpperCase()
-    .slice(0, 16);
+    .slice(0, 64);
 }
 
 /** The signup-policy response's mode; anything unreadable is treated as invite (fail closed). */

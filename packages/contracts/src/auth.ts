@@ -135,7 +135,7 @@ const signupBirthFields = {
   agreeToTerms: z.literal(true, "serverErrors.agreeToNotice"),
   deviceKind: deviceKindSchema,
   /** Session 10: an invite or class code; required when sign-up is invite-only. */
-  inviteCode: z.string().trim().max(32).optional(),
+  inviteCode: z.string().trim().max(64).optional(),
 };
 
 function hasRealBirthDate(d: { birthYear: number; birthMonth: number; birthDay: number }): boolean {

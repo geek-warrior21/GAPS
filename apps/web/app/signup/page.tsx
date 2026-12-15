@@ -53,6 +53,7 @@ export default function SignupPage() {
   const [policy, setPolicy] = useState<SignupAgePolicy | null>(null);
   const [signupMode, setSignupMode] = useState<SignupMode | null>(null);
   const [schoolFeaturesEnabled, setSchoolFeaturesEnabled] = useState(true);
+  const [pilotMinAge, setPilotMinAge] = useState<number>(13);
   const [inviteCode, setInviteCode] = useState("");
   const [day, setDay] = useState("");
   const [month, setMonth] = useState("");
@@ -76,9 +77,9 @@ export default function SignupPage() {
     void Promise.resolve().then(() => {
       if (!active) return;
       const url = new URL(window.location.href);
-      // Session 10: an invite link (/signup?invite=CODE) fills the code in.
+      // Session 10 / Pilot: an invite link (/signup?invite=CODE) fills the code in (supports 128-bit tokens).
       const invited = url.searchParams.get("invite");
-      if (invited) setInviteCode(invited.slice(0, 16));
+      if (invited) setInviteCode(invited.slice(0, 64));
       else
         void import("@/components/classes/class-join-helpers").then((m) => {
           const pending = m.peekPendingClassCode();
@@ -128,6 +129,13 @@ export default function SignupPage() {
             (body as { schoolFeaturesEnabled?: boolean }).schoolFeaturesEnabled !== false,
           );
         }
+        if (
+          body &&
+          typeof body === "object" &&
+          typeof (body as { pilotMinAge?: unknown }).pilotMinAge === "number"
+        ) {
+          setPilotMinAge((body as { pilotMinAge: number }).pilotMinAge);
+        }
       });
     return () => {
       active = false;
@@ -153,6 +161,23 @@ export default function SignupPage() {
       setYear("");
       setStep("under_18");
       return;
+    }
+    if (signupMode === "invite" || inviteCode.trim().length > 0) {
+      const now = new Date();
+      let age = now.getFullYear() - check.birth.year;
+      if (
+        now.getMonth() + 1 < check.birth.month ||
+        (now.getMonth() + 1 === check.birth.month && now.getDate() < check.birth.day)
+      ) {
+        age -= 1;
+      }
+      if (age < pilotMinAge) {
+        setDay("");
+        setMonth("");
+        setYear("");
+        setStep("under_18");
+        return;
+      }
     }
     setBirth(check.birth);
     setStep("details");
@@ -370,12 +395,12 @@ export default function SignupPage() {
                     id="inviteCode"
                     data-testid="signup-invite-code"
                     value={inviteCode}
-                    onChange={(e) => setInviteCode(e.target.value.slice(0, 16))}
+                    onChange={(e) => setInviteCode(e.target.value.slice(0, 64))}
                     aria-describedby="inviteCodeHint"
                     autoComplete="off"
                     autoCapitalize="characters"
                     spellCheck={false}
-                    maxLength={16}
+                    maxLength={64}
                     className={`${FIELD_CLASS} font-display font-bold tracking-[0.15em]`}
                   />
                   <p id="inviteCodeHint" className="mt-1.5 font-body text-[14px] text-muted">

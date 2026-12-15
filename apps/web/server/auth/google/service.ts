@@ -29,6 +29,7 @@ import { makeUlid } from "@gaps/domain";
 import { log } from "../../log";
 import { getLearnerAgePolicy } from "../age-policy";
 import {
+  assertPilotInviteAgeAllowed,
   assertSignupBirthAllowed,
   cryptoRng,
   ensureDefaultLearnerState,
@@ -108,6 +109,9 @@ export function startGoogleAuth(
   if (input.intent === "signup") {
     birth = { year: input.birthYear, month: input.birthMonth, day: input.birthDay };
     assertSignupBirthAllowed(birth, policy, now);
+    if (readSignupMode() === "invite" || Boolean(input.inviteCode?.trim())) {
+      assertPilotInviteAgeAllowed(birth, now);
+    }
   }
 
   const { state, codeVerifier, nonce, codeChallenge } = generateOAuthSecrets();

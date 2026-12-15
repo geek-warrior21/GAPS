@@ -42,10 +42,42 @@ export function hashInviteCode(code: string): string {
   return createHash("sha256").update(normalizeSignupCode(code)).digest("hex");
 }
 
+/** Default invite expiry in days (INVITE_EXPIRY_DAYS, default 30, range 1..90). */
+export function readInviteExpiryDays(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): number {
+  const n = Number.parseInt(env.INVITE_EXPIRY_DAYS?.trim() ?? "", 10);
+  if (!Number.isFinite(n) || n < 1) return 30;
+  return Math.min(n, 90);
+}
+
+/** Pilot invite minimum age (PILOT_MIN_AGE, default 13, range 1..18). */
+export function readPilotMinAge(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): number {
+  const n = Number.parseInt(env.PILOT_MIN_AGE?.trim() ?? "", 10);
+  if (!Number.isFinite(n) || n < 1) return 13;
+  return Math.min(n, 18);
+}
+
 /** A fresh invite code (10 characters, ~50 bits); shown to staff once, stored as its hash. */
 export function generateInviteCode(): string {
   let code = "";
   for (let i = 0; i < INVITE_CODE_LENGTH; i += 1) {
+    code += CLASS_CODE_ALPHABET[randomInt(CLASS_CODE_ALPHABET.length)];
+  }
+  return code;
+}
+
+/**
+ * Pilot batch single-use invite token: 26 characters from the 32-character alphabet
+ * (26 × 5 = 130 bits of cryptographic entropy, ≥128 bits). Never logged in full.
+ */
+export const PILOT_INVITE_CODE_LENGTH = 26;
+
+export function generatePilotInviteCode(): string {
+  let code = "";
+  for (let i = 0; i < PILOT_INVITE_CODE_LENGTH; i += 1) {
     code += CLASS_CODE_ALPHABET[randomInt(CLASS_CODE_ALPHABET.length)];
   }
   return code;
