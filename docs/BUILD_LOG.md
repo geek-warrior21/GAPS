@@ -3910,3 +3910,18 @@ Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). N
 
 - **`method-1.0`:** Every concept with Content Standard v2 content (`fixtures/content-v2/` — `procedure-quadratics`, `concept-electric-current`, `interpretation-household-budget`, `skill-graphic-design-contrast` — and any future v2 catalog or generated topic).
 - **`rules-1.0` (unchanged):** All v1 concepts — `MATH-FRACTIONS`, `SCI-ELECTRICITY`, and the 5 draft v1 demo library topics.
+
+## 2026-12-16 — Live session engine runs Show–Guide–Solo (method-1.0) on v2 content
+
+Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). No real model calls, nothing pushed, merged, or deployed.
+
+### Built
+
+- **`5f5ca37` `content: v2 topics sync into the catalog tables`:**
+  - `apps/web/server/method-v2/sync-v2.ts`: `syncV2TopicFileToDb` idempotently upserts v2 topic files into `courses`, `course_topics`, `chapters`, `concepts`, `content_packs` (`kit` stores `standard: 2`, `knowledgeType`, `hook`, `model`, `explanations`, `misconceptions` with `refutation` + `contrast`), `pack_explanations`, `pack_misconceptions`, and `pack_items` (`prompt` stripped via `stripMethodV2ItemForClient`; `key` + `distractorMap` strictly server-side; `role` mapped to DB check constraint while `prompt.role` retains the exact v2 role).
+  - `syncMethodV2FixturesToDb` syncs all 4 fixtures from `fixtures/content-v2/` into the DB when `METHOD_V2_FIXTURE_WORLD=true` (refused in `NODE_ENV=production`).
+- **`1501aa7` `engine: method-1.0 in live sessions`:**
+  - `apps/web/server/method-v2/live-engine.ts` + 4 clean delegation hooks in `apps/web/server/session/engine.ts` (`startLearningSession`, `processSessionAttempt`, `requestSessionHelp`, `advanceLearningSessionStep`): any `learn` or `explore` session on a concept with a v2 pack runs `method-1.0` (`compileMethodV1Arc` + R1–R6 + twin serving + peek/Show-me help) in rules mode; v1 concepts, Daily Quest, Boss Battles, Quick Check, and Diagnostic stay on `rules-1.0` unchanged.
+  - **Cross-session persistence:** R4 route uses/successes in `pedagogy_stats` (`EXPLAIN_PICTURE` / `EXPLAIN_STEPS` / `EXPLAIN_EVERYDAY`) + chronological window (`ROUTE_WINDOW`), R3 `spareCountByConcept`, and mid-concept `resumePhaseByConcept` in `users.settings.methodV1`.
+  - **Console trace view:** `apps/web/server/admin/console-service.ts` surfaces `phase` and `ruleFired` from `decision_traces.result` into `/console/plans/[id]`.
+  - **Tests:** extended `apps/web/server/method-v2.test.ts` with DB sync I9 test and full live-engine journey on the `procedure` fixture (`PREVIEW → SHOW → GUIDE`, I9 zero-key-leak on live `StepDto`s, hint help, `EXPLAIN_STEPS` logged in `pedagogy_stats`, `decision_traces` carrying `policyVersion: "method-1.0"` and `phase`).

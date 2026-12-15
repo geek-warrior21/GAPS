@@ -10,7 +10,6 @@ import type {
 } from "@gaps/contracts";
 import type { EvidenceGrade } from "@gaps/contracts/intel";
 import {
-  and,
   attempts,
   createStudentRepo,
   decisionTraces,

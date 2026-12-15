@@ -18,7 +18,7 @@
 
 - Updated: 2026-12-16, Asia/Kolkata.
 - **Status: AVAILABLE — Gem finished Session 1 (Content Standard v2 + 6 item components), Session 3 (16 Dec Individual Learner Pilot 13+), and Session 2 (Show–Guide–Solo `method-1.0` in rules mode) in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work`.**
-  - `method-1.0` (`packages/intelligence/src/method/{record,arc,referee,validator}.ts`) runs the 6-phase Show–Guide–Solo arc + rules R1–R6 + twin serving in rules mode for every v2 concept; v1 concepts (`MATH-FRACTIONS`, `SCI-ELECTRICITY`, 5 draft demo topics) keep `rules-1.0` unchanged.
+  - `method-1.0` (`packages/intelligence/src/method/{record,arc,referee,validator}.ts` + `apps/web/server/method-v2/{sync-v2,live-engine}.ts`) now runs in the **live DB session engine** (`server/session/engine.ts`) for every concept with a v2 pack (`content_packs.version = 2`, `kit.standard = 2`); v1 concepts (`MATH-FRACTIONS`, `SCI-ELECTRICITY`, 5 draft demo topics), Daily Quest, Boss Battles, and Quick Check stay on `rules-1.0` unchanged. Cross-session R4 route stats persist in `pedagogy_stats` + `users.settings.methodV1` (alongside R3 `spareCountByConcept` and `resumePhaseByConcept`).
   - School features are parked behind `SCHOOL_FEATURES_ENABLED` (default `false` in production and `.env*.example`; `VITEST` ignored when `NODE_ENV=production`).
   - Pilot invite batches live on `/console/invites` (`POST /api/v1/admin/invites/batch`, `POST /api/v1/admin/invites/batch/revoke`, 130-bit single-use tokens, CSV of links only, `INVITE_EXPIRY_DAYS=30`, `PILOT_MIN_AGE=13`).
   - Clau's checkout `/Users/gyan/Desktop/GAPS-Gem` (`feat/intel`) was not modified. Nothing pushed, merged or deployed. No real model calls (`LLM_PROVIDER=mock`/`disabled`).
