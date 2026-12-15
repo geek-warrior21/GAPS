@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   patternSampleOutputs,
+  resolveKnowledgeTypeFallback,
   type RunAuthorTopicPipelineResult,
   type RunPackAuthorPipelineResult,
 } from "@gaps/ai";
@@ -217,6 +218,7 @@ export function topicFileResult(file: TopicFile): RunAuthorTopicPipelineResult {
         title: c.title,
         studentTitle: c.studentTitle,
         objective: c.objective,
+        knowledgeType: resolveKnowledgeTypeFallback(undefined, { objective: c.objective }),
         verifiability: c.verifiability,
         // Links to other topics stay in the file; the course graph holds this topic's own.
         prerequisites: c.prerequisites.filter((p) => keys.has(p) || CURATED_CONCEPT_ID_RE.test(p)),

@@ -29,7 +29,7 @@ describe("prompt: topic-map (map-1.1)", () => {
     });
 
     expect(built.version).toBe(TOPIC_MAP_PROMPT_VERSION);
-    expect(built.version).toBe("map-1.1");
+    expect(built.version).toBe("map-2.0");
     expect(built.system).toContain("how-things-work");
     expect(built.system).toContain("flame");
     expect(built.input).toBe("Topic: Volcanoes");

@@ -1,17 +1,52 @@
 import { z } from "zod";
-import { type AuthorTopicMapInput, formatGradeBandForPrompt } from "@gaps/contracts";
+import {
+  type AuthorTopicMapInput,
+  formatGradeBandForPrompt,
+  KNOWLEDGE_TYPES,
+  type KnowledgeType,
+} from "@gaps/contracts";
 
-export const TOPIC_MAP_PROMPT_VERSION = "map-1.1" as const;
+export const TOPIC_MAP_PROMPT_VERSION = "map-2.0" as const;
 
 export const TopicMapConceptRawSchema = z.object({
   key: z.string().min(1).max(32),
   title: z.string().min(1).max(120),
   studentTitle: z.string().min(1).max(120),
   objective: z.string().min(1).max(200),
+  knowledgeType: z.enum(KNOWLEDGE_TYPES).optional(),
   verifiability: z.enum(["keyed", "open"]).default("open"),
   prerequisites: z.array(z.string().min(1)).default([]),
   minutes: z.union([z.literal(5), z.literal(10), z.literal(15)]).default(10),
 });
+
+export type TopicMapConceptNormalized = Omit<
+  z.infer<typeof TopicMapConceptRawSchema>,
+  "knowledgeType"
+> & { readonly knowledgeType: KnowledgeType };
+
+/**
+ * Code fallback when knowledgeType is missing or invalid (docs/CONTENT_STANDARD.md §1):
+ * procedure if the items are numeric (or the objective verb is calculate/compute/solve),
+ * otherwise concept.
+ */
+export function resolveKnowledgeTypeFallback(
+  rawType: unknown,
+  options: { readonly hasNumericItems?: boolean; readonly objective?: string } = {},
+): KnowledgeType {
+  if (typeof rawType === "string" && (KNOWLEDGE_TYPES as readonly string[]).includes(rawType)) {
+    return rawType as KnowledgeType;
+  }
+  if (options.hasNumericItems) return "procedure";
+  if (
+    options.objective &&
+    /\b(?:calculate|compute|solve|simplify|convert|measure|find the (?:sum|product|value|area|perimeter|speed))\b/i.test(
+      options.objective,
+    )
+  ) {
+    return "procedure";
+  }
+  return "concept";
+}
 
 export const TopicMapOutputSchema = z.object({
   topic: z.string().min(1).max(140),
@@ -50,11 +85,18 @@ Return JSON:
                   "title": string,           // at most 6 words
                   "studentTitle": string,    // at most 6 words, friendly
                   "objective": string,       // starts "I can", at most 15 words
+                  "knowledgeType": "procedure" | "concept" | "interpretation" | "skill",
                   "verifiability": "keyed" | "open",
                   "prerequisites": [ "c1" | a curated concept id ],
                   "minutes": 5 | 10 | 15 } ] }
 Rules:
 - 3 to 10 concepts, ordered first to last. Prerequisites only point to earlier concepts or to curated ids. At most 4 levels deep.
+- Tag each concept's "knowledgeType" by reading its "I can ..." objective:
+  * "procedure": carries out steps with one right result (tie-breaker verb: calculate/solve).
+  * "concept": explains how or why something happens, or what an idea means (tie-breaker verb: explain).
+  * "interpretation": reads, judges, or argues from a text, source, case, or data (tie-breaker verb: evaluate).
+  * "skill": does something off-screen (tie-breaker verb: make/practise).
+  If two fit, the verb decides.
 - "categoryId" MUST be one of the listed explore categories and "icon" MUST be one of the listed icon ids.
 - Mainstream, well-established knowledge at the level of a school textbook (NCERT where the topic overlaps). Leave out anything disputed, sensitive, graphic or adult. If the topic cannot be taught safely at this level, return { "topic": "<title>", "categoryId": "${params.exploreCategoryIds[0] ?? "how-things-work"}", "icon": "${params.iconIds[0] ?? "compass"}", "concepts": [] }.
 - Prefer concepts that can be practised with questions that have one clear answer ("keyed"). Use "open" only for ideas that need explanation or opinion.
@@ -113,7 +155,7 @@ export interface NormalizedTopicMap {
   readonly icon: string;
   readonly metadataFallbackUsed: boolean;
   readonly metadataIssues: readonly string[];
-  readonly concepts: readonly TopicMapConceptRaw[];
+  readonly concepts: readonly TopicMapConceptNormalized[];
 }
 
 /**
@@ -167,7 +209,12 @@ export function normalizeTopicMapOutput(
       icon: metaCheck.iconValid ? raw.icon! : options.fallbackIcon,
       metadataFallbackUsed: !metaCheck.ok,
       metadataIssues: metaCheck.issues,
-      concepts: raw.concepts,
+      concepts: raw.concepts.map((c) => ({
+        ...c,
+        knowledgeType: resolveKnowledgeTypeFallback(c.knowledgeType, {
+          objective: c.objective,
+        }),
+      })),
     },
   };
 }

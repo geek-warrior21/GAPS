@@ -1193,6 +1193,36 @@ export function buildMockBlindSolverPayload(
       }
       return { answer: `1 ${unit}`, ambiguous: false, issue: null };
     }
+    case "worked_step": {
+      if (spec.options && spec.options.length > 0) {
+        return { answer: spec.options[0]!.id, ambiguous: false, issue: null };
+      }
+      return { answer: "1", ambiguous: false, issue: null };
+    }
+    case "text_pick": {
+      const picks = spec.spans.slice(0, 2).map((s) => s.id);
+      return { answer: picks, ambiguous: false, issue: null };
+    }
+    case "exemplar_compare": {
+      return {
+        answer: {
+          chosenId: spec.exemplarIds[0] ?? "ex-a",
+          ...(spec.flawTagOptions ? { flawTags: spec.flawTagOptions.slice(0, 1) } : {}),
+        },
+        ambiguous: false,
+        issue: null,
+      };
+    }
+    case "answer_reason": {
+      return {
+        answer: {
+          answerId: spec.answerOptions[0]?.id ?? "a1",
+          reasonId: spec.reasonOptions[0]?.id ?? "r1",
+        },
+        ambiguous: false,
+        issue: null,
+      };
+    }
   }
 }
 

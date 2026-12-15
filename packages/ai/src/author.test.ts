@@ -575,7 +575,7 @@ describe("E1.2 computed lane (§A20.14)", () => {
 
   it("the author prompt asks for an expression on every numeric answer (author-1.2)", () => {
     const prompt = buildAuthorPackPrompt(makeSamplePackInput());
-    expect(prompt.version).toBe("author-1.2");
+    expect(prompt.version).toBe("author-2.0");
     expect(prompt.system).toContain(
       'Every question whose answer is a number must carry "expression"',
     );

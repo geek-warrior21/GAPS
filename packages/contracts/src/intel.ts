@@ -854,9 +854,9 @@ export const ConsentScopeCheckHelper = {
   minLevel: LearnerLevelSchema,
 };
 
-export const AUTHOR_PROMPT_VERSION = "author-1.2" as const;
-export const SOLVER_PROMPT_VERSION = "solve-1.0" as const;
-export const CRITIC_PROMPT_VERSION = "critic-1.1" as const;
+export const AUTHOR_PROMPT_VERSION = "author-2.0" as const;
+export const SOLVER_PROMPT_VERSION = "solve-2.0" as const;
+export const CRITIC_PROMPT_VERSION = "critic-2.0" as const;
 
 export function normalizeGradeBand(raw: string | number | null | undefined): SnapshotGradeBand {
   if (raw === "college" || raw === "other") return raw;
@@ -1196,6 +1196,35 @@ export const BlindSolverInputSpecSchema = z.discriminatedUnion("kind", [
       acceptedUnits: z.array(z.string()),
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal("worked_step"),
+      steps: z.array(z.string()),
+      blankStepIndex: z.number().int().min(0),
+      options: z.array(PackOptionSchema).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("text_pick"),
+      selectionMode: z.enum(["set", "order"]),
+      spans: z.array(PackOptionSchema),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("exemplar_compare"),
+      exemplarIds: z.array(z.string().min(1)),
+      flawTagOptions: z.array(z.string().min(1)).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("answer_reason"),
+      answerOptions: z.array(PackOptionSchema),
+      reasonOptions: z.array(PackOptionSchema),
+    })
+    .strict(),
 ]);
 export type BlindSolverInputSpec = z.infer<typeof BlindSolverInputSpecSchema>;
 
@@ -1220,6 +1249,7 @@ export const AuthorPackInputSchema = z
     conceptTitle: z.string().min(1).max(120),
     studentTitle: z.string().min(1).max(120),
     objective: z.string().min(1).max(200),
+    knowledgeType: z.enum(["procedure", "concept", "interpretation", "skill"]).optional(),
     earlierConcepts: z.array(
       z
         .object({
@@ -1281,13 +1311,18 @@ export const CRITIC_CODES = [
   "DISTRACTOR_IMPLAUSIBLE",
   "MISCONCEPTION_MISMATCH",
   "VISUAL_MISMATCH",
+  "MODEL_STEP_WRONG",
+  "BLANK_UNANSWERABLE",
+  "FADE_MISMATCH",
+  "REFUTATION_WEAK",
+  "NOT_ORIGINAL",
 ] as const;
 export const CriticCodeSchema = z.enum(CRITIC_CODES);
 export type CriticCode = z.infer<typeof CriticCodeSchema>;
 
 export const CriticElementVerdictSchema = z
   .object({
-    ref: z.string().regex(/^(?:item|explanation|misconception):[A-Za-z0-9_-]{1,64}$/),
+    ref: z.string().regex(/^(?:item|explanation|misconception|model):[A-Za-z0-9_-]{1,64}$/),
     pass: z.boolean(),
     codes: z.array(CriticCodeSchema),
     note: z.string().max(240),

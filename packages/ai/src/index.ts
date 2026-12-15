@@ -101,8 +101,15 @@ export {
   type AuthorTrustFixtureName,
 } from "./providers/mock-author-fixtures";
 
-export { buildAuthorPackPrompt } from "./prompts/author";
-export { buildBlindSolverPrompt } from "./prompts/solve-check";
+export {
+  AUTHOR_V2_CORE_MAX_OUTPUT_TOKENS,
+  AUTHOR_V2_ITEMS_MAX_OUTPUT_TOKENS,
+  AUTHOR_V2_SPLIT_CALLS,
+  buildAuthorPackPrompt,
+  buildAuthorPackV2CorePrompt,
+  buildAuthorPackV2ItemsPrompt,
+} from "./prompts/author";
+export { buildBlindSolverPrompt, isUnscoredItemKind } from "./prompts/solve-check";
 export { buildCriticPrompt } from "./prompts/critic";
 
 export {
@@ -143,9 +150,11 @@ export {
   buildAuthorTopicMapPrompt,
   buildTopicMapPrompt,
   normalizeTopicMapOutput,
+  resolveKnowledgeTypeFallback,
   validateAuthorTopicMap,
   validateTopicMapMetadata,
   type NormalizedTopicMap,
+  type TopicMapConceptNormalized,
   type TopicMapConceptRaw,
   type TopicMapOutput,
   type TopicMapPromptParams,
