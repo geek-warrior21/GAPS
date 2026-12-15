@@ -3847,3 +3847,40 @@ Branch `gem/work` (and local `demo` branch) in `~/Desktop/GAPS-Gem-wt`. Part 1 (
 ### Follow-ups
 
 - Apply Part 1 founder approvals & fixes once the founder reads `docs/DEMO_REVIEW_SHEET.md`, then rerun `pnpm db:migrate` and `SEED_DEMO=true pnpm demo:reset` against Supabase (`.env.demo.local`) and re-verify Asha sees `Our Solar System` with `CONTENT_SERVE_DRAFTS=false`.
+
+## 2026-12-16 — Session 1 (Content Standard v2 + 6 item components) & Individual learner pilot (13+)
+
+Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line of commits). No model calls (`LLM_PROVIDER=mock`/`disabled`), nothing pushed, merged or deployed.
+
+### Founder decisions recorded (16 Dec)
+
+- The pilot is for individual school children aged 13+, 50–100 learners, invite-only. Schools later.
+- Everything school-side is parked behind `SCHOOL_FEATURES_ENABLED` (default `false` in production and every env example), not deleted: teacher routes and APIs, teacher sign-in, class join UI and APIs, DEMO7A demo seed.
+- School subjects (Maths and Science, Classes 6–10) are ordinary catalog worlds a learner picks, like any beyond-school topic; production never lists unreviewed (draft) chapters or empty chapters.
+- The pilot will reuse the current demo deploy kit later; nothing here breaks its next deploy.
+
+### Built
+
+- **Session 1 (Content Standard v2 for Show–Guide–Solo):**
+  - `fc5d3c0` `docs: AGENTS.md matches today's product and rules`
+  - `b833738` `content: standard v2 for Show–Guide–Solo` (`packages/contracts/src/topic-file-v2.ts`, `docs/CONTENT_STANDARD.md` v2, `docs/content-templates/{procedure,concept,interpretation,skill}.template.json`, `content:check` v1+v2 reporting)
+  - `5bb78b7` `content: v2 fixtures, one per knowledge type` (`fixtures/content-v2/` 4 passing + 12 failing guard fixtures)
+  - `5cd9772` `registry: Show–Guide–Solo item components` (`packages/domain/src/verify/method-v2.ts` with 37 cases, 5 new lazy-split Screen components + extended `worked_example.stepper` & `feedback.panel`, `apps/web/server/method-v2/fixture-world.ts` I9/E3/E2 tests)
+- **Individual learner mode for the invite-only pilot (13+):**
+  - `fbc38d5` `flags: park school features for the individual pilot` — `SCHOOL_FEATURES_ENABLED` (default `false` in production, `.env.example`, `.env.demo.example`; defaults `true` only inside automated tests when unset so existing school/teacher suites stay green).
+    - **Hidden when off:** Pages `/teacher`, `/teacher/cohorts/[id]`, `/join/[code]` (404); APIs `/api/v1/teacher/**`, `/api/v1/cohorts/**`, `/api/v1/students/[studentId]/{consent,reset-pin}`, `/api/v1/classes/{lookup,join,leave,notice/seen}` (404); teacher sign-in in `loginStaff` (refused; `staff_admin` Console sign-in stays); UI `MyClassCard` in `/profile`, class-code button in `/welcome`, `SignupClassCodeField` in `/signup`, pending class-code redirect in `/home`; `DEMO7A` cohort/teacher/students in `packages/db/src/seed.ts`.
+  - `e83d119` `catalog: school subjects as worlds for individuals` — `getCatalogCourses`, `getCatalogSuggestions`, and `searchCatalog` enforce reviewed-only when `!areDraftsServable(env)` (production) and filter out empty chapters (`conceptCount === 0`); Postgres search indexes category title + class range (`"class 8 maths"` finds Fractions); Browse (`/worlds/new`) adds Class 6–10 filter chips for Maths & Science and fixes `"Suggested for Class N"` formatting.
+  - `caf0a7d` `console: invite batches for the pilot` — `POST /api/v1/admin/invites/batch` (creates N single-use 130-bit random invites under one label, default expiry `INVITE_EXPIRY_DAYS=30`, returns links only for CSV download), `POST /api/v1/admin/invites/batch/revoke`, per-batch `created/redeemed/expired/revoked/active` summary on `/console/invites`, and `PILOT_MIN_AGE` (default `13`) age gate in email + Google sign-up that never consumes the invite and stores nothing beyond a count.
+  - `382c4f4` `first-run: individual learner path` — `/welcome` shows `CatalogSearchBox` whenever `!aiAllowed` (keeping typed AI topics hidden while H6 is unconfirmed) so learners pick level → pick from suggestions or search → straight into the first item; `/api/v1/home` strips class notices when school features are off.
+  - `apps/web/e2e/individual-pilot.spec.ts` — 390×844 Playwright journey (invite link → 14-year-old sign-up → Class 8 → Maths chapter → first item → Home world & Daily Quest; screenshots to `docs/screens/individual-pilot/`).
+
+### Catalog counts (production vs dev today)
+
+- **Production (`CONTENT_SERVE_DRAFTS=false`):** 2 curated courses (1 Maths: `Fractions` Classes 6–8; 1 Science: `Electricity & Circuits` Classes 6–8). 0 draft library chapters served (all 5 demo topics remain draft until founder review + v2 upgrade).
+- **Dev (`CONTENT_SERVE_DRAFTS=true`):** 2 curated courses + 5 draft v1 library topics (Class 7 Science: `Physical and Chemical Changes`, `Heat`, `Motion and Time`; Beyond school: `Our Solar System`, `Money Basics: Budgets and Saving`).
+
+### Open questions / follow-ups
+
+- Founder decision: confirm which Class 6–10 Maths and Science chapters to author at Content Standard v2 and review before opening the 50–100 learner pilot.
+- Founder decision: confirm ISOQUANT written no-retention terms (H6) before enabling typed AI topics.
+- Engineering: Session 2 (method-1.0 Show–Guide–Solo lesson engine arc, rules R1–R6, twin serving) is ready to build on top of Session 1's v2 schema, fixtures, and 6 components.
