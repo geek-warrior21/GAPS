@@ -81,15 +81,16 @@ export default function WelcomePage() {
         if (!res.ok) {
           throw new Error(WELCOME_COPY.genericError);
         }
-        const json = (await res.json()) as WelcomePayload;
+        const json = (await res.json()) as WelcomePayload & { schoolFeaturesEnabled?: boolean };
         if (!active) return;
         if (json.student.onboardedAt !== null) {
           redirecting = true;
           router.replace("/home");
           return;
         }
-        // A class code from /signup or a /join link: show its confirm card first.
-        const pendingCode = json.student.cohortId ? null : takePendingClassCode();
+        // A class code from /signup or a /join link: show its confirm card first (when school features are on).
+        const schoolEnabled = json.schoolFeaturesEnabled !== false;
+        const pendingCode = schoolEnabled && !json.student.cohortId ? takePendingClassCode() : null;
         if (pendingCode) {
           redirecting = true;
           router.replace(joinPathFor(pendingCode));
@@ -522,15 +523,18 @@ export default function WelcomePage() {
                 >
                   {isBusy ? WELCOME_COPY.savingLevel : WELCOME_COPY.levelContinue}
                 </Button>
-                {!student.cohortId && !joinedClassName && (
-                  <Button
-                    variant="text"
-                    onClick={() => setStep("class")}
-                    data-testid="welcome-have-class-code"
-                  >
-                    {CLASS_JOIN_COPY.haveCode}
-                  </Button>
-                )}
+                {(payload as { schoolFeaturesEnabled?: boolean } | null)?.schoolFeaturesEnabled !==
+                  false &&
+                  !student.cohortId &&
+                  !joinedClassName && (
+                    <Button
+                      variant="text"
+                      onClick={() => setStep("class")}
+                      data-testid="welcome-have-class-code"
+                    >
+                      {CLASS_JOIN_COPY.haveCode}
+                    </Button>
+                  )}
               </div>
             </form>
           </Card>

@@ -12,8 +12,10 @@ import { errorResponse } from "@/server/api";
 import { requireCoreConsent, requirePrincipal, requireStaffConsole } from "@/server/auth/guard";
 import { assertSameOrigin } from "@/server/auth/origin";
 import { assertClassCodeTriesLeft, recordFailedClassCode } from "@/server/auth/rate-limit";
+import { AuthError } from "@/server/auth/service";
 import type { Principal } from "@/server/auth/session";
 import { log } from "@/server/log";
+import { isSchoolFeaturesEnabled, schoolFeatureNotFoundResponse } from "@/server/runtime-policy";
 import {
   ClassJoinError,
   getClassInvite,
@@ -34,6 +36,7 @@ export async function handleClassCodeRequest(
   req: Request,
   kind: "lookup" | "join",
 ): Promise<Response> {
+  if (!isSchoolFeaturesEnabled()) return schoolFeatureNotFoundResponse();
   try {
     assertSameOrigin(req);
     const principal = await requirePrincipal(req, ["student"]);
@@ -64,6 +67,9 @@ export async function handleClassCodeRequest(
 type Audience = "teacher" | "staff";
 
 async function requireAudience(req: Request, audience: Audience): Promise<Principal> {
+  if (audience === "teacher" && !isSchoolFeaturesEnabled()) {
+    throw new AuthError("Not found", 404, "NOT_FOUND");
+  }
   return audience === "staff"
     ? requireStaffConsole(req)
     : requirePrincipal(req, ["teacher", "staff_admin"]);

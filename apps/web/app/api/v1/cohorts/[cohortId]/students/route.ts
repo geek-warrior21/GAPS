@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AddStudentRequestSchema } from "@gaps/contracts";
 import { errorResponse } from "@/server/api";
 import { assertCanAccessCohort, requirePrincipal } from "@/server/auth/guard";
+import { isSchoolFeaturesEnabled, schoolFeatureNotFoundResponse } from "@/server/runtime-policy";
 import {
   and,
   createOrUnarchiveWorld,
@@ -18,6 +19,7 @@ import { getCatalogCourses } from "@/server/worlds/catalog";
 import { loadCourseGraph, toDomainConcepts } from "@/server/worlds/course-graph";
 
 export async function POST(req: Request, { params }: { params: Promise<{ cohortId: string }> }) {
+  if (!isSchoolFeaturesEnabled()) return schoolFeatureNotFoundResponse();
   try {
     const { cohortId } = await params;
     const principal = await requirePrincipal(req, ["teacher", "staff_admin"]);

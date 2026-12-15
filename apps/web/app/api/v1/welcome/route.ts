@@ -4,6 +4,7 @@ import { errorResponse } from "@/server/api";
 import { getLearnerAudience } from "@/server/learn/audience";
 import { requireCoreConsent, requirePrincipal } from "@/server/auth/guard";
 import { getStudentOnboardingAndAiStatus } from "@/server/auth/welcome";
+import { isSchoolFeaturesEnabled } from "@/server/runtime-policy";
 import { getCatalogSuggestions } from "@/server/worlds/catalog";
 
 export async function GET(req: Request) {
@@ -26,6 +27,7 @@ export async function GET(req: Request) {
       suggestions: suggestionsPayload.suggestions,
       level: suggestionsPayload.level,
       aiAllowed: suggestionsPayload.aiAllowed,
+      schoolFeaturesEnabled: isSchoolFeaturesEnabled(),
     });
   } catch (err) {
     return errorResponse(err);

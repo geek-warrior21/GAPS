@@ -52,6 +52,7 @@ export default function SignupPage() {
   const [step, setStep] = useState<Step>("birth");
   const [policy, setPolicy] = useState<SignupAgePolicy | null>(null);
   const [signupMode, setSignupMode] = useState<SignupMode | null>(null);
+  const [schoolFeaturesEnabled, setSchoolFeaturesEnabled] = useState(true);
   const [inviteCode, setInviteCode] = useState("");
   const [day, setDay] = useState("");
   const [month, setMonth] = useState("");
@@ -122,6 +123,11 @@ export default function SignupPage() {
         // Both fail closed: adult_only, and invite-only.
         setPolicy(readSignupAgePolicy(body));
         setSignupMode(readSignupMode(body));
+        if (body && typeof body === "object" && "schoolFeaturesEnabled" in body) {
+          setSchoolFeaturesEnabled(
+            (body as { schoolFeaturesEnabled?: boolean }).schoolFeaturesEnabled !== false,
+          );
+        }
       });
     return () => {
       active = false;
@@ -522,7 +528,7 @@ export default function SignupPage() {
           ) : null}
         </div>
 
-        {step !== "under_18" && signupMode === "open" ? (
+        {step !== "under_18" && signupMode === "open" && schoolFeaturesEnabled ? (
           <div className="mt-4 flex justify-center">
             <SignupClassCodeField />
           </div>

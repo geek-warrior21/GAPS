@@ -5,9 +5,11 @@ import { errorResponse } from "@/server/api";
 import { requirePrincipal } from "@/server/auth/guard";
 import { assertSameOrigin } from "@/server/auth/origin";
 import { reportItemFromQueue } from "@/server/intel/class-approval";
+import { isSchoolFeaturesEnabled, schoolFeatureNotFoundResponse } from "@/server/runtime-policy";
 
 /** E1.4: a class teacher reports the AI-made item behind a review queue entry. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!isSchoolFeaturesEnabled()) return schoolFeatureNotFoundResponse();
   try {
     assertSameOrigin(req);
     const { id } = await params;

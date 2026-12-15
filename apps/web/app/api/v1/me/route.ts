@@ -4,20 +4,23 @@ import { requirePrincipal } from "@/server/auth/guard";
 import { getStudentOnboardingAndAiStatus } from "@/server/auth/welcome";
 import { getClassRemovedNotice, getMeClass } from "@/server/classes/membership";
 import { getAccountDeletionStatus } from "@/server/account/deletion";
+import { isSchoolFeaturesEnabled } from "@/server/runtime-policy";
 
 export async function GET(req: Request) {
   try {
     const principal = await requirePrincipal(req, undefined, { allowDeletionPending: true });
+    const schoolEnabled = isSchoolFeaturesEnabled();
     const isStudent = principal.role === "student";
     const [studentMeta, meClass, classNotice, deletion] = isStudent
       ? await Promise.all([
           getStudentOnboardingAndAiStatus(principal.userId),
-          getMeClass(principal.userId),
-          getClassRemovedNotice(principal.userId),
+          schoolEnabled ? getMeClass(principal.userId) : Promise.resolve(null),
+          schoolEnabled ? getClassRemovedNotice(principal.userId) : Promise.resolve(null),
           getAccountDeletionStatus(principal.userId),
         ])
       : [null, null, null, null];
     return NextResponse.json({
+      schoolFeaturesEnabled: schoolEnabled,
       user: {
         id: principal.userId,
         role: principal.role,

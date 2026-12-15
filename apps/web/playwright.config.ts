@@ -106,6 +106,8 @@ export default defineConfig({
         // Production defaults to invite-only sign-up (Session 10); journeys sign up freely here.
         // The invite path has its own route tests and the production-run check (docs/DEPLOY.md).
         SIGNUP_MODE: process.env.SIGNUP_MODE ?? "open",
+        // Existing school & class-join E2E suites run with school features enabled.
+        SCHOOL_FEATURES_ENABLED: process.env.SCHOOL_FEATURES_ENABLED ?? "true",
         // Dummy E2E-only Google OAuth values so Google buttons and redirects can be tested
         // against a stubbed consent endpoint; Playwright never contacts Google.
         GOOGLE_CLIENT_ID: "e2e-dummy-client-id.apps.googleusercontent.com",
@@ -145,6 +147,7 @@ export default defineConfig({
         DB_SSL: process.env.DB_SSL ?? "disable",
         APP_BASE_URL: "http://127.0.0.1:3102",
         SIGNUP_MODE: process.env.SIGNUP_MODE ?? "open",
+        SCHOOL_FEATURES_ENABLED: process.env.SCHOOL_FEATURES_ENABLED ?? "true",
         // Dummy E2E-only Google OAuth values so Google buttons and redirects can be tested
         // against a stubbed consent endpoint; Playwright never contacts Google.
         GOOGLE_CLIENT_ID: "e2e-dummy-client-id.apps.googleusercontent.com",
@@ -179,6 +182,7 @@ export default defineConfig({
         // collides with a developer's `pnpm dev` (.next/dev/lock) or the build under test.
         NEXT_DIST_DIR: E2E_DEV_DIST_DIR,
         DEV_TOOLS_ENABLED: "true",
+        SCHOOL_FEATURES_ENABLED: process.env.SCHOOL_FEATURES_ENABLED ?? "true",
         // Open-topic journeys use the mock provider here. It proves the wiring
         // and the player, not that a real model can teach.
         LLM_PROVIDER: "mock",

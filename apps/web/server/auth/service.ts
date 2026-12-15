@@ -31,6 +31,7 @@ import { createAuthSession, revokeSessionToken } from "./session";
 import {
   isDemoAdminAuthAllowed,
   isLocalBrowserTestHarness,
+  isSchoolFeaturesEnabled,
   type RuntimeEnv,
   runtimeEnv,
 } from "../runtime-policy";
@@ -294,6 +295,11 @@ export async function loginStaff(
     .limit(1);
 
   if (!user || !user.passwordHash) {
+    await verifyPasswordHash(req.password, await staffDummyHash());
+    throw staffSignInFailed();
+  }
+
+  if (user.role === "teacher" && !isSchoolFeaturesEnabled(env)) {
     await verifyPasswordHash(req.password, await staffDummyHash());
     throw staffSignInFailed();
   }

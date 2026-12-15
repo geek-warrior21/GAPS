@@ -91,6 +91,25 @@ export function areDevToolsEnabled(env: RuntimeEnv = runtimeEnv()): boolean {
 }
 
 /**
+ * Founder decision (16 Dec): the 13+ pilot is for individual learners. School-side features
+ * (teacher routes/APIs, teacher sign-in, class join, school shelves, DEMO7A seed) are parked
+ * behind SCHOOL_FEATURES_ENABLED. Default false in production and every env example; defaults to
+ * true only inside automated tests (NODE_ENV=test / VITEST=true) when unset so existing school
+ * and teacher test suites stay green unchanged.
+ */
+export function isSchoolFeaturesEnabled(env: RuntimeEnv = runtimeEnv()): boolean {
+  const raw = env.SCHOOL_FEATURES_ENABLED?.trim().toLowerCase();
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  if (isProductionRuntime(env)) return false;
+  return env.NODE_ENV === "test" || env.VITEST === "true";
+}
+
+export function schoolFeatureNotFoundResponse(): Response {
+  return Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
+}
+
+/**
  * The seeded demo administrator (admin@demo.gaps) exists to facilitate local
  * development preview. In a production runtime, this seeded credential must
  * never be allowed to authenticate.

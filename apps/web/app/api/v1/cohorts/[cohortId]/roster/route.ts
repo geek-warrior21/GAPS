@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { assertCanAccessCohort, requirePrincipal } from "@/server/auth/guard";
+import { isSchoolFeaturesEnabled, schoolFeatureNotFoundResponse } from "@/server/runtime-policy";
 import { loadTeacherScope } from "@/server/classes/teacher-scope";
 import { activeMembershipOf, learnerCohortIdColumn } from "@/server/classes/school";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@gaps/db";
 
 export async function GET(req: Request, { params }: { params: Promise<{ cohortId: string }> }) {
+  if (!isSchoolFeaturesEnabled()) return schoolFeatureNotFoundResponse();
   try {
     const { cohortId } = await params;
     const principal = await requirePrincipal(req, ["teacher", "staff_admin"]);

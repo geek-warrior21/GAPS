@@ -47,6 +47,7 @@ interface MeUser {
 export default function ProfilePage() {
   const router = useRouter();
   const [user, setUser] = useState<MeUser | null>(null);
+  const [schoolFeaturesEnabled, setSchoolFeaturesEnabled] = useState(true);
   const [homeData, setHomeData] = useState<WorldsHomeResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -68,12 +69,16 @@ export default function ProfilePage() {
         if (!meRes.ok) {
           throw new Error("Could not load your profile.");
         }
-        const meJson = (await meRes.json()) as { user: MeUser };
+        const meJson = (await meRes.json()) as {
+          user: MeUser;
+          schoolFeaturesEnabled?: boolean;
+        };
         if (meJson.user.status === "deletion_pending") {
           router.replace("/account/restore");
           return;
         }
         setUser(meJson.user);
+        setSchoolFeaturesEnabled(meJson.schoolFeaturesEnabled !== false);
         // G3: a failed or mismatched Google confirmation comes back with ?delete=…
         const deleteParam = new URL(window.location.href).searchParams.get("delete");
         if (deleteParam) {
@@ -225,7 +230,7 @@ export default function ProfilePage() {
               </Card>
             )}
 
-            {user.role === "student" && (
+            {user.role === "student" && schoolFeaturesEnabled && (
               <MyClassCard
                 initialClass={user.class ?? null}
                 onChanged={() => {

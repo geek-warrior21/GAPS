@@ -5,8 +5,10 @@ import { errorResponse } from "@/server/api";
 import { requirePrincipal } from "@/server/auth/guard";
 import { assertSameOrigin } from "@/server/auth/origin";
 import { resolveTeacherFlag } from "@/server/teacher/service";
+import { isSchoolFeaturesEnabled, schoolFeatureNotFoundResponse } from "@/server/runtime-policy";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!isSchoolFeaturesEnabled()) return schoolFeatureNotFoundResponse();
   try {
     assertSameOrigin(req);
     const { id } = await params;

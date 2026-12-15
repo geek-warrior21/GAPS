@@ -92,6 +92,10 @@ export const SignupPolicyResponseSchema = z.object({
    * missing mode as invite: readSignupMode).
    */
   signupMode: z.enum(SIGNUP_MODES).optional(),
+  /** Founder decision (16 Dec): parked school features (class join, teacher routes). */
+  schoolFeaturesEnabled: z.boolean().optional(),
+  /** Pilot invite minimum age (default 13). */
+  pilotMinAge: z.number().int().min(1).max(18).optional(),
 });
 export type SignupPolicyResponse = z.infer<typeof SignupPolicyResponseSchema>;
 

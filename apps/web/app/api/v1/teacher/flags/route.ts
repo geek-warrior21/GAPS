@@ -3,8 +3,10 @@ import { getDb } from "@gaps/db";
 import { errorResponse } from "@/server/api";
 import { requirePrincipal } from "@/server/auth/guard";
 import { listTeacherFlags } from "@/server/teacher/service";
+import { isSchoolFeaturesEnabled, schoolFeatureNotFoundResponse } from "@/server/runtime-policy";
 
 export async function GET(req: Request) {
+  if (!isSchoolFeaturesEnabled()) return schoolFeatureNotFoundResponse();
   try {
     const principal = await requirePrincipal(req, ["teacher", "staff_admin"]);
     const url = new URL(req.url);

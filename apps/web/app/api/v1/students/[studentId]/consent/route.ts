@@ -3,8 +3,10 @@ import { RecordConsentRequestSchema } from "@gaps/contracts";
 import { errorResponse } from "@/server/api";
 import { assertCanAccessStudent, requirePrincipal } from "@/server/auth/guard";
 import { consentRecords, eq, getDb, users } from "@gaps/db";
+import { isSchoolFeaturesEnabled, schoolFeatureNotFoundResponse } from "@/server/runtime-policy";
 
 export async function POST(req: Request, { params }: { params: Promise<{ studentId: string }> }) {
+  if (!isSchoolFeaturesEnabled()) return schoolFeatureNotFoundResponse();
   try {
     const { studentId } = await params;
     const principal = await requirePrincipal(req, ["teacher", "staff_admin"]);
