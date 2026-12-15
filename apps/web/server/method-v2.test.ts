@@ -7,6 +7,7 @@ import {
   getDb,
   packItems,
   pedagogyStats,
+  users,
 } from "@gaps/db";
 import { replayBeliefs, VERIFIER_VERSION, type CheckedAttempt } from "@gaps/domain";
 import {
@@ -280,6 +281,8 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
 
     const studentId = "stu_01J00000000000000000000007"; // Asha
     const conceptId = proc!.conceptIds[0]!;
+    // Ensure a clean starting state (so repeated runs don't resume mid-concept from a prior run)
+    await db.update(users).set({ settings: {} }).where(eq(users.id, studentId));
     const { world } = await createOrUnarchiveWorld(db, {
       id: `wld_m1test_${Date.now()}`,
       studentId,
