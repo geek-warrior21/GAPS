@@ -5,6 +5,7 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { backfillWorlds, deterministicWorldId } from "./backfill";
 import { closeSqlClients, getDb, type DbClient } from "./client";
 import { syncContent } from "./content-sync";
+import { syncMethodV2FixturesToDb } from "./content-sync-v2";
 import { hashPassword, hashPin } from "./crypto";
 import { encryptTotpSecret, resolveTotpKey } from "./totp";
 import { loadRootEnv } from "./env";
@@ -1419,6 +1420,9 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
 
   // 13. Idempotent E2 backfill & E1-only belief replay (§A20.6)
   await backfillGeneratedEvidenceAndReplay(db);
+
+  // 14. Optional Content Standard v2 fixture world sync (dev only, METHOD_V2_FIXTURE_WORLD=true)
+  await syncMethodV2FixturesToDb(db);
 
   return {
     orgId,

@@ -13,6 +13,7 @@ export * from "./db-timeouts";
 export * from "./lock-watchdog";
 export * from "./totp";
 export * from "./content-sync";
+export * from "./content-sync-v2";
 export * from "./backfill";
 export * from "./replay";
 export * from "./replay-e2";
