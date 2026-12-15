@@ -91,3 +91,62 @@ Phases 1–2 (`knowledgeType`, method registry record, pack v2 / `TopicFileSchem
 - `pnpm install`: passed (1.8 s).
 - `pnpm typecheck`: passed across all workspaces.
 - `pnpm lint`: passed (0 errors; 2 pre-existing warnings in `apps/web/server/earned-trust.test.ts` and `apps/web/server/intel/promotion.ts`).
+
+---
+
+## 16 Dec status
+
+### 1. Snapshot & branches
+
+- **`~/Desktop/GAPS-Gem` (Clau, read-only):** branch `feat/intel` at `5eb7d49` (2026-12-07), working tree clean.
+- **`~/Desktop/GAPS-Gem-wt` (Gem):** branch `gem/work` at `b4e43ca` (2026-12-15), untracked local-only files: `docs/DEMO_REVIEW_SHEET.md`, `docs/screens/`.
+- **Worktrees:** `/Users/gyan/Desktop/GAPS` (`e62b296`, `main`), `/Users/gyan/Desktop/GAPS-Gem` (`5eb7d49`, `feat/intel`), `/Users/gyan/Desktop/GAPS-Gem-wt` (`b4e43ca`, `gem/work`).
+- **Branch drift:** `gem/work`, `demo`, and `origin/demo` are identical at `b4e43ca` (`git log gem/work..demo` and `demo..gem/work` are both empty). `origin/hostinger-deploy` is at `b4bef75` (`bundle b4e43ca...`). `feat/intel` has 0 commits since 13 Dec.
+
+### 2. What landed since 13 Dec
+
+| Item                                                                                                                  | Status                                   | Commits / notes                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. S1 Part 0 (`AGENTS.md` updated)                                                                                    | Not started                              | —                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 2. S1 Part 1 (Content Standard v2, `docs/content-templates/`)                                                         | Not started                              | `docs/CONTENT_STANDARD.md` is still v1                                                                                                                                                                                                                                                                                                                                                                                         |
+| 3. S1 Part 2 (`fixtures/content-v2/`)                                                                                 | Not started                              | Directory does not exist                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 4. S1 Part 3 (6 Show–Guide–Solo item components + `/console/components`)                                              | Not started                              | `/console/components` exists from I3 for existing registry components only                                                                                                                                                                                                                                                                                                                                                     |
+| 5. Demo Prompt A (5 library topics, all v1, 3 concepts × 16 questions = 48 each, no boss)                             | Landed (5 must-haves; 2 stretch skipped) | `1048269` (Physical & Chemical Changes, ch 5), `c6fd9df` (Heat, ch 3), `3037ab7` (Motion & Time, ch 9), `dbf6429` (Our Solar System, no chapter), `e93b3de` (Money basics, no chapter); wire-up `7021619`, `b1f1140`, `6bddeac`                                                                                                                                                                                                |
+| 6. Demo Prompt B (delegated review flip, Hostinger deploy kit, `demo:reset`, `DEMO_SCRIPT.md`, CI `hostinger-deploy`) | Landed                                   | `14113f6`, `cd49896`, `21ef287`, `51c789b`, `42e90c0`, `90b2e31`, `65c3f55`, `e11a76d`, `922e6a1`, `989bd77`, `b4e43ca` (review recorded via `content_reviews` in `demo:reset` as `agent-check (founders delegated, 14 Dec 2026)`; `plan.csv` rows stay `draft`; Node `check-node.mjs` already allows any `22.x`; DB pool `DB_POOL_MAX=10`; CI uses `nodeLinker: hoisted` + moves `node_modules` into `apps/web/node_modules`) |
+| 7. My school (`/school`, School/Beyond-school shelves, school-anchored Daily Quest)                                   | Not started                              | Only `content/catalog/plan.csv` (143 Class 6–10 syllabus rows) exists                                                                                                                                                                                                                                                                                                                                                          |
+| 8. Logo swap, PWA install                                                                                             | Not started                              | —                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 9. Session 2 (`method-1.0` arc, R1–R6, twin serving)                                                                  | Not started                              | Blocked on Session 1                                                                                                                                                                                                                                                                                                                                                                                                           |
+
+### 3. Health of `gem/work`
+
+- Shell `node -v`: `v26.7.0`; `pnpm exec node -v`: **`v22.23.5`**; `pnpm check:node`: **PASS**.
+- `pnpm install --frozen-lockfile`: **PASS** (48ms).
+- `pnpm typecheck`: **PASS** (all 8 packages + `apps/web`).
+- `pnpm lint`: **PASS** (0 errors, 2 pre-existing warnings).
+- `pnpm content:check`: **PASS** (42 curated templates × 500 seeds; 143 catalog plan rows; 5 committed v1 catalog topic files; 0 v2 files; 4 curated lessons marked draft in files).
+- `pnpm check:no-hardcoded-content`: **PASS** (730 files).
+- `pnpm copy:check`: **PASS** (`en.json`, `en.console.json`, message groups, 105 Worlds UI files).
+- `pnpm check:bundle`: **PASS** (16 student routes ≤ 200.0 KB gz; max `/` 184.3 KB).
+
+### 4. Safety
+
+- **`COOKIE_INSECURE`:** Read only in `apps/web/server/auth/service.ts:78` (and tested in `oauth-state.test.ts`). Not in any committed `.env*` file, not in `docs/HPANEL_ENV.local.md`, not in `.github/workflows/hostinger-bundle.yml`. Mentioned only in `docs/DEMO_SCRIPT.md` line 5 (laptop LAN plain-HTTP start command) and `docs/AGENT_HANDOFF.md`.
+- **Local secret/account files:** `.env.demo.local`, `docs/DEMO_ACCOUNTS.local.md`, and `docs/HPANEL_ENV.local.md` are all gitignored and have **0 commits** across all branches (`git log --all`).
+- **Secret scan:** `pnpm check:secrets` **PASS** (1,250 tracked files clean). Full source-branch history scan found **0** Google client secrets, real `SESSION_SECRET`s, API keys, private keys, or Supabase DB URLs (only local dev `localhost` defaults in `.env.example`).
+- **Production guards:** `CONTENT_SERVE_DRAFTS=false` serves only `content_reviews`-approved content; `assertDemoSeedAllowed` refuses `NODE_ENV=production` unless `SEED_DEMO=true` (demo instance only); `pnpm demo:reset` refuses without `SEED_DEMO=true`.
+
+### 5. Session 2 readiness
+
+- **Status: BLOCKED** — Session 1 has not started. Missing: `content: standard v2 for Show–Guide–Solo`, `registry: Show–Guide–Solo item components`, `fixtures/content-v2/`, and all S1 engine hooks (role-based serving, B/C fade, R3 spare, twin serving, peek-as-help).
+- **Drift:** `demo` and `gem/work` are already aligned at `b4e43ca` — no cherry-picking needed.
+- **Upgrading the 5 demo topics from v1 to v2:** All 5 are v1 (`standard: 1`). Upgrading each to v2 requires adding `knowledgeType` per concept, worked-model block (A, B, C, spare with fade blanks), role tags (`probe`, `why`, `guided`, `solo`, `review`, `errorSpot`, `challenge`), `variantGroup` twin pairs, and reflection/checklist/off-app blocks where required (~20–30 min per topic once v2 schema + `content:check` land).
+
+### 6. Open items since 13 Dec
+
+- **Founder decision:** Replace delegated `agent-check` review on the 5 demo topics with a real founder review (and wipe/rotate the demo instance + remove `SEED_DEMO=true` after the 15 Dec demo).
+- **Founder decision:** Decide whether catalog / T3 library worlds should support Boss Battles (currently `computeWorldBossInfos` checks curated T1 templates only).
+- **Engineering:** Run Session 1 (Content Standard v2 + 6 Show–Guide–Solo item components + `fixtures/content-v2/`).
+- **Engineering:** Run Session 2 (`method-1.0` arc, R1–R6, twin serving, planner bounds).
+- **Engineering:** Upgrade the 5 demo library topic files from v1 to v2 once Session 1 lands; optionally add stretch topics #6 (Light) and #7 (Coding).
+- **Engineering:** Build "My school" (`/school`, School/Beyond-school shelves, school-anchored Daily Quest) and wire chapter links.
+- **Engineering:** Revisit `docs/AGENT_HANDOFF.md` R35 (`COOKIE_INSECURE` documentation) and teacher CSV export if needed.
