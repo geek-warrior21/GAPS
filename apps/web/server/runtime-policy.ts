@@ -101,9 +101,9 @@ export function isSchoolFeaturesEnabled(env: RuntimeEnv = runtimeEnv()): boolean
   const raw = env.SCHOOL_FEATURES_ENABLED?.trim().toLowerCase();
   if (raw === "true") return true;
   if (raw === "false") return false;
-  if (env.VITEST === "true") return true;
+  // Never honour test-only switches (VITEST / NODE_ENV=test) when NODE_ENV=production.
   if (isProductionRuntime(env)) return false;
-  return env.NODE_ENV === "test";
+  return env.NODE_ENV === "test" || env.VITEST === "true";
 }
 
 export function schoolFeatureNotFoundResponse(): Response {

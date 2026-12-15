@@ -209,6 +209,7 @@ describe("A4: teacher and staff sign-in", () => {
     // F5: E2E tests give each browser context its own address; production limits are unchanged.
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("PLAYWRIGHT_TEST", "");
+    vi.stubEnv("SCHOOL_FEATURES_ENABLED", "true");
     const teacher = await makeUser("teacher");
     const address = "198.51.100.77";
     for (let i = 1; i <= 4; i++) {
