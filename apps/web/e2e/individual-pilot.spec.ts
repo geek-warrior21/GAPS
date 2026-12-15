@@ -81,20 +81,27 @@ test.describe("Individual pilot (13+) invite-to-first-item journey", () => {
       await expect(page.getByTestId("session-exit-btn")).toBeVisible({ timeout: 15000 });
       await page.screenshot({ path: path.join(SCREENS_DIR, "04-first-item.png") });
 
-      // Submit an answer on the first item
-      const input = page
-        .locator("input[type='text'], input[inputmode='decimal'], input[inputmode='numeric']")
-        .first();
-      if (await input.isVisible().catch(() => false)) {
-        await input.fill("1/2");
+      // Submit an answer on the first item (supports fraction keypad, text input, or choice)
+      const moveBottomBtn = page.getByRole("button", { name: "Move to bottom box" });
+      if (await moveBottomBtn.isVisible().catch(() => false)) {
+        await page.getByRole("button", { name: "1", exact: true }).click();
+        await moveBottomBtn.click();
+        await page.getByRole("button", { name: "2", exact: true }).click();
       } else {
-        const option = page.locator("button[role='radio'], [data-testid^='choice-']").first();
-        if (await option.isVisible().catch(() => false)) {
-          await option.click();
+        const input = page
+          .locator("input[type='text'], input[inputmode='decimal'], input[inputmode='numeric']")
+          .first();
+        if (await input.isVisible().catch(() => false)) {
+          await input.fill("1/2");
+        } else {
+          const option = page.locator("button[role='radio'], [data-testid^='choice-']").first();
+          if (await option.isVisible().catch(() => false)) {
+            await option.click();
+          }
         }
       }
       const checkBtn = page.getByRole("button", { name: /check/i }).first();
-      if (await checkBtn.isVisible().catch(() => false)) {
+      if (await checkBtn.isEnabled().catch(() => false)) {
         await checkBtn.click();
         await page.waitForTimeout(400);
       }
