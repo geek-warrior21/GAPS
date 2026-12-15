@@ -196,11 +196,22 @@ export function PlanDetailClient({ planId }: { readonly planId: string }) {
             ) : (
               <DataTable
                 caption={C.planTraces}
-                headers={[C.colCreated, "situation", "source", "beat", "move", C.colFallback]}
+                headers={[
+                  C.colCreated,
+                  "phase",
+                  "rule",
+                  "situation",
+                  "source",
+                  "beat",
+                  "move",
+                  C.colFallback,
+                ]}
               >
                 {data.traces.map((t) => (
                   <tr key={t.id} className="border-t border-line">
                     <td className="px-3 py-2">{new Date(t.createdAt).toLocaleString()}</td>
+                    <td className="px-3 py-2">{t.phase ?? "—"}</td>
+                    <td className="px-3 py-2">{t.ruleFired ?? "—"}</td>
                     <td className="px-3 py-2">{t.situation ?? "—"}</td>
                     <td className="px-3 py-2">{t.source}</td>
                     <td className="px-3 py-2">{t.beatId ?? "—"}</td>

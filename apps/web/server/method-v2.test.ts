@@ -4,6 +4,7 @@ import {
   gradeMethodV2FixtureItem,
   isMethodV2FixtureWorldEnabled,
   loadMethodV2Fixtures,
+  runMethodV1FixtureJourney,
   stripMethodV2ItemForClient,
 } from "./method-v2/fixture-world";
 
@@ -165,5 +166,53 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
     const belief = replayBeliefs("quad.factorise", attempts, { templatesForConcept: 4 });
     expect(belief.status).toBe("not_assessed");
     expect(belief.history).toHaveLength(0);
+  });
+
+  it("runs all 4 v2 fixture types end to end in method-1.0 rules mode with zero key leaks and no repeated items", () => {
+    const fixtures = loadMethodV2Fixtures(ENABLED_ENV);
+    const forbidden = [
+      "key",
+      "answerKey",
+      "reasonKey",
+      "buggyAnswers",
+      "distractorMap",
+      "flawTags",
+      "modelAnswer",
+      "blankAnswer",
+    ];
+
+    for (const fixture of fixtures) {
+      // Standard full 6-phase journey (with misconception twin on first guided/solo item)
+      const fullRun = runMethodV1FixtureJourney(fixture, {
+        probeCorrectUnaided: false,
+        triggerMisconceptionOnce: true,
+        earlierDueConcepts: ["prev_concept_1"],
+      });
+      expect(fullRun.phaseSequence).toEqual([
+        "PREVIEW",
+        "SHOW",
+        "GUIDE",
+        "SOLO",
+        "REFLECT",
+        "ADVANCE",
+      ]);
+      expect(fullRun.rulesFired).toContain("R6_SPACED_REVIEW");
+      // Never serve the same item twice in a session
+      expect(new Set(fullRun.servedItemIds).size).toBe(fullRun.servedItemIds.length);
+      // I9: zero keys/buggyAnswers/modelAnswer on any served client payload across all phases
+      for (const payload of fullRun.clientPayloads) {
+        const json = JSON.stringify(payload);
+        for (const field of forbidden) {
+          expect(json, `${fixture.slug} leaked ${field}`).not.toContain(`"${field}":`);
+        }
+      }
+      // Every trace records its phase
+      expect(fullRun.traces.every((t) => Boolean(t.phase))).toBe(true);
+
+      // Fast-lane journey (R1: probe right unaided -> PREVIEW -> SOLO -> REFLECT -> ADVANCE)
+      const fastRun = runMethodV1FixtureJourney(fixture, { probeCorrectUnaided: true });
+      expect(fastRun.phaseSequence).toEqual(["PREVIEW", "SOLO", "REFLECT", "ADVANCE"]);
+      expect(fastRun.rulesFired).toContain("R1_FAST_LANE");
+    }
   });
 });

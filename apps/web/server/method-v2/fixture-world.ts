@@ -12,6 +12,19 @@ import {
   verifyUnscoredMethodResponse,
   type MethodV2VerifyResult,
 } from "@gaps/domain";
+import {
+  chooseLeadRouteR4,
+  compileMethodV1Arc,
+  evaluateR1FastLane,
+  evaluateR3FadeSpeed,
+  evaluateR5Misconception,
+  planR6Review,
+  selectTwinItem,
+  type MethodDecisionTrace,
+  type MethodPhase,
+  type MethodRuleId,
+  type MethodSettings,
+} from "@gaps/intelligence";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../../..");
@@ -279,5 +292,235 @@ export function gradeMethodV2FixtureItem(
           },
         }
       : {}),
+  };
+}
+
+export interface FixtureJourneyOptions {
+  /** Simulate answering the PREVIEW probe right unaided (triggers R1 fast lane). */
+  readonly probeCorrectUnaided?: boolean;
+  /** Simulate triggering a misconception on the first guided/solo item (triggers R5 + twin). */
+  readonly triggerMisconceptionOnce?: boolean;
+  readonly earlierDueConcepts?: readonly string[];
+  readonly settings?: MethodSettings;
+}
+
+export interface FixtureJourneyResult {
+  readonly slug: string;
+  readonly knowledgeType: TopicFileV2["concepts"][number]["knowledgeType"];
+  readonly leadRoute: "picture" | "everyday" | "steps";
+  readonly phaseSequence: readonly MethodPhase[];
+  readonly rulesFired: readonly MethodRuleId[];
+  readonly traces: readonly MethodDecisionTrace[];
+  readonly servedItemIds: readonly string[];
+  readonly clientPayloads: readonly Record<string, unknown>[];
+  readonly evidenceGrades: readonly EvidenceGrade[];
+}
+
+function correctResponseForItem(item: ItemV2): unknown {
+  if (item.kind === "answer_reason") {
+    return { answer: item.answerKey, reason: item.reasonKey };
+  }
+  if (item.kind === "checklist_plan") {
+    return { checked: [item.checklist[0] ?? "c1"], planId: "p1" };
+  }
+  if (item.kind === "off_app_task") {
+    return { status: "did_it" };
+  }
+  if (item.kind === "quantity") {
+    const unit = item.acceptedUnits[0] ?? "";
+    return unit ? `${item.value} ${unit}` : item.value;
+  }
+  return (item as { key?: unknown }).key ?? "";
+}
+
+function wrongMisconceptionResponseForItem(item: ItemV2): unknown | null {
+  if (item.kind === "choice" || item.kind === "exemplar_compare") {
+    const entry = Object.entries(item.distractorMap).find(([, mc]) => mc !== "careless");
+    return entry ? entry[0] : null;
+  }
+  if (item.kind === "worked_step" && item.buggyAnswers && item.buggyAnswers.length > 0) {
+    return item.buggyAnswers[0]!.value;
+  }
+  if (item.kind === "answer_reason" && item.distractorMap) {
+    const entry = Object.entries(item.distractorMap).find(([, mc]) => mc !== "careless");
+    if (entry) return { answer: item.answerKey, reason: entry[0] };
+  }
+  return null;
+}
+
+/**
+ * Runs a full Show–Guide–Solo (method-1.0) rules-mode journey over a v2 fixture topic's first
+ * concept. Strips every client payload (I9), enforces never-same-item-twice, applies R1–R6,
+ * and records phase + ruleFired on every decision trace.
+ */
+export function runMethodV1FixtureJourney(
+  fixture: TopicFileV2,
+  options: FixtureJourneyOptions = {},
+): FixtureJourneyResult {
+  const concept = fixture.concepts[0]!;
+  const itemsById = new Map(concept.items.map((it) => [it.id, it]));
+  const r4 = chooseLeadRouteR4({
+    knowledgeType: concept.knowledgeType,
+    learnerHistory: [],
+    settings: options.settings,
+  });
+
+  const arc = compileMethodV1Arc(concept, {
+    leadRoute: r4.route,
+    reviewConceptIds: options.earlierDueConcepts ?? [],
+    scoredEvidenceGrade: "E2",
+    settings: options.settings,
+  });
+
+  const traces: MethodDecisionTrace[] = [];
+  const rulesFired: MethodRuleId[] = [];
+  const seenItemIds = new Set<string>();
+  const servedItemIds: string[] = [];
+  const clientPayloads: Record<string, unknown>[] = [];
+  const evidenceGrades: EvidenceGrade[] = [];
+  const sessionMisconceptions: Record<string, number> = {};
+
+  let skipToSolo = false;
+  let guideUnassistedStreak = 0;
+  let misconceptionTriggered = false;
+
+  for (const step of arc.steps) {
+    if (skipToSolo && (step.phase === "SHOW" || step.phase === "GUIDE")) {
+      continue;
+    }
+
+    let ruleFired: MethodRuleId | null = null;
+    let grade: EvidenceGrade = step.evidenceGrade;
+
+    if (step.itemId) {
+      const item = itemsById.get(step.itemId);
+      if (item && !seenItemIds.has(item.id)) {
+        seenItemIds.add(item.id);
+        servedItemIds.push(item.id);
+        clientPayloads.push(stripMethodV2ItemForClient(item));
+
+        let response: unknown = correctResponseForItem(item);
+        let assistance: 0 | 1 | 2 | 3 = 0;
+
+        if (step.kind === "probe" && !options.probeCorrectUnaided) {
+          assistance = 1;
+        } else if (
+          options.triggerMisconceptionOnce &&
+          !misconceptionTriggered &&
+          (step.kind === "guided_item" || step.kind === "solo_item")
+        ) {
+          const buggy = wrongMisconceptionResponseForItem(item);
+          if (buggy !== null) {
+            response = buggy;
+            misconceptionTriggered = true;
+          }
+        }
+
+        const graded = gradeMethodV2FixtureItem(item, response, concept.misconceptions);
+        grade = graded.evidenceGrade;
+
+        if (step.kind === "probe") {
+          const r1 = evaluateR1FastLane({
+            phase: "PREVIEW",
+            role: "probe",
+            outcome: graded.outcome,
+            assistanceLevel: assistance,
+            settings: options.settings,
+          });
+          if (r1.jumpToPhase === "SOLO" && r1.ruleFired) {
+            skipToSolo = true;
+            ruleFired = r1.ruleFired;
+            rulesFired.push(r1.ruleFired);
+          }
+        }
+
+        if (
+          step.phase === "GUIDE" &&
+          step.scored &&
+          graded.outcome === "correct" &&
+          assistance === 0
+        ) {
+          guideUnassistedStreak += 1;
+          const r3 = evaluateR3FadeSpeed({
+            phase: "GUIDE",
+            guideUnassistedStreak,
+            guideRung2PlusCount: 0,
+            extraModelsUsed: 0,
+            settings: options.settings,
+          });
+          if (r3.action === "early_exit_to_solo" && r3.ruleFired) {
+            skipToSolo = true;
+            ruleFired = r3.ruleFired;
+            rulesFired.push(r3.ruleFired);
+          }
+        }
+
+        if (graded.outcome === "not_yet" && graded.misconceptionId) {
+          const r5 = evaluateR5Misconception(graded.misconceptionId, sessionMisconceptions);
+          sessionMisconceptions[graded.misconceptionId] =
+            (sessionMisconceptions[graded.misconceptionId] ?? 0) + 1;
+          if (r5.ruleFired) {
+            ruleFired = r5.ruleFired;
+            rulesFired.push(r5.ruleFired);
+            const twin = selectTwinItem(concept.items, item, seenItemIds);
+            if (twin) {
+              seenItemIds.add(twin.id);
+              servedItemIds.push(twin.id);
+              clientPayloads.push(stripMethodV2ItemForClient(twin));
+              const twinGrade = gradeMethodV2FixtureItem(
+                twin,
+                correctResponseForItem(twin),
+                concept.misconceptions,
+              );
+              evidenceGrades.push(twinGrade.evidenceGrade);
+              traces.push({
+                stepId: `${step.id}_twin`,
+                phase: step.phase,
+                kind: step.kind,
+                ruleFired: r5.ruleFired,
+                itemId: twin.id,
+                evidenceGrade: twinGrade.evidenceGrade,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    if (step.phase === "ADVANCE") {
+      const r6 = planR6Review(concept.key, options.earlierDueConcepts ?? []);
+      ruleFired = r6.ruleFired;
+      rulesFired.push(r6.ruleFired);
+    }
+
+    evidenceGrades.push(grade);
+    traces.push({
+      stepId: step.id,
+      phase: step.phase,
+      kind: step.kind,
+      ruleFired,
+      route: step.route,
+      itemId: step.itemId,
+      evidenceGrade: grade,
+    });
+  }
+
+  const phaseSequence: MethodPhase[] = [];
+  for (const t of traces) {
+    if (phaseSequence[phaseSequence.length - 1] !== t.phase) {
+      phaseSequence.push(t.phase);
+    }
+  }
+
+  return {
+    slug: fixture.slug,
+    knowledgeType: concept.knowledgeType,
+    leadRoute: arc.leadRoute,
+    phaseSequence,
+    rulesFired,
+    traces,
+    servedItemIds,
+    clientPayloads,
+    evidenceGrades,
   };
 }

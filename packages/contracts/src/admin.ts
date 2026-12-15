@@ -83,6 +83,8 @@ export const AdminPlanDetailResponseSchema = z.object({
       source: z.string(),
       beatId: z.string().nullable(),
       moveId: z.string().nullable(),
+      phase: z.string().nullable().optional(),
+      ruleFired: z.string().nullable().optional(),
       fallbackUsed: z.boolean(),
       latencyMs: z.number().int(),
       result: z.unknown(),
