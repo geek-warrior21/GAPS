@@ -271,7 +271,7 @@ export function InputExemplarCompareScreen({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {content?.exampleA ? (
           <div className="rounded-[var(--radius-sm)] border border-line bg-surface-2 p-3 space-y-1">
-            <p className="font-body text-[12px] font-bold uppercase tracking-wide text-primary-deep">
+            <p className="font-body text-[12px] font-bold tracking-wide text-primary-deep">
               {methodMessages.exampleA}
             </p>
             <p className="font-body text-[15px] text-ink leading-[1.45]">{content.exampleA}</p>
@@ -288,7 +288,7 @@ export function InputExemplarCompareScreen({
         ) : null}
         {content?.exampleB ? (
           <div className="rounded-[var(--radius-sm)] border border-line bg-surface-2 p-3 space-y-1">
-            <p className="font-body text-[12px] font-bold uppercase tracking-wide text-primary-deep">
+            <p className="font-body text-[12px] font-bold tracking-wide text-primary-deep">
               {methodMessages.exampleB}
             </p>
             <p className="font-body text-[15px] text-ink leading-[1.45]">{content.exampleB}</p>
@@ -482,7 +482,7 @@ export function MethodChecklistPlanScreen({
       data-testid="screen-method-checklist-plan"
       className="space-y-4 !p-4 shadow-[0_2px_0_var(--line)]"
     >
-      <p className="font-body text-[13px] font-bold uppercase tracking-wide text-primary-deep">
+      <p className="font-body text-[13px] font-bold tracking-wide text-primary-deep">
         {methodMessages.checklistHeading}
       </p>
       {content?.prompt ? (
@@ -514,7 +514,20 @@ export function MethodChecklistPlanScreen({
                     isChecked ? "bg-primary border-primary text-surface" : "border-line bg-surface"
                   }`}
                 >
-                  {isChecked ? "✓" : ""}
+                  {isChecked ? (
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="h-3.5 w-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                    </svg>
+                  ) : null}
                 </span>
                 <span>{point}</span>
               </button>
@@ -603,7 +616,7 @@ export function MethodOffAppTaskScreen({
       className="space-y-4 !p-4 shadow-[0_2px_0_var(--line)]"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="font-body text-[13px] font-bold uppercase tracking-wide text-primary-deep">
+        <p className="font-body text-[13px] font-bold tracking-wide text-primary-deep">
           {methodMessages.offAppHeading}
         </p>
         {timeLabel ? (
