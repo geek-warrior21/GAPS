@@ -367,18 +367,18 @@ export function WorkedExampleStepperScreen({
                     disabled={idx === 0 || callbacks?.disabled}
                     aria-label={`${methodMessages.moveUp}: ${label}`}
                     onClick={() => moveOrder(idx, -1)}
-                    className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-line bg-surface font-body text-[14px] font-bold text-ink disabled:opacity-40 ui-focus-ring cursor-pointer motion-reduce:transition-none"
+                    className="min-h-[44px] min-w-[44px] px-2 rounded-[var(--radius-sm)] border border-line bg-surface font-body text-[12px] font-bold text-ink disabled:opacity-40 ui-focus-ring cursor-pointer motion-reduce:transition-none"
                   >
-                    ↑
+                    {methodMessages.moveUp}
                   </button>
                   <button
                     type="button"
                     disabled={idx === orderedEntries.length - 1 || callbacks?.disabled}
                     aria-label={`${methodMessages.moveDown}: ${label}`}
                     onClick={() => moveOrder(idx, 1)}
-                    className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-line bg-surface font-body text-[14px] font-bold text-ink disabled:opacity-40 ui-focus-ring cursor-pointer motion-reduce:transition-none"
+                    className="min-h-[44px] min-w-[44px] px-2 rounded-[var(--radius-sm)] border border-line bg-surface font-body text-[12px] font-bold text-ink disabled:opacity-40 ui-focus-ring cursor-pointer motion-reduce:transition-none"
                   >
-                    ↓
+                    {methodMessages.moveDown}
                   </button>
                 </div>
               </li>

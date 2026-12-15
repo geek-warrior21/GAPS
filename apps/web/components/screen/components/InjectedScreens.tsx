@@ -177,13 +177,13 @@ function NotYetPanel({
             className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5"
           >
             <div className="rounded-[14px] bg-surface border border-feedback-line p-3 space-y-1">
-              <p className="font-body text-[12px] font-bold uppercase tracking-wide text-orange-ink">
+              <p className="font-body text-[12px] font-bold tracking-wide text-orange-ink">
                 {messages.method.contrastCommonSlip}
               </p>
               <p className="font-body text-[14px] text-ink leading-[1.4]">{data.contrast.wrong}</p>
             </div>
             <div className="rounded-[14px] bg-green-soft border border-green-line p-3 space-y-1">
-              <p className="font-body text-[12px] font-bold uppercase tracking-wide text-green-ink">
+              <p className="font-body text-[12px] font-bold tracking-wide text-green-ink">
                 {messages.method.contrastBetterVersion}
               </p>
               <p className="font-body text-[14px] text-ink leading-[1.4]">{data.contrast.right}</p>

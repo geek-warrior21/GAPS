@@ -183,18 +183,18 @@ export function InputTextReaderScreen({
                   disabled={props.disabled || idx === 0}
                   aria-label={`${methodMessages.moveUp}: ${opt.label}`}
                   onClick={() => moveOrder(idx, -1)}
-                  className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-line bg-surface-2 font-body text-[14px] text-ink disabled:opacity-40"
+                  className="min-h-[44px] min-w-[44px] px-2 rounded-[var(--radius-sm)] border border-line bg-surface-2 font-body text-[12px] font-bold text-ink disabled:opacity-40"
                 >
-                  ↑
+                  {methodMessages.moveUp}
                 </button>
                 <button
                   type="button"
                   disabled={props.disabled || idx === ordered.length - 1}
                   aria-label={`${methodMessages.moveDown}: ${opt.label}`}
                   onClick={() => moveOrder(idx, 1)}
-                  className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-line bg-surface-2 font-body text-[14px] text-ink disabled:opacity-40"
+                  className="min-h-[44px] min-w-[44px] px-2 rounded-[var(--radius-sm)] border border-line bg-surface-2 font-body text-[12px] font-bold text-ink disabled:opacity-40"
                 >
-                  ↓
+                  {methodMessages.moveDown}
                 </button>
               </div>
             </li>

@@ -117,25 +117,25 @@ export default function SignupPage() {
       .catch(() => {});
 
     fetch("/api/v1/auth/signup/policy")
-      .then(async (res) => (res.ok ? ((await res.json().catch(() => null)) as unknown) : null))
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const schoolHeader = res.headers.get("X-Gaps-School-Features");
+        const minAgeHeader = res.headers.get("X-Gaps-Pilot-Min-Age");
+        if (active && schoolHeader !== null) {
+          setSchoolFeaturesEnabled(schoolHeader !== "0");
+        }
+        if (active && minAgeHeader !== null) {
+          const parsed = Number.parseInt(minAgeHeader, 10);
+          if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 18) setPilotMinAge(parsed);
+        }
+        return (await res.json().catch(() => null)) as unknown;
+      })
       .catch(() => null)
       .then((body) => {
         if (!active) return;
         // Both fail closed: adult_only, and invite-only.
         setPolicy(readSignupAgePolicy(body));
         setSignupMode(readSignupMode(body));
-        if (body && typeof body === "object" && "schoolFeaturesEnabled" in body) {
-          setSchoolFeaturesEnabled(
-            (body as { schoolFeaturesEnabled?: boolean }).schoolFeaturesEnabled !== false,
-          );
-        }
-        if (
-          body &&
-          typeof body === "object" &&
-          typeof (body as { pilotMinAge?: unknown }).pilotMinAge === "number"
-        ) {
-          setPilotMinAge((body as { pilotMinAge: number }).pilotMinAge);
-        }
       });
     return () => {
       active = false;

@@ -162,8 +162,8 @@ export async function getCatalogCourses(
 
   const filtered = courseRows
     .filter((course) => {
-      // Never list empty chapters/courses with zero concepts.
-      if ((countMap.get(course.id) ?? 0) === 0) return false;
+      // Never list empty school/curated chapters with zero concepts.
+      if (course.kind === "curated" && (countMap.get(course.id) ?? 0) === 0) return false;
       if (numericLevel !== null) {
         if (course.gradeMin !== null && course.gradeMin > numericLevel) return false;
         if (course.gradeMax !== null && course.gradeMax < numericLevel) return false;

@@ -10,10 +10,12 @@ export async function GET() {
   const payload: SignupPolicyResponse = {
     policy: getLearnerAgePolicy(),
     signupMode: readSignupMode(),
-    schoolFeaturesEnabled: isSchoolFeaturesEnabled(),
-    pilotMinAge: readPilotMinAge(),
   };
   return NextResponse.json(payload, {
-    headers: { "Cache-Control": "no-store" },
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Gaps-School-Features": isSchoolFeaturesEnabled() ? "1" : "0",
+      "X-Gaps-Pilot-Min-Age": String(readPilotMinAge()),
+    },
   });
 }
