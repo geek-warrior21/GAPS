@@ -16,3 +16,4 @@ export * from "./trust";
 export * from "./method/record";
 export * from "./method/arc";
 export * from "./method/referee";
+export * from "./method/validator";

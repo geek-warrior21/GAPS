@@ -1,4 +1,5 @@
 import type { ItemV2 } from "@gaps/contracts";
+import type { LessonPlan } from "@gaps/contracts/intel";
 import { describe, expect, it } from "vitest";
 import { createRng } from "@gaps/domain";
 import { buildSnapshot, bucketAgo, bucketSeconds, bandEstimate } from "./snapshot";
@@ -27,6 +28,7 @@ import {
   planR6Review,
   selectTwinItem,
 } from "./method/referee";
+import { validatePlanInsideMethodV1 } from "./method/validator";
 
 describe("snapshot & PII canary (§B4, §A7)", () => {
   it("strips all PII, names, classes, phone numbers, free-text answers, and internal IDs (canary test)", () => {
@@ -710,5 +712,112 @@ describe("Show–Guide–Solo (method-1.0) referee rules R1–R6 and twin servin
     expect(secondTwin?.id).toBe("i3");
     seen.add("i3");
     expect(selectTwinItem(pool, pool[0]!, seen)).toBeNull();
+  });
+
+  it("planner validator accepts a full method-1.0 plan and rejects skipped or reordered phases on v2 concepts", () => {
+    const basePlan: LessonPlan = {
+      schema: "gaps.plan/1",
+      scope: { conceptId: "quad.factorise", mode: "learn" },
+      intent: "Rules baseline sequence.",
+      studentGoal: "Practise factorising quadratics",
+      voice: { mood: "calm", theme: null, readingLevel: "standard", feedback: "brief" },
+      itemPolicy: {
+        difficultyStart: 1,
+        stepUpAfter: 2,
+        stepDownAfterMisses: 2,
+        preferTemplates: [],
+      },
+      pacing: { reflectEveryItems: 5, maxExplanations: 2, breakAfterMisses: 4 },
+      arc: [
+        {
+          id: "r_indep",
+          purpose: "independent",
+          action: "INDEPENDENT_PRACTICE",
+          screen: { components: [{ c: "item.card", ref: "$item" }] },
+          until: { items: 3 },
+        },
+        {
+          id: "r_summary",
+          purpose: "summary",
+          action: "ADVANCE",
+          screen: { components: [{ c: "summary.card", ref: "$summary" }] },
+          until: { once: true },
+        },
+      ],
+      moves: {},
+      presentation: {},
+    };
+    // v1 concept: rules-1.0 arc is accepted unchanged
+    expect(validatePlanInsideMethodV1(basePlan, false).ok).toBe(true);
+    // v2 concept: missing PREVIEW/SHOW/GUIDE/REFLECT is rejected
+    const skipped = validatePlanInsideMethodV1(basePlan, true);
+    expect(skipped.ok).toBe(false);
+    expect(skipped.violations.some((v) => v.code === "V_METHOD_SKIPPED_PHASE")).toBe(true);
+
+    // Valid 6-phase plan passes; reordered plan fails
+    const fullV2Plan: LessonPlan = {
+      ...basePlan,
+      arc: [
+        {
+          id: "p1",
+          purpose: "hook",
+          action: "PREVIEW",
+          screen: { components: [{ c: "goal.banner" }] },
+          until: { once: true },
+        },
+        {
+          id: "p2",
+          purpose: "teach",
+          action: "EXPLAIN",
+          params: { route: "picture" },
+          screen: { components: [{ c: "explain.card" }] },
+          until: { once: true },
+        },
+        {
+          id: "p3",
+          purpose: "guided",
+          action: "GUIDED_PRACTICE",
+          screen: { components: [{ c: "item.card" }] },
+          until: { items: 2 },
+        },
+        {
+          id: "p4",
+          purpose: "independent",
+          action: "INDEPENDENT_PRACTICE",
+          screen: { components: [{ c: "item.card" }] },
+          until: { items: 4 },
+        },
+        {
+          id: "p5",
+          purpose: "reflect",
+          action: "REFLECT",
+          screen: { components: [{ c: "reflect.helped_most" }] },
+          until: { once: true },
+        },
+        {
+          id: "p6",
+          purpose: "summary",
+          action: "ADVANCE",
+          screen: { components: [{ c: "summary.card" }] },
+          until: { once: true },
+        },
+      ],
+    };
+    expect(validatePlanInsideMethodV1(fullV2Plan, true).ok).toBe(true);
+
+    const reordered: LessonPlan = {
+      ...fullV2Plan,
+      arc: [
+        fullV2Plan.arc[0]!,
+        fullV2Plan.arc[3]!,
+        fullV2Plan.arc[1]!,
+        fullV2Plan.arc[2]!,
+        fullV2Plan.arc[4]!,
+        fullV2Plan.arc[5]!,
+      ],
+    };
+    const reorderRes = validatePlanInsideMethodV1(reordered, true);
+    expect(reorderRes.ok).toBe(false);
+    expect(reorderRes.violations.some((v) => v.code === "V_METHOD_REORDERED_PHASE")).toBe(true);
   });
 });
