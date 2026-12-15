@@ -49,6 +49,16 @@ const CURATED_CONCEPT_ID_SET = new Set<string>(CONCEPTS.map((c) => c.id));
 export const DEFAULT_LIBRARY_BATCH_CAP_INR = 500;
 
 /**
+ * Staff catalog authoring carries zero learner data (I14), so it does NOT require PROVIDER_TERMS_*.
+ * Instead it is gated by LIBRARY_GENERATION_ENABLED=true (default false; never set in production).
+ */
+export function isLibraryGenerationEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return env.LIBRARY_GENERATION_ENABLED?.trim().toLowerCase() === "true";
+}
+
+/**
  * Per-chapter token estimates for Content Standard v2 (assuming 4 concepts/chapter):
  * - C4 Topic Map (writer): 1 call (~900 in, 600 out)
  * - C5 Pack Author split into 2 calls/concept (writer): 8 calls (~14,000 in, 26,000 out total)
@@ -304,6 +314,11 @@ export async function runLibraryBatch(
     return { dryRun: true, estimate, outcomes: [], totalMeasuredCostInr: 0 };
   }
 
+  if (!isLibraryGenerationEnabled(env)) {
+    throw new Error(
+      "LIBRARY_GENERATION_DISABLED: set LIBRARY_GENERATION_ENABLED=true to run library batch generation.",
+    );
+  }
   if (!params.confirm) {
     throw new Error("LIBRARY_BATCH_CONFIRM_REQUIRED: pass confirm=true for a real batch run.");
   }

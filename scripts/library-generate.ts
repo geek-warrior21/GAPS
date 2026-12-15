@@ -3,6 +3,7 @@ import { getLlmProvider, readAiEnv } from "../packages/ai/src/index";
 import {
   buildCustomTitlesInput,
   estimateLibraryBatch,
+  isLibraryGenerationEnabled,
   loadCatalogPlanChapters,
   readMonthlySpendInr,
   runLibraryBatch,
@@ -102,6 +103,14 @@ async function main(): Promise<void> {
 
   if (args.dryRun) {
     process.stdout.write(`\nDry run only. Pass --confirm to execute generation.\n`);
+    return;
+  }
+
+  if (!isLibraryGenerationEnabled(process.env)) {
+    process.stderr.write(
+      "LIBRARY_GENERATION_ENABLED is not true; set LIBRARY_GENERATION_ENABLED=true in .env.local to run.\n",
+    );
+    process.exitCode = 1;
     return;
   }
 

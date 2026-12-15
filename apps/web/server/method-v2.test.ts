@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createMockV2AuthorRunner } from "@gaps/ai";
+import {
+  areProviderTermsConfirmed,
+  createMockV2AuthorRunner,
+  isPlannerAiEnabled,
+} from "@gaps/ai";
 import {
   and,
   createOrUnarchiveWorld,
@@ -11,6 +15,7 @@ import {
   users,
 } from "@gaps/db";
 import { replayBeliefs, VERIFIER_VERSION, type CheckedAttempt } from "@gaps/domain";
+import { checkStudentAiPermission } from "./ai/gateway";
 import {
   buildLibraryBatchMapInput,
   listUnreviewedV2Topics,
@@ -406,7 +411,7 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
       expect(serialized).not.toContain(forbidden);
     }
 
-    // Safety 2: refuses to start when estimated cost exceeds LIBRARY_BATCH_CAP_INR
+    // Safety 2: refuses when LIBRARY_GENERATION_ENABLED is unset/false, and refuses over cap
     const runner = createMockV2AuthorRunner({ knowledgeType: "procedure" });
     await expect(
       runLibraryBatch(db, {
@@ -414,17 +419,59 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
         dryRun: false,
         confirm: true,
         runner,
-        env: { ...process.env, LIBRARY_BATCH_CAP_INR: "0.01" },
+        env: { ...process.env, LIBRARY_GENERATION_ENABLED: "false", LIBRARY_BATCH_CAP_INR: "500" },
+      }),
+    ).rejects.toThrow(/LIBRARY_GENERATION_DISABLED/);
+
+    await expect(
+      runLibraryBatch(db, {
+        chapters: [chapter],
+        dryRun: false,
+        confirm: true,
+        runner,
+        env: { ...process.env, LIBRARY_GENERATION_ENABLED: "true", LIBRARY_BATCH_CAP_INR: "0.01" },
       }),
     ).rejects.toThrow(/LIBRARY_BATCH_CAP_EXCEEDED/);
 
-    // Happy path: run 1-chapter batch on mock provider
+    // Safety 3 (A1): with PROVIDER_TERMS_* unset and LIBRARY_GENERATION_ENABLED=true,
+    // learner-data paths (planner + typed topics) are refused while staff library batch runs.
+    const keyDayNoTermsEnv: Record<string, string | undefined> = {
+      ...process.env,
+      NODE_ENV: "development",
+      LLM_PROVIDER: "isoquant",
+      ISOQUANT_API_KEY: "test-key-placeholder-only",
+      ISOQUANT_BASE_URL: "https://isoquant.invalid/v1",
+      LIBRARY_GENERATION_ENABLED: "true",
+      LIBRARY_BATCH_CAP_INR: "500",
+      PROVIDER_TERMS_PROVIDER: "",
+      PROVIDER_TERMS_NO_RETENTION: "false",
+      PROVIDER_TERMS_NO_TRAINING: "false",
+      PROVIDER_TERMS_CONFIRMED_ON: "",
+    };
+    expect(areProviderTermsConfirmed("isoquant", keyDayNoTermsEnv)).toBe(false);
+    expect(isPlannerAiEnabled(keyDayNoTermsEnv)).toBe(false);
+    const prevTermsProvider = process.env.PROVIDER_TERMS_PROVIDER;
+    const prevTermsNoRet = process.env.PROVIDER_TERMS_NO_RETENTION;
+    const prevLlmProvider = process.env.LLM_PROVIDER;
+    try {
+      process.env.LLM_PROVIDER = "isoquant";
+      process.env.PROVIDER_TERMS_PROVIDER = "";
+      process.env.PROVIDER_TERMS_NO_RETENTION = "false";
+      const studentPerm = await checkStudentAiPermission("stu_01J00000000000000000000007", db);
+      expect(studentPerm.allowed).toBe(false);
+    } finally {
+      process.env.PROVIDER_TERMS_PROVIDER = prevTermsProvider;
+      process.env.PROVIDER_TERMS_NO_RETENTION = prevTermsNoRet;
+      process.env.LLM_PROVIDER = prevLlmProvider;
+    }
+
+    // Happy path: run 1-chapter batch on mock provider with PROVIDER_TERMS_* unset
     const batchRes = await runLibraryBatch(db, {
       chapters: [chapter],
       dryRun: false,
       confirm: true,
       runner,
-      env: { ...process.env, LIBRARY_BATCH_CAP_INR: "500" },
+      env: keyDayNoTermsEnv,
     });
     expect(batchRes.outcomes).toHaveLength(1);
     expect(batchRes.outcomes[0]?.status).toBe("ready");

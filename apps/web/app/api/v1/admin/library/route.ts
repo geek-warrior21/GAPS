@@ -8,6 +8,7 @@ import { assertSameOrigin } from "@/server/auth/origin";
 import {
   buildCustomTitlesInput,
   estimateLibraryBatch,
+  isLibraryGenerationEnabled,
   loadCatalogPlanChapters,
   readLibraryBatchCapInr,
   readMonthlySpendInr,
@@ -98,6 +99,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ dryRun: true, estimate }, { headers: { "Cache-Control": "no-store" } });
     }
 
+    if (!isLibraryGenerationEnabled(process.env)) {
+      return NextResponse.json(
+        { error: { code: "LIBRARY_GENERATION_DISABLED", message: "library_generation_disabled" } },
+        { status: 403 },
+      );
+    }
     if (!body.confirm) {
       return NextResponse.json(
         { error: { code: "CONFIRM_REQUIRED", message: "confirm_required" } },
