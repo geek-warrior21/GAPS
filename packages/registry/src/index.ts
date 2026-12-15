@@ -28,6 +28,11 @@ import { entry as inputMultiSelect } from "./components/input.multi_select";
 import { entry as inputNumber } from "./components/input.number";
 import { entry as inputOrder } from "./components/input.order";
 import { entry as inputQuantity } from "./components/input.quantity";
+import { entry as inputTextReader } from "./components/input.text_reader";
+import { entry as inputExemplarCompare } from "./components/input.exemplar_compare";
+import { entry as inputAnswerReason } from "./components/input.answer_reason";
+import { entry as methodChecklistPlan } from "./components/method.checklist_plan";
+import { entry as methodOffAppTask } from "./components/method.off_app_task";
 import { entry as itemCard } from "./components/item.card";
 import { entry as labelAiMade } from "./components/label.ai_made";
 import { entry as mediaImage } from "./components/media.image";
@@ -80,6 +85,11 @@ const ENTRIES_LIST: readonly RegisteredComponent<unknown>[] = [
   inputMatch as RegisteredComponent<unknown>,
   inputCloze as RegisteredComponent<unknown>,
   inputQuantity as RegisteredComponent<unknown>,
+  inputTextReader as RegisteredComponent<unknown>,
+  inputExemplarCompare as RegisteredComponent<unknown>,
+  inputAnswerReason as RegisteredComponent<unknown>,
+  methodChecklistPlan as RegisteredComponent<unknown>,
+  methodOffAppTask as RegisteredComponent<unknown>,
   feedbackPanel as RegisteredComponent<unknown>,
   progressDots as RegisteredComponent<unknown>,
   labelAiMade as RegisteredComponent<unknown>,
@@ -162,6 +172,11 @@ export type { InputMultiSelectProps } from "./components/input.multi_select";
 export type { InputNumberProps } from "./components/input.number";
 export type { InputOrderProps } from "./components/input.order";
 export type { InputQuantityProps } from "./components/input.quantity";
+export type { InputTextReaderProps } from "./components/input.text_reader";
+export type { InputExemplarCompareProps } from "./components/input.exemplar_compare";
+export type { InputAnswerReasonProps } from "./components/input.answer_reason";
+export type { MethodChecklistPlanProps } from "./components/method.checklist_plan";
+export type { MethodOffAppTaskProps } from "./components/method.off_app_task";
 export type { ItemCardProps } from "./components/item.card";
 export type { LabelAiMadeProps } from "./components/label.ai_made";
 export type { MediaImageContent, MediaImageProps } from "./components/media.image";

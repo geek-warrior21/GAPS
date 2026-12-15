@@ -7,6 +7,10 @@ export const WorkedExampleStepperPropsSchema = z
     reveal: z.enum(["all", "stepwise"]).optional(),
     selfExplain: z.boolean().optional(),
     withVisual: z.boolean().optional(),
+    mode: z
+      .enum(["show", "fill_step", "fade_complete", "order_steps", "pick_reason", "error_spot"])
+      .optional(),
+    allowPeek: z.boolean().optional(),
   })
   .strict();
 
@@ -14,7 +18,7 @@ export type WorkedExampleStepperProps = z.infer<typeof WorkedExampleStepperProps
 
 export const spec: ComponentSpec<WorkedExampleStepperProps> = {
   id: "worked_example.stepper",
-  version: 1,
+  version: 2,
   role: "scaffold",
   plannable: true,
   props: WorkedExampleStepperPropsSchema,
@@ -22,6 +26,8 @@ export const spec: ComponentSpec<WorkedExampleStepperProps> = {
     reveal: ["all", "stepwise"],
     selfExplain: [true, false],
     withVisual: [true, false],
+    mode: ["show", "fill_step", "fade_complete", "order_steps", "pick_reason", "error_spot"],
+    allowPeek: [true, false],
   },
   refs: ["$workedExample"],
   estSeconds: 60,
@@ -35,51 +41,78 @@ export const spec: ComponentSpec<WorkedExampleStepperProps> = {
 export const entry: RegisteredComponent<WorkedExampleStepperProps> = {
   spec,
   purpose:
-    "Worked example stepper supporting all-at-once or stepwise reveal and self-explain prompt",
+    "Worked-model stepper supporting complete show (A/spare), fill-a-step, B/C fade completion, step ordering, pick-a-reason, error spotting, and peek-at-model help",
   fixtures: [
     {
       id: "stepwise-basic",
-      label: "Stepwise worked example",
-      props: { reveal: "stepwise", selfExplain: false, withVisual: false },
+      label: "Show complete worked model (A / spare)",
+      props: { reveal: "stepwise", selfExplain: false, withVisual: false, mode: "show" },
       content: {
-        title: "Here's one worked out",
+        title: "Here is a worked model",
         steps: [
-          [{ t: "text", v: "First count how many equal sections form one whole." }],
-          [{ t: "text", v: "Next count the shaded pieces: 3 of 4." }],
+          [{ t: "text", v: "First identify the known values from the problem statement." }],
+          [{ t: "text", v: "Next apply the matching rule one step at a time." }],
+          [{ t: "text", v: "Finally check that the result fits the original goal." }],
         ],
-        result: [
-          { t: "text", v: "Result: " },
-          { t: "frac", n: 3, d: 4 },
-        ],
+        result: [{ t: "text", v: "Final check complete" }],
       },
     },
     {
-      id: "all-with-self-explain",
-      label: "All steps with self-explain choice",
-      props: { reveal: "all", selfExplain: true, withVisual: true },
+      id: "fade-complete-peek",
+      label: "Fade completion (B/C) with peek-at-model link",
+      props: { mode: "fade_complete", allowPeek: true },
       content: {
-        title: "Step through carefully",
+        title: "Complete the final step",
+        mode: "fade_complete",
+        allowPeek: true,
+        prompt: "Fill in the missing last step of this model.",
         steps: [
-          [{ t: "text", v: "Match both strips to 6 equal sections." }],
-          [{ t: "text", v: "Combine the shaded sections: 2 + 3 = 5." }],
+          { id: "s1", text: "Step 1: Group matching items together." },
+          { id: "s2", text: "Step 2: Apply the balancing rule to both sides." },
+          { id: "s3", text: "Step 3: Write the final value.", blank: true },
         ],
-        result: [
-          { t: "text", v: "Total shaded: " },
-          { t: "frac", n: 5, d: 6 },
+        options: [
+          { id: "o1", label: "Record the balanced value and verify it." },
+          { id: "o2", label: "Skip verification and change only one side." },
+          { id: "o3", label: "Reverse the first step without checking." },
         ],
-        visual: {
-          type: "fraction_bar",
-          bars: [
-            { parts: 6, shaded: 2 },
-            { parts: 6, shaded: 3 },
-          ],
-        },
-        selfExplainPrompt: "Why did we convert both strips to 6 equal sections first?",
-        selfExplainChoices: [
-          "So every piece has the same size before adding",
-          "Because 6 is always the final answer",
-          "To make the strips look longer",
+        value: "",
+      },
+    },
+    {
+      id: "order-steps-mode",
+      label: "Order the steps",
+      props: { mode: "order_steps", allowPeek: true },
+      content: {
+        title: "Put these model steps in order",
+        mode: "order_steps",
+        allowPeek: true,
+        steps: [
+          { id: "s1", text: "State the starting condition clearly." },
+          { id: "s2", text: "Carry out the core transformation." },
+          { id: "s3", text: "Check the outcome against the starting goal." },
         ],
+        value: "",
+      },
+    },
+    {
+      id: "error-spot-mode",
+      label: "Spot the step with the slip (errorSpot)",
+      props: { mode: "error_spot" },
+      content: {
+        title: "Find the step that went off track",
+        mode: "error_spot",
+        steps: [
+          { id: "e1", text: "Step 1: List the given quantities accurately." },
+          { id: "e2", text: "Step 2: Combine both values with the matching rule." },
+          { id: "e3", text: "Step 3: Copy the sign unchanged without checking." },
+        ],
+        options: [
+          { id: "e1", label: "Step 1" },
+          { id: "e2", label: "Step 2" },
+          { id: "e3", label: "Step 3" },
+        ],
+        value: "",
       },
     },
   ],

@@ -13,3 +13,13 @@ export {
   type QuantityAnswerSpec,
   type QuantityVerifyResult,
 } from "./quantity";
+export {
+  METHOD_V2_VERIFIER_VERSION,
+  verifyAnswerReasonPair,
+  verifyOrderMatch,
+  verifySetMatch,
+  verifyUnscoredMethodResponse,
+  type AnswerReasonSubmission,
+  type MethodV2Outcome,
+  type MethodV2VerifyResult,
+} from "./method-v2";

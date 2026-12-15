@@ -12,7 +12,7 @@ export type FeedbackPanelProps = z.infer<typeof FeedbackPanelPropsSchema>;
 
 export const spec: ComponentSpec<FeedbackPanelProps> = {
   id: "feedback.panel",
-  version: 1,
+  version: 2,
   role: "injected",
   plannable: false,
   props: FeedbackPanelPropsSchema,
@@ -29,7 +29,7 @@ export const spec: ComponentSpec<FeedbackPanelProps> = {
 export const entry: RegisteredComponent<FeedbackPanelProps> = {
   spec,
   purpose:
-    "Server-injected attempt outcome panel (correct, not yet, clarify, not simplified, boss)",
+    "Server-injected attempt outcome panel (correct, not yet, clarify, not simplified, boss, and side-by-side misconception refutation + contrast)",
   fixtures: [
     {
       id: "correct-independent",
@@ -47,7 +47,7 @@ export const entry: RegisteredComponent<FeedbackPanelProps> = {
       props: { voice: "detailed" },
       content: {
         variant: "not_yet",
-        heading: "Not yet. Here's a hint.",
+        heading: "Not yet. Here is a hint.",
         message:
           "Compare the total equal divisions across the strip before counting shaded pieces.",
         previousAnswer: "2/5",
@@ -60,7 +60,25 @@ export const entry: RegisteredComponent<FeedbackPanelProps> = {
       props: { voice: "brief" },
       content: {
         variant: "not_simplified",
-        message: "That's equal to the answer! Can you write it in simplest form?",
+        message: "That is equal to the answer! Can you write it in simplest form?",
+      },
+    },
+    {
+      id: "misconception-contrast",
+      label: "Misconception refutation and side-by-side contrast",
+      props: { voice: "detailed" },
+      content: {
+        variant: "not_yet",
+        heading: "Not yet — look closely at this common slip.",
+        refutation: {
+          expect: "Copying the sign directly from the bracket looks quick.",
+          actually: "Moving a term across the equals sign reverses its sign.",
+          because: "Substituting the reversed sign is what makes the bracket equal zero.",
+        },
+        contrast: {
+          wrong: "Writing the bracket number directly without reversing its sign.",
+          right: "Solving the bracket equal to zero to find the exact opposite sign.",
+        },
       },
     },
   ],

@@ -216,3 +216,13 @@ export {
   type PatternSpec,
   type PatternVariable,
 } from "./pattern";
+export {
+  METHOD_V2_VERIFIER_VERSION,
+  verifyAnswerReasonPair,
+  verifyOrderMatch,
+  verifySetMatch,
+  verifyUnscoredMethodResponse,
+  type AnswerReasonSubmission,
+  type MethodV2Outcome,
+  type MethodV2VerifyResult,
+} from "./verify/method-v2";

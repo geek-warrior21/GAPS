@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import type { ScreenRenderContext } from "../types";
 import { VisualInline } from "./VisualInline";
+import methodMessages from "@/messages/groups/method.json";
 
 export interface ExplainContent {
   readonly title?: string;
@@ -197,14 +198,30 @@ export function HintCardScreen({
   );
 }
 
+export interface WorkedExampleInteractiveStep {
+  readonly id?: string;
+  readonly text: string;
+  readonly blank?: boolean;
+  readonly prompt?: string;
+}
+
+export type WorkedExampleStepInput = RichTextDto | WorkedExampleInteractiveStep;
+
 export interface WorkedExampleContent {
   readonly title?: string;
-  readonly steps?: readonly RichTextDto[];
+  readonly steps?: readonly WorkedExampleStepInput[];
   readonly result?: RichTextDto;
   readonly visual?: VisualSpecDto;
   readonly selfExplainPrompt?: string;
   readonly selfExplainChoices?: readonly string[];
+  readonly choices?: readonly { readonly id: string; readonly label: string }[];
+  readonly allowPeek?: boolean;
+  readonly peekModelSteps?: readonly string[];
   readonly ctaLabel?: string;
+}
+
+function isRichTextStep(step: WorkedExampleStepInput): step is RichTextDto {
+  return Array.isArray(step);
 }
 
 export function WorkedExampleStepperScreen({
@@ -212,15 +229,68 @@ export function WorkedExampleStepperScreen({
   content,
   callbacks,
 }: ScreenRenderContext<WorkedExampleStepperProps, WorkedExampleContent>) {
+  const mode = props.mode ?? "show";
   const steps = content?.steps ?? [];
-  const isStepwise = props.reveal === "stepwise";
+  const isStepwise = mode === "show" && props.reveal === "stepwise";
   const [revealedCount, setRevealedCount] = useState(
     isStepwise ? Math.min(1, steps.length) : steps.length,
   );
   const [selectedReason, setSelectedReason] = useState<string | null>(null);
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
+  const [blankValues, setBlankValues] = useState<Record<string, string>>({});
+  const [orderIds, setOrderIds] = useState<readonly string[]>(() =>
+    steps.map((st, i) => (!isRichTextStep(st) && st.id ? st.id : `s${i + 1}`)),
+  );
+  const [peeked, setPeeked] = useState(false);
 
   const shownSteps = isStepwise ? steps.slice(0, Math.max(1, revealedCount)) : steps;
   const allShown = revealedCount >= steps.length || !isStepwise;
+  const allowPeek = Boolean(props.allowPeek || content?.allowPeek);
+
+  const emitAnswer = (raw: string) => {
+    callbacks?.onAnswerChange?.(raw);
+  };
+
+  const handleBlankChange = (stepKey: string, val: string) => {
+    const next = { ...blankValues, [stepKey]: val };
+    setBlankValues(next);
+    const blankKeys = steps
+      .map((st, idx) => (!isRichTextStep(st) && st.blank ? (st.id ?? `s${idx + 1}`) : null))
+      .filter((k): k is string => k !== null);
+    if (blankKeys.length <= 1) {
+      emitAnswer(val);
+    } else {
+      emitAnswer(JSON.stringify(blankKeys.map((k) => next[k] ?? "")));
+    }
+  };
+
+  const moveOrder = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= orderIds.length) return;
+    const next = [...orderIds];
+    const current = next[index];
+    const swapped = next[target];
+    if (current === undefined || swapped === undefined) return;
+    next[index] = swapped;
+    next[target] = current;
+    setOrderIds(next);
+    emitAnswer(JSON.stringify(next));
+  };
+
+  const handlePeek = () => {
+    setPeeked(true);
+    callbacks?.onWorkedExample?.();
+  };
+
+  const orderedEntries =
+    mode === "order_steps"
+      ? orderIds.map((id) => {
+          const idx = steps.findIndex(
+            (st, i) => (!isRichTextStep(st) && st.id ? st.id : `s${i + 1}`) === id,
+          );
+          return { id, step: idx >= 0 ? steps[idx] : undefined };
+        })
+      : [];
 
   return (
     <Card
@@ -229,11 +299,46 @@ export function WorkedExampleStepperScreen({
       role="status"
       aria-live="polite"
       data-testid="help-worked-example-card"
+      data-mode={mode}
       className="paper-on-white p-5 md:p-7 space-y-5 shadow-[0_2px_0_var(--line)]"
     >
-      <h2 className="font-display font-bold text-[24px] md:text-[26px] text-ink leading-[1.2]">
-        {content?.title ?? "Here's one worked out"}
-      </h2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 className="font-display font-bold text-[24px] md:text-[26px] text-ink leading-[1.2]">
+          {content?.title ?? "Here's one worked out"}
+        </h2>
+        {allowPeek ? (
+          <Button
+            variant="quiet"
+            size="md"
+            onClick={handlePeek}
+            disabled={callbacks?.loadingHelp}
+            data-testid="worked-example-peek-btn"
+            className="min-h-[44px]"
+          >
+            {methodMessages.peekAtModel}
+          </Button>
+        ) : null}
+      </div>
+
+      {allowPeek && peeked ? (
+        <div
+          data-testid="worked-example-peek-panel"
+          className="rounded-[var(--radius-md)] border border-primary-tint bg-primary-soft p-3.5 space-y-2"
+        >
+          <p className="font-body text-[13px] font-bold text-primary-deep">
+            {methodMessages.peekCountsAsHelp}
+          </p>
+          {content?.peekModelSteps && content.peekModelSteps.length > 0 ? (
+            <ol className="list-decimal list-inside space-y-1 font-body text-[15px] text-ink">
+              {content.peekModelSteps.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ol>
+          ) : (
+            <p className="font-body text-[14px] text-text">{methodMessages.modelHidden}</p>
+          )}
+        </div>
+      ) : null}
 
       {props.withVisual && content?.visual ? (
         <div className="rounded-[var(--radius-sm)] border border-line bg-surface-2 p-3">
@@ -241,21 +346,152 @@ export function WorkedExampleStepperScreen({
         </div>
       ) : null}
 
-      <ol className="space-y-3">
-        {shownSteps.map((st, idx) => (
-          <li
-            key={idx}
-            className="flex items-start gap-3 rounded-[var(--radius-md)] border border-line bg-surface-2 px-4 py-3"
-          >
-            <span className="h-7 w-7 rounded-full bg-primary text-surface font-body font-bold text-[14px] tabular-nums flex items-center justify-center shrink-0">
-              {idx + 1}
-            </span>
-            <div className="font-body text-[16px] md:text-[17px] text-ink leading-[1.45]">
-              <RichTextViewer segments={st} />
-            </div>
-          </li>
-        ))}
-      </ol>
+      {mode === "order_steps" ? (
+        <ol className="space-y-2.5" data-testid="worked-example-order-list">
+          {orderedEntries.map((entry, idx) => {
+            const label = entry.step && !isRichTextStep(entry.step) ? entry.step.text : "";
+            return (
+              <li
+                key={entry.id}
+                className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-line bg-surface-2 px-3.5 py-2.5"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="h-7 w-7 rounded-full bg-primary text-surface font-body font-bold text-[14px] tabular-nums flex items-center justify-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  <span className="font-body text-[16px] text-ink leading-[1.4]">{label}</span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={idx === 0 || callbacks?.disabled}
+                    aria-label={`${methodMessages.moveUp}: ${label}`}
+                    onClick={() => moveOrder(idx, -1)}
+                    className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-line bg-surface font-body text-[14px] font-bold text-ink disabled:opacity-40 ui-focus-ring cursor-pointer motion-reduce:transition-none"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === orderedEntries.length - 1 || callbacks?.disabled}
+                    aria-label={`${methodMessages.moveDown}: ${label}`}
+                    onClick={() => moveOrder(idx, 1)}
+                    className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-line bg-surface font-body text-[14px] font-bold text-ink disabled:opacity-40 ui-focus-ring cursor-pointer motion-reduce:transition-none"
+                  >
+                    ↓
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <ol className="space-y-3">
+          {shownSteps.map((st, idx) => {
+            const stepId = !isRichTextStep(st) && st.id ? st.id : `s${idx + 1}`;
+            const isBlank =
+              (mode === "fill_step" || mode === "fade_complete") &&
+              !isRichTextStep(st) &&
+              Boolean(st.blank);
+            const isErrorSpot = mode === "error_spot";
+            const isPicked = selectedStepId === stepId;
+
+            if (isErrorSpot) {
+              return (
+                <li key={stepId}>
+                  <button
+                    type="button"
+                    aria-pressed={isPicked}
+                    disabled={callbacks?.disabled}
+                    data-testid={`worked-step-spot-${stepId}`}
+                    onClick={() => {
+                      setSelectedStepId(stepId);
+                      emitAnswer(stepId);
+                    }}
+                    className={`w-full min-h-[44px] flex items-start gap-3 text-left rounded-[var(--radius-md)] border px-4 py-3 transition-colors ui-focus-ring cursor-pointer motion-reduce:transition-none ${
+                      isPicked
+                        ? "border-primary bg-primary-soft text-primary-deep"
+                        : "border-line bg-surface-2 text-ink hover:bg-surface"
+                    }`}
+                  >
+                    <span className="h-7 w-7 rounded-full bg-primary text-surface font-body font-bold text-[14px] tabular-nums flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div className="font-body text-[16px] md:text-[17px] leading-[1.45]">
+                      {isRichTextStep(st) ? <RichTextViewer segments={st} /> : st.text}
+                    </div>
+                  </button>
+                </li>
+              );
+            }
+
+            return (
+              <li
+                key={stepId}
+                className="flex items-start gap-3 rounded-[var(--radius-md)] border border-line bg-surface-2 px-4 py-3"
+              >
+                <span className="h-7 w-7 rounded-full bg-primary text-surface font-body font-bold text-[14px] tabular-nums flex items-center justify-center shrink-0">
+                  {idx + 1}
+                </span>
+                <div className="min-w-0 flex-1 space-y-2 font-body text-[16px] md:text-[17px] text-ink leading-[1.45]">
+                  {isRichTextStep(st) ? (
+                    <RichTextViewer segments={st} />
+                  ) : (
+                    <>
+                      {st.text ? <p>{st.text}</p> : null}
+                      {isBlank ? (
+                        <input
+                          type="text"
+                          value={blankValues[stepId] ?? ""}
+                          disabled={callbacks?.disabled}
+                          onChange={(e) => handleBlankChange(stepId, e.target.value)}
+                          placeholder={st.prompt ?? methodMessages.stepBlankPlaceholder}
+                          aria-label={st.prompt ?? methodMessages.stepBlankPlaceholder}
+                          data-testid={`worked-step-blank-${stepId}`}
+                          className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-line bg-surface px-3.5 py-2 font-body text-[16px] text-ink ui-focus-ring"
+                        />
+                      ) : null}
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      {mode === "pick_reason" && content?.choices && content.choices.length > 0 ? (
+        <div
+          role="radiogroup"
+          aria-label={methodMessages.chooseReason}
+          className="flex flex-col gap-2"
+          data-testid="worked-example-reason-choices"
+        >
+          {content.choices.map((ch) => {
+            const active = selectedReason === ch.id;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={callbacks?.disabled}
+                onClick={() => {
+                  setSelectedReason(ch.id);
+                  emitAnswer(ch.id);
+                }}
+                className={`min-h-[44px] text-left rounded-[var(--radius-sm)] border px-3.5 py-2.5 font-body text-[15px] font-semibold transition-colors ui-focus-ring cursor-pointer motion-reduce:transition-none ${
+                  active
+                    ? "border-primary bg-primary-soft text-primary-deep"
+                    : "border-line bg-surface text-text hover:bg-surface-2"
+                }`}
+              >
+                {ch.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {isStepwise && !allShown ? (
         <Button

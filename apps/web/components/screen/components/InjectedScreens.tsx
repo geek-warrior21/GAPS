@@ -24,9 +24,21 @@ import { SparkIcon } from "@/components/ui/SparksStar";
 import type { ScreenRenderContext } from "../types";
 import { VisualInline } from "./VisualInline";
 import screenMessages from "@/messages/groups/screen.json";
+import methodMessages from "@/messages/groups/method.json";
 
 // Only the message groups this file renders (student routes ship only these).
-const messages = { screen: screenMessages };
+const messages = { screen: screenMessages, method: methodMessages };
+
+export interface FeedbackRefutation {
+  readonly expect: string;
+  readonly actually: string;
+  readonly because: string;
+}
+
+export interface FeedbackContrast {
+  readonly wrong: string;
+  readonly right: string;
+}
 
 export interface FeedbackPanelContent {
   readonly variant:
@@ -47,6 +59,10 @@ export interface FeedbackPanelContent {
   readonly hintSegments?: RichTextDto;
   /** not_yet: help fetched from the not-yet panel itself. */
   readonly inlineHelpText?: RichTextDto | null;
+  /** not_yet (v2): structured misconception refutation (expect / actually / because). */
+  readonly refutation?: FeedbackRefutation;
+  /** not_yet (v2): side-by-side contrast (common slip vs better version). */
+  readonly contrast?: FeedbackContrast;
 }
 
 function GreenCheckCircleIcon({ size = 22 }: { size?: number }) {
@@ -134,6 +150,46 @@ function NotYetPanel({
             )}
           </div>
         </div>
+
+        {data.refutation ? (
+          <div
+            data-testid="feedback-refutation"
+            className="mt-3 rounded-[16px] bg-surface border border-line p-3.5 space-y-2"
+          >
+            <p className="font-body text-[14px] text-text">
+              <span className="font-bold text-ink">{messages.method.refutationExpect}: </span>
+              {data.refutation.expect}
+            </p>
+            <p className="font-body text-[14px] text-text">
+              <span className="font-bold text-ink">{messages.method.refutationActually}: </span>
+              {data.refutation.actually}
+            </p>
+            <p className="font-body text-[14px] text-text">
+              <span className="font-bold text-ink">{messages.method.refutationBecause}: </span>
+              {data.refutation.because}
+            </p>
+          </div>
+        ) : null}
+
+        {data.contrast ? (
+          <div
+            data-testid="feedback-contrast"
+            className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+          >
+            <div className="rounded-[14px] bg-surface border border-feedback-line p-3 space-y-1">
+              <p className="font-body text-[12px] font-bold uppercase tracking-wide text-orange-ink">
+                {messages.method.contrastCommonSlip}
+              </p>
+              <p className="font-body text-[14px] text-ink leading-[1.4]">{data.contrast.wrong}</p>
+            </div>
+            <div className="rounded-[14px] bg-green-soft border border-green-line p-3 space-y-1">
+              <p className="font-body text-[12px] font-bold uppercase tracking-wide text-green-ink">
+                {messages.method.contrastBetterVersion}
+              </p>
+              <p className="font-body text-[14px] text-ink leading-[1.4]">{data.contrast.right}</p>
+            </div>
+          </div>
+        ) : null}
 
         {data.visual ? (
           <div className="mt-3 rounded-[16px] bg-surface border border-line p-3 space-y-1.5">
