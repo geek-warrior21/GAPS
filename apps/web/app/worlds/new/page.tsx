@@ -42,19 +42,29 @@ const messages = {
 };
 
 function formatSuggestionLevelLabel(level?: string | null): string {
-  switch (level) {
+  if (!level) return "you";
+  const normalized = level.trim().toLowerCase();
+  if (/^(6|7|8|9|10|11|12)$/.test(normalized)) {
+    return `Class ${normalized}`;
+  }
+  switch (normalized) {
     case "class_6":
       return "Class 6";
     case "class_7":
       return "Class 7";
     case "class_8":
       return "Class 8";
+    case "college":
+      return "College";
     case "adult":
+    case "other":
       return "independent learners";
     default:
       return "you";
   }
 }
+
+const BROWSE_CLASS_FILTERS = [6, 7, 8, 9, 10] as const;
 
 export default function NewWorldPage() {
   const router = useRouter();
@@ -68,6 +78,7 @@ export default function NewWorldPage() {
   const [existingCourseIds, setExistingCourseIds] = useState<Set<string>>(new Set());
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [selectedClass, setSelectedClass] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [topicText, setTopicText] = useState("");
   // Session 15: "Ready now" offers for the typed text, shown before anything is generated.
@@ -158,18 +169,27 @@ export default function NewWorldPage() {
   );
 
   const filteredCourses = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const qRaw = searchQuery.trim().toLowerCase();
+    const classMatch = qRaw.match(/\b(?:class|grade|std)\s*(6|7|8|9|10|11|12)\b/i);
+    const queryClass = classMatch ? Number.parseInt(classMatch[1]!, 10) : null;
+    const qRemainder = classMatch
+      ? qRaw.replace(classMatch[0], " ").replace(/\s+/g, " ").trim()
+      : qRaw;
+    const activeClass = selectedClass ?? queryClass;
+
     return courses.filter((c) => {
       if (selectedCategoryId && c.categoryId !== selectedCategoryId) return false;
-      if (!q) return true;
-      return (
-        c.studentTitle.toLowerCase().includes(q) ||
-        c.title.toLowerCase().includes(q) ||
-        c.description.toLowerCase().includes(q) ||
-        (c.categoryTitle ?? "").toLowerCase().includes(q)
-      );
+      if (activeClass !== null) {
+        if (c.gradeMin !== null && c.gradeMin > activeClass) return false;
+        if (c.gradeMax !== null && c.gradeMax < activeClass) return false;
+      }
+      if (!qRemainder) return true;
+      const haystack = [c.studentTitle, c.title, c.description, c.categoryTitle ?? ""]
+        .join(" ")
+        .toLowerCase();
+      return qRemainder.split(/\s+/).every((tok) => haystack.includes(tok));
     });
-  }, [courses, selectedCategoryId, searchQuery]);
+  }, [courses, selectedCategoryId, selectedClass, searchQuery]);
 
   const createWorld = async (
     payload:
@@ -471,6 +491,45 @@ export default function NewWorldPage() {
               />
             ))}
           </div>
+
+          {(selectedCategoryId === "school-maths" ||
+            selectedCategoryId === "school-science" ||
+            selectedCategoryId === null) && (
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="Filter by class"
+              data-testid="browse-class-filter"
+            >
+              <button
+                type="button"
+                aria-pressed={selectedClass === null}
+                onClick={() => setSelectedClass(null)}
+                className={`min-h-[44px] px-3.5 rounded-full border font-body text-[13px] font-bold transition-colors cursor-pointer ui-focus-ring ${
+                  selectedClass === null
+                    ? "border-primary bg-primary-soft text-primary-deep"
+                    : "border-line bg-surface text-text hover:bg-surface-2"
+                }`}
+              >
+                All classes
+              </button>
+              {BROWSE_CLASS_FILTERS.map((cls) => (
+                <button
+                  key={cls}
+                  type="button"
+                  aria-pressed={selectedClass === cls}
+                  onClick={() => setSelectedClass((prev) => (prev === cls ? null : cls))}
+                  className={`min-h-[44px] px-3.5 rounded-full border font-body text-[13px] font-bold transition-colors cursor-pointer ui-focus-ring ${
+                    selectedClass === cls
+                      ? "border-primary bg-primary-soft text-primary-deep"
+                      : "border-line bg-surface text-text hover:bg-surface-2"
+                  }`}
+                >
+                  Class {cls}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="space-y-3 pt-2">
             {filteredCourses.length === 0 ? (

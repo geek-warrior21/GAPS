@@ -29,6 +29,7 @@ import {
 import { checkStudentAiPermission, isTopicRequestEntryAllowed } from "../ai/gateway";
 import { isCatalogSearchOnlyLearner } from "../explore/tier";
 import { reviewedForUnder13 } from "../catalog/match";
+import { areDraftsServable, runtimeEnv } from "../runtime-policy";
 import { deriveStudentLevel } from "./course-graph";
 
 export function slugifyTopicRef(title: string): string {
@@ -95,7 +96,9 @@ export async function getCatalogCourses(
     readonly reviewedOnly?: boolean;
   } = {},
   db: DbClient = getDb(),
+  env: Record<string, string | undefined> = runtimeEnv(),
 ): Promise<CoursesResponse> {
+  const mustBeReviewed = Boolean(filters.reviewedOnly || !areDraftsServable(env));
   const allRows = await listCourses(db, {
     status: "ready",
     categoryId: filters.categoryId || undefined,
@@ -121,7 +124,7 @@ export async function getCatalogCourses(
         .where(eq(courseTopics.createdFrom, "catalog"))
     ).map((r) => r.courseId),
   );
-  const reviewedIds = filters.reviewedOnly
+  const reviewedIds = mustBeReviewed
     ? new Set(
         rowsOfResult<{ course_id: string }>(
           await db.execute(sql`
@@ -149,21 +152,29 @@ export async function getCatalogCourses(
     .groupBy(chapters.courseId);
   const countMap = new Map(conceptCounts.map((r) => [r.courseId, r.count]));
 
-  const qLower = filters.q?.trim().toLowerCase() || "";
-  const numericLevel = filters.level ? parseNumericGrade(filters.level) : null;
+  const qRaw = filters.q?.trim().toLowerCase() || "";
+  const classMatch = qRaw.match(/\b(?:class|grade|std)\s*(6|7|8|9|10|11|12)\b/i);
+  const queryGrade = classMatch ? Number.parseInt(classMatch[1]!, 10) : null;
+  const qRemainder = classMatch
+    ? qRaw.replace(classMatch[0], " ").replace(/\s+/g, " ").trim()
+    : qRaw;
+  const numericLevel = filters.level ? parseNumericGrade(filters.level) : queryGrade;
 
   const filtered = courseRows
     .filter((course) => {
+      // Never list empty chapters/courses with zero concepts.
+      if ((countMap.get(course.id) ?? 0) === 0) return false;
       if (numericLevel !== null) {
         if (course.gradeMin !== null && course.gradeMin > numericLevel) return false;
         if (course.gradeMax !== null && course.gradeMax < numericLevel) return false;
       }
-      if (qLower) {
+      if (qRemainder) {
         const cat = catMap.get(course.categoryId);
         const haystack = [course.title, course.studentTitle, course.description, cat?.title ?? ""]
           .join(" ")
           .toLowerCase();
-        if (!haystack.includes(qLower)) return false;
+        const tokens = qRemainder.split(/\s+/).filter((t) => t.length > 0);
+        if (!tokens.every((t) => haystack.includes(t))) return false;
       }
       return true;
     })
@@ -236,7 +247,8 @@ export async function getCatalogSuggestions(
         .where(eq(courseTopics.createdFrom, "catalog"))
     ).map((r) => r.courseId),
   );
-  const reviewedCatalogIds = catalogOnly
+  const mustBeReviewed = Boolean(catalogOnly || !areDraftsServable(env));
+  const reviewedCatalogIds = mustBeReviewed
     ? new Set(
         rowsOfResult<{ course_id: string }>(
           await db.execute(sql`
@@ -246,6 +258,15 @@ export async function getCatalogSuggestions(
         ).map((r) => r.course_id),
       )
     : null;
+  const nonEmptyCourseIds = new Set(
+    (
+      await db
+        .select({ courseId: chapters.courseId })
+        .from(chapters)
+        .innerJoin(concepts, eq(concepts.chapterId, chapters.id))
+        .groupBy(chapters.courseId)
+    ).map((r) => r.courseId),
+  );
 
   const activeCourseIds = new Set(studentWorlds.map((w) => w.course.id));
   const activeTopicRefs = new Set(
@@ -259,6 +280,7 @@ export async function getCatalogSuggestions(
   const seenCourseIds = new Set<string>();
 
   for (const row of curatedCourseRows) {
+    if (!nonEmptyCourseIds.has(row.course.id)) continue;
     const isCurated = row.course.kind === "curated";
     const isEligibleCatalog =
       catalogCourseIds.has(row.course.id) &&

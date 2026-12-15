@@ -1,6 +1,7 @@
 import type { TopicTier } from "@gaps/contracts";
 import { sql, type DbClient } from "@gaps/db";
 import { reviewedForUnder13 } from "../catalog/match";
+import { areDraftsServable, runtimeEnv } from "../runtime-policy";
 
 /**
  * The catalog search that runs inside Gaps (E3.3, founder decision A3; also E3.2 recommendations):
@@ -34,12 +35,16 @@ export async function searchCatalog(
      * see curated courses and catalog topics staff reviewed for under-13 use, nothing else.
      */
     readonly reviewedOnly?: boolean;
+    readonly env?: Record<string, string | undefined>;
   },
 ): Promise<CatalogSearchHit[]> {
   const q = params.query.replace(/\s+/g, " ").trim().slice(0, 120);
   if (q.length < 2) return [];
   const limit = Math.max(1, Math.min(params.limit ?? 10, 25));
   const exclude = params.excludeCourseIds ?? [];
+  const mustBeReviewed = Boolean(
+    params.reviewedOnly || !areDraftsServable(params.env ?? runtimeEnv()),
+  );
   const result = await db.execute(sql`
     WITH docs AS (
       SELECT
@@ -51,23 +56,36 @@ export async function searchCatalog(
         to_tsvector(
           'english',
           c.title || ' ' || c.student_title || ' ' || c.description || ' ' ||
+            coalesce(cat.title, '') || ' ' ||
+            coalesce((
+              SELECT string_agg('class ' || g::text, ' ')
+              FROM generate_series(coalesce(c.grade_min, 0), coalesce(c.grade_max, -1)) AS g
+              WHERE g >= 6 AND g <= 12
+            ), '') || ' ' ||
             coalesce(string_agg(k.title || ' ' || k.student_title, ' '), '')
         ) AS doc,
         lower(
-          c.title || ' ' || c.student_title || ' ' || coalesce(string_agg(k.title, ' '), '')
+          c.title || ' ' || c.student_title || ' ' || coalesce(cat.title, '') || ' ' ||
+            coalesce(string_agg(k.title, ' '), '')
         ) AS words
       FROM courses c
+      LEFT JOIN categories cat ON cat.id = c.category_id
       LEFT JOIN course_topics t ON t.course_id = c.id
       LEFT JOIN chapters ch ON ch.course_id = c.id
       LEFT JOIN concepts k ON k.chapter_id = ch.id
       WHERE c.status = 'ready'
+        AND EXISTS (
+          SELECT 1 FROM chapters ch2
+          JOIN concepts k2 ON k2.chapter_id = ch2.id
+          WHERE ch2.course_id = c.id
+        )
         AND (c.kind = 'curated' OR t.created_from = 'catalog')
-        AND (${!params.reviewedOnly} OR c.kind = 'curated' OR EXISTS (
+        AND (${!mustBeReviewed} OR c.kind = 'curated' OR EXISTS (
           SELECT 1 FROM catalog_topics ct
           WHERE ct.course_id = c.id AND ${reviewedForUnder13("ct")}
         ))
         AND (${params.tier} = 'adult' OR coalesce(t.policy_tier, 'under_18') <> 'adult')
-      GROUP BY c.id
+      GROUP BY c.id, cat.title
     )
     SELECT
       id,
