@@ -26,6 +26,7 @@ import {
   type PackPattern,
   type RichTextDto,
   type SnapshotGradeBand,
+  type TopicFileV2,
 } from "@gaps/contracts";
 import {
   and,
@@ -45,8 +46,10 @@ import {
   packItems,
   packMisconceptions,
   sql,
+  syncV2TopicFileToDb,
   worlds,
   type DbClient,
+  type SyncedV2Topic,
 } from "@gaps/db";
 import { checkStaffAiPermission, createModelCaller } from "../ai/gateway";
 import { recordAuthoredTrust } from "./trust-store";
@@ -1242,6 +1245,30 @@ export async function runPendingAuthorTopicJobForCourse(
       .where(eq(jobs.id, jobRow.id));
     return false;
   }
+}
+
+/**
+ * Unified v2 writer for generated topics: stores a validated TopicFileV2 through the exact same
+ * `syncV2TopicFileToDb` path as curated v2 topic files so it plays immediately on method-1.0
+ * once approved in /console/review.
+ */
+export async function persistGeneratedV2Topic(
+  db: DbClient,
+  topicFile: TopicFileV2,
+  options: {
+    readonly courseId?: string;
+    readonly categoryId?: string;
+    readonly icon?: string;
+    readonly createdFrom?: "catalog" | "student_request";
+    readonly reviewStatus?: "pending" | "approved";
+  } = {},
+): Promise<SyncedV2Topic> {
+  return syncV2TopicFileToDb(db, topicFile, {
+    ...options,
+    authorPromptVersion: AUTHOR_PROMPT_VERSION,
+    reviewStatus: options.reviewStatus ?? "pending",
+    status: "ready",
+  });
 }
 
 export type PackAuthorBuilderHelper = {

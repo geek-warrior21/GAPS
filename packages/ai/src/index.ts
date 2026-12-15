@@ -133,6 +133,21 @@ export {
   type RunPackAuthorPipelineResult,
 } from "./pipelines/author";
 export {
+  V2ConceptCoreOutputSchema,
+  V2ConceptItemsOutputSchema,
+  checkV2ConceptKit,
+  itemV2ToBlindSolverSpec,
+  runV2ConceptAuthorPipeline,
+  runV2TopicAuthorPipeline,
+  verifyV2ItemSolverAnswer,
+  type RunV2ConceptAuthorResult,
+  type RunV2TopicAuthorResult,
+  type V2AuthorUsage,
+  type V2ConceptCheckOutcome,
+  type V2ConceptCoreOutput,
+  type V2ConceptItemsOutput,
+} from "./pipelines/author-v2";
+export {
   PATTERN_HASH_SEEDS,
   PATTERN_SAMPLE_SEED,
   patternInstanceItem,
