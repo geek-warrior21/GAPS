@@ -150,3 +150,11 @@ Phases 1–2 (`knowledgeType`, method registry record, pack v2 / `TopicFileSchem
 - **Engineering:** Upgrade the 5 demo library topic files from v1 to v2 once Session 1 lands; optionally add stretch topics #6 (Light) and #7 (Coding).
 - **Engineering:** Build "My school" (`/school`, School/Beyond-school shelves, school-anchored Daily Quest) and wire chapter links.
 - **Engineering:** Revisit `docs/AGENT_HANDOFF.md` R35 (`COOKIE_INSECURE` documentation) and teacher CSV export if needed.
+
+### 7. Post-demo clean-up (16 Dec)
+
+- **C1 (Demo fixes):** `demo` (`b4e43ca`) was already an ancestor of `gem/work` (`0` commits on `demo` missing from `gem/work`, `0` cherry-picks needed, `0` skipped, `0` conflicts). Remote `demo` and `hostinger-deploy` branches can be safely deleted by the founder.
+- **C2 (`2cab209` `safety: refuse insecure cookies outside LAN`):** `production-env.ts` refuses `COOKIE_INSECURE=true` on any `https://` `APP_BASE_URL`, on Hostinger (`HOSTINGER`/`H_PANEL`/`LSWS_EDITION`/`OPENLITESPEED`), or in `NODE_ENV=production` without the explicit `LAN_DEMO_HTTP=true` marker on a private RFC1918/loopback HTTP URL; regression tests added in `production-env.test.ts`; `COOKIE_INSECURE` restricted to Section 5 ("laptop over Wi-Fi only") of `docs/DEMO_SCRIPT.md`; absent from `.env`.
+- **C3 (`fadbf9d` `content: demo topics back to draft until founders read`):** `scripts/demo-reset.ts` marks the 5 demo catalog topics `needs_changes` with note `"agent-check only, 15 Dec demo; needs founder read and v2 upgrade"` (hidden in production, playable in dev/test); `scripts/seed-demo-catalog.ts` skips unapproved demo topic attempts in production with a log line.
+- **C4 (`aae9de7` `deploy: demo switches off by default`):** `.env.demo.example` sets `SEED_DEMO=false` (and `DB_TIMEOUTS_VIA=startup`); `pnpm demo:reset` refuses without `SEED_DEMO=true`; `.github/workflows/hostinger-bundle.yml` keeps `[main, demo]` trigger and sets no `COOKIE_INSECURE`, `SEED_DEMO`, or DB strings; added "After the demo" section to `docs/DEMO_SCRIPT.md`.
+- **C5 (Local leftovers):** Deleted `docs/DEMO_ACCOUNTS.local.md` (0 commits in history); `.env.demo.local` untouched, gitignored, 0 commits in history; noted running `node` PID `82340` on port `3000` and `ssh`/Postgres on port `5432`.
