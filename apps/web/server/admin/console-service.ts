@@ -479,6 +479,14 @@ export async function getAdminPlanDetail(
       source: t.source,
       beatId: t.beatId ?? null,
       moveId: t.moveId ?? null,
+      phase:
+        t.result && typeof t.result === "object" && "phase" in t.result
+          ? String((t.result as { phase?: unknown }).phase ?? "") || null
+          : null,
+      ruleFired:
+        t.result && typeof t.result === "object" && "ruleFired" in t.result
+          ? ((t.result as { ruleFired?: string | null }).ruleFired ?? null)
+          : null,
       fallbackUsed: t.fallbackUsed,
       latencyMs: t.latencyMs,
       result: t.result,

@@ -1,5 +1,14 @@
 import { SERVER_TEXT, fillText } from "../server-text";
 import { refText } from "../message-ref";
+import { readMethodSettings } from "@gaps/intelligence";
+import { loadV2ConceptFromDb } from "../method-v2/sync-v2";
+import {
+  advanceMethodV1LiveStep,
+  isMethodV1LiveSession,
+  processMethodV1LiveAttempt,
+  requestMethodV1LiveHelp,
+  startMethodV1LiveSession,
+} from "../method-v2/live-engine";
 import { SERVER_ERRORS } from "../server-errors";
 import {
   CONCEPTS_BY_ID,
@@ -2150,6 +2159,25 @@ async function startLearningSessionUnlocked(
   }
 
   await markWorldOpened(studentId, worldId, db);
+
+  // Show–Guide–Solo (method-1.0) in live sessions for any concept with Content Standard v2 content.
+  const methodSettings = readMethodSettings();
+  if (methodSettings.enabled && (options.mode === "learn" || options.mode === "explore")) {
+    const loadedV2 = await loadV2ConceptFromDb(db, focusConceptId);
+    if (loadedV2) {
+      return startMethodV1LiveSession({
+        db,
+        studentId,
+        worldId,
+        focusConceptId,
+        mode: options.mode,
+        budgetS: options.budgetS ?? 900,
+        loadedV2,
+        settings: methodSettings,
+      });
+    }
+  }
+
   // A concept with too few questions to be demonstrated gets one author job (item-supply.ts).
   await queueAuthorJobIfNeeded(db, focusConceptId);
 
@@ -2513,6 +2541,10 @@ export async function processSessionAttempt(
           .set({ response: serializeForDb(reconstructed) as Record<string, unknown> })
           .where(eq(attempts.id, existingAttempt[0].id));
         return reconstructed;
+      }
+
+      if (isMethodV1LiveSession(session)) {
+        return processMethodV1LiveAttempt(db, studentId, session, payload);
       }
 
       if (session.status !== "active") {
@@ -4107,6 +4139,10 @@ export async function requestSessionHelp(
         throw new EngineError(SERVER_ERRORS.helpNotInBoss, 409, "HELP_NOT_AVAILABLE");
       }
 
+      if (isMethodV1LiveSession(session)) {
+        return requestMethodV1LiveHelp(db, studentId, session, req);
+      }
+
       const counters = (session.counters as Record<string, unknown>) ?? {};
       const currentStepItem =
         extractItemViewFromStep(session.currentStep) ??
@@ -4552,6 +4588,10 @@ export async function advanceLearningSessionStep(
       if (session.status !== "active") {
         // An old tab on an ended session (the client shows a short line and a way Home).
         throw new EngineError(SERVER_ERRORS.sessionInactive, 400, "SESSION_INACTIVE");
+      }
+
+      if (isMethodV1LiveSession(session)) {
+        return advanceMethodV1LiveStep(db, studentId, session);
       }
 
       let conceptId = session.focusConceptId;

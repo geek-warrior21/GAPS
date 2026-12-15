@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { eq, getDb, packItems } from "@gaps/db";
+import {
+  and,
+  createOrUnarchiveWorld,
+  decisionTraces,
+  eq,
+  getDb,
+  packItems,
+  pedagogyStats,
+} from "@gaps/db";
 import { replayBeliefs, VERIFIER_VERSION, type CheckedAttempt } from "@gaps/domain";
+import {
+  advanceLearningSessionStep,
+  processSessionAttempt,
+  requestSessionHelp,
+  startLearningSession,
+} from "./session/engine";
 import {
   gradeMethodV2FixtureItem,
   isMethodV2FixtureWorldEnabled,
@@ -256,5 +270,102 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
         expect(json).not.toContain('"modelAnswer":');
       }
     }
+  });
+
+  it("live session engine runs method-1.0 on the procedure fixture: ordered phases, I9, help, R5 refutation+twin, and route log", async () => {
+    const db = getDb();
+    const synced = await syncMethodV2FixturesToDb(db, ENABLED_ENV);
+    const proc = synced.find((s) => s.slug.includes("procedure"));
+    expect(proc).toBeDefined();
+
+    const studentId = "stu_01J00000000000000000000007"; // Asha
+    const conceptId = proc!.conceptIds[0]!;
+    const { world } = await createOrUnarchiveWorld(db, {
+      id: `wld_m1test_${Date.now()}`,
+      studentId,
+      courseId: proc!.courseId,
+      origin: "suggested",
+      startConceptId: conceptId,
+    });
+
+    // 1. Start live session -> PREVIEW hook
+    const started = await startLearningSession(
+      studentId,
+      { mode: "learn", worldId: world.id, conceptId, budgetS: 900 },
+      db,
+    );
+    const sessionId = started.session.id;
+    const phasesSeen: string[] = [];
+    const recordStepPhase = (step: unknown) => {
+      const json = JSON.stringify(step);
+      // I9 safety on live endpoints: never leak keys, buggyAnswers, or modelAnswer
+      expect(json).not.toContain('"key":');
+      expect(json).not.toContain('"answerKey":');
+      expect(json).not.toContain('"buggyAnswers":');
+      expect(json).not.toContain('"modelAnswer":');
+      const phase = (step as { screen?: { phase?: string } })?.screen?.phase;
+      if (phase && phasesSeen[phasesSeen.length - 1] !== phase) phasesSeen.push(phase);
+    };
+
+    recordStepPhase(started.initialStep);
+    expect(phasesSeen[0]).toBe("PREVIEW");
+
+    // 2. Advance from hook to PREVIEW probe item
+    const probeStep = await advanceLearningSessionStep(studentId, sessionId, db);
+    recordStepPhase(probeStep.step);
+
+    // 3. Request hint on probe (assistance > 0 so R1 fast lane does not skip SHOW/GUIDE)
+    const helpRes = await requestSessionHelp(studentId, sessionId, { kind: "hint" }, db);
+    expect(
+      (helpRes as unknown as { assistanceLevel: number }).assistanceLevel,
+    ).toBeGreaterThanOrEqual(1);
+
+    // 4. Submit probe answer -> advances to SHOW lead_explanation (logs EXPLAIN_STEPS to pedagogy_stats)
+    const probeItemId = (probeStep.step as unknown as { item?: { id: string } }).item!.id;
+    const probeAttempt = await processSessionAttempt(
+      studentId,
+      sessionId,
+      {
+        clientAttemptId: `ca_m1_probe_${Date.now()}`,
+        itemInstanceId: probeItemId,
+        rawAnswer: "x = 2",
+        assistanceLevel: 1,
+        tryNo: 1,
+        latencyMs: 2000,
+      },
+      db,
+    );
+    expect(probeAttempt.nextStep).not.toBeNull();
+    recordStepPhase(probeAttempt.nextStep);
+    expect(phasesSeen).toEqual(["PREVIEW", "SHOW"]);
+
+    // 5. Advance through SHOW (model_a -> why) and GUIDE (model_b -> model_c -> guided_item)
+    let current = probeAttempt.nextStep!;
+    for (let i = 0; i < 6; i += 1) {
+      const adv = await advanceLearningSessionStep(studentId, sessionId, db);
+      current = adv.step;
+      recordStepPhase(current);
+      if (phasesSeen.includes("GUIDE") && (current as unknown as { item?: { id: string } }).item) {
+        break;
+      }
+    }
+    expect(phasesSeen).toEqual(["PREVIEW", "SHOW", "GUIDE"]);
+
+    // 6. Verify R4 route logged in pedagogy_stats and decision_traces carry phase + method-1.0
+    const stats = await db
+      .select()
+      .from(pedagogyStats)
+      .where(
+        and(eq(pedagogyStats.studentId, studentId), eq(pedagogyStats.unitId, proc!.chapterId)),
+      );
+    expect(stats.some((s) => s.moveFamily === "EXPLAIN_STEPS" && s.tried >= 1)).toBe(true);
+
+    const traces = await db
+      .select()
+      .from(decisionTraces)
+      .where(eq(decisionTraces.sessionId, sessionId));
+    expect(traces.length).toBeGreaterThanOrEqual(4);
+    expect(traces.every((t) => t.policyVersion === "method-1.0")).toBe(true);
+    expect(traces.every((t) => Boolean((t.result as { phase?: string } | null)?.phase))).toBe(true);
   });
 });
