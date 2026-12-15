@@ -58,26 +58,53 @@ export function checkProductionEnv(env: SwitchEnv): ProductionEnvProblem[] {
   }
 
   const base = read("APP_BASE_URL");
+  let parsedBase: URL | null = null;
+  let isPrivateLanDemo = false;
   if (base !== null) {
-    let url: URL | null = null;
     try {
-      url = new URL(base);
+      parsedBase = new URL(base);
     } catch {
-      url = null;
+      parsedBase = null;
     }
     // https, except a loopback address (or RFC1918 LAN address when SEED_DEMO=true for laptop demo).
-    const isPrivateLanDemo =
+    isPrivateLanDemo =
       env.SEED_DEMO === "true" &&
-      url !== null &&
-      url.protocol === "http:" &&
-      /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
+      parsedBase !== null &&
+      parsedBase.protocol === "http:" &&
+      /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(parsedBase.hostname);
     const ok =
-      url !== null &&
-      (url.protocol === "https:" ||
-        (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname)) ||
+      parsedBase !== null &&
+      (parsedBase.protocol === "https:" ||
+        (parsedBase.protocol === "http:" && LOOPBACK_HOSTS.has(parsedBase.hostname)) ||
         isPrivateLanDemo);
     if (!ok)
       problems.push({ key: "APP_BASE_URL", reason: "invalid", expected: "https://<domain>" });
+  }
+
+  // COOKIE_INSECURE=true is refused in production unless running a laptop-over-Wi-Fi demo with
+  // the explicit LAN_DEMO_HTTP=true marker, a non-https private LAN/loopback URL, and not on Hostinger.
+  if (env.COOKIE_INSECURE === "true") {
+    const onHostinger = Boolean(
+      env.HOSTINGER || env.H_PANEL || env.LSWS_EDITION || env.OPENLITESPEED,
+    );
+    const isHttpsBase = parsedBase?.protocol === "https:";
+    const hasExplicitLanMarker = env.LAN_DEMO_HTTP === "true";
+    const isLoopbackHttp =
+      parsedBase !== null &&
+      parsedBase.protocol === "http:" &&
+      LOOPBACK_HOSTS.has(parsedBase.hostname);
+    if (
+      onHostinger ||
+      isHttpsBase ||
+      !hasExplicitLanMarker ||
+      !(isPrivateLanDemo || isLoopbackHttp)
+    ) {
+      problems.push({
+        key: "COOKIE_INSECURE",
+        reason: "invalid",
+        expected: "unset in production (only allowed with LAN_DEMO_HTTP=true on private LAN HTTP)",
+      });
+    }
   }
 
   // Session 11: each role's reasoning effort must be one its model takes (GLM never "none").

@@ -130,6 +130,50 @@ describe("production settings (Session 10)", () => {
       /never runs in production/,
     );
   });
+
+  it("refuses COOKIE_INSECURE=true on https, on Hostinger, or without LAN_DEMO_HTTP=true", () => {
+    expect(
+      productionEnvRefusal({
+        ...GOOD,
+        NODE_ENV: "production",
+        APP_BASE_URL: "https://demo.example.in",
+        COOKIE_INSECURE: "true",
+      }),
+    ).toContainEqual(expect.objectContaining({ key: "COOKIE_INSECURE", reason: "invalid" }));
+
+    expect(
+      productionEnvRefusal({
+        ...GOOD,
+        NODE_ENV: "production",
+        APP_BASE_URL: "http://192.168.1.42:3000",
+        SEED_DEMO: "true",
+        COOKIE_INSECURE: "true",
+      }),
+    ).toContainEqual(expect.objectContaining({ key: "COOKIE_INSECURE", reason: "invalid" }));
+
+    expect(
+      productionEnvRefusal({
+        ...GOOD,
+        NODE_ENV: "production",
+        APP_BASE_URL: "http://192.168.1.42:3000",
+        SEED_DEMO: "true",
+        LAN_DEMO_HTTP: "true",
+        HOSTINGER: "1",
+        COOKIE_INSECURE: "true",
+      }),
+    ).toContainEqual(expect.objectContaining({ key: "COOKIE_INSECURE", reason: "invalid" }));
+
+    expect(
+      productionEnvRefusal({
+        ...GOOD,
+        NODE_ENV: "production",
+        APP_BASE_URL: "http://192.168.1.42:3000",
+        SEED_DEMO: "true",
+        LAN_DEMO_HTTP: "true",
+        COOKIE_INSECURE: "true",
+      }),
+    ).toEqual([]);
+  });
 });
 
 describe(".env.production.example (Session 10)", () => {
