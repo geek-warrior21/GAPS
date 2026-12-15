@@ -176,4 +176,21 @@ Run the exact same production build on your Mac against the **same Supabase data
    pnpm exec node apps/web/.next/standalone/apps/web/server.js
    ```
 
-   _(Note: `APP_BASE_URL=http://127.0.0.1:3000` satisfies the loopback production-env check; on the phone, connect to the same Wi-Fi and open `http://192.168.1.42:3000/login` and `http://192.168.1.42:3000/staff-login`. If macOS Firewall prompts, allow Node to accept incoming connections.)_
+   _(Note: `APP_BASE_URL=http://192.168.1.42:3000` with `SEED_DEMO=true`, `LAN_DEMO_HTTP=true`, and `COOKIE_INSECURE=true` is strictly for **laptop over Wi-Fi only** — startup refuses `COOKIE_INSECURE=true` on any `https://` URL, on Hostinger, or without `LAN_DEMO_HTTP=true`. On the phone, connect to the same Wi-Fi and open `http://192.168.1.42:3000/login` and `http://192.168.1.42:3000/staff-login`. If macOS Firewall prompts, allow Node to accept incoming connections.)_
+
+---
+
+## 6. After the demo
+
+### Taking the demo instance down
+
+1. Stop or delete the demo Node.js app in Hostinger hPanel (and remove its 5-minute cron job if set).
+2. Rotate the Supabase demo database password and delete or pause the throwaway demo project, then delete local `.env.demo.local`.
+3. Once all fixes are on `gem/work` / `main`, the remote `demo` and `hostinger-deploy` branches can be deleted or left for the next bundle build.
+
+### Standing the same kit up again for the pilot
+
+1. Provision a **new** managed PostgreSQL database (Supabase Mumbai or Azure B1MS) with a fresh password.
+2. Generate **fresh** secrets (`SESSION_SECRET`, `TOTP_SECRET_KEY`, `OPS_TICK_TOKEN`) — never reuse demo secrets.
+3. Configure hPanel from `.env.production.example` with `NODE_ENV=production`, `SIGNUP_MODE=invite`, `CONTENT_SERVE_DRAFTS=false`, `SEED_DEMO=false` (default), `LLM_PROVIDER=disabled`, and no `COOKIE_INSECURE` or `LAN_DEMO_HTTP`.
+4. Run `pnpm ops:migrate`, create founder staff accounts with `pnpm ops:first-staff`, approve reviewed content in `/console/review`, and verify with `pnpm ops:smoke`.
