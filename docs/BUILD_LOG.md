@@ -3952,3 +3952,36 @@ Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). N
 - **`8393639` `author: v2 mock fixtures`:**
   - `packages/ai/src/providers/mock-author-v2-fixtures.ts`: deterministic mock v2 runner covering all 4 passing `knowledgeType` chapters + 4 failure cases (`v2_model_step_wrong`, `v2_buggy_equals_key`, `v2_too_few_items_after_drops`, `v2_type_mismatch`).
   - Extended `packages/ai/src/author.test.ts` and `apps/web/server/method-v2.test.ts` with I14 batch check, cap refusal, and 1-chapter batch → review approve → production Browse → live `method-1.0` journey.
+
+## 2026-12-16 — Key-day safety & QA-1 checkpoint (Session 4b + QA-1)
+
+Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; QA-1 full-verification override). No real model calls, nothing pushed, merged, or deployed; Supabase `.env.demo.local` untouched.
+
+### Part A — Make key day safe
+
+- **`9e844eb` `gateway: catalog authoring runs without the learner-data gate`:**
+  - `LIBRARY_GENERATION_ENABLED` (default `false`; unset in `.env.example` and `.env.production.example`) gates staff catalog generation independently of `PROVIDER_TERMS_ISOQUANT` (H6, reserved for learner-data calls such as planner and typed topics), because staff-title authoring inputs carry zero learner fields (I14).
+  - Checked `docs/` (`grep -rn "PROVIDER_TERMS_ISOQUANT" docs/` → 0 matches): no key-day documentation instructs setting `PROVIDER_TERMS_ISOQUANT`.
+  - Extended `apps/web/server/method-v2.test.ts` proving mock library batch runs with `PROVIDER_TERMS_*` unset while planner/typed-topic paths refuse.
+- **`aabe5ce` `library: export approved topics as v2 topic files`:**
+  - `exportApprovedV2TopicsToDir` (`apps/web/server/intel/library-batch.ts`), `pnpm library:export` (`scripts/library-export.ts`), and `readCatalogV2TopicFiles` (`apps/web/server/catalog/files.ts`, `store.ts`): `/console/review` remains the approval step, while approved v2 topics export idempotently as git-committable JSON topic files (with `review`, prompt versions, `rights: "original"`) that pass `content:check` and sync into production without a model key.
+- **`a6b293a` `library: dry run shows expected and worst case`:**
+  - `estimateLibraryBatch` includes `DEFAULT_REASONING_ALLOWANCE_TOKENS` (25% expected, 100% worst case), both blind solvers + critic, and the regenerate-once path (2 attempts/concept), applying `LIBRARY_BATCH_CAP_INR` (`₹500.00`) to the worst case.
+  - Class 6 Maths dry run (`pnpm library:generate --subject maths --class 6 --dry-run`): `16 chapters; expected: 2,512 calls, 3,281,344 tokens, ₹46.63; worst case: 5,008 calls, 14,222,784 tokens, ₹210.93` (within `₹500.00` cap).
+- **`5706242` `docs: key day runbook`:** Added `docs/KEY_DAY.md` (`.env.local` on laptop only, `LIBRARY_GENERATION_ENABLED=true`, dry run, 1-chapter test run, `/console/review` skim-and-approve, Class 6 Maths batch, `pnpm library:export`, explicit commit).
+
+### Part B — QA-1 verification, fixes, and production smoke
+
+- **Fixes landed during QA-1:**
+  - `1b30655` `style: format Session 4 files with prettier` (9 files formatted).
+  - `4cc596f` `fix: list unset LIBRARY_GENERATION_ENABLED in .env.production.example` (adds `LIBRARY_GENERATION_ENABLED=` and `LIBRARY_BATCH_CAP_INR=500`).
+  - `af97898` `fix: tap fraction keypad in individual-pilot E2E` (taps fraction keypad buttons when a fraction item appears).
+  - `e369f9b` `fix: allow dev fixture worlds when METHOD_V2_FIXTURE_WORLD is on` and `f75071b` `e2e: v2 lesson through every phase` (`apps/web/e2e/method-v2.spec.ts` at 390×844 across `PREVIEW → SHOW → GUIDE → SOLO → REFLECT → ADVANCE` with hint, worked-example peek, and misconception branch; 6 screenshots in `docs/screens/qa1/`).
+  - `fa84ebe` `fix: pass award timestamp to sparks_ledger in awardSpecSparks` (`packages/db/src/repos/student.ts`, `apps/web/server/session/sparks.ts`) fixes host JS vs Postgres VM clock skew on `journeys.test.ts` Journey 3.
+  - `9c49be2` `fix: sync method-1.0 pedagogy and practice projections via replay` (`apps/web/server/method-v2/live-engine.ts`, `apps/web/server/method-v2.test.ts`): replaced direct `recordPedagogyRouteUse` writes with monotonic traces (`conceptId`, `unitId`, `stepSeq`, `mode`, `action`, `moveFamily`) reconciled via `syncSessionPedagogyOnAttemptTx` + `syncPracticeStatusOnAttemptTx`. Updated `apps/web/server/method-v2.test.ts` expectation to submit an unassisted GUIDE attempt before checking `pedagogy_stats` (since §A14 `projectPedagogyStats` only counts a move once followed by an independent checked attempt) and added `verifyStudentReplay(studentId, db)`.
+  - `7546284` `fix: scope catalog:build budget sum to active plan slugs` (`scripts/catalog/build.ts`) isolates concurrent test runs from unrelated `catalog_topics` rows.
+  - `9925d13` `fix: refuse FIXTURE-* courses for all learners when fixture worlds disabled` (`apps/web/server/worlds/service.ts`, `apps/web/server/method-v2.test.ts`) caught by B3 production smoke where a 14-year-old learner could open a `FIXTURE-*` course under `NODE_ENV=production` because the earlier guard sat only inside the under-13 catalog-only branch.
+- **Checks & results:**
+  - `pnpm verify` (green at `7546284`): `check:node` (`v22.23.5`), `check:secrets` (`1,314` files), `typecheck`, `lint` (`0` errors, `2` pre-existing warnings), `format:check`, `content:check`, `check:no-hardcoded-content`, `copy:check`, `check:no-mock-in-prod`, `test` (`170` files / `1,340` tests), `build:e2e`, `check:bundle` (`16` student routes <= `200.0 KB` gzipped), `test:e2e` (`136 passed`), `test:db:audit` (`162` learners matched fresh replay), `content:undemonstrable --test-db`.
+  - Post-`9925d13`: `typecheck`, `lint`, `method-v2.test.ts` + `worlds.routes.test.ts`, `build:e2e`, `check:bundle`, `check:no-mock-in-prod`, `e2e/method-v2.spec.ts` (`1 passed`, `13.9s` after clearing stale `.next-e2e-dev`), and `pnpm test:db:audit` (`3` learners matched fresh replay).
+  - B3 local production smoke (`PORT=3210`, `NODE_ENV=production`, `SCHOOL_FEATURES_ENABLED=false`, `SIGNUP_MODE=invite`, `CONTENT_SERVE_DRAFTS=false`, `LLM_PROVIDER=disabled`, `METHOD_V2_FIXTURE_WORLD=true`, `LAN_DEMO_HTTP=true`, `COOKIE_INSECURE=true` against local test DB): `GET /api/v1/health` → `200` (`db: "ok"`, `llm: "disabled"`, `staffTotp: "ok"`); `GET /teacher` & `GET /api/v1/teacher/cohorts` → `404`; non-demo staff login + `POST /api/v1/admin/invites/batch` → `200`/`201` (`count=1`); 12-year-old signup refused (`403`, invite unconsumed `usedCount=0`) → 14-year-old signup `201` (invite consumed `usedCount=1`); `GET /api/v1/catalog/courses` returned `[MATH-FRACTIONS,SCI-ELECTRICITY]` (0 drafts, 0 `FIXTURE-*`); `POST /api/v1/worlds` with `FIXTURE-*` → `404`; `llm_calls` delta `0`.
