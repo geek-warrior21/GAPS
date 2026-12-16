@@ -301,27 +301,34 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
     expect(foreignRes.status).toBe(403);
     expect((await foreignRes.json()).error.code).toBe("ORIGIN_NOT_ALLOWED");
 
-    // Per-address rate limit: 60 allowed, 61st -> 429
-    googleStartLimiter.reset();
-    for (let i = 0; i < 60; i++) {
-      const r = await googleStartHandler(
+    // Per-address rate limit: stub 60 allowed, 61st -> 429
+    const savedSigninIpMax = process.env.RATE_LIMIT_SIGNIN_IP_MAX;
+    process.env.RATE_LIMIT_SIGNIN_IP_MAX = "60";
+    try {
+      googleStartLimiter.reset();
+      for (let i = 0; i < 60; i++) {
+        const r = await googleStartHandler(
+          postJson(
+            "/api/v1/auth/google/start",
+            { intent: "signin" },
+            { "x-forwarded-for": "203.0.113.9" },
+          ),
+        );
+        expect(r.status).toBe(200);
+      }
+      const limited = await googleStartHandler(
         postJson(
           "/api/v1/auth/google/start",
           { intent: "signin" },
           { "x-forwarded-for": "203.0.113.9" },
         ),
       );
-      expect(r.status).toBe(200);
+      expect(limited.status).toBe(429);
+      expect((await limited.json()).error.code).toBe("RATE_LIMITED");
+    } finally {
+      if (savedSigninIpMax === undefined) delete process.env.RATE_LIMIT_SIGNIN_IP_MAX;
+      else process.env.RATE_LIMIT_SIGNIN_IP_MAX = savedSigninIpMax;
     }
-    const limited = await googleStartHandler(
-      postJson(
-        "/api/v1/auth/google/start",
-        { intent: "signin" },
-        { "x-forwarded-for": "203.0.113.9" },
-      ),
-    );
-    expect(limited.status).toBe(429);
-    expect((await limited.json()).error.code).toBe("RATE_LIMITED");
   });
 
   it("handles missing/mismatched/expired state cookies, cancelled, and exchange failure without calling Google on bad state", async () => {
