@@ -75,6 +75,7 @@ export interface StudentRepo {
     sourceId: string,
     kind: string,
     amount: number,
+    createdAt?: Date,
   ): Promise<{ awarded: boolean; total: number }>;
   getComebackCards(): Promise<(typeof comebackCards.$inferSelect)[]>;
   createComebackCard(
@@ -456,7 +457,7 @@ export function createStudentRepo(studentId: string, db: DbClient): StudentRepo 
         .orderBy(asc(decisionTraces.createdAt), asc(decisionTraces.id));
     },
 
-    async awardSparks(sourceId: string, kind: string, amount: number) {
+    async awardSparks(sourceId: string, kind: string, amount: number, createdAt?: Date) {
       const id = `spk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       const [inserted] = await db
         .insert(sparksLedger)
@@ -466,6 +467,7 @@ export function createStudentRepo(studentId: string, db: DbClient): StudentRepo 
           sourceId,
           kind,
           amount,
+          ...(createdAt ? { createdAt } : {}),
         })
         .onConflictDoNothing()
         .returning();

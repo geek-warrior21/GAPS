@@ -32,6 +32,6 @@ export async function awardSpecSparks(
     currentLifetimeTotal: await repo.getSparksTotal(),
   });
   if (result.awarded <= 0) return 0;
-  const spk = await repo.awardSparks(sourceId, kind, result.awarded);
+  const spk = await repo.awardSparks(sourceId, kind, result.awarded, at);
   return spk.awarded ? result.awarded : 0;
 }
