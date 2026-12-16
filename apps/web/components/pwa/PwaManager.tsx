@@ -80,11 +80,12 @@ export function PwaManager({ appVersion = "0.1.0" }: { appVersion?: string }) {
       return;
     }
 
+    const hadController = Boolean(navigator.serviceWorker.controller);
     let cancelled = false;
     let refreshing = false;
 
     const onControllerChange = () => {
-      if (refreshing || window.location.pathname.startsWith("/session")) return;
+      if (!hadController || refreshing || window.location.pathname.startsWith("/session")) return;
       refreshing = true;
       window.location.reload();
     };
