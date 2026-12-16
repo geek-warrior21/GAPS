@@ -1,6 +1,6 @@
-# Pilot Launch Runbook (50–100 Learners Aged 13+)
+# Launch Runbook (Open All-Ages Live Site)
 
-Follow these steps in order to turn the demo deployment into the invite-only individual-learner pilot.
+Follow these steps in order to turn the demo deployment into the live open-access site.
 
 ## 1. Update hPanel environment variables
 
@@ -8,23 +8,32 @@ In Hostinger hPanel → Node.js Web App → Environment Variables, set these exa
 
 - `NODE_ENV=production`
 - `SEED_DEMO=false`
-- `SIGNUP_MODE=invite`
+- `SIGNUP_MODE=open` (invites still work for anyone who has one)
+- Leave `PILOT_MIN_AGE` unset/empty (no minimum age on sign-up)
 - `SCHOOL_FEATURES_ENABLED=false`
 - `CONTENT_SERVE_DRAFTS=false`
 - Generate a fresh `SESSION_SECRET` locally (`openssl rand -hex 32`) and paste it into hPanel. Rotating `SESSION_SECRET` invalidates all prior sessions.
-- `APP_BASE_URL=https://<your-live-pilot-domain>`
-- `PRIVACY_CONTACT_EMAIL=<your-pilot-privacy-email>`
-- `PILOT_MIN_AGE=13`
+- `APP_BASE_URL=https://<your-live-domain>`
+- `PRIVACY_CONTACT_EMAIL=<your-privacy-email>`
 - `PILOT_PARENT_ACK=true`
-- `PRIVACY_VERSION=pilot-2026-12`
-- `TERMS_VERSION=pilot-2026-12`
+- `PRIVACY_VERSION=launch-2026-12`
+- `TERMS_VERSION=launch-2026-12`
 - `GATE_MIN_LESSONS=300`
+- Auth rate limits (per IP and per account):
+  - `RATE_LIMIT_SIGNUP_IP_MAX=30`
+  - `RATE_LIMIT_SIGNUP_IP_WINDOW_MINUTES=60`
+  - `RATE_LIMIT_SIGNUP_ACCOUNT_MAX=5`
+  - `RATE_LIMIT_SIGNUP_ACCOUNT_WINDOW_MINUTES=60`
+  - `RATE_LIMIT_SIGNIN_IP_MAX=60`
+  - `RATE_LIMIT_SIGNIN_IP_WINDOW_MINUTES=15`
+  - `RATE_LIMIT_SIGNIN_ACCOUNT_MAX=10`
+  - `RATE_LIMIT_SIGNIN_ACCOUNT_WINDOW_MINUTES=15`
 - Keep `LLM_PROVIDER=disabled`. Ensure there is **no** `ISOQUANT_API_KEY` or `OPENAI_API_KEY`, **no** `LIBRARY_GENERATION_ENABLED`, and **no** `PROVIDER_TERMS_*` set.
 - Ensure `COOKIE_INSECURE` and `LAN_DEMO_HTTP` are **never** present in hPanel.
 
 ## 2. What the push deploys
 
-- All reviewed core courses (`Fractions`, `Electric Circuits`), `/privacy`, `/terms`, parent acknowledgment, in-app feedback, `/console/feedback`, `/console/pilot`, and PWA installability (`manifest`, `sw.js`, `/offline`).
+- All reviewed core courses (`Fractions`, `Electric Circuits`), `/privacy`, `/terms`, parent acknowledgment, per-IP and per-account rate limits, in-app feedback, `/console/feedback`, `/console/pilot` (including daily sign-ups & under-13/13+ counts), and PWA installability (`manifest`, `sw.js`, `/offline`).
 - The 5 demo library topics (`Physical and Chemical Changes`, `Heat`, `Motion and Time`, `Our Solar System`, `Money Basics: Budgets and Saving`) remain marked unapproved (`needs_changes`) and **stay hidden in production** (`CONTENT_SERVE_DRAFTS=false`) unless a founder explicitly reviews and approves them first.
 - All school features (teacher pages, class codes, class join, school shelves) remain off under `SCHOOL_FEATURES_ENABLED=false`.
 
@@ -49,23 +58,23 @@ DATABASE_URL="postgres://..." pnpm pilot:prepare --confirm --host <printed-db-ho
 
 Make sure at least one real founder staff account already exists (or create one via `DATABASE_URL="postgres://..." pnpm ops:first-staff`) before deleting the seeded `admin@demo.gaps` account.
 
-`pnpm pilot:prepare` removes **only** `DEMO7A`, the demo teacher (`teacher@demo.gaps`), the demo staff seed (`admin@demo.gaps`), the seeded demo students (`stu_01J0...01`–`08`) and their attempts/sessions, and demo invites. It never touches courses, chapters, concepts, catalog topics, content reviews, real founder staff accounts, or any pilot learners.
+`pnpm pilot:prepare` removes **only** `DEMO7A`, the demo teacher (`teacher@demo.gaps`), the demo staff seed (`admin@demo.gaps`), the seeded demo students (`stu_01J0...01`–`08`) and their attempts/sessions, and demo invites. It never touches courses, chapters, concepts, catalog topics, content reviews, real founder staff accounts, or any learner who signed up for real.
 
 ## 5. Phone smoke check on the live site
 
 Open the live `APP_BASE_URL` on a phone and walk through:
 
-1. Open `/privacy` and `/terms` and verify the links and contact email.
-2. Open `/signup` with a test invite code, sign up as a 14-year-old, confirm the parent acknowledgment checkbox is required, complete `/welcome`, and finish 1 lesson.
-3. Submit a 1–5 feedback rating on `/profile` or session end and confirm it appears in `/console/feedback`.
-4. Confirm the PWA install card appears after the finished session (or via `/profile`) and offline fallback renders when offline.
+1. Open `/privacy` and `/terms` and verify the under-13 rule, contact email, and links.
+2. Open `/signup`, create a new 14-year-old learner account (confirming under-18 parent acknowledgment checkbox is required), complete `/welcome`, and finish 1 lesson.
+3. Also sign up as a 12-year-old learner (confirming parent acknowledgment checkbox is required, sign-up succeeds with `PILOT_MIN_AGE` unset, and **no** AI options appear anywhere in `/welcome`, `/profile`, or `/worlds`).
+4. Submit a 1–5 feedback rating on `/profile` or session end and confirm it appears in `/console/feedback`.
+5. Confirm the PWA install card appears after the finished session (or via `/profile`) and `/offline` renders when offline.
 
-## 6. Create the first invite batch and download CSV
+## 6. Optional: invite batches in `/console/invites`
 
-1. Sign in as staff and open `/console/invites`.
-2. Create the first pilot invite batch (for example 50–100 single-use codes with 30-day expiry).
-3. Download the CSV of invite codes to distribute to learners.
-4. Monitor sign-ups, weekly actives, and `method-1.0` indicators in `/console/pilot`.
+1. Sign in as staff and open `/console/invites` if you want invite codes to bring specific learners or cohorts in directly.
+2. Create an invite batch and download the CSV of invite codes.
+3. Monitor daily sign-ups, under-13/13+ split, weekly actives, and `method-1.0` indicators in `/console/pilot`.
 
 ## 7. Rollback
 
