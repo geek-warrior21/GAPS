@@ -34,6 +34,7 @@ import {
   getCourseById,
   getDb,
   getStudentWorld,
+  isMethodV2FixtureWorldEnabled,
   listStudentWorlds,
   updateStudentWorld,
   type DbClient,
@@ -596,6 +597,7 @@ export async function createWorldForStudent(
     // for under-13 use, never another generated topic.
     if (
       course.kind !== "curated" &&
+      !(course.id.startsWith("FIXTURE-") && isMethodV2FixtureWorldEnabled()) &&
       (await isCatalogSearchOnlyLearner(studentId, db)) &&
       !(await courseOpenableCatalogOnly(db, course.id))
     ) {
