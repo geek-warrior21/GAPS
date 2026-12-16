@@ -586,6 +586,8 @@ export async function createWorldForStudent(
     // B1: an adult-tier generated topic does not exist for an under-18 learner.
     if (
       !course ||
+      (course.id.startsWith("FIXTURE-") &&
+        !isMethodV2FixtureWorldEnabled(env as NodeJS.ProcessEnv)) ||
       !(await courseAllowedForTier(course.id, await getLearnerTopicTier(studentId, db), db))
     ) {
       throw new WorldServiceError("Course not found", 404, "COURSE_NOT_FOUND");
@@ -597,7 +599,9 @@ export async function createWorldForStudent(
     // for under-13 use, never another generated topic.
     if (
       course.kind !== "curated" &&
-      !(course.id.startsWith("FIXTURE-") && isMethodV2FixtureWorldEnabled()) &&
+      !(
+        course.id.startsWith("FIXTURE-") && isMethodV2FixtureWorldEnabled(env as NodeJS.ProcessEnv)
+      ) &&
       (await isCatalogSearchOnlyLearner(studentId, db)) &&
       !(await courseOpenableCatalogOnly(db, course.id))
     ) {

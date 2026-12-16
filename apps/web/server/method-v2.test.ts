@@ -24,6 +24,7 @@ import {
   runLibraryBatch,
 } from "./intel/library-batch";
 import { getCatalogCourses } from "./worlds/catalog";
+import { createWorldForStudent } from "./worlds/service";
 import {
   advanceLearningSessionStep,
   processSessionAttempt,
@@ -285,6 +286,16 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
         expect(json).not.toContain('"modelAnswer":');
       }
     }
+
+    // FIXTURE-* courses cannot be opened in production or when fixture worlds are off (any age tier).
+    await expect(
+      createWorldForStudent(
+        "stu_01J00000000000000000000001",
+        { courseId: synced[0]!.courseId, origin: "browsed" },
+        db,
+        { env: { NODE_ENV: "production", METHOD_V2_FIXTURE_WORLD: "true" } },
+      ),
+    ).rejects.toThrow("Course not found");
   });
 
   it("live session engine runs method-1.0 on the procedure fixture: ordered phases, I9, help, R5 refutation+twin, and route log", async () => {
