@@ -650,14 +650,17 @@ export default function SignupPage() {
             </Link>
           </p>
         ) : null}
-        <footer className="mt-4 flex flex-wrap justify-center gap-4 font-body text-[14px] font-semibold text-muted">
+        <footer className="mt-4 flex flex-wrap justify-center gap-2 font-body text-[14px] font-semibold text-muted">
           <Link
             href="/privacy"
-            className="ui-focus-ring rounded-[6px] hover:text-primary underline"
+            className="ui-focus-ring inline-flex min-h-[44px] items-center px-2 rounded-[6px] hover:text-primary underline"
           >
             {legalMessages.privacyLink}
           </Link>
-          <Link href="/terms" className="ui-focus-ring rounded-[6px] hover:text-primary underline">
+          <Link
+            href="/terms"
+            className="ui-focus-ring inline-flex min-h-[44px] items-center px-2 rounded-[6px] hover:text-primary underline"
+          >
             {legalMessages.termsLink}
           </Link>
         </footer>

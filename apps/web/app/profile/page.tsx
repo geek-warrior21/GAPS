@@ -403,11 +403,17 @@ export default function ProfilePage() {
             <InstallPromptCard variant="profile" />
 
             <Card tone="surface" className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-4 font-body text-[14px] font-bold text-primary">
-                <Link href="/privacy" className="ui-focus-ring rounded-[6px] underline">
+              <div className="flex flex-wrap gap-2 font-body text-[14px] font-bold text-primary">
+                <Link
+                  href="/privacy"
+                  className="ui-focus-ring inline-flex min-h-[44px] items-center px-2 rounded-[6px] underline"
+                >
                   {legalMessages.privacyLink}
                 </Link>
-                <Link href="/terms" className="ui-focus-ring rounded-[6px] underline">
+                <Link
+                  href="/terms"
+                  className="ui-focus-ring inline-flex min-h-[44px] items-center px-2 rounded-[6px] underline"
+                >
                   {legalMessages.termsLink}
                 </Link>
               </div>

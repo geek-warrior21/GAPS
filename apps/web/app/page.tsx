@@ -65,14 +65,17 @@ export default async function LandingPage() {
           </div>
         </Card>
 
-        <footer className="flex flex-wrap items-center justify-center gap-5 font-body text-[14px] font-semibold text-muted">
+        <footer className="flex flex-wrap items-center justify-center gap-3 font-body text-[14px] font-semibold text-muted">
           <Link
             href="/privacy"
-            className="ui-focus-ring rounded-[6px] underline hover:text-primary"
+            className="ui-focus-ring inline-flex min-h-[44px] items-center px-2 rounded-[6px] underline hover:text-primary"
           >
             {messages.legal.privacyLink}
           </Link>
-          <Link href="/terms" className="ui-focus-ring rounded-[6px] underline hover:text-primary">
+          <Link
+            href="/terms"
+            className="ui-focus-ring inline-flex min-h-[44px] items-center px-2 rounded-[6px] underline hover:text-primary"
+          >
             {messages.legal.termsLink}
           </Link>
         </footer>
