@@ -21,6 +21,7 @@
     "db:migrate": "pnpm --filter @gaps/db db:migrate",
     "db:seed": "pnpm --filter @gaps/db db:seed && tsx --tsconfig apps/web/tsconfig.json scripts/seed-demo-catalog.ts",
     "demo:reset": "tsx --tsconfig apps/web/tsconfig.json scripts/demo-reset.ts",
+    "pilot:prepare": "tsx --tsconfig apps/web/tsconfig.json scripts/pilot-prepare.ts",
     "db:reset": "pnpm --filter @gaps/db db:reset",
     "content:check": "pnpm --filter @gaps/content content:check",
     "content:preview": "pnpm --filter @gaps/content content:preview",
