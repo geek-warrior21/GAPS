@@ -1331,3 +1331,10 @@ export const learnerFeedback = pgTable(
     check("learner_feedback_rating_check", sql`${t.rating} >= 1 AND ${t.rating} <= 5`),
   ],
 );
+
+/** Pilot launch kit: cached aggregate pilot metrics snapshot (no PII/names; refreshed on 5-min tick or on view). */
+export const pilotMetricsSnapshots = pgTable("pilot_metrics_snapshots", {
+  id: text("id").primaryKey(),
+  computedAt: timestamp("computed_at", { withTimezone: true }).defaultNow().notNull(),
+  payload: jsonb("payload").notNull(),
+});

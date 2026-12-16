@@ -10,10 +10,14 @@ import {
   jobs,
   llmCalls,
   opsHeartbeat,
+  pilotMetricsSnapshots,
+  seedDatabase,
   studentState,
   users,
 } from "@gaps/db";
 import { POST as tickHandler } from "@/app/api/ops/tick/route";
+import { GET as pilotMetricsHandler } from "@/app/api/v1/admin/pilot-metrics/route";
+import { createAuthSession } from "./auth/session";
 import { requestSelfDeletion } from "./account/deletion";
 import { enqueueJob, requeueStaleJobs, STALE_JOB_MS, type IntelJobHandlers } from "./intel/jobs";
 import { pruneByRetention } from "./ops/retention";
@@ -292,5 +296,57 @@ describe("ops tick (Session 10)", () => {
         .from(llmCalls)
         .where(eq(llmCalls.id, `llm_keep_${stamp}`)),
     ).toHaveLength(1);
+  });
+
+  it("refreshes pilot metrics snapshot on tick and serves staff-only counts without learner names", async () => {
+    await seedDatabase(db);
+    const studentToken = (await createAuthSession("stu_01J00000000000000000000001", "personal", db))
+      .token;
+    const forbidden = await pilotMetricsHandler(
+      new Request("http://localhost:3000/api/v1/admin/pilot-metrics", {
+        headers: { cookie: `gaps_session=${studentToken}` },
+      }),
+    );
+    expect(forbidden.status).toBe(403);
+
+    await runTick({ db, kinds: [], budgetMs: 5_000 });
+    const [cached] = await db
+      .select()
+      .from(pilotMetricsSnapshots)
+      .where(eq(pilotMetricsSnapshots.id, "current"));
+    expect(cached).toBeDefined();
+
+    const staffToken = (await createAuthSession("usr_01J00000000000000000000002", "personal", db))
+      .token;
+    const res = await pilotMetricsHandler(
+      new Request("http://localhost:3000/api/v1/admin/pilot-metrics?refresh=1", {
+        headers: { cookie: `gaps_session=${staffToken}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const bodyText = await res.text();
+    for (const seededName of ["Asha", "Ravi", "Meera", "Kabir", "Aarav", "Ananya", "Rohan"]) {
+      expect(bodyText).not.toContain(seededName);
+    }
+    const json = JSON.parse(bodyText) as {
+      gateMinLessons: number;
+      methodByKnowledgeType: Array<{
+        knowledgeType: string;
+        conceptLessons: number;
+        gateEvaluated: boolean;
+        gateFlags: string[];
+      }>;
+    };
+    expect(json.gateMinLessons).toBe(300);
+    expect(json.methodByKnowledgeType.map((r) => r.knowledgeType)).toEqual([
+      "procedure",
+      "concept",
+      "interpretation",
+      "skill",
+    ]);
+    for (const row of json.methodByKnowledgeType) {
+      expect(row.gateEvaluated).toBe(false);
+      expect(row.gateFlags).toEqual([]);
+    }
   });
 });

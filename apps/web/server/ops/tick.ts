@@ -12,6 +12,7 @@ import { ensureTrustNightlyScheduled } from "../intel/trust-eval";
 import { log } from "../log";
 import { abandonIdleSessions } from "../session/pending-tries";
 import { describeDbSize, type DbSizeView } from "./db-size";
+import { safeRefreshPilotMetricsForTick } from "../admin/pilot-metrics";
 import { pruneByRetention, type RetentionResult } from "./retention";
 
 /** A tick stops claiming new jobs after this long (hPanel cron calls it every 5 minutes). */
@@ -74,6 +75,7 @@ export async function runTick(options: TickOptions = {}): Promise<TickResult> {
   });
   const stoppedAtDeadline = Date.now() >= deadline.getTime();
   const retention = await pruneByRetention(db, started);
+  await safeRefreshPilotMetricsForTick(db, started);
   // Session 10: warn from 70% of the host's size limit (the console shows amber/red too).
   const dbSize = await describeDbSize(db);
   if (dbSize.level === "amber" || dbSize.level === "red") {

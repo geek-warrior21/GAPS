@@ -32,6 +32,7 @@ export default async function ConsoleHomePage() {
     ["/console/library", C.homeLibrary],
     ["/console/catalog", C.homeCatalog],
     ["/console/feedback", C.homeFeedback],
+    ["/console/pilot", C.homePilot],
     ["/console/staff", C.homeStaff],
   ] as const;
   return (
