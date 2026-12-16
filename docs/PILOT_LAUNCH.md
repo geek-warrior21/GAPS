@@ -19,12 +19,12 @@ In Hostinger hPanel → Node.js Web App → Environment Variables, set these exa
 - `PRIVACY_VERSION=launch-2026-12`
 - `TERMS_VERSION=launch-2026-12`
 - `GATE_MIN_LESSONS=300`
-- Auth rate limits (per IP and per account):
-  - `RATE_LIMIT_SIGNUP_IP_MAX=30`
+- Auth rate limits (per IP limits accommodate school Wi-Fi and shared mobile NAT; per-account limits stay tight):
+  - `RATE_LIMIT_SIGNUP_IP_MAX=200`
   - `RATE_LIMIT_SIGNUP_IP_WINDOW_MINUTES=60`
   - `RATE_LIMIT_SIGNUP_ACCOUNT_MAX=5`
   - `RATE_LIMIT_SIGNUP_ACCOUNT_WINDOW_MINUTES=60`
-  - `RATE_LIMIT_SIGNIN_IP_MAX=60`
+  - `RATE_LIMIT_SIGNIN_IP_MAX=300`
   - `RATE_LIMIT_SIGNIN_IP_WINDOW_MINUTES=15`
   - `RATE_LIMIT_SIGNIN_ACCOUNT_MAX=10`
   - `RATE_LIMIT_SIGNIN_ACCOUNT_WINDOW_MINUTES=15`
@@ -58,17 +58,18 @@ DATABASE_URL="postgres://..." pnpm pilot:prepare --confirm --host <printed-db-ho
 
 Make sure at least one real founder staff account already exists (or create one via `DATABASE_URL="postgres://..." pnpm ops:first-staff`) before deleting the seeded `admin@demo.gaps` account.
 
-`pnpm pilot:prepare` removes **only** `DEMO7A`, the demo teacher (`teacher@demo.gaps`), the demo staff seed (`admin@demo.gaps`), the seeded demo students (`stu_01J0...01`–`08`) and their attempts/sessions, and demo invites. It never touches courses, chapters, concepts, catalog topics, content reviews, real founder staff accounts, or any learner who signed up for real.
+`pnpm pilot:prepare` removes **only** `DEMO7A`, the demo teacher (`teacher@demo.gaps`), the demo staff seed (`admin@demo.gaps`), the seeded demo students (`stu_01J0...01`–`08` and dev-only busy seed `stu_01J0...09` / `dev.busy@gaps.local`) and their attempts/sessions, and demo invites. It never touches courses, chapters, concepts, catalog topics, content reviews, real founder staff accounts, or any learner who signed up for real.
 
 ## 5. Phone smoke check on the live site
 
 Open the live `APP_BASE_URL` on a phone and walk through:
 
 1. Open `/privacy` and `/terms` and verify the under-13 rule, contact email, and links.
-2. Open `/signup`, create a new 14-year-old learner account (confirming under-18 parent acknowledgment checkbox is required), complete `/welcome`, and finish 1 lesson.
-3. Also sign up as a 12-year-old learner (confirming parent acknowledgment checkbox is required, sign-up succeeds with `PILOT_MIN_AGE` unset, and **no** AI options appear anywhere in `/welcome`, `/profile`, or `/worlds`).
-4. Submit a 1–5 feedback rating on `/profile` or session end and confirm it appears in `/console/feedback`.
-5. Confirm the PWA install card appears after the finished session (or via `/profile`) and `/offline` renders when offline.
+2. Start on the signed-out `/` landing page, tap **Start learning** to open `/signup`, register a new 14-year-old learner account (confirming under-18 parent acknowledgment checkbox is required), complete `/welcome` (level + pick 1–3 worlds), and answer your first lesson item.
+3. Open `/home` and verify the learner dashboard renders at phone width: **Progress per world** cards, **This week and time** strip + counts, **Reviews due today** (showing caught-up or start review) & **Today's quest**, and **Milestones**.
+4. Also sign up as a 12-year-old learner (confirming parent acknowledgment checkbox is required, sign-up succeeds with `PILOT_MIN_AGE` unset, and **no** AI options appear anywhere in `/welcome`, `/profile`, or `/worlds`).
+5. Submit a 1–5 feedback rating on `/profile` or session end and confirm it appears in `/console/feedback`.
+6. Confirm the PWA install card appears after the finished session (or via `/profile`) and `/offline` renders when offline.
 
 ## 6. Optional: invite batches in `/console/invites`
 

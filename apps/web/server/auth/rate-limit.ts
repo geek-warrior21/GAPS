@@ -28,13 +28,13 @@ export function readAuthRateLimitSettings(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): AuthRateLimitSettings {
   const MIN = 60 * 1000;
-  const signupIpLimit = readPositiveInt(env.RATE_LIMIT_SIGNUP_IP_MAX, 30);
+  const signupIpLimit = readPositiveInt(env.RATE_LIMIT_SIGNUP_IP_MAX, 200);
   const signupIpWindowMs = readPositiveInt(env.RATE_LIMIT_SIGNUP_IP_WINDOW_MINUTES, 60) * MIN;
   const signupAccountLimit = readPositiveInt(env.RATE_LIMIT_SIGNUP_ACCOUNT_MAX, 5);
   const signupAccountWindowMs =
     readPositiveInt(env.RATE_LIMIT_SIGNUP_ACCOUNT_WINDOW_MINUTES, 60) * MIN;
 
-  const signinIpLimit = readPositiveInt(env.RATE_LIMIT_SIGNIN_IP_MAX, 60);
+  const signinIpLimit = readPositiveInt(env.RATE_LIMIT_SIGNIN_IP_MAX, 300);
   const signinIpWindowMs = readPositiveInt(env.RATE_LIMIT_SIGNIN_IP_WINDOW_MINUTES, 15) * MIN;
   const signinAccountLimit = readPositiveInt(env.RATE_LIMIT_SIGNIN_ACCOUNT_MAX, 10);
   const signinAccountWindowMs =

@@ -44,10 +44,11 @@ export const DEMO_STUDENT_IDS = [
   "stu_01J00000000000000000000006",
   "stu_01J00000000000000000000007",
   "stu_01J00000000000000000000008",
+  "stu_01J00000000000000000000009",
 ] as const;
 
 const KNOWN_DEMO_USER_IDS = [DEMO_TEACHER_ID, DEMO_STAFF_ID, ...DEMO_STUDENT_IDS] as const;
-const KNOWN_DEMO_EMAILS = ["teacher@demo.gaps", "admin@demo.gaps"] as const;
+const KNOWN_DEMO_EMAILS = ["teacher@demo.gaps", "admin@demo.gaps", "dev.busy@gaps.local"] as const;
 
 export interface DemoDataCounts {
   readonly cohort: number;

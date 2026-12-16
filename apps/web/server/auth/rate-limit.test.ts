@@ -41,6 +41,15 @@ describe("auth rate limiter", () => {
     expect(clientAddress(new Request("http://localhost/"))).toBe("unknown");
   });
 
+  it("defaults to shared-network IP limits (200 sign-up / 300 sign-in) while keeping tight per-account limits", () => {
+    const defaults = readAuthRateLimitSettings({});
+    expect(defaults.signupIp).toEqual({ limit: 200, windowMs: 60 * 60 * 1000 });
+    expect(defaults.signinIp).toEqual({ limit: 300, windowMs: 15 * 60 * 1000 });
+    expect(defaults.signupAccount).toEqual({ limit: 5, windowMs: 60 * 60 * 1000 });
+    expect(defaults.signinAccount).toEqual({ limit: 10, windowMs: 15 * 60 * 1000 });
+    expect(defaults.staffIp).toEqual({ limit: 20, windowMs: 15 * 60 * 1000 });
+  });
+
   it("reads configurable env limits and enforces identical generic copy for IP and account limits before resetting", () => {
     const cfg = readAuthRateLimitSettings({
       RATE_LIMIT_SIGNUP_IP_MAX: "2",

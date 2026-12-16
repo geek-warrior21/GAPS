@@ -1,12 +1,21 @@
 import { pathToFileURL } from "node:url";
 import { isLocalBrowserTestHarness, type SwitchEnv } from "@gaps/contracts/runtime-switches";
-import { createRng, makeUlid, toIstDateString } from "@gaps/domain";
+import {
+  createRng,
+  makeUlid,
+  replayBeliefs,
+  toIstDateString,
+  toPublicBelief,
+  type CheckedAttempt,
+  type ConceptId,
+  type MisconceptionId,
+} from "@gaps/domain";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { backfillWorlds, deterministicWorldId } from "./backfill";
 import { closeSqlClients, getDb, type DbClient } from "./client";
 import { syncContent } from "./content-sync";
 import { syncMethodV2FixturesToDb } from "./content-sync-v2";
-import { hashPassword, hashPin } from "./crypto";
+import { hashPassword, hashPasswordSalted, hashPin } from "./crypto";
 import { encryptTotpSecret, resolveTotpKey } from "./totp";
 import { loadRootEnv } from "./env";
 import { backfillGeneratedEvidenceAndReplay } from "./replay-e2";
@@ -1414,6 +1423,585 @@ export async function seedDatabase(db: DbClient = getDb()): Promise<SeedResult> 
         updatedAt: new Date(),
       },
     });
+
+  // 11b. Dev-only busy individual learner ("Devika") for trying the populated /home dashboard
+  if (process.env.NODE_ENV !== "production") {
+    const devikaId = "stu_01J00000000000000000000009";
+    const devikaNow = new Date();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const minMs = 60 * 1000;
+    const dayMinus3 = new Date(devikaNow.getTime() - 3 * dayMs);
+    const dayMinus2 = new Date(devikaNow.getTime() - 2 * dayMs);
+    const dayMinus1 = new Date(devikaNow.getTime() - 1 * dayMs);
+    const day0 = new Date(devikaNow.getTime() - 2 * 60 * minMs);
+    const devikaPasswordHash = await hashPasswordSalted("BusyLearner2026!");
+
+    await db
+      .insert(users)
+      .values({
+        id: devikaId,
+        role: "student",
+        orgId: null,
+        cohortId: null,
+        displayName: "Devika",
+        email: "dev.busy@gaps.local",
+        passwordHash: devikaPasswordHash,
+        status: "active",
+        birthYear: devikaNow.getUTCFullYear() - 14,
+        birthMonth: 6,
+        emailVerifiedAt: devikaNow,
+      })
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          displayName: "Devika",
+          email: "dev.busy@gaps.local",
+          passwordHash: devikaPasswordHash,
+          status: "active",
+          cohortId: null,
+        },
+      });
+
+    await db
+      .insert(studentState)
+      .values({
+        studentId: devikaId,
+        learnerLevel: "8",
+        onboardedAt: devikaNow,
+        sparksTotal: 45,
+      })
+      .onConflictDoUpdate({
+        target: studentState.studentId,
+        set: {
+          learnerLevel: "8",
+          onboardedAt: devikaNow,
+          sparksTotal: 45,
+        },
+      });
+
+    await db
+      .insert(consentRecords)
+      .values({
+        id: "con_01J00000000000000000000091",
+        studentId: devikaId,
+        scope: "core_learning",
+        method: "self_online",
+        evidenceRef: "open-signup",
+        recordedBy: devikaId,
+        grantedAt: devikaNow,
+      })
+      .onConflictDoNothing();
+
+    const devikaWorldsSeed = [
+      {
+        id: "wld_01J00000000000000000000091",
+        courseId: "MATH-FRACTIONS",
+        focusConceptId: "MATH-FRAC-SIMPLIFY",
+        startConceptId: "MATH-FRAC-PART",
+        lastOpenedAt: day0,
+      },
+      {
+        id: "wld_01J00000000000000000000092",
+        courseId: "SCI-ELECTRICITY",
+        focusConceptId: "SCI-ELEC-CIRCUITS",
+        startConceptId: "SCI-ELEC-CIRCUITS",
+        lastOpenedAt: day0,
+      },
+    ] as const;
+
+    const devikaWorldIds = new Map<string, string>();
+    for (const w of devikaWorldsSeed) {
+      const [existingWorld] = await db
+        .select()
+        .from(worlds)
+        .where(
+          and(
+            eq(worlds.studentId, devikaId),
+            eq(worlds.courseId, w.courseId),
+            ne(worlds.status, "archived"),
+          ),
+        )
+        .limit(1);
+      if (existingWorld) {
+        devikaWorldIds.set(w.courseId, existingWorld.id);
+      } else {
+        await db
+          .insert(worlds)
+          .values({
+            id: w.id,
+            studentId: devikaId,
+            courseId: w.courseId,
+            status: "active",
+            origin: "seeded",
+            focusConceptId: w.focusConceptId,
+            startConceptId: w.startConceptId,
+            lastOpenedAt: w.lastOpenedAt,
+          })
+          .onConflictDoNothing();
+        devikaWorldIds.set(w.courseId, w.id);
+      }
+    }
+
+    const mathWorldId = devikaWorldIds.get("MATH-FRACTIONS")!;
+    const elecWorldId = devikaWorldIds.get("SCI-ELECTRICITY")!;
+
+    await db
+      .insert(learningSessions)
+      .values([
+        {
+          id: "ses_01J00000000000000000000091",
+          studentId: devikaId,
+          worldId: mathWorldId,
+          mode: "learn",
+          focusConceptId: "MATH-FRAC-PART",
+          status: "completed",
+          stepSeq: 3,
+          counters: { completedSteps: 3 },
+          startedAt: dayMinus3,
+          endedAt: new Date(dayMinus3.getTime() + 9 * minMs),
+        },
+        {
+          id: "ses_01J00000000000000000000092",
+          studentId: devikaId,
+          worldId: mathWorldId,
+          mode: "learn",
+          focusConceptId: "MATH-FRAC-EQUIV",
+          status: "completed",
+          stepSeq: 2,
+          counters: { completedSteps: 2 },
+          startedAt: dayMinus2,
+          endedAt: new Date(dayMinus2.getTime() + 8 * minMs),
+        },
+        {
+          id: "ses_01J00000000000000000000093",
+          studentId: devikaId,
+          worldId: mathWorldId,
+          mode: "learn",
+          focusConceptId: "MATH-FRAC-EQUIV",
+          status: "completed",
+          stepSeq: 2,
+          counters: { completedSteps: 2 },
+          startedAt: dayMinus1,
+          endedAt: new Date(dayMinus1.getTime() + 10 * minMs),
+        },
+        {
+          id: "ses_01J00000000000000000000094",
+          studentId: devikaId,
+          worldId: elecWorldId,
+          mode: "learn",
+          focusConceptId: "SCI-ELEC-CIRCUITS",
+          status: "completed",
+          stepSeq: 1,
+          counters: { completedSteps: 1 },
+          startedAt: day0,
+          endedAt: new Date(day0.getTime() + 7 * minMs),
+        },
+      ])
+      .onConflictDoNothing();
+
+    const devikaItems = [
+      {
+        id: "itm_01J00000000000000000000091",
+        templateId: "MATH-FRAC-PART/identify-shape",
+        templateVersion: 1,
+        seed: 9001,
+        conceptId: "MATH-FRAC-PART",
+        prompt: [{ t: "text", v: "What fraction of the bar is shaded (2 of 5 parts)?" }],
+        answer: { kind: "rational", value: { n: 2, d: 5 }, form: "simplest" },
+        hints: [[{ t: "text", v: "Count the shaded parts over total equal parts." }]],
+        workedExample: { steps: [], result: [{ t: "text", v: "2/5" }] },
+      },
+      {
+        id: "itm_01J00000000000000000000092",
+        templateId: "MATH-FRAC-PART/identify-shape",
+        templateVersion: 1,
+        seed: 9002,
+        conceptId: "MATH-FRAC-PART",
+        prompt: [{ t: "text", v: "What fraction of the circle is shaded (3 of 4 parts)?" }],
+        answer: { kind: "rational", value: { n: 3, d: 4 }, form: "simplest" },
+        hints: [[{ t: "text", v: "Total equal parts go on the bottom." }]],
+        workedExample: { steps: [], result: [{ t: "text", v: "3/4" }] },
+      },
+      {
+        id: "itm_01J00000000000000000000093",
+        templateId: "MATH-FRAC-PART/collection",
+        templateVersion: 1,
+        seed: 9003,
+        conceptId: "MATH-FRAC-PART",
+        prompt: [{ t: "text", v: "3 of 8 marbles are red. What fraction are red?" }],
+        answer: { kind: "rational", value: { n: 3, d: 8 }, form: "simplest" },
+        hints: [[{ t: "text", v: "Count all marbles together for the denominator." }]],
+        workedExample: { steps: [], result: [{ t: "text", v: "3/8" }] },
+      },
+      {
+        id: "itm_01J00000000000000000000094",
+        templateId: "MATH-FRAC-EQUIV/missing-numerator",
+        templateVersion: 1,
+        seed: 9004,
+        conceptId: "MATH-FRAC-EQUIV",
+        prompt: [{ t: "text", v: "1/2 = ☐/6" }],
+        answer: { kind: "integer", value: "3" },
+        hints: [[{ t: "text", v: "Multiply top and bottom by the same number." }]],
+        workedExample: { steps: [], result: [{ t: "text", v: "3" }] },
+      },
+      {
+        id: "itm_01J00000000000000000000095",
+        templateId: "MATH-FRAC-EQUIV/missing-numerator",
+        templateVersion: 1,
+        seed: 9005,
+        conceptId: "MATH-FRAC-EQUIV",
+        prompt: [{ t: "text", v: "2/3 = ☐/9" }],
+        answer: { kind: "integer", value: "6" },
+        hints: [[{ t: "text", v: "Multiply numerator and denominator by 3." }]],
+        workedExample: { steps: [], result: [{ t: "text", v: "6" }] },
+      },
+      {
+        id: "itm_01J00000000000000000000096",
+        templateId: "MATH-FRAC-EQUIV/missing-denominator",
+        templateVersion: 1,
+        seed: 9006,
+        conceptId: "MATH-FRAC-EQUIV",
+        prompt: [{ t: "text", v: "3/4 = 9/☐" }],
+        answer: { kind: "integer", value: "12" },
+        hints: [[{ t: "text", v: "Multiply top and bottom by 3." }]],
+        workedExample: { steps: [], result: [{ t: "text", v: "12" }] },
+      },
+      {
+        id: "itm_01J00000000000000000000097",
+        templateId: "tpl_adp_circuits_continuity",
+        templateVersion: 1,
+        seed: 9007,
+        conceptId: "SCI-ELEC-CIRCUITS",
+        prompt: [{ t: "text", v: "Why does the bulb stay unlit when the switch is open?" }],
+        answer: { kind: "mc", value: "A" },
+        hints: [[{ t: "text", v: "Follow the complete path from cell back to cell." }]],
+        workedExample: { steps: [], result: [{ t: "text", v: "An open switch breaks the loop." }] },
+      },
+    ];
+    await db.insert(itemInstances).values(devikaItems).onConflictDoNothing();
+
+    const devikaAttemptsSeed = [
+      {
+        id: "att_01J00000000000000000000091",
+        sessionId: "ses_01J00000000000000000000091",
+        studentId: devikaId,
+        worldId: mathWorldId,
+        clientAttemptId: "99999999-9999-4999-8999-000000000091",
+        stepSeq: 1,
+        itemInstanceId: "itm_01J00000000000000000000091",
+        templateId: "MATH-FRAC-PART/identify-shape",
+        conceptId: "MATH-FRAC-PART" as ConceptId,
+        rawAnswer: "2/5",
+        parsed: { kind: "rational", n: 2, d: 5 },
+        outcome: "correct" as const,
+        misconceptionId: null,
+        assistanceLevel: 0 as const,
+        tryNo: 1 as const,
+        isReview: false,
+        evidenceGrade: "E1" as const,
+        contentTier: "T1" as const,
+        mode: "learn" as const,
+        verifierVersion: "verify-1.0",
+        createdAt: new Date(dayMinus3.getTime() + 2 * minMs),
+      },
+      {
+        id: "att_01J00000000000000000000092",
+        sessionId: "ses_01J00000000000000000000091",
+        studentId: devikaId,
+        worldId: mathWorldId,
+        clientAttemptId: "99999999-9999-4999-8999-000000000092",
+        stepSeq: 2,
+        itemInstanceId: "itm_01J00000000000000000000092",
+        templateId: "MATH-FRAC-PART/identify-shape",
+        conceptId: "MATH-FRAC-PART" as ConceptId,
+        rawAnswer: "3/4",
+        parsed: { kind: "rational", n: 3, d: 4 },
+        outcome: "correct" as const,
+        misconceptionId: null,
+        assistanceLevel: 0 as const,
+        tryNo: 1 as const,
+        isReview: false,
+        evidenceGrade: "E1" as const,
+        contentTier: "T1" as const,
+        mode: "learn" as const,
+        verifierVersion: "verify-1.0",
+        createdAt: new Date(dayMinus3.getTime() + 5 * minMs),
+      },
+      {
+        id: "att_01J00000000000000000000093",
+        sessionId: "ses_01J00000000000000000000092",
+        studentId: devikaId,
+        worldId: mathWorldId,
+        clientAttemptId: "99999999-9999-4999-8999-000000000093",
+        stepSeq: 1,
+        itemInstanceId: "itm_01J00000000000000000000093",
+        templateId: "MATH-FRAC-PART/collection",
+        conceptId: "MATH-FRAC-PART" as ConceptId,
+        rawAnswer: "3/8",
+        parsed: { kind: "rational", n: 3, d: 8 },
+        outcome: "correct" as const,
+        misconceptionId: null,
+        assistanceLevel: 0 as const,
+        tryNo: 1 as const,
+        isReview: false,
+        evidenceGrade: "E1" as const,
+        contentTier: "T1" as const,
+        mode: "learn" as const,
+        verifierVersion: "verify-1.0",
+        createdAt: new Date(dayMinus2.getTime() + 2 * minMs),
+      },
+      {
+        id: "att_01J00000000000000000000094",
+        sessionId: "ses_01J00000000000000000000092",
+        studentId: devikaId,
+        worldId: mathWorldId,
+        clientAttemptId: "99999999-9999-4999-8999-000000000094",
+        stepSeq: 2,
+        itemInstanceId: "itm_01J00000000000000000000094",
+        templateId: "MATH-FRAC-EQUIV/missing-numerator",
+        conceptId: "MATH-FRAC-EQUIV" as ConceptId,
+        rawAnswer: "5",
+        parsed: { kind: "integer", value: "5" },
+        outcome: "incorrect" as const,
+        misconceptionId: "MC-EQUIV-ADDITIVE",
+        assistanceLevel: 0 as const,
+        tryNo: 1 as const,
+        isReview: false,
+        evidenceGrade: "E1" as const,
+        contentTier: "T1" as const,
+        mode: "learn" as const,
+        verifierVersion: "verify-1.0",
+        createdAt: new Date(dayMinus2.getTime() + 6 * minMs),
+      },
+      {
+        id: "att_01J00000000000000000000095",
+        sessionId: "ses_01J00000000000000000000093",
+        studentId: devikaId,
+        worldId: mathWorldId,
+        clientAttemptId: "99999999-9999-4999-8999-000000000095",
+        stepSeq: 1,
+        itemInstanceId: "itm_01J00000000000000000000094",
+        templateId: "MATH-FRAC-EQUIV/missing-numerator",
+        conceptId: "MATH-FRAC-EQUIV" as ConceptId,
+        rawAnswer: "3",
+        parsed: { kind: "integer", value: "3" },
+        outcome: "correct" as const,
+        misconceptionId: null,
+        assistanceLevel: 0 as const,
+        tryNo: 1 as const,
+        isReview: false,
+        evidenceGrade: "E1" as const,
+        contentTier: "T1" as const,
+        mode: "learn" as const,
+        verifierVersion: "verify-1.0",
+        createdAt: new Date(dayMinus1.getTime() + 2 * minMs),
+      },
+      {
+        id: "att_01J00000000000000000000096",
+        sessionId: "ses_01J00000000000000000000093",
+        studentId: devikaId,
+        worldId: mathWorldId,
+        clientAttemptId: "99999999-9999-4999-8999-000000000096",
+        stepSeq: 2,
+        itemInstanceId: "itm_01J00000000000000000000095",
+        templateId: "MATH-FRAC-EQUIV/missing-numerator",
+        conceptId: "MATH-FRAC-EQUIV" as ConceptId,
+        rawAnswer: "6",
+        parsed: { kind: "integer", value: "6" },
+        outcome: "correct" as const,
+        misconceptionId: null,
+        assistanceLevel: 0 as const,
+        tryNo: 1 as const,
+        isReview: false,
+        evidenceGrade: "E1" as const,
+        contentTier: "T1" as const,
+        mode: "learn" as const,
+        verifierVersion: "verify-1.0",
+        createdAt: new Date(dayMinus1.getTime() + 5 * minMs),
+      },
+      {
+        id: "att_01J00000000000000000000097",
+        sessionId: "ses_01J00000000000000000000093",
+        studentId: devikaId,
+        worldId: mathWorldId,
+        clientAttemptId: "99999999-9999-4999-8999-000000000097",
+        stepSeq: 3,
+        itemInstanceId: "itm_01J00000000000000000000096",
+        templateId: "MATH-FRAC-EQUIV/missing-denominator",
+        conceptId: "MATH-FRAC-EQUIV" as ConceptId,
+        rawAnswer: "12",
+        parsed: { kind: "integer", value: "12" },
+        outcome: "correct" as const,
+        misconceptionId: null,
+        assistanceLevel: 0 as const,
+        tryNo: 1 as const,
+        isReview: false,
+        evidenceGrade: "E1" as const,
+        contentTier: "T1" as const,
+        mode: "learn" as const,
+        verifierVersion: "verify-1.0",
+        createdAt: new Date(dayMinus1.getTime() + 8 * minMs),
+      },
+      {
+        id: "att_01J00000000000000000000098",
+        sessionId: "ses_01J00000000000000000000094",
+        studentId: devikaId,
+        worldId: elecWorldId,
+        clientAttemptId: "99999999-9999-4999-8999-000000000098",
+        stepSeq: 1,
+        itemInstanceId: "itm_01J00000000000000000000097",
+        templateId: "tpl_adp_circuits_continuity",
+        conceptId: "SCI-ELEC-CIRCUITS" as ConceptId,
+        rawAnswer: "A",
+        parsed: { kind: "mc", choiceId: "A" },
+        outcome: "correct" as const,
+        misconceptionId: null,
+        assistanceLevel: 0 as const,
+        tryNo: 1 as const,
+        isReview: false,
+        evidenceGrade: "E1" as const,
+        contentTier: "T1" as const,
+        mode: "learn" as const,
+        verifierVersion: "verify-1.0",
+        createdAt: new Date(day0.getTime() + 3 * minMs),
+      },
+    ];
+
+    await db
+      .insert(attempts)
+      .values(
+        devikaAttemptsSeed.map(({ templateId: _tpl, misconceptionId, ...row }) => ({
+          ...row,
+          misconceptionId,
+        })),
+      )
+      .onConflictDoNothing();
+
+    const checkedForReplay: CheckedAttempt[] = devikaAttemptsSeed.map((a) => ({
+      attemptId: a.id,
+      studentId: a.studentId,
+      sessionId: a.sessionId,
+      clientAttemptId: a.clientAttemptId,
+      itemInstanceId: a.itemInstanceId,
+      templateId: a.templateId,
+      conceptId: a.conceptId,
+      mode: a.mode,
+      outcome: a.outcome,
+      ...(a.misconceptionId ? { misconceptionId: a.misconceptionId as MisconceptionId } : {}),
+      assistance: a.assistanceLevel,
+      tryNo: a.tryNo,
+      isReview: a.isReview,
+      evidenceGrade: a.evidenceGrade,
+      contentTier: a.contentTier,
+      verifierVersion: "verify-1.0" as const,
+      at: a.createdAt.toISOString(),
+    }));
+
+    for (const [cid, templatesCount] of [
+      ["MATH-FRAC-PART", 3],
+      ["MATH-FRAC-EQUIV", 3],
+      ["SCI-ELEC-CIRCUITS", 2],
+    ] as const) {
+      const replayed = replayBeliefs(cid as ConceptId, checkedForReplay, {
+        templatesForConcept: templatesCount,
+      });
+      const pub = toPublicBelief(replayed);
+      const indAttempts = replayed.history.filter((x) => x.assistance === 0);
+      const independentN = indAttempts.length;
+      const independentCorrectN = indAttempts.filter((x) => x.outcome === "correct").length;
+      const lastAttemptAt = replayed.history.at(-1)?.at ?? null;
+      const estimateStr = pub.estimate !== null ? pub.estimate.toFixed(4) : null;
+
+      await db
+        .insert(conceptBeliefs)
+        .values({
+          studentId: devikaId,
+          conceptId: cid,
+          status: pub.status,
+          estimate: estimateStr,
+          reliability: pub.reliability,
+          independentN,
+          independentCorrectN,
+          demonstratedAt: pub.demonstratedAt ? new Date(pub.demonstratedAt) : null,
+          retainedAt: pub.retainedAt ? new Date(pub.retainedAt) : null,
+          firstNeedsSupportAt: pub.firstNeedsSupportAt ? new Date(pub.firstNeedsSupportAt) : null,
+          lastEvidenceAt: lastAttemptAt ? new Date(lastAttemptAt) : null,
+          activeMisconceptionIds: [...pub.activeMisconceptionIds],
+          policyVersion: pub.policyVersion,
+          version: pub.version,
+        })
+        .onConflictDoUpdate({
+          target: [conceptBeliefs.studentId, conceptBeliefs.conceptId],
+          set: {
+            status: pub.status,
+            estimate: estimateStr,
+            reliability: pub.reliability,
+            independentN,
+            independentCorrectN,
+            demonstratedAt: pub.demonstratedAt ? new Date(pub.demonstratedAt) : null,
+            retainedAt: pub.retainedAt ? new Date(pub.retainedAt) : null,
+            firstNeedsSupportAt: pub.firstNeedsSupportAt ? new Date(pub.firstNeedsSupportAt) : null,
+            lastEvidenceAt: lastAttemptAt ? new Date(lastAttemptAt) : null,
+            activeMisconceptionIds: [...pub.activeMisconceptionIds],
+            policyVersion: pub.policyVersion,
+            version: pub.version,
+          },
+        });
+    }
+
+    await db
+      .insert(reviewSchedule)
+      .values({
+        id: "rev_01J00000000000000000000091",
+        studentId: devikaId,
+        conceptId: "MATH-FRAC-PART",
+        kind: "retention",
+        dueAt: new Date(devikaNow.getTime() - 2 * 60 * minMs),
+        status: "due",
+      })
+      .onConflictDoNothing();
+
+    await db
+      .insert(sparksLedger)
+      .values([
+        {
+          id: "spk_01J00000000000000000000091",
+          studentId: devikaId,
+          sourceId: "att_01J00000000000000000000093",
+          kind: "demonstrated",
+          amount: 20,
+        },
+        {
+          id: "spk_01J00000000000000000000092",
+          studentId: devikaId,
+          sourceId: "att_01J00000000000000000000097",
+          kind: "demonstrated",
+          amount: 25,
+        },
+      ])
+      .onConflictDoNothing();
+
+    await db
+      .insert(comebackCards)
+      .values({
+        id: "cmb_01J00000000000000000000091",
+        studentId: devikaId,
+        conceptId: "MATH-FRAC-EQUIV",
+        transitionEventId: "evt_devika_comeback_01",
+        pastAttemptIds: ["att_01J00000000000000000000094"],
+        presentAttemptIds: [
+          "att_01J00000000000000000000095",
+          "att_01J00000000000000000000096",
+          "att_01J00000000000000000000097",
+        ],
+        message: {
+          headline: "You turned Equivalent fractions around!",
+          story: "You revisited a tricky step and got three right on your own.",
+          badge: "comeback",
+        },
+      })
+      .onConflictDoNothing();
+  }
 
   // 12. Idempotent Worlds Backfill (links any open-topic sessions, attempts, quests, boss battles)
   await backfillWorlds(db);
