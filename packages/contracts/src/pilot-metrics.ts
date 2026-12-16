@@ -50,11 +50,22 @@ export const MethodKnowledgeTypeMetricsSchema = z.object({
 });
 export type MethodKnowledgeTypeMetrics = z.infer<typeof MethodKnowledgeTypeMetricsSchema>;
 
+export const PilotDailySignupStatSchema = z.object({
+  date: z.string(),
+  total: z.number().int().min(0),
+  fromInvites: z.number().int().min(0),
+});
+export type PilotDailySignupStat = z.infer<typeof PilotDailySignupStatSchema>;
+
 export const PilotMetricsResponseSchema = z.object({
   computedAt: z.string().datetime(),
   gateMinLessons: z.number().int().min(1),
   basics: z.object({
     inviteBatches: z.array(PilotInviteBatchStatSchema),
+    signupsByDay: z.array(PilotDailySignupStatSchema),
+    under13Learners: z.number().int().min(0),
+    age13PlusLearners: z.number().int().min(0),
+    ageUnknownLearners: z.number().int().min(0),
     activeLearnersThisWeek: z.number().int().min(0),
     sessionsPerActiveLearner: z.number().min(0),
     lessonsFinished: z.number().int().min(0),

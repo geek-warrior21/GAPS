@@ -2,18 +2,22 @@ import {
   DEFAULT_GATE_MIN_LESSONS,
   KNOWLEDGE_TYPES,
   PilotMetricsResponseSchema,
+  todayInKolkata,
   type KnowledgeType,
   type MethodKnowledgeTypeMetrics,
   type PilotMetricsResponse,
   type RouteMetricRateDto,
 } from "@gaps/contracts";
 import {
+  and,
   attempts,
+  auditLog,
   conceptBeliefs,
   eq,
   getDb,
   gte,
   isNotNull,
+  isNull,
   learningSessions,
   pilotMetricsSnapshots,
   pwaEvents,
@@ -379,11 +383,80 @@ export async function computePilotMetrics(
     else if (ev.eventType === "app_installed") pwaInstallFunnel.installed += 1;
   }
 
+  // Daily sign-ups (last 14 days in Asia/Kolkata) + under-13 / 13+ / unknown learner counts.
+  const todayKolkata = todayInKolkata(now);
+  const fourteenDaysAgo = new Date(now.getTime() - 14 * DAY_MS);
+  const formatKolkataDate = (d: Date): string => {
+    const k = todayInKolkata(d);
+    return `${String(k.year).padStart(4, "0")}-${String(k.month).padStart(2, "0")}-${String(k.day).padStart(2, "0")}`;
+  };
+
+  const activeLearnerRows = await db
+    .select({
+      email: users.email,
+      birthYear: users.birthYear,
+      birthMonth: users.birthMonth,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .where(and(eq(users.role, "student"), eq(users.status, "active"), isNull(users.deletedAt)));
+
+  let under13Learners = 0;
+  let age13PlusLearners = 0;
+  let ageUnknownLearners = 0;
+  const dailyTotals = new Map<string, { total: number; fromInvites: number }>();
+
+  for (const stu of activeLearnerRows) {
+    if (stu.birthYear === null) {
+      ageUnknownLearners += 1;
+    } else {
+      const month = stu.birthMonth ?? 1;
+      const isUnder13 =
+        todayKolkata.year - stu.birthYear < 13 ||
+        (todayKolkata.year - stu.birthYear === 13 && todayKolkata.month < month);
+      if (isUnder13) under13Learners += 1;
+      else age13PlusLearners += 1;
+    }
+
+    if (stu.email !== null && stu.createdAt >= fourteenDaysAgo) {
+      const dayKey = formatKolkataDate(stu.createdAt);
+      const bucket = dailyTotals.get(dayKey) ?? { total: 0, fromInvites: 0 };
+      bucket.total += 1;
+      dailyTotals.set(dayKey, bucket);
+    }
+  }
+
+  const inviteUsageRows = await db
+    .select({ createdAt: auditLog.createdAt })
+    .from(auditLog)
+    .where(
+      and(eq(auditLog.action, "signup_invite_used"), gte(auditLog.createdAt, fourteenDaysAgo)),
+    );
+
+  for (const row of inviteUsageRows) {
+    const dayKey = formatKolkataDate(row.createdAt);
+    const bucket = dailyTotals.get(dayKey) ?? { total: 0, fromInvites: 0 };
+    bucket.fromInvites += 1;
+    dailyTotals.set(dayKey, bucket);
+  }
+
+  const signupsByDay = [...dailyTotals.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([date, counts]) => ({
+      date,
+      total: counts.total,
+      fromInvites: counts.fromInvites,
+    }));
+
   return PilotMetricsResponseSchema.parse({
     computedAt: now.toISOString(),
     gateMinLessons,
     basics: {
       inviteBatches,
+      signupsByDay,
+      under13Learners,
+      age13PlusLearners,
+      ageUnknownLearners,
       activeLearnersThisWeek,
       sessionsPerActiveLearner,
       lessonsFinished,

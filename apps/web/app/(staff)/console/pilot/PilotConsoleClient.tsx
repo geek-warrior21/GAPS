@@ -55,11 +55,23 @@ export function PilotConsoleClient() {
 
       {data && (
         <div className="space-y-6" data-testid="pilot-metrics-dashboard">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
             <div className="rounded-[var(--radius-md)] border border-line bg-surface p-3">
               <p className="font-body text-[12px] font-semibold text-text">{C.pilotActiveWeek}</p>
               <p className="font-display text-[22px] font-bold text-ink">
                 {data.basics.activeLearnersThisWeek}
+              </p>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-line bg-surface p-3">
+              <p className="font-body text-[12px] font-semibold text-text">{C.pilotUnder13}</p>
+              <p className="font-display text-[22px] font-bold text-ink">
+                {data.basics.under13Learners}
+              </p>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-line bg-surface p-3">
+              <p className="font-body text-[12px] font-semibold text-text">{C.pilotAge13Plus}</p>
+              <p className="font-display text-[22px] font-bold text-ink">
+                {data.basics.age13PlusLearners}
               </p>
             </div>
             <div className="rounded-[var(--radius-md)] border border-line bg-surface p-3">
@@ -105,6 +117,26 @@ export function PilotConsoleClient() {
                 .replace("{dismissed}", String(data.basics.pwaInstallFunnel.dismissed))
                 .replace("{installed}", String(data.basics.pwaInstallFunnel.installed))}
             </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="font-body text-[15px] font-bold text-ink">{C.pilotSignupsHeading}</h2>
+            {data.basics.signupsByDay.length === 0 ? (
+              <p className="font-body text-[14px] text-text">{C.pilotSignupsNone}</p>
+            ) : (
+              <DataTable
+                caption={C.pilotSignupsHeading}
+                headers={[C.pilotSignupColDate, C.pilotSignupColTotal, C.pilotSignupColInvites]}
+              >
+                {data.basics.signupsByDay.map((day) => (
+                  <tr key={day.date} className="border-t border-line">
+                    <td className="px-3 py-2 font-semibold">{day.date}</td>
+                    <td className="px-3 py-2">{day.total}</td>
+                    <td className="px-3 py-2">{day.fromInvites}</td>
+                  </tr>
+                ))}
+              </DataTable>
+            )}
           </section>
 
           <section className="space-y-2">

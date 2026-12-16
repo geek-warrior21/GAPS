@@ -330,6 +330,12 @@ describe("ops tick (Session 10)", () => {
     }
     const json = JSON.parse(bodyText) as {
       gateMinLessons: number;
+      basics: {
+        signupsByDay: Array<{ date: string; total: number; fromInvites: number }>;
+        under13Learners: number;
+        age13PlusLearners: number;
+        ageUnknownLearners: number;
+      };
       methodByKnowledgeType: Array<{
         knowledgeType: string;
         conceptLessons: number;
@@ -338,6 +344,10 @@ describe("ops tick (Session 10)", () => {
       }>;
     };
     expect(json.gateMinLessons).toBe(300);
+    expect(Array.isArray(json.basics.signupsByDay)).toBe(true);
+    expect(typeof json.basics.under13Learners).toBe("number");
+    expect(typeof json.basics.age13PlusLearners).toBe("number");
+    expect(typeof json.basics.ageUnknownLearners).toBe("number");
     expect(json.methodByKnowledgeType.map((r) => r.knowledgeType)).toEqual([
       "procedure",
       "concept",
