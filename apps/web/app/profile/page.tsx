@@ -2,22 +2,40 @@
 
 import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { AccountDeletionStatusDto, WorldsHomeResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
-import { FeedbackCard } from "@/components/common/FeedbackCard";
-import { InstallPromptCard } from "@/components/pwa/InstallPromptCard";
 import { clearPwaUserCaches } from "@/components/pwa/PwaManager";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { LearningPrefsCard } from "@/components/profile/LearningPrefsCard";
-import { MyClassCard, type MyClassInfo } from "@/components/classes/MyClassCard";
-import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
+import type { MyClassInfo } from "@/components/classes/MyClassCard";
 import accountMessages from "@/messages/groups/account.json";
 import legalMessages from "@/messages/groups/legal.json";
 import { SparksStar } from "@/components/ui/SparksStar";
+
+const FeedbackCard = dynamic(
+  () => import("@/components/common/FeedbackCard").then((m) => m.FeedbackCard),
+  { ssr: false },
+);
+const InstallPromptCard = dynamic(
+  () => import("@/components/pwa/InstallPromptCard").then((m) => m.InstallPromptCard),
+  { ssr: false },
+);
+const LearningPrefsCard = dynamic(
+  () => import("@/components/profile/LearningPrefsCard").then((m) => m.LearningPrefsCard),
+  { ssr: false },
+);
+const MyClassCard = dynamic(
+  () => import("@/components/classes/MyClassCard").then((m) => m.MyClassCard),
+  { ssr: false },
+);
+const DeleteAccountCard = dynamic(
+  () => import("@/components/account/DeleteAccountCard").then((m) => m.DeleteAccountCard),
+  { ssr: false },
+);
 import {
   WELCOME_COPY,
   type WelcomeAiStatus,

@@ -1,10 +1,18 @@
 "use client";
 
 import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
-import { FeedbackCard } from "@/components/common/FeedbackCard";
-import { InstallPromptCard } from "@/components/pwa/InstallPromptCard";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import * as Dialog from "@radix-ui/react-dialog";
+
+const FeedbackCard = dynamic(
+  () => import("@/components/common/FeedbackCard").then((m) => m.FeedbackCard),
+  { ssr: false },
+);
+const InstallPromptCard = dynamic(
+  () => import("@/components/pwa/InstallPromptCard").then((m) => m.InstallPromptCard),
+  { ssr: false },
+);
 import type {
   ComebackCardDto,
   LearningSessionDto,
