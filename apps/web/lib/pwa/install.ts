@@ -69,11 +69,12 @@ export async function logPwaEvent(
 ): Promise<void> {
   if (typeof fetch !== "function") return;
   try {
-    await fetch("/api/v1/pwa/events", {
+    const res = await fetch("/api/v1/pwa/events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ eventType, platform }),
     });
+    await res.arrayBuffer().catch(() => undefined);
   } catch {
     // Non-blocking telemetry
   }
