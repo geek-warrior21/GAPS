@@ -59,37 +59,67 @@ describe("Pilot invite batches, 128-bit tokens, and PILOT_MIN_AGE gate", () => {
     const first = batch.links[0]!;
     const second = batch.links[1]!;
 
-    // Under-age (11 years old) attempt: rejected, invite NOT consumed, count incremented
+    // When PILOT_MIN_AGE=13 is set: under-age (11 years old) is rejected, invite NOT consumed, count incremented.
+    const savedMinAge = process.env.PILOT_MIN_AGE;
+    process.env.PILOT_MIN_AGE = "13";
     const countBefore = getPilotUnderMinAgeAttemptCount();
-    await expect(
-      signupLearner(
-        {
-          displayName: "Young Learner",
-          email: `young-${Date.now()}@example.test`,
-          password: "TestPassword123!",
-          birthYear: 2015,
-          birthMonth: 6,
-          birthDay: 15,
-          agreeToTerms: true,
-          privacyVersion: "pilot-2026-12",
-          termsVersion: "pilot-2026-12",
-          parentAck: true,
-          deviceKind: "personal",
-          inviteCode: first.code,
-        },
-        db,
-        now,
-        "open",
-        "invite",
-      ),
-    ).rejects.toMatchObject({ code: "PILOT_MIN_AGE_REQUIRED", statusCode: 403 });
-    expect(getPilotUnderMinAgeAttemptCount()).toBe(countBefore + 1);
+    try {
+      await expect(
+        signupLearner(
+          {
+            displayName: "Young Learner",
+            email: `young-${Date.now()}@example.test`,
+            password: "TestPassword123!",
+            birthYear: 2015,
+            birthMonth: 6,
+            birthDay: 15,
+            agreeToTerms: true,
+            privacyVersion: "launch-2026-12",
+            termsVersion: "launch-2026-12",
+            parentAck: true,
+            deviceKind: "personal",
+            inviteCode: first.code,
+          },
+          db,
+          now,
+          "open",
+          "invite",
+        ),
+      ).rejects.toMatchObject({ code: "PILOT_MIN_AGE_REQUIRED", statusCode: 403 });
+      expect(getPilotUnderMinAgeAttemptCount()).toBe(countBefore + 1);
+    } finally {
+      if (savedMinAge === undefined) delete process.env.PILOT_MIN_AGE;
+      else process.env.PILOT_MIN_AGE = savedMinAge;
+    }
 
     const [afterUnderAge] = await db
       .select()
       .from(signupInvites)
       .where(eq(signupInvites.id, first.id));
     expect(afterUnderAge?.usedCount).toBe(0);
+
+    // When PILOT_MIN_AGE is unset, a 12-year-old can sign up with parentAck: true.
+    delete process.env.PILOT_MIN_AGE;
+    const youngOk = await signupLearner(
+      {
+        displayName: "Pilot Twelve",
+        email: `pilot12-${Date.now()}@example.test`,
+        password: "TestPassword123!",
+        birthYear: 2014,
+        birthMonth: 5,
+        birthDay: 10,
+        agreeToTerms: true,
+        privacyVersion: "launch-2026-12",
+        termsVersion: "launch-2026-12",
+        parentAck: true,
+        deviceKind: "personal",
+      },
+      db,
+      now,
+      "open",
+      "open",
+    );
+    expect(youngOk.user.id).toBeTruthy();
 
     // 14-year-old redeems first invite (single-use)
     const okEmail = `pilot14-${Date.now()}@example.test`;
@@ -102,8 +132,8 @@ describe("Pilot invite batches, 128-bit tokens, and PILOT_MIN_AGE gate", () => {
         birthMonth: 5,
         birthDay: 10,
         agreeToTerms: true,
-        privacyVersion: "pilot-2026-12",
-        termsVersion: "pilot-2026-12",
+        privacyVersion: "launch-2026-12",
+        termsVersion: "launch-2026-12",
         parentAck: true,
         deviceKind: "personal",
         inviteCode: first.code,
@@ -126,8 +156,8 @@ describe("Pilot invite batches, 128-bit tokens, and PILOT_MIN_AGE gate", () => {
           birthMonth: 5,
           birthDay: 10,
           agreeToTerms: true,
-          privacyVersion: "pilot-2026-12",
-          termsVersion: "pilot-2026-12",
+          privacyVersion: "launch-2026-12",
+          termsVersion: "launch-2026-12",
           parentAck: true,
           deviceKind: "personal",
           inviteCode: first.code,
@@ -151,8 +181,8 @@ describe("Pilot invite batches, 128-bit tokens, and PILOT_MIN_AGE gate", () => {
           birthMonth: 5,
           birthDay: 10,
           agreeToTerms: true,
-          privacyVersion: "pilot-2026-12",
-          termsVersion: "pilot-2026-12",
+          privacyVersion: "launch-2026-12",
+          termsVersion: "launch-2026-12",
           parentAck: true,
           deviceKind: "personal",
           inviteCode: second.code,
@@ -190,8 +220,8 @@ describe("Pilot invite batches, 128-bit tokens, and PILOT_MIN_AGE gate", () => {
           birthMonth: 5,
           birthDay: 10,
           agreeToTerms: true,
-          privacyVersion: "pilot-2026-12",
-          termsVersion: "pilot-2026-12",
+          privacyVersion: "launch-2026-12",
+          termsVersion: "launch-2026-12",
           parentAck: true,
           deviceKind: "personal",
           inviteCode: second.code,
@@ -204,6 +234,7 @@ describe("Pilot invite batches, 128-bit tokens, and PILOT_MIN_AGE gate", () => {
     ).rejects.toMatchObject({ code: "INVITE_REQUIRED", statusCode: 403 });
 
     // Clean up test rows
+    await db.delete(users).where(eq(users.id, youngOk.user.id));
     await db.delete(users).where(eq(users.id, created.user.id));
     await db.delete(signupInvites).where(eq(signupInvites.label, label));
   });

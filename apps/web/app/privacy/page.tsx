@@ -10,6 +10,7 @@ export default function PrivacyPage() {
   const { privacyVersion } = readLegalVersions();
   const contactEmail = process.env.PRIVACY_CONTACT_EMAIL?.trim() || "";
   const sections: ReadonlyArray<{ readonly heading: string; readonly body: string }> = [
+    { heading: L.privacyWhoCanUseHeading, body: L.privacyWhoCanUseBody },
     { heading: L.privacyCollectHeading, body: L.privacyCollectBody },
     { heading: L.privacyWhyHeading, body: L.privacyWhyBody },
     { heading: L.privacyWhereHeading, body: L.privacyWhereBody },

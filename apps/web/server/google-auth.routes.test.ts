@@ -251,8 +251,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 5,
         birthDay: 10,
         agreeToTerms: true,
-        privacyVersion: "pilot-2026-12",
-        termsVersion: "pilot-2026-12",
+        privacyVersion: "launch-2026-12",
+        termsVersion: "launch-2026-12",
         parentAck: true,
       }),
     );
@@ -268,8 +268,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 5,
         birthDay: 10,
         agreeToTerms: true,
-        privacyVersion: "pilot-2026-12",
-        termsVersion: "pilot-2026-12",
+        privacyVersion: "launch-2026-12",
+        termsVersion: "launch-2026-12",
         parentAck: true,
       }),
     );
@@ -465,8 +465,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 8,
         birthDay: 20,
         agreeToTerms: true,
-        privacyVersion: "pilot-2026-12",
-        termsVersion: "pilot-2026-12",
+        privacyVersion: "launch-2026-12",
+        termsVersion: "launch-2026-12",
         deviceKind: "shared",
       }),
     );
@@ -566,8 +566,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 8,
         birthDay: 20,
         agreeToTerms: true,
-        privacyVersion: "pilot-2026-12",
-        termsVersion: "pilot-2026-12",
+        privacyVersion: "launch-2026-12",
+        termsVersion: "launch-2026-12",
       }),
     );
     expect(dupRes.status).toBe(409);
@@ -624,8 +624,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 3,
         birthDay: 12,
         agreeToTerms: true,
-        privacyVersion: "pilot-2026-12",
-        termsVersion: "pilot-2026-12",
+        privacyVersion: "launch-2026-12",
+        termsVersion: "launch-2026-12",
       }),
     );
     expect(signupRes.status).toBe(201);
@@ -708,8 +708,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 1,
         birthDay: 9,
         agreeToTerms: true,
-        privacyVersion: "pilot-2026-12",
-        termsVersion: "pilot-2026-12",
+        privacyVersion: "launch-2026-12",
+        termsVersion: "launch-2026-12",
       }),
     );
     expect(signupRes.status).toBe(201);
@@ -885,8 +885,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 5,
         birthDay: 14,
         agreeToTerms: true,
-        privacyVersion: "pilot-2026-12",
-        termsVersion: "pilot-2026-12",
+        privacyVersion: "launch-2026-12",
+        termsVersion: "launch-2026-12",
         parentAck: true,
         deviceKind: "personal",
       }),
@@ -942,8 +942,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 5,
         birthDay: 14,
         agreeToTerms: true,
-        privacyVersion: "pilot-2026-12",
-        termsVersion: "pilot-2026-12",
+        privacyVersion: "launch-2026-12",
+        termsVersion: "launch-2026-12",
         parentAck: true,
       }),
     );

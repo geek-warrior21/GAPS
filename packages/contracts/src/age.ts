@@ -207,8 +207,8 @@ export function readSignupMode(body: unknown): SignupMode {
   return mode === "open" ? "open" : "invite";
 }
 
-export const DEFAULT_PRIVACY_VERSION = "pilot-2026-12";
-export const DEFAULT_TERMS_VERSION = "pilot-2026-12";
+export const DEFAULT_PRIVACY_VERSION = "launch-2026-12";
+export const DEFAULT_TERMS_VERSION = "launch-2026-12";
 
 export function readPrivacyVersionFromPolicy(body: unknown): string {
   const v =

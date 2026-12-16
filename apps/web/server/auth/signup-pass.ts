@@ -51,12 +51,14 @@ export function readInviteExpiryDays(
   return Math.min(n, 90);
 }
 
-/** Pilot invite minimum age (PILOT_MIN_AGE, default 13, range 1..18). */
+/** Optional minimum age (PILOT_MIN_AGE): unset/empty = no minimum; positive int clamps 1..18. */
 export function readPilotMinAge(
   env: Readonly<Record<string, string | undefined>> = process.env,
-): number {
-  const n = Number.parseInt(env.PILOT_MIN_AGE?.trim() ?? "", 10);
-  if (!Number.isFinite(n) || n < 1) return 13;
+): number | null {
+  const trimmed = env.PILOT_MIN_AGE?.trim() ?? "";
+  if (!trimmed) return null;
+  const n = Number.parseInt(trimmed, 10);
+  if (!Number.isFinite(n) || n < 1) return null;
   return Math.min(n, 18);
 }
 

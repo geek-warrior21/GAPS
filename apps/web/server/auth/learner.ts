@@ -145,14 +145,15 @@ export function getPilotUnderMinAgeAttemptCount(): number {
 }
 
 /**
- * Pilot age gate (PILOT_MIN_AGE, default 13): checks exact age before an invite is ever
- * consumed. Under the minimum, throws 403 PILOT_MIN_AGE_REQUIRED and stores nothing beyond a count.
+ * Optional age gate (PILOT_MIN_AGE; unset = no minimum): checks exact age before an invite is
+ * ever consumed. Under the minimum, throws 403 PILOT_MIN_AGE_REQUIRED and stores only a count.
  */
 export function assertPilotInviteAgeAllowed(
   birth: { readonly year: number; readonly month: number; readonly day: number },
   now: Date = new Date(),
-  minAge: number = readPilotMinAge(),
+  minAge: number | null = readPilotMinAge(),
 ): void {
+  if (minAge === null) return;
   const today = todayInKolkata(now);
   let age = today.year - birth.year;
   if (today.month < birth.month || (today.month === birth.month && today.day < birth.day)) {

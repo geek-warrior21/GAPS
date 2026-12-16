@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const { privacyVersion, termsVersion } = readLegalVersions();
+  const minAge = readPilotMinAge();
   const payload: SignupPolicyResponse = {
     policy: getLearnerAgePolicy(),
     signupMode: readSignupMode(),
@@ -19,11 +20,12 @@ export async function GET() {
     termsVersion,
     pilotParentAck: isPilotParentAckEnabled(),
   };
-  return NextResponse.json(payload, {
-    headers: {
-      "Cache-Control": "no-store",
-      "X-Gaps-School-Features": isSchoolFeaturesEnabled() ? "1" : "0",
-      "X-Gaps-Pilot-Min-Age": String(readPilotMinAge()),
-    },
-  });
+  const headers: Record<string, string> = {
+    "Cache-Control": "no-store",
+    "X-Gaps-School-Features": isSchoolFeaturesEnabled() ? "1" : "0",
+  };
+  if (minAge !== null) {
+    headers["X-Gaps-Pilot-Min-Age"] = String(minAge);
+  }
+  return NextResponse.json(payload, { headers });
 }
