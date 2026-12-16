@@ -58,6 +58,14 @@ async function signup(page: Page, name: string, age: number): Promise<string> {
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await page.locator("#agree").check();
+  if (
+    await page
+      .locator("#parentAck")
+      .isVisible()
+      .catch(() => false)
+  ) {
+    await page.locator("#parentAck").check();
+  }
   await page.fill("#displayName", name);
   await page.fill("#email", email);
   await page.fill("#password", "password-1234");

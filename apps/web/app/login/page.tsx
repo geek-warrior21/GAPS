@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import accountMessages from "@/messages/groups/account.json";
+import legalMessages from "@/messages/groups/legal.json";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -677,6 +678,17 @@ export default function StudentLoginPage() {
             </Button>
           </div>
         ) : null}
+        <footer className="mt-4 flex flex-wrap justify-center gap-4 font-body text-[14px] font-semibold text-muted">
+          <Link
+            href="/privacy"
+            className="ui-focus-ring rounded-[6px] hover:text-primary underline"
+          >
+            {legalMessages.privacyLink}
+          </Link>
+          <Link href="/terms" className="ui-focus-ring rounded-[6px] hover:text-primary underline">
+            {legalMessages.termsLink}
+          </Link>
+        </footer>
       </div>
     </main>
   );

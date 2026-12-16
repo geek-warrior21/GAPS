@@ -6,12 +6,18 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 // Zod-free subpath: the schema library stays off this route's first load (Session 10).
 import {
+  DEFAULT_PRIVACY_VERSION,
+  DEFAULT_TERMS_VERSION,
+  readPilotParentAckFromPolicy,
+  readPrivacyVersionFromPolicy,
   readSignupAgePolicy,
   readSignupMode,
+  readTermsVersionFromPolicy,
   type CalendarDate,
   type SignupAgePolicy,
   type SignupMode,
 } from "@gaps/contracts/age";
+import legalMessages from "@/messages/groups/legal.json";
 import signupInviteMessages from "@/messages/groups/signupInvite.json";
 import { Button } from "@/components/ui/Button";
 import { Mascot } from "@/components/ui/Mascot";
@@ -54,11 +60,16 @@ export default function SignupPage() {
   const [signupMode, setSignupMode] = useState<SignupMode | null>(null);
   const [schoolFeaturesEnabled, setSchoolFeaturesEnabled] = useState(true);
   const [pilotMinAge, setPilotMinAge] = useState<number>(13);
+  const [privacyVersion, setPrivacyVersion] = useState<string>(DEFAULT_PRIVACY_VERSION);
+  const [termsVersion, setTermsVersion] = useState<string>(DEFAULT_TERMS_VERSION);
+  const [pilotParentAck, setPilotParentAck] = useState<boolean>(true);
   const [inviteCode, setInviteCode] = useState("");
   const [day, setDay] = useState("");
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
   const [birth, setBirth] = useState<CalendarDate | null>(null);
+  const [isMinorSignup, setIsMinorSignup] = useState<boolean>(false);
+  const [parentAck, setParentAck] = useState<boolean>(false);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -136,6 +147,9 @@ export default function SignupPage() {
         // Both fail closed: adult_only, and invite-only.
         setPolicy(readSignupAgePolicy(body));
         setSignupMode(readSignupMode(body));
+        setPrivacyVersion(readPrivacyVersionFromPolicy(body));
+        setTermsVersion(readTermsVersionFromPolicy(body));
+        setPilotParentAck(readPilotParentAckFromPolicy(body));
       });
     return () => {
       active = false;
@@ -180,6 +194,8 @@ export default function SignupPage() {
       }
     }
     setBirth(check.birth);
+    setIsMinorSignup(check.isMinor);
+    setParentAck(false);
     setStep("details");
   };
 
@@ -188,6 +204,9 @@ export default function SignupPage() {
     if (isLoading || !birth) return;
     const problem = firstDetailsProblem({ displayName, email, password, agreeToTerms: agree });
     if (problem) return showMessage(problem);
+    if (isMinorSignup && pilotParentAck && !parentAck) {
+      return showMessage(legalMessages.reacceptError);
+    }
     const code = inviteCode.trim();
     if (signupMode !== "open" && !code) return showMessage(INVITE.missing);
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -209,6 +228,9 @@ export default function SignupPage() {
           birthDay: birth.day,
           agreeToTerms: true,
           deviceKind: isPersonalDevice ? "personal" : "shared",
+          privacyVersion,
+          termsVersion,
+          ...(isMinorSignup && pilotParentAck && parentAck ? { parentAck: true } : {}),
           ...(signupMode !== "open" && code ? { inviteCode: code } : {}),
         }),
       });
@@ -418,6 +440,22 @@ export default function SignupPage() {
                 <p className="mt-1 font-body text-[15px] leading-[1.4] text-text">
                   {getSignupNoticeBody(policy ?? "adult_only")}
                 </p>
+                <div className="mt-2 flex flex-wrap gap-3 font-body text-[14px] font-bold text-primary">
+                  <Link
+                    href="/privacy"
+                    target="_blank"
+                    className="ui-focus-ring rounded-[6px] underline"
+                  >
+                    {legalMessages.privacyLink}
+                  </Link>
+                  <Link
+                    href="/terms"
+                    target="_blank"
+                    className="ui-focus-ring rounded-[6px] underline"
+                  >
+                    {legalMessages.termsLink}
+                  </Link>
+                </div>
                 <label
                   htmlFor="agree"
                   className="mt-2 flex min-h-[44px] cursor-pointer items-center gap-3 select-none"
@@ -439,6 +477,46 @@ export default function SignupPage() {
                   </span>
                 </label>
               </section>
+
+              {isMinorSignup && pilotParentAck ? (
+                <section
+                  aria-labelledby="parentAckHeading"
+                  className="rounded-[14px] border-2 border-line bg-surface-2 px-3.5 py-3 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="parentAckHeading" className="font-body text-[15px] font-bold text-ink">
+                      {legalMessages.reacceptParentBoxTitle}
+                    </h2>
+                    <Link
+                      href="/privacy"
+                      target="_blank"
+                      className="ui-focus-ring rounded-[6px] font-body text-[13px] font-bold text-primary underline"
+                    >
+                      {legalMessages.privacyLink}
+                    </Link>
+                  </div>
+                  <label
+                    htmlFor="parentAck"
+                    className="flex min-h-[44px] cursor-pointer items-start gap-3 select-none"
+                  >
+                    <input
+                      id="parentAck"
+                      type="checkbox"
+                      checked={parentAck}
+                      onChange={(e) => {
+                        setParentAck(e.target.checked);
+                        if (e.target.checked && message === legalMessages.reacceptError) {
+                          showMessage(null);
+                        }
+                      }}
+                      className="ui-focus-ring mt-0.5 h-[22px] w-[22px] shrink-0 rounded-[6px] border-2 border-line accent-primary"
+                    />
+                    <span className="font-body text-[15px] leading-[1.35] text-text">
+                      {legalMessages.reacceptParentAck}
+                    </span>
+                  </label>
+                </section>
+              ) : null}
 
               <label
                 htmlFor="personalDevice"
@@ -463,6 +541,11 @@ export default function SignupPage() {
                 birth={birth}
                 deviceKind={isPersonalDevice ? "personal" : "shared"}
                 agreed={agree}
+                privacyVersion={privacyVersion}
+                termsVersion={termsVersion}
+                requiresParentAck={isMinorSignup && pilotParentAck}
+                parentAck={parentAck}
+                parentAckMissingMessage={legalMessages.reacceptError}
                 {...(signupMode !== "open" ? { inviteCode: inviteCode.trim() } : {})}
                 inviteMissingMessage={INVITE.googleNeeded}
                 onErrorMessage={(msg) => showMessage(msg)}
@@ -567,6 +650,17 @@ export default function SignupPage() {
             </Link>
           </p>
         ) : null}
+        <footer className="mt-4 flex flex-wrap justify-center gap-4 font-body text-[14px] font-semibold text-muted">
+          <Link
+            href="/privacy"
+            className="ui-focus-ring rounded-[6px] hover:text-primary underline"
+          >
+            {legalMessages.privacyLink}
+          </Link>
+          <Link href="/terms" className="ui-focus-ring rounded-[6px] hover:text-primary underline">
+            {legalMessages.termsLink}
+          </Link>
+        </footer>
       </div>
     </main>
   );

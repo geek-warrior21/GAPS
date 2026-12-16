@@ -54,5 +54,7 @@
   "solveNeedsAiConsent": "Turn on AI help in Profile to use Solve With Me.",
   "worldNotFound": "World not found.",
   "inviteCodeNeeded": "Gaps is invite-only for now. Enter the invite or class code you were given.",
-  "pilotMinAgeNotYet": "Not yet — this pilot is for learners aged 13 and up. Check back soon!"
+  "pilotMinAgeNotYet": "Not yet — this pilot is for learners aged 13 and up. Check back soon!",
+  "acceptLatestNotice": "Please read and accept the latest Privacy Notice and Terms to continue.",
+  "parentAckRequired": "A parent or guardian needs to confirm they have read the Privacy Notice."
 }

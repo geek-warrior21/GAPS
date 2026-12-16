@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { GOOGLE_AUTH_RESULTS } from "./auth-codes";
 import {
+  DEFAULT_PRIVACY_VERSION,
+  DEFAULT_TERMS_VERSION,
   LEARNER_LEVELS,
   SIGNUP_AGE_POLICIES,
   isMinorFromBirthMonthYear,
@@ -36,6 +38,10 @@ export const ConsentScopeSchema = z.enum([
   // Class join: a self-signed-up learner agrees that their class teacher sees their school-subject
   // progress (`self_online`, evidence `class-join-notice-v1+cohort:<id>+policy:<policy>`).
   "class_sharing",
+  // Pilot legal versions & under-18 parent/guardian acknowledgment.
+  "privacy_notice",
+  "terms_of_use",
+  "parent_ack",
 ]);
 export type ConsentScope = z.infer<typeof ConsentScopeSchema>;
 
@@ -96,6 +102,12 @@ export const SignupPolicyResponseSchema = z.object({
   schoolFeaturesEnabled: z.boolean().optional(),
   /** Pilot invite minimum age (default 13). */
   pilotMinAge: z.number().int().min(1).max(18).optional(),
+  /** Active privacy notice version (defaults to DEFAULT_PRIVACY_VERSION). */
+  privacyVersion: z.string().min(1).optional(),
+  /** Active terms of use version (defaults to DEFAULT_TERMS_VERSION). */
+  termsVersion: z.string().min(1).optional(),
+  /** Whether under-18 sign-up requires an inline parent/guardian acknowledgment tick. */
+  pilotParentAck: z.boolean().optional(),
 });
 export type SignupPolicyResponse = z.infer<typeof SignupPolicyResponseSchema>;
 
@@ -125,6 +137,43 @@ export function formatAiNoticeV2NoPlanningConsentRef(policy: unknown): string {
   return `ai-notice-v2-no-planning+policy:${policy === "adult_only" ? "adult_only" : "open"}`;
 }
 
+/** Pilot legal version helpers (privacy notice, terms of use, parent acknowledgment). */
+export function readLegalVersions(env: Record<string, string | undefined> = process.env): {
+  readonly privacyVersion: string;
+  readonly termsVersion: string;
+} {
+  const privacyVersion = env.PRIVACY_VERSION?.trim() || DEFAULT_PRIVACY_VERSION;
+  const termsVersion = env.TERMS_VERSION?.trim() || DEFAULT_TERMS_VERSION;
+  return { privacyVersion, termsVersion };
+}
+
+export function isPilotParentAckEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const raw = env.PILOT_PARENT_ACK?.trim().toLowerCase();
+  return raw !== "false";
+}
+
+export function formatPrivacyConsentRef(version: string): string {
+  return `privacy:${version}`;
+}
+
+export function formatTermsConsentRef(version: string): string {
+  return `terms:${version}`;
+}
+
+export function formatParentAckConsentRef(privacyVersion: string): string {
+  return `parent-ack:privacy:${privacyVersion}`;
+}
+
+export function parseLegalVersionRef(
+  prefix: "privacy" | "terms",
+  evidenceRef: string,
+): string | null {
+  const head = `${prefix}:`;
+  return evidenceRef.startsWith(head) ? evidenceRef.slice(head.length) || null : null;
+}
+
 const emailSchema = z.string().trim().toLowerCase().max(254).email("Enter a valid email address");
 const deviceKindSchema = z.enum(["personal", "shared"]).default("personal");
 
@@ -136,6 +185,12 @@ const signupBirthFields = {
   deviceKind: deviceKindSchema,
   /** Session 10: an invite or class code; required when sign-up is invite-only. */
   inviteCode: z.string().trim().max(64).optional(),
+  /** Active privacy notice version accepted by the learner. */
+  privacyVersion: z.string().trim().min(1).max(64).optional(),
+  /** Active terms version accepted by the learner. */
+  termsVersion: z.string().trim().min(1).max(64).optional(),
+  /** Required for learners under 18 when PILOT_PARENT_ACK=true. */
+  parentAck: z.boolean().optional(),
 };
 
 function hasRealBirthDate(d: { birthYear: number; birthMonth: number; birthDay: number }): boolean {
@@ -214,6 +269,23 @@ export const AccountDeleteRequestSchema = z.object({
 });
 export type AccountDeleteRequest = z.infer<typeof AccountDeleteRequestSchema>;
 
+export const LegalStatusDtoSchema = z.object({
+  needsAcceptance: z.boolean(),
+  privacyVersion: z.string(),
+  termsVersion: z.string(),
+  acceptedPrivacyVersion: z.string().nullable(),
+  acceptedTermsVersion: z.string().nullable(),
+  requiresParentAck: z.boolean(),
+});
+export type LegalStatusDto = z.infer<typeof LegalStatusDtoSchema>;
+
+export const AcceptLegalRequestSchema = z.object({
+  privacyVersion: z.string().trim().min(1).max(64),
+  termsVersion: z.string().trim().min(1).max(64),
+  parentAck: z.boolean().optional(),
+});
+export type AcceptLegalRequest = z.infer<typeof AcceptLegalRequestSchema>;
+
 export const UserProfileDtoSchema = z.object({
   id: z.string(),
   role: UserRoleSchema,
@@ -249,6 +321,7 @@ export const UserProfileDtoSchema = z.object({
       aiNoticeUpgradePending: z.boolean().optional(),
     })
     .optional(),
+  legal: LegalStatusDtoSchema.optional(),
   deletion: AccountDeletionStatusDtoSchema.optional(),
 });
 export type UserProfileDto = z.infer<typeof UserProfileDtoSchema>;

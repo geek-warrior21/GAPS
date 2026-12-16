@@ -75,6 +75,14 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
 
       await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
       await page.locator("#agree").check();
+      if (
+        await page
+          .locator("#parentAck")
+          .isVisible()
+          .catch(() => false)
+      ) {
+        await page.locator("#parentAck").check();
+      }
       await page.fill("#displayName", "S1 Learner");
       await page.fill("#email", email);
       await page.fill("#password", "password-1234");

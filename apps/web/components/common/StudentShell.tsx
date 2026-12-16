@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Header, isRouteActive, PRIMARY_NAV_ITEMS } from "./Header";
+import { LegalReacceptDialog } from "./LegalReacceptDialog";
 
 export interface StudentShellProps {
   displayName?: string;
@@ -121,6 +122,7 @@ export function StudentShell({
         {!hideShellBars && <Header displayName={displayName} sparksTotal={sparksTotal} />}
         {children}
       </div>
+      <LegalReacceptDialog />
 
       {showBottomTabs && (
         <nav

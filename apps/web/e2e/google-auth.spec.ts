@@ -172,6 +172,14 @@ test.describe("Sign in with Google (adult learners)", () => {
 
     // Now tick agreement and stub Google consent redirect
     await page.locator("#agree").check();
+    if (
+      await page
+        .locator("#parentAck")
+        .isVisible()
+        .catch(() => false)
+    ) {
+      await page.locator("#parentAck").check();
+    }
     let capturedAuthUrl = "";
     await page.route("https://accounts.google.com/o/oauth2/v2/auth**", async (route) => {
       capturedAuthUrl = route.request().url();

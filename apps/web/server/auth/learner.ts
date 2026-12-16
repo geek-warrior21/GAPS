@@ -14,6 +14,7 @@ import {
   eq,
   getDb,
   hashPasswordSalted,
+  inArray,
   isNotNull,
   isNull,
   isSaltedPasswordHash,
@@ -24,10 +25,20 @@ import {
 } from "@gaps/db";
 import {
   decideSignupAge,
+  formatParentAckConsentRef,
+  formatPrivacyConsentRef,
   formatSignupConsentRef,
+  formatTermsConsentRef,
+  isAdultOn,
+  isMinorFromBirthMonthYear,
+  isPilotParentAckEnabled,
+  parseLegalVersionRef,
+  readLegalVersions,
   todayInKolkata,
+  type AcceptLegalRequest,
   type ConsentScope,
   type LearnerLoginRequest,
+  type LegalStatusDto,
   type SignupAgePolicy,
   type SignupMode,
   type SignupRequest,
@@ -153,6 +164,37 @@ export function assertPilotInviteAgeAllowed(
   }
 }
 
+export function assertLegalAcceptanceAllowed(
+  input: {
+    readonly privacyVersion?: string | undefined;
+    readonly termsVersion?: string | undefined;
+    readonly parentAck?: boolean | undefined;
+  },
+  isMinor: boolean,
+  env: Record<string, string | undefined> = process.env,
+): {
+  readonly privacyVersion: string;
+  readonly termsVersion: string;
+  readonly recordParentAck: boolean;
+} {
+  const current = readLegalVersions(env);
+  if (
+    input.privacyVersion !== current.privacyVersion ||
+    input.termsVersion !== current.termsVersion
+  ) {
+    throw new AuthError(SERVER_ERRORS.acceptLatestNotice, 400, "LEGAL_VERSION_REQUIRED");
+  }
+  const ackRequired = isMinor && isPilotParentAckEnabled(env);
+  if (ackRequired && input.parentAck !== true) {
+    throw new AuthError(SERVER_ERRORS.parentAckRequired, 400, "PARENT_ACK_REQUIRED");
+  }
+  return {
+    privacyVersion: current.privacyVersion,
+    termsVersion: current.termsVersion,
+    recordParentAck: ackRequired && input.parentAck === true,
+  };
+}
+
 export interface CreateSelfSignupLearnerInput {
   readonly displayName: string;
   readonly email: string;
@@ -161,10 +203,13 @@ export interface CreateSelfSignupLearnerInput {
   readonly birthMonth: number;
   readonly emailVerifiedAt: Date | null;
   readonly agePolicy: SignupAgePolicy;
+  readonly privacyVersion: string;
+  readonly termsVersion: string;
+  readonly recordParentAck: boolean;
   readonly now: Date;
 }
 
-/** Inserts a self-signed-up student user and their self_online core consent in `tx`. */
+/** Inserts a self-signed-up student user and their self_online core + legal consents in `tx`. */
 export async function insertSelfSignupLearnerWithConsent(
   tx: DbClient,
   input: CreateSelfSignupLearnerInput,
@@ -187,16 +232,199 @@ export async function insertSelfSignupLearnerWithConsent(
     })
     .returning();
   if (!row) throw new Error("Failed to create learner account");
-  await tx.insert(consentRecords).values({
-    id: `con_${makeUlid(input.now.getTime(), cryptoRng)}`,
-    studentId: userId,
-    scope: "core_learning",
-    method: "self_online",
-    evidenceRef: formatSignupConsentRef(input.agePolicy),
-    recordedBy: userId,
-    grantedAt: input.now,
-  });
+  const rows: Array<typeof consentRecords.$inferInsert> = [
+    {
+      id: `con_${makeUlid(input.now.getTime(), cryptoRng)}`,
+      studentId: userId,
+      scope: "core_learning",
+      method: "self_online",
+      evidenceRef: formatSignupConsentRef(input.agePolicy),
+      recordedBy: userId,
+      grantedAt: input.now,
+    },
+    {
+      id: `con_${makeUlid(input.now.getTime(), cryptoRng)}`,
+      studentId: userId,
+      scope: "privacy_notice",
+      method: "self_online",
+      evidenceRef: formatPrivacyConsentRef(input.privacyVersion),
+      recordedBy: userId,
+      grantedAt: input.now,
+    },
+    {
+      id: `con_${makeUlid(input.now.getTime(), cryptoRng)}`,
+      studentId: userId,
+      scope: "terms_of_use",
+      method: "self_online",
+      evidenceRef: formatTermsConsentRef(input.termsVersion),
+      recordedBy: userId,
+      grantedAt: input.now,
+    },
+  ];
+  if (input.recordParentAck) {
+    rows.push({
+      id: `con_${makeUlid(input.now.getTime(), cryptoRng)}`,
+      studentId: userId,
+      scope: "parent_ack",
+      method: "self_online",
+      evidenceRef: formatParentAckConsentRef(input.privacyVersion),
+      recordedBy: userId,
+      grantedAt: input.now,
+    });
+  }
+  await tx.insert(consentRecords).values(rows);
   return row;
+}
+
+export async function getStudentLegalStatus(
+  studentId: string,
+  db: DbClient = getDb(),
+  env: Record<string, string | undefined> = process.env,
+): Promise<LegalStatusDto> {
+  const current = readLegalVersions(env);
+  const [user] = await db
+    .select({
+      email: users.email,
+      username: users.username,
+      birthYear: users.birthYear,
+      birthMonth: users.birthMonth,
+    })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .limit(1);
+
+  if (!user || user.username || !user.email) {
+    return {
+      needsAcceptance: false,
+      privacyVersion: current.privacyVersion,
+      termsVersion: current.termsVersion,
+      acceptedPrivacyVersion: current.privacyVersion,
+      acceptedTermsVersion: current.termsVersion,
+      requiresParentAck: false,
+    };
+  }
+
+  const rows = await db
+    .select({
+      scope: consentRecords.scope,
+      evidenceRef: consentRecords.evidenceRef,
+    })
+    .from(consentRecords)
+    .where(
+      and(
+        eq(consentRecords.studentId, studentId),
+        inArray(consentRecords.scope, ["privacy_notice", "terms_of_use"]),
+        isNull(consentRecords.revokedAt),
+      ),
+    );
+  const privacyRow = rows.find((r) => r.scope === "privacy_notice");
+  const termsRow = rows.find((r) => r.scope === "terms_of_use");
+  const acceptedPrivacyVersion = privacyRow
+    ? parseLegalVersionRef("privacy", privacyRow.evidenceRef)
+    : null;
+  const acceptedTermsVersion = termsRow
+    ? parseLegalVersionRef("terms", termsRow.evidenceRef)
+    : null;
+  const needsAcceptance =
+    acceptedPrivacyVersion !== current.privacyVersion ||
+    acceptedTermsVersion !== current.termsVersion;
+  const isMinor = isMinorFromBirthMonthYear({
+    birthYear: user.birthYear,
+    birthMonth: user.birthMonth,
+  });
+
+  return {
+    needsAcceptance,
+    privacyVersion: current.privacyVersion,
+    termsVersion: current.termsVersion,
+    acceptedPrivacyVersion,
+    acceptedTermsVersion,
+    requiresParentAck: needsAcceptance && isMinor && isPilotParentAckEnabled(env),
+  };
+}
+
+export async function acceptStudentLegalVersions(
+  studentId: string,
+  input: AcceptLegalRequest,
+  db: DbClient = getDb(),
+  env: Record<string, string | undefined> = process.env,
+  now: Date = new Date(),
+): Promise<LegalStatusDto> {
+  const [user] = await db
+    .select({
+      id: users.id,
+      role: users.role,
+      birthYear: users.birthYear,
+      birthMonth: users.birthMonth,
+    })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .limit(1);
+  if (!user || user.role !== "student") {
+    throw new AuthError(SERVER_ERRORS.studentAccountNotFound, 404, "STUDENT_NOT_FOUND");
+  }
+  const isMinor = isMinorFromBirthMonthYear(
+    { birthYear: user.birthYear, birthMonth: user.birthMonth },
+    todayInKolkata(now),
+  );
+  const checked = assertLegalAcceptanceAllowed(input, isMinor, env);
+  const scopesToReplace: ConsentScope[] = ["privacy_notice", "terms_of_use"];
+  if (checked.recordParentAck) scopesToReplace.push("parent_ack");
+
+  await db.transaction(async (tx) => {
+    const txDb = tx as unknown as DbClient;
+    await txDb
+      .update(consentRecords)
+      .set({ revokedAt: now, revokedBy: studentId })
+      .where(
+        and(
+          eq(consentRecords.studentId, studentId),
+          inArray(consentRecords.scope, scopesToReplace),
+          isNull(consentRecords.revokedAt),
+        ),
+      );
+    const rows: Array<typeof consentRecords.$inferInsert> = [
+      {
+        id: `con_${makeUlid(now.getTime(), cryptoRng)}`,
+        studentId,
+        scope: "privacy_notice",
+        method: "self_online",
+        evidenceRef: formatPrivacyConsentRef(checked.privacyVersion),
+        recordedBy: studentId,
+        grantedAt: now,
+      },
+      {
+        id: `con_${makeUlid(now.getTime(), cryptoRng)}`,
+        studentId,
+        scope: "terms_of_use",
+        method: "self_online",
+        evidenceRef: formatTermsConsentRef(checked.termsVersion),
+        recordedBy: studentId,
+        grantedAt: now,
+      },
+    ];
+    if (checked.recordParentAck) {
+      rows.push({
+        id: `con_${makeUlid(now.getTime(), cryptoRng)}`,
+        studentId,
+        scope: "parent_ack",
+        method: "self_online",
+        evidenceRef: formatParentAckConsentRef(checked.privacyVersion),
+        recordedBy: studentId,
+        grantedAt: now,
+      });
+    }
+    await txDb.insert(consentRecords).values(rows);
+  });
+
+  return {
+    needsAcceptance: false,
+    privacyVersion: checked.privacyVersion,
+    termsVersion: checked.termsVersion,
+    acceptedPrivacyVersion: checked.privacyVersion,
+    acceptedTermsVersion: checked.termsVersion,
+    requiresParentAck: false,
+  };
 }
 
 /** Initializes student_state for a newly self-signed-up learner (starts with 0 worlds). */
@@ -238,6 +466,8 @@ export async function signupLearner(
   if (mode === "invite" || Boolean(req.inviteCode?.trim())) {
     assertPilotInviteAgeAllowed(birth, now);
   }
+  const isMinor = !isAdultOn(birth, todayInKolkata(now));
+  const legal = assertLegalAcceptanceAllowed(req, isMinor);
   // Session 10: invite-only sign-up checks the code first (so no code, no hint whether an email
   // has an account), and takes a use in the same transaction as the account below.
   await checkSignupPass(db, req.inviteCode, now, mode);
@@ -264,6 +494,9 @@ export async function signupLearner(
         birthMonth: req.birthMonth,
         emailVerifiedAt: null,
         agePolicy: policy,
+        privacyVersion: legal.privacyVersion,
+        termsVersion: legal.termsVersion,
+        recordParentAck: legal.recordParentAck,
         now,
       });
       await recordSignupPass(txDb, row.id, pass, now);
@@ -282,8 +515,10 @@ export async function signupLearner(
     db,
     now,
   );
+  const scopes: ConsentScope[] = ["core_learning", "privacy_notice", "terms_of_use"];
+  if (legal.recordParentAck) scopes.push("parent_ack");
   return {
-    user: toProfile(created, ["core_learning"]),
+    user: toProfile(created, scopes),
     sessionToken: token,
     cookieHeader,
   };

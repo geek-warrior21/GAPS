@@ -251,6 +251,9 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 5,
         birthDay: 10,
         agreeToTerms: true,
+        privacyVersion: "pilot-2026-12",
+        termsVersion: "pilot-2026-12",
+        parentAck: true,
       }),
     );
     expect(minorOpenRes.status).toBe(200);
@@ -265,6 +268,9 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 5,
         birthDay: 10,
         agreeToTerms: true,
+        privacyVersion: "pilot-2026-12",
+        termsVersion: "pilot-2026-12",
+        parentAck: true,
       }),
     );
     expect(minorRes.status).toBe(403);
@@ -459,6 +465,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 8,
         birthDay: 20,
         agreeToTerms: true,
+        privacyVersion: "pilot-2026-12",
+        termsVersion: "pilot-2026-12",
         deviceKind: "shared",
       }),
     );
@@ -558,6 +566,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 8,
         birthDay: 20,
         agreeToTerms: true,
+        privacyVersion: "pilot-2026-12",
+        termsVersion: "pilot-2026-12",
       }),
     );
     expect(dupRes.status).toBe(409);
@@ -614,6 +624,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 3,
         birthDay: 12,
         agreeToTerms: true,
+        privacyVersion: "pilot-2026-12",
+        termsVersion: "pilot-2026-12",
       }),
     );
     expect(signupRes.status).toBe(201);
@@ -696,6 +708,8 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 1,
         birthDay: 9,
         agreeToTerms: true,
+        privacyVersion: "pilot-2026-12",
+        termsVersion: "pilot-2026-12",
       }),
     );
     expect(signupRes.status).toBe(201);
@@ -871,6 +885,9 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 5,
         birthDay: 14,
         agreeToTerms: true,
+        privacyVersion: "pilot-2026-12",
+        termsVersion: "pilot-2026-12",
+        parentAck: true,
         deviceKind: "personal",
       }),
     );
@@ -908,7 +925,12 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
     const [minorConsent] = await db
       .select()
       .from(consentRecords)
-      .where(eq(consentRecords.studentId, createdMinor!.id));
+      .where(
+        and(
+          eq(consentRecords.studentId, createdMinor!.id),
+          eq(consentRecords.scope, "core_learning"),
+        ),
+      );
     expect(minorConsent?.evidenceRef).toBe(formatSignupConsentRef("open"));
 
     // Defense-in-depth: if policy flips to adult_only before callback returns, callback refuses.
@@ -920,6 +942,9 @@ describe("Google Sign-In API routes (real PostgreSQL + jose)", () => {
         birthMonth: 5,
         birthDay: 14,
         agreeToTerms: true,
+        privacyVersion: "pilot-2026-12",
+        termsVersion: "pilot-2026-12",
+        parentAck: true,
       }),
     );
     const params2 = new URL(((await start2.json()) as { url: string }).url).searchParams;

@@ -256,6 +256,8 @@ describe("Intelligence Phase I7 APIs, E2 separation, v2 consent & RBAC", () => {
         birthDay: 10,
         deviceKind: "personal",
         agreeToTerms: true,
+        privacyVersion: "pilot-2026-12",
+        termsVersion: "pilot-2026-12",
       },
       db,
     );

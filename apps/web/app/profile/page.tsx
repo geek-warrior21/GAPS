@@ -13,6 +13,7 @@ import { LearningPrefsCard } from "@/components/profile/LearningPrefsCard";
 import { MyClassCard, type MyClassInfo } from "@/components/classes/MyClassCard";
 import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
 import accountMessages from "@/messages/groups/account.json";
+import legalMessages from "@/messages/groups/legal.json";
 import { SparksStar } from "@/components/ui/SparksStar";
 import {
   WELCOME_COPY,
@@ -374,6 +375,17 @@ export default function ProfilePage() {
             {user.deletion && (
               <DeleteAccountCard deletion={user.deletion} initialError={deleteError} />
             )}
+
+            <Card tone="surface" className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-4 font-body text-[14px] font-bold text-primary">
+                <Link href="/privacy" className="ui-focus-ring rounded-[6px] underline">
+                  {legalMessages.privacyLink}
+                </Link>
+                <Link href="/terms" className="ui-focus-ring rounded-[6px] underline">
+                  {legalMessages.termsLink}
+                </Link>
+              </div>
+            </Card>
           </>
         )}
       </main>

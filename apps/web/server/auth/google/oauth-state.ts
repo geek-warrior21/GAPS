@@ -29,6 +29,9 @@ export const OAuthStatePayloadSchema = z
     deviceKind: z.enum(["personal", "shared"]),
     /** Session 10: the invite or class code a sign-up started with (used on the callback). */
     inviteCode: z.string().max(32).optional(),
+    privacyVersion: z.string().min(1).max(64).optional(),
+    termsVersion: z.string().min(1).max(64).optional(),
+    recordParentAck: z.boolean().optional(),
     issuedAt: z.number().int(),
   })
   .refine((p) => p.intent !== "signup" || p.birth !== undefined, {

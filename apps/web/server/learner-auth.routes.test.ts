@@ -10,11 +10,20 @@ import {
   syncContent,
   users,
 } from "@gaps/db";
-import { formatSignupConsentRef, todayInKolkata } from "@gaps/contracts";
+import {
+  DEFAULT_PRIVACY_VERSION,
+  DEFAULT_TERMS_VERSION,
+  formatParentAckConsentRef,
+  formatPrivacyConsentRef,
+  formatSignupConsentRef,
+  formatTermsConsentRef,
+  todayInKolkata,
+} from "@gaps/contracts";
 import { POST as signupHandler } from "@/app/api/v1/auth/signup/route";
 import { GET as signupPolicyHandler } from "@/app/api/v1/auth/signup/policy/route";
 import { POST as learnerLoginHandler } from "@/app/api/v1/auth/login/route";
 import { GET as meHandler } from "@/app/api/v1/me/route";
+import { POST as legalAcceptHandler } from "@/app/api/v1/me/legal-accept/route";
 import { GET as homeHandler } from "@/app/api/v1/home/route";
 import { resetLearnerAgePolicyWarnings } from "./auth/age-policy";
 import { learnerLoginLimiter, signupLimiter } from "./auth/rate-limit";
@@ -32,6 +41,9 @@ function adultBody(email: string, overrides: Record<string, unknown> = {}) {
     birthMonth: 6,
     birthDay: 15,
     agreeToTerms: true,
+    privacyVersion: DEFAULT_PRIVACY_VERSION,
+    termsVersion: DEFAULT_TERMS_VERSION,
+    parentAck: true,
     ...overrides,
   };
 }
@@ -81,18 +93,30 @@ describe("Learner sign-up and email login", () => {
     const openRes = await signupPolicyHandler();
     expect(openRes.status).toBe(200);
     expect(openRes.headers.get("Cache-Control")).toBe("no-store");
-    expect(await openRes.json()).toEqual({ policy: "open", signupMode: "open" });
+    expect(await openRes.json()).toEqual({
+      policy: "open",
+      signupMode: "open",
+      privacyVersion: DEFAULT_PRIVACY_VERSION,
+      termsVersion: DEFAULT_TERMS_VERSION,
+      pilotParentAck: true,
+    });
 
     process.env.LEARNER_AGE_POLICY = "adult_only";
     expect(await (await signupPolicyHandler()).json()).toEqual({
       policy: "adult_only",
       signupMode: "open",
+      privacyVersion: DEFAULT_PRIVACY_VERSION,
+      termsVersion: DEFAULT_TERMS_VERSION,
+      pilotParentAck: true,
     });
 
     process.env.LEARNER_AGE_POLICY = "invalid_policy";
     expect(await (await signupPolicyHandler()).json()).toEqual({
       policy: "adult_only",
       signupMode: "open",
+      privacyVersion: DEFAULT_PRIVACY_VERSION,
+      termsVersion: DEFAULT_TERMS_VERSION,
+      pilotParentAck: true,
     });
   });
 
@@ -128,7 +152,7 @@ describe("Learner sign-up and email login", () => {
       status: "active",
       email,
       cohortId: null,
-      consents: ["core_learning"],
+      consents: ["core_learning", "privacy_notice", "terms_of_use", "parent_ack"],
     });
     const [consent] = await db
       .select()
@@ -157,7 +181,7 @@ describe("Learner sign-up and email login", () => {
       status: "active",
       email,
       cohortId: null,
-      consents: ["core_learning"],
+      consents: ["core_learning", "privacy_notice", "terms_of_use"],
     });
     expect(res.headers.get("Set-Cookie")).toContain("HttpOnly");
 
@@ -355,5 +379,93 @@ describe("Learner sign-up and email login", () => {
       post("/api/v1/auth/signup", minor, { "x-forwarded-for": "198.51.100.99" }),
     );
     expect(otherAddress.status).toBe(403);
+  });
+
+  it("requires current privacy/terms versions and under-18 parent acknowledgment, and supports version-bump re-accept", async () => {
+    const savedParentAck = process.env.PILOT_PARENT_ACK;
+    const savedPrivacyVer = process.env.PRIVACY_VERSION;
+    const savedTermsVer = process.env.TERMS_VERSION;
+    try {
+      process.env.LEARNER_AGE_POLICY = "open";
+      process.env.PILOT_PARENT_ACK = "true";
+
+      // 1. Stale/missing legal version fails
+      const staleRes = await signupHandler(
+        post("/api/v1/auth/signup", adultBody(uniqueEmail("stale"), { privacyVersion: "old-v0" })),
+      );
+      expect(staleRes.status).toBe(400);
+      expect((await staleRes.json()).error.code).toBe("LEGAL_VERSION_REQUIRED");
+
+      // 2. Under 18 without parentAck fails when PILOT_PARENT_ACK=true
+      const minorNoAckRes = await signupHandler(
+        post(
+          "/api/v1/auth/signup",
+          adultBody(uniqueEmail("minor_no_ack"), {
+            birthYear: today.year - 14,
+            parentAck: false,
+          }),
+        ),
+      );
+      expect(minorNoAckRes.status).toBe(400);
+      expect((await minorNoAckRes.json()).error.code).toBe("PARENT_ACK_REQUIRED");
+
+      // 3. Under 18 with parentAck + current versions succeeds and stores all consent_records
+      const minorOkRes = await signupHandler(
+        post(
+          "/api/v1/auth/signup",
+          adultBody(uniqueEmail("minor_ok"), {
+            birthYear: today.year - 14,
+            parentAck: true,
+          }),
+        ),
+      );
+      expect(minorOkRes.status).toBe(201);
+      const minorOkBody = (await minorOkRes.json()) as { user: { id: string } };
+      const cookie = sessionCookie(minorOkRes);
+
+      const storedConsents = await db
+        .select()
+        .from(consentRecords)
+        .where(eq(consentRecords.studentId, minorOkBody.user.id));
+      expect(storedConsents.find((c) => c.scope === "privacy_notice")?.evidenceRef).toBe(
+        formatPrivacyConsentRef(DEFAULT_PRIVACY_VERSION),
+      );
+      expect(storedConsents.find((c) => c.scope === "terms_of_use")?.evidenceRef).toBe(
+        formatTermsConsentRef(DEFAULT_TERMS_VERSION),
+      );
+      expect(storedConsents.find((c) => c.scope === "parent_ack")?.evidenceRef).toBe(
+        formatParentAckConsentRef(DEFAULT_PRIVACY_VERSION),
+      );
+
+      // 4. Bump versions -> /api/v1/me flags needsAcceptance -> /api/v1/me/legal-accept clears it
+      process.env.PRIVACY_VERSION = "pilot-2027-01";
+      process.env.TERMS_VERSION = "pilot-2027-01";
+      const meStale = await meHandler(
+        new Request("http://localhost/api/v1/me", { headers: { cookie } }),
+      );
+      const meStaleJson = (await meStale.json()) as {
+        user: { legal?: { needsAcceptance: boolean; requiresParentAck: boolean } };
+      };
+      expect(meStaleJson.user.legal?.needsAcceptance).toBe(true);
+      expect(meStaleJson.user.legal?.requiresParentAck).toBe(true);
+
+      const acceptRes = await legalAcceptHandler(
+        post(
+          "/api/v1/me/legal-accept",
+          { privacyVersion: "pilot-2027-01", termsVersion: "pilot-2027-01", parentAck: true },
+          { cookie },
+        ),
+      );
+      expect(acceptRes.status).toBe(200);
+      const acceptJson = (await acceptRes.json()) as { legal: { needsAcceptance: boolean } };
+      expect(acceptJson.legal.needsAcceptance).toBe(false);
+    } finally {
+      if (savedParentAck === undefined) delete process.env.PILOT_PARENT_ACK;
+      else process.env.PILOT_PARENT_ACK = savedParentAck;
+      if (savedPrivacyVer === undefined) delete process.env.PRIVACY_VERSION;
+      else process.env.PRIVACY_VERSION = savedPrivacyVer;
+      if (savedTermsVer === undefined) delete process.env.TERMS_VERSION;
+      else process.env.TERMS_VERSION = savedTermsVer;
+    }
   });
 });

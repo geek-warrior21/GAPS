@@ -21,6 +21,8 @@ import {
 import {
   decideSignupAge,
   GoogleStartRequestSchema,
+  isAdultOn,
+  readLegalVersions,
   todayInKolkata,
   type SignupAgePolicy,
   type SignupMode,
@@ -29,6 +31,7 @@ import { makeUlid } from "@gaps/domain";
 import { log } from "../../log";
 import { getLearnerAgePolicy } from "../age-policy";
 import {
+  assertLegalAcceptanceAllowed,
   assertPilotInviteAgeAllowed,
   assertSignupBirthAllowed,
   cryptoRng,
@@ -106,12 +109,15 @@ export function startGoogleAuth(
   const policy = deps.policy ?? getLearnerAgePolicy();
 
   let birth: { year: number; month: number; day: number } | undefined;
+  let legal: { privacyVersion: string; termsVersion: string; recordParentAck: boolean } | undefined;
   if (input.intent === "signup") {
     birth = { year: input.birthYear, month: input.birthMonth, day: input.birthDay };
     assertSignupBirthAllowed(birth, policy, now);
     if (readSignupMode() === "invite" || Boolean(input.inviteCode?.trim())) {
       assertPilotInviteAgeAllowed(birth, now);
     }
+    const isMinor = !isAdultOn(birth, todayInKolkata(now));
+    legal = assertLegalAcceptanceAllowed(input, isMinor);
   }
 
   const { state, codeVerifier, nonce, codeChallenge } = generateOAuthSecrets();
@@ -123,6 +129,13 @@ export function startGoogleAuth(
     intent: input.intent,
     ...(birth ? { birth } : {}),
     ...(input.intent === "signup" && input.inviteCode ? { inviteCode: input.inviteCode } : {}),
+    ...(legal
+      ? {
+          privacyVersion: legal.privacyVersion,
+          termsVersion: legal.termsVersion,
+          recordParentAck: legal.recordParentAck,
+        }
+      : {}),
     deviceKind: input.deviceKind,
     issuedAt: now.getTime(),
   };
@@ -348,6 +361,7 @@ async function settleGoogleIdentityTx(
     throw err;
   }
 
+  const fallbackVersions = readLegalVersions();
   const created = await insertSelfSignupLearnerWithConsent(tx, {
     displayName: claims.displayName,
     email: claims.email,
@@ -356,6 +370,9 @@ async function settleGoogleIdentityTx(
     birthMonth: payload.birth.month,
     emailVerifiedAt: now,
     agePolicy: policy,
+    privacyVersion: payload.privacyVersion ?? fallbackVersions.privacyVersion,
+    termsVersion: payload.termsVersion ?? fallbackVersions.termsVersion,
+    recordParentAck: payload.recordParentAck ?? false,
     now,
   });
 

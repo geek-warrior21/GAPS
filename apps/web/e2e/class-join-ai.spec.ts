@@ -378,6 +378,14 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
       await page.selectOption("#birthYear", String(new Date().getFullYear() - 15));
       await page.getByRole("button", { name: "Continue" }).click();
       await page.locator("#agree").check();
+      if (
+        await page
+          .locator("#parentAck")
+          .isVisible()
+          .catch(() => false)
+      ) {
+        await page.locator("#parentAck").check();
+      }
       await page.getByTestId("google-signup-button").click();
 
       await expect(page).toHaveURL(new RegExp(`/join/${code}`), { timeout: 60_000 });

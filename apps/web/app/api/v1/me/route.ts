@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/server/api";
 import { requirePrincipal } from "@/server/auth/guard";
+import { getStudentLegalStatus } from "@/server/auth/learner";
 import { getStudentOnboardingAndAiStatus } from "@/server/auth/welcome";
 import { getClassRemovedNotice, getMeClass } from "@/server/classes/membership";
 import { getAccountDeletionStatus } from "@/server/account/deletion";
@@ -11,14 +12,15 @@ export async function GET(req: Request) {
     const principal = await requirePrincipal(req, undefined, { allowDeletionPending: true });
     const schoolEnabled = isSchoolFeaturesEnabled();
     const isStudent = principal.role === "student";
-    const [studentMeta, meClass, classNotice, deletion] = isStudent
+    const [studentMeta, meClass, classNotice, deletion, legal] = isStudent
       ? await Promise.all([
           getStudentOnboardingAndAiStatus(principal.userId),
           schoolEnabled ? getMeClass(principal.userId) : Promise.resolve(null),
           schoolEnabled ? getClassRemovedNotice(principal.userId) : Promise.resolve(null),
           getAccountDeletionStatus(principal.userId),
+          getStudentLegalStatus(principal.userId),
         ])
-      : [null, null, null, null];
+      : [null, null, null, null, null];
     return NextResponse.json({
       schoolFeaturesEnabled: schoolEnabled,
       user: {
@@ -37,6 +39,7 @@ export async function GET(req: Request) {
               onboardedAt: studentMeta.onboardedAt,
               isMinor: studentMeta.isMinor,
               ai: studentMeta.ai,
+              ...(legal ? { legal } : {}),
               ...(meClass ? { class: meClass } : {}),
               ...(classNotice ? { classNotice: { className: classNotice.className } } : {}),
               ...(deletion ? { deletion } : {}),

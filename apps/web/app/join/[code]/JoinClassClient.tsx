@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Mascot } from "@/components/ui/Mascot";
 import { ClassCodeEntryLazy } from "@/components/classes/ClassCodeEntryLazy";
+import legalMessages from "@/messages/groups/legal.json";
 import {
   CLASS_JOIN_COPY,
   normalizeClassCodeInput,
@@ -121,6 +122,18 @@ export function JoinClassClient({ rawCode }: { readonly rawCode: string }) {
             />
           </Card>
         )}
+
+        <footer className="flex flex-wrap justify-center gap-4 font-body text-[14px] font-semibold text-muted">
+          <Link
+            href="/privacy"
+            className="ui-focus-ring rounded-[6px] hover:text-primary underline"
+          >
+            {legalMessages.privacyLink}
+          </Link>
+          <Link href="/terms" className="ui-focus-ring rounded-[6px] hover:text-primary underline">
+            {legalMessages.termsLink}
+          </Link>
+        </footer>
       </main>
     </div>
   );

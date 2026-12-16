@@ -11,6 +11,11 @@ export interface GoogleSignInButtonProps {
   readonly birth?: CalendarDate | null;
   readonly deviceKind?: "personal" | "shared";
   readonly agreed?: boolean;
+  readonly privacyVersion?: string;
+  readonly termsVersion?: string;
+  readonly requiresParentAck?: boolean;
+  readonly parentAck?: boolean;
+  readonly parentAckMissingMessage?: string;
   readonly showOrDivider?: boolean;
   readonly onErrorMessage: (message: string) => void;
   readonly onUnder18?: () => void;
@@ -56,6 +61,11 @@ export function GoogleSignInButton({
   birth,
   deviceKind = "personal",
   agreed = false,
+  privacyVersion,
+  termsVersion,
+  requiresParentAck = false,
+  parentAck = false,
+  parentAckMissingMessage,
   showOrDivider = true,
   onErrorMessage,
   onUnder18,
@@ -110,6 +120,14 @@ export function GoogleSignInButton({
       return;
     }
 
+    if (intent === "signup" && requiresParentAck && !parentAck) {
+      onErrorMessage(
+        parentAckMissingMessage ??
+          "A parent or guardian needs to confirm they have read the Privacy Notice.",
+      );
+      return;
+    }
+
     if (intent === "signup" && !birth) {
       onErrorMessage(SIGNUP_COPY.birthNotReal);
       return;
@@ -131,6 +149,9 @@ export function GoogleSignInButton({
               birthDay: birth!.day,
               agreeToTerms: true as const,
               deviceKind,
+              ...(privacyVersion ? { privacyVersion } : {}),
+              ...(termsVersion ? { termsVersion } : {}),
+              ...(parentAck ? { parentAck: true } : {}),
               ...(inviteCode ? { inviteCode } : {}),
             }
           : {

@@ -206,3 +206,30 @@ export function readSignupMode(body: unknown): SignupMode {
       : undefined;
   return mode === "open" ? "open" : "invite";
 }
+
+export const DEFAULT_PRIVACY_VERSION = "pilot-2026-12";
+export const DEFAULT_TERMS_VERSION = "pilot-2026-12";
+
+export function readPrivacyVersionFromPolicy(body: unknown): string {
+  const v =
+    typeof body === "object" && body !== null
+      ? (body as { privacyVersion?: unknown }).privacyVersion
+      : undefined;
+  return typeof v === "string" && v.trim().length > 0 ? v.trim() : DEFAULT_PRIVACY_VERSION;
+}
+
+export function readTermsVersionFromPolicy(body: unknown): string {
+  const v =
+    typeof body === "object" && body !== null
+      ? (body as { termsVersion?: unknown }).termsVersion
+      : undefined;
+  return typeof v === "string" && v.trim().length > 0 ? v.trim() : DEFAULT_TERMS_VERSION;
+}
+
+export function readPilotParentAckFromPolicy(body: unknown): boolean {
+  const ack =
+    typeof body === "object" && body !== null
+      ? (body as { pilotParentAck?: unknown }).pilotParentAck
+      : undefined;
+  return ack === false ? false : true;
+}
