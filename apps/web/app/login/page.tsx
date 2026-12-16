@@ -84,6 +84,7 @@ export default function StudentLoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [demoAdminAvailable, setDemoAdminAvailable] = useState(false);
   const [googleAvailable, setGoogleAvailable] = useState(false);
+  const [privacyContactEmail, setPrivacyContactEmail] = useState<string | null>(null);
   const pinInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -133,6 +134,17 @@ export default function StudentLoginPage() {
       })
       .catch(() => {
         // Endpoint returns 404 when dev preview tools are disabled
+      });
+
+    fetch("/api/v1/auth/signup/policy")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { privacyContactEmail?: string | null } | null) => {
+        if (active && data?.privacyContactEmail) {
+          setPrivacyContactEmail(data.privacyContactEmail);
+        }
+      })
+      .catch(() => {
+        // Non-blocking policy lookup
       });
 
     return () => {
@@ -495,6 +507,14 @@ export default function StudentLoginPage() {
                   {LOGIN_COPY.googleSignedUpHint}
                 </p>
               ) : null}
+              <p
+                className="text-center font-body text-[13px] leading-[1.4] text-muted"
+                data-testid="login-forgot-password"
+              >
+                {privacyContactEmail
+                  ? legalMessages.forgotPasswordWithEmail.replace("{email}", privacyContactEmail)
+                  : legalMessages.forgotPasswordFallback}
+              </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>

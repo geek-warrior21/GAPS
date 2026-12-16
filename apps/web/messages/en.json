@@ -2,6 +2,13 @@
   "appName": "Gaps",
   "appSubtitle": "Personalised Learning Worlds",
   "tagline": "Gaps helps you learn anything, one world at a time. Trying things out before you get them yet is how we learn.",
+  "landing": {
+    "title": "Learn step by step, at your own pace",
+    "line1": "Gaps turns every school subject and curious topic into its own calm world with a clear map.",
+    "line2": "See how ideas work, practise with gentle hints, and build lasting understanding without timers or rankings.",
+    "startCta": "Start learning",
+    "signInCta": "I have an account"
+  },
   "nav": {
     "home": "Home",
     "worlds": "Worlds",
@@ -636,7 +643,9 @@
     "reacceptParentBoxTitle": "Show this to a parent or guardian",
     "reacceptParentAck": "A parent or guardian has read this and is OK with me using Gaps",
     "reacceptSubmit": "Continue to Gaps",
-    "reacceptError": "Please tick all required boxes to continue."
+    "reacceptError": "Please tick all required boxes to continue.",
+    "forgotPasswordWithEmail": "Forgot your password? Use Google sign-in, or write to {email}.",
+    "forgotPasswordFallback": "Forgot your password? Use Google sign-in, or write to the Gaps team."
   },
   "feedback": {
     "heading": "Tell us how this felt",

@@ -19,6 +19,7 @@ export async function GET() {
     privacyVersion,
     termsVersion,
     pilotParentAck: isPilotParentAckEnabled(),
+    privacyContactEmail: process.env.PRIVACY_CONTACT_EMAIL?.trim() || null,
   };
   const headers: Record<string, string> = {
     "Cache-Control": "no-store",

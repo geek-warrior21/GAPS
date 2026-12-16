@@ -21,7 +21,7 @@ export function CatalogSearchBox({
   testIdPrefix = "catalog-search",
 }: {
   readonly disabled?: boolean;
-  readonly onPick: (courseId: string) => void;
+  readonly onPick: (courseId: string, title?: string) => void;
   readonly testIdPrefix?: string;
 }) {
   const [query, setQuery] = useState("");
@@ -91,7 +91,7 @@ export function CatalogSearchBox({
                 <button
                   type="button"
                   disabled={disabled}
-                  onClick={() => onPick(r.courseId)}
+                  onClick={() => onPick(r.courseId, r.title)}
                   data-testid={`${testIdPrefix}-result`}
                   className="flex w-full min-h-[44px] items-center gap-3 rounded-[var(--radius-md)] border border-line bg-surface px-3 py-2 text-left font-body hover:bg-primary-soft cursor-pointer disabled:opacity-50 ui-focus-ring"
                 >

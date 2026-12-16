@@ -41,5 +41,7 @@
   "reacceptParentBoxTitle": "Show this to a parent or guardian",
   "reacceptParentAck": "A parent or guardian has read this and is OK with me using Gaps",
   "reacceptSubmit": "Continue to Gaps",
-  "reacceptError": "Please tick all required boxes to continue."
+  "reacceptError": "Please tick all required boxes to continue.",
+  "forgotPasswordWithEmail": "Forgot your password? Use Google sign-in, or write to {email}.",
+  "forgotPasswordFallback": "Forgot your password? Use Google sign-in, or write to the Gaps team."
 }

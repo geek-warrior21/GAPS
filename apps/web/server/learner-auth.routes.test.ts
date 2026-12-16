@@ -102,6 +102,7 @@ describe("Learner sign-up and email login", () => {
       privacyVersion: DEFAULT_PRIVACY_VERSION,
       termsVersion: DEFAULT_TERMS_VERSION,
       pilotParentAck: true,
+      privacyContactEmail: null,
     });
 
     process.env.LEARNER_AGE_POLICY = "adult_only";
@@ -111,6 +112,7 @@ describe("Learner sign-up and email login", () => {
       privacyVersion: DEFAULT_PRIVACY_VERSION,
       termsVersion: DEFAULT_TERMS_VERSION,
       pilotParentAck: true,
+      privacyContactEmail: null,
     });
 
     process.env.LEARNER_AGE_POLICY = "invalid_policy";
@@ -120,6 +122,7 @@ describe("Learner sign-up and email login", () => {
       privacyVersion: DEFAULT_PRIVACY_VERSION,
       termsVersion: DEFAULT_TERMS_VERSION,
       pilotParentAck: true,
+      privacyContactEmail: null,
     });
   });
 

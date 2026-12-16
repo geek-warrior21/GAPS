@@ -59,7 +59,7 @@ export default function SignupPage() {
   const [policy, setPolicy] = useState<SignupAgePolicy | null>(null);
   const [signupMode, setSignupMode] = useState<SignupMode | null>(null);
   const [schoolFeaturesEnabled, setSchoolFeaturesEnabled] = useState(true);
-  const [pilotMinAge, setPilotMinAge] = useState<number>(13);
+  const [pilotMinAge, setPilotMinAge] = useState<number | null>(null);
   const [privacyVersion, setPrivacyVersion] = useState<string>(DEFAULT_PRIVACY_VERSION);
   const [termsVersion, setTermsVersion] = useState<string>(DEFAULT_TERMS_VERSION);
   const [pilotParentAck, setPilotParentAck] = useState<boolean>(true);
@@ -176,7 +176,7 @@ export default function SignupPage() {
       setStep("under_18");
       return;
     }
-    if (signupMode === "invite" || inviteCode.trim().length > 0) {
+    if (pilotMinAge !== null && (signupMode === "invite" || inviteCode.trim().length > 0)) {
       const now = new Date();
       let age = now.getFullYear() - check.birth.year;
       if (

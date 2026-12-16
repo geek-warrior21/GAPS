@@ -1,104 +1,82 @@
-import { HealthStatusCard } from "@/components/HealthStatusCard";
-import { StatusPieIcon } from "@/components/common/StatusPieIcon";
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { Card } from "@/components/ui/Card";
+import { Mascot } from "@/components/ui/Mascot";
+import { Sprinkles } from "@/components/ui/Sprinkles";
 import messages from "@/messages/en.json";
-import { getHealthSnapshot } from "@/server/health";
+import { verifySessionToken } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
 
-type GapStateKey = "not_assessed" | "needs_support" | "developing" | "demonstrated" | "retained";
-
-export default async function HomePage() {
-  const healthSnapshot = await getHealthSnapshot();
+export default async function LandingPage() {
+  const token = (await cookies()).get("gaps_session")?.value;
+  if (token) {
+    const principal = await verifySessionToken(token);
+    if (principal?.role === "student") {
+      redirect("/home");
+    }
+  }
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
-      <header className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center rounded-full bg-primary-soft px-3 py-1 text-xs font-extrabold text-primary-deep">
-            {messages.phaseBanner.badge}
-          </span>
-          <span className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3 py-1 text-xs font-bold text-[var(--muted)]">
-            AI helper: {healthSnapshot.body.llm === "disabled" ? "Off" : healthSnapshot.body.llm}
-          </span>
-        </div>
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl">
-          {messages.appName}
-        </h1>
-        <p className="mt-1 text-base font-bold text-[var(--primary)]">
-          {messages.phaseBanner.title}
-        </p>
-        <p className="mt-2 text-base text-[var(--text)]">{messages.tagline}</p>
-        <p className="mt-3 text-sm text-[var(--muted)]">{messages.phaseBanner.description}</p>
+    <main className="paper min-h-screen flex flex-col items-center justify-center bg-ground px-4 py-8">
+      <div className="w-full max-w-xl space-y-6">
+        <Card
+          tone="hero"
+          padding="none"
+          className="relative overflow-hidden p-6 sm:p-8 space-y-6"
+          data-testid="landing-hero"
+        >
+          <Sprinkles />
+          <div className="relative z-10 flex items-start justify-between gap-4">
+            <div className="space-y-3">
+              <span className="inline-flex items-center rounded-full bg-surface px-3 py-1 font-body text-xs font-bold text-primary-deep border border-line">
+                {messages.appName}
+              </span>
+              <h1 className="font-display font-bold text-[30px] sm:text-[38px] leading-[1.08] text-ink">
+                {messages.landing.title}
+              </h1>
+            </div>
+            <div className="shrink-0">
+              <Mascot mood="happy" size={68} />
+            </div>
+          </div>
 
-        <div className="mt-5 flex flex-wrap gap-3">
-          <a
-            href="/signup"
-            className="px-5 py-3 rounded-xl bg-primary text-white font-extrabold text-sm hover:bg-primary-deep active:scale-98 transition-all shadow-sm"
+          <div className="relative z-10 space-y-2 font-body text-[16px] leading-relaxed text-text">
+            <p>{messages.landing.line1}</p>
+            <p>{messages.landing.line2}</p>
+          </div>
+
+          <div className="relative z-10 flex flex-col sm:flex-row gap-3 pt-1">
+            <Link
+              href="/signup"
+              className="ui-btn-primary ui-focus-ring inline-flex min-h-[52px] items-center justify-center rounded-[var(--radius-md)] px-6 py-3 font-body text-[17px] font-bold"
+              data-testid="landing-start-btn"
+            >
+              {messages.landing.startCta}
+            </Link>
+            <Link
+              href="/login"
+              className="ui-btn-secondary ui-focus-ring inline-flex min-h-[52px] items-center justify-center rounded-[var(--radius-md)] px-6 py-3 font-body text-[16px] font-bold"
+              data-testid="landing-signin-btn"
+            >
+              {messages.landing.signInCta}
+            </Link>
+          </div>
+        </Card>
+
+        <footer className="flex flex-wrap items-center justify-center gap-5 font-body text-[14px] font-semibold text-muted">
+          <Link
+            href="/privacy"
+            className="ui-focus-ring rounded-[6px] underline hover:text-primary"
           >
-            Create account
-          </a>
-          <a
-            href="/login"
-            className="px-5 py-3 rounded-xl bg-surface-2 border border-line text-ink font-bold text-sm hover:bg-line active:scale-98 transition-all"
-          >
-            Sign in
-          </a>
-          <a
-            href="/home"
-            className="px-5 py-3 rounded-xl bg-surface-2 border border-line text-ink font-bold text-sm hover:bg-line active:scale-98 transition-all"
-          >
-            Open dashboard
-          </a>
-        </div>
-      </header>
-
-      <HealthStatusCard initialHealth={healthSnapshot.body} />
-
-      <section
-        aria-labelledby="tokens-heading"
-        className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs"
-      >
-        <h2 id="tokens-heading" className="text-lg font-extrabold text-[var(--ink)]">
-          {messages.tokens.title}
-        </h2>
-        <p className="mt-1 text-sm text-[var(--muted)]">{messages.tokens.description}</p>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {messages.tokens.states.map((state) => {
-            const key = state.key as GapStateKey;
-            return (
-              <li
-                key={state.key}
-                className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-2)] p-3"
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                >
-                  <StatusPieIcon status={key} size={28} />
-                </span>
-                <div>
-                  <div className="text-sm font-extrabold text-[var(--ink)]">{state.label}</div>
-                  <div className="text-xs text-[var(--muted)]">{state.detail}</div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section
-        aria-labelledby="guardrails-heading"
-        className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs"
-      >
-        <h2 id="guardrails-heading" className="text-lg font-extrabold text-[var(--ink)]">
-          {messages.guardrails.title}
-        </h2>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-[var(--text)]">
-          {messages.guardrails.items.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </section>
+            {messages.legal.privacyLink}
+          </Link>
+          <Link href="/terms" className="ui-focus-ring rounded-[6px] underline hover:text-primary">
+            {messages.legal.termsLink}
+          </Link>
+        </footer>
+      </div>
     </main>
   );
 }

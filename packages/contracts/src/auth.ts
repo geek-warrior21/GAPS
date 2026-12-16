@@ -108,6 +108,8 @@ export const SignupPolicyResponseSchema = z.object({
   termsVersion: z.string().min(1).optional(),
   /** Whether under-18 sign-up requires an inline parent/guardian acknowledgment tick. */
   pilotParentAck: z.boolean().optional(),
+  /** Support email rendered on /privacy and /login password-help notice when configured. */
+  privacyContactEmail: z.string().nullable().optional(),
 });
 export type SignupPolicyResponse = z.infer<typeof SignupPolicyResponseSchema>;
 

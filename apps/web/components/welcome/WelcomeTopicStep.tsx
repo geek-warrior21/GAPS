@@ -23,6 +23,12 @@ export type WelcomeSuggestionPick =
   | Pick<Extract<CatalogSuggestionItem, { kind: "course" }>, "kind" | "courseId">
   | { readonly kind: "explore_topic"; readonly topicText: string };
 
+export interface SelectedWelcomeWorld {
+  readonly key: string;
+  readonly title: string;
+  readonly pick: WelcomeSuggestionPick;
+}
+
 export interface WelcomeTopicStepProps {
   readonly adultVoice: boolean;
   readonly aiAllowed: boolean;
@@ -30,12 +36,15 @@ export interface WelcomeTopicStepProps {
   readonly showAiPromptCard: boolean;
   readonly isBusy: boolean;
   readonly suggestions: readonly CatalogSuggestionItem[];
+  readonly selectedWorlds: readonly SelectedWelcomeWorld[];
   readonly topicMessage: WelcomeTopicMessage | null;
   readonly customTopic: string;
   readonly onCustomTopicChange: (value: string) => void;
   readonly onBack: () => void;
   readonly onCustomTopicStart: () => void;
   readonly onSuggestionPick: (item: WelcomeSuggestionPick) => void;
+  readonly onToggleWorld: (world: SelectedWelcomeWorld) => void;
+  readonly onConfirmWorlds: () => void;
   readonly onOpenSolve: () => void;
   readonly onOpenAiStep: () => void;
   /** Session 15: "Ready now" topics for the typed text (catalog first). */
@@ -44,9 +53,17 @@ export interface WelcomeTopicStepProps {
   readonly onSomethingElse?: () => void;
 }
 
-/** The /welcome topic step: its code and strings load when the step opens (Session 10). */
+export function selectionKeyFor(item: WelcomeSuggestionPick): string {
+  return item.kind === "course"
+    ? `course:${item.courseId}`
+    : `topic:${item.topicText.toLowerCase()}`;
+}
+
+/** The /welcome topic step: pick 1-3 worlds from suggestions or search, then start learning. */
 export default function WelcomeTopicStep(props: WelcomeTopicStepProps) {
-  const { aiAllowed, isBusy, topicMessage, customTopic } = props;
+  const { aiAllowed, isBusy, topicMessage, customTopic, selectedWorlds } = props;
+  const selectedKeys = new Set(selectedWorlds.map((w) => w.key));
+
   return (
     <div data-testid="welcome-step-topic" className="space-y-6">
       <Card tone="surface" className="space-y-5">
@@ -69,9 +86,26 @@ export default function WelcomeTopicStep(props: WelcomeTopicStepProps) {
           </button>
         </div>
 
-        {aiAllowed ? (
+        <div className="pt-1 space-y-2">
+          <CatalogSearchBox
+            testIdPrefix="welcome-search"
+            disabled={isBusy}
+            onPick={(courseId, title) =>
+              props.onToggleWorld({
+                key: `course:${courseId}`,
+                title: title ?? courseId,
+                pick: { kind: "course", courseId },
+              })
+            }
+          />
+          {!aiAllowed && !props.catalogSearchOnly ? (
+            <p className="font-body text-xs text-muted">{COPY.topicNeedsAi}</p>
+          ) : null}
+        </div>
+
+        {aiAllowed && (
           <form
-            className="flex flex-col sm:flex-row gap-3 sm:items-end pt-2"
+            className="flex flex-col sm:flex-row gap-3 sm:items-end pt-2 border-t border-line"
             onSubmit={(e) => {
               e.preventDefault();
               props.onCustomTopicStart();
@@ -93,7 +127,7 @@ export default function WelcomeTopicStep(props: WelcomeTopicStepProps) {
             </label>
             <Button
               type="submit"
-              variant="primary"
+              variant="secondary"
               size="lg"
               disabled={isBusy || customTopic.trim().length < 2}
               data-testid="welcome-topic-submit"
@@ -101,17 +135,6 @@ export default function WelcomeTopicStep(props: WelcomeTopicStepProps) {
               {isBusy ? COPY.customTopicStarting : COPY.customTopicSubmit}
             </Button>
           </form>
-        ) : (
-          <div className="pt-2 space-y-2">
-            <CatalogSearchBox
-              testIdPrefix="welcome-search"
-              disabled={isBusy}
-              onPick={(courseId) => props.onSuggestionPick({ kind: "course", courseId })}
-            />
-            {!props.catalogSearchOnly ? (
-              <p className="font-body text-xs text-muted">{COPY.topicNeedsAi}</p>
-            ) : null}
-          </div>
         )}
 
         {props.readyNow && props.readyNow.length > 0 ? (
@@ -168,14 +191,25 @@ export default function WelcomeTopicStep(props: WelcomeTopicStepProps) {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
           {props.suggestions.map((item) => {
             const needsAi = item.kind === "explore_topic" && !aiAllowed;
+            const pick: WelcomeSuggestionPick =
+              item.kind === "course"
+                ? { kind: "course", courseId: item.courseId }
+                : { kind: "explore_topic", topicText: item.topicText };
+            const key = selectionKeyFor(pick);
+            const selected = selectedKeys.has(key);
             return (
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={selected}
                 data-testid={`welcome-suggestion-${item.id}`}
                 disabled={isBusy || needsAi}
-                onClick={() => props.onSuggestionPick(item)}
-                className="min-h-[104px] p-4 rounded-2xl border-2 border-line bg-surface-2 hover:border-primary text-left flex flex-col justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring"
+                onClick={() => props.onToggleWorld({ key, title: item.title, pick })}
+                className={`min-h-[104px] p-4 rounded-2xl border-2 text-left flex flex-col justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 ui-focus-ring ${
+                  selected
+                    ? "border-primary bg-primary/10"
+                    : "border-line bg-surface-2 hover:border-primary"
+                }`}
               >
                 <div className="space-y-1">
                   <span className="inline-block font-body text-xs font-bold text-primary tracking-wide">
@@ -191,6 +225,46 @@ export default function WelcomeTopicStep(props: WelcomeTopicStepProps) {
               </button>
             );
           })}
+        </div>
+
+        <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <p
+              className="font-body text-sm font-bold text-ink"
+              data-testid="welcome-selected-count"
+            >
+              {selectedWorlds.length > 0
+                ? COPY.selectedCount.replace("{count}", String(selectedWorlds.length))
+                : COPY.pickPrompt}
+            </p>
+            {selectedWorlds.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {selectedWorlds.map((w) => (
+                  <button
+                    key={w.key}
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => props.onToggleWorld(w)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-primary bg-primary-soft px-3 py-1 font-body text-xs font-bold text-primary-deep"
+                  >
+                    <span>{w.title}</span>
+                    <span aria-hidden="true">×</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            disabled={isBusy || selectedWorlds.length === 0}
+            onClick={props.onConfirmWorlds}
+            data-testid="welcome-start-learning"
+          >
+            {isBusy ? COPY.startingWorlds : COPY.startLearning}
+          </Button>
         </div>
       </Card>
 

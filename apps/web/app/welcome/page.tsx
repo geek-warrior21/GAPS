@@ -30,6 +30,7 @@ import { WELCOME_BASE_COPY as WELCOME_COPY } from "@/components/welcome/welcome-
 import { pickInitialLevel } from "@/components/welcome/welcome-level";
 import { WelcomeAiStepLazy, WelcomeTopicStepLazy } from "@/components/welcome/WelcomeStepsLazy";
 import type {
+  SelectedWelcomeWorld,
   WelcomeSuggestionPick,
   WelcomeTopicMessage,
 } from "@/components/welcome/WelcomeTopicStep";
@@ -53,6 +54,7 @@ export default function WelcomePage() {
   const [isBusy, setIsBusy] = useState(false);
 
   const [customTopic, setCustomTopic] = useState("");
+  const [selectedWorlds, setSelectedWorlds] = useState<readonly SelectedWelcomeWorld[]>([]);
   const [readyNow, setReadyNow] = useState<readonly CatalogOffer[]>([]);
   const [topicMessage, setTopicMessage] = useState<WelcomeTopicMessage | null>(null);
 
@@ -222,6 +224,71 @@ export default function WelcomePage() {
     const json = (await completeRes.json()) as { ok?: boolean; redirectTo?: string };
     router.push(json.redirectTo ?? `/worlds/${encodeURIComponent(worldId)}`);
     router.refresh();
+  };
+
+  const handleToggleWorld = (world: SelectedWelcomeWorld) => {
+    setTopicMessage(null);
+    setSelectedWorlds((prev) => {
+      if (prev.some((w) => w.key === world.key)) {
+        return prev.filter((w) => w.key !== world.key);
+      }
+      if (prev.length >= 3) {
+        return [...prev.slice(1), world];
+      }
+      return [...prev, world];
+    });
+  };
+
+  const handleConfirmWorlds = async () => {
+    if (isBusy || selectedWorlds.length === 0) return;
+    setIsBusy(true);
+    setTopicMessage(null);
+    let firstWorldId: string | null = null;
+    try {
+      for (const item of selectedWorlds) {
+        const bodyPayload =
+          item.pick.kind === "course"
+            ? { courseId: item.pick.courseId, origin: "first_run" as const }
+            : { topicText: item.pick.topicText, origin: "first_run" as const };
+        const res = await fetch("/api/v1/worlds", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bodyPayload),
+        });
+        if (res.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        if (!res.ok) {
+          const err = (await res.json().catch(() => null)) as { error?: ApiErrorBody } | null;
+          setTopicMessage({
+            text: serverErrorText(err?.error, WELCOME_COPY.genericError),
+            retryable: false,
+          });
+          return;
+        }
+        const created = (await res.json()) as CreateWorldResponse;
+        if (created.gated) {
+          setTopicMessage({
+            text: created.message,
+            retryable: false,
+            offerSolveWithMe: created.offerSolveWithMe,
+            recommendations: created.recommendations ?? [],
+          });
+          return;
+        }
+        if (!firstWorldId) {
+          firstWorldId = created.world.id;
+        }
+      }
+      if (firstWorldId) {
+        await finishWorldCreation(firstWorldId);
+      }
+    } catch {
+      setTopicMessage({ text: WELCOME_COPY.genericError, retryable: true });
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   /** `typed`: a "Ready now" topic picked for typed text (Session 15). */
@@ -548,6 +615,7 @@ export default function WelcomePage() {
             showAiPromptCard={canShowAiStep && !aiAllowed}
             isBusy={isBusy}
             suggestions={suggestions}
+            selectedWorlds={selectedWorlds}
             topicMessage={topicMessage}
             customTopic={customTopic}
             onCustomTopicChange={(value) => {
@@ -562,6 +630,8 @@ export default function WelcomePage() {
             onBack={() => setStep("level")}
             onCustomTopicStart={() => void handleCustomTopicStart()}
             onSuggestionPick={(item) => void handleSuggestionPick(item)}
+            onToggleWorld={handleToggleWorld}
+            onConfirmWorlds={() => void handleConfirmWorlds()}
             onOpenSolve={() => void handleOpenSolveAfterSetup()}
             onOpenAiStep={() => {
               setTopicMessage(null);
