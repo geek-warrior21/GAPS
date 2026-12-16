@@ -8,7 +8,7 @@ import { E2E_DEV_DIST_DIR, E2E_DIST_DIR } from "./e2e/build-dirs";
 loadRootEnv();
 process.env.DATABASE_URL = testDatabaseUrl(process.env);
 
-const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai)\.spec\.ts/;
+const DEV_TOOLS_SPEC = /(dev-tools|welcome-ai|worlds-ai|intel-ai|method-v2)\.spec\.ts/;
 // The class-join journey runs whole on the production build (F5): staff sign in at /staff-login,
 // the learner taps real answer pads, and generated topics use the mock model on this server.
 const DESKTOP_ONLY_PROD_SPEC = /class-join-ai\.spec\.ts/;
@@ -182,6 +182,7 @@ export default defineConfig({
         // collides with a developer's `pnpm dev` (.next/dev/lock) or the build under test.
         NEXT_DIST_DIR: E2E_DEV_DIST_DIR,
         DEV_TOOLS_ENABLED: "true",
+        METHOD_V2_FIXTURE_WORLD: "true",
         SCHOOL_FEATURES_ENABLED: process.env.SCHOOL_FEATURES_ENABLED ?? "true",
         // Open-topic journeys use the mock provider here. It proves the wiring
         // and the player, not that a real model can teach.
