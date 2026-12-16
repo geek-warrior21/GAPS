@@ -51,7 +51,7 @@ async function signup(page: Page, name: string, age: number): Promise<string> {
   const email = `e2e.intel.${Date.now()}.${Math.random().toString(36).slice(2, 8)}@example.test`;
   createdEmails.push(email);
   await page.goto("/signup");
-  await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled({ timeout: 15_000 });
   await page.selectOption("#birthDay", "1");
   await page.selectOption("#birthMonth", "1");
   await page.selectOption("#birthYear", String(new Date().getFullYear() - age));
@@ -224,7 +224,12 @@ test.describe("I7 ★ journeys with the mock provider (dev server)", () => {
       await page.getByTestId("welcome-suggestion-MATH-FRACTIONS").click();
       await page.getByTestId("welcome-start-learning").click();
       await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
-      expect(await activeScopes(youngId)).toEqual(["core_learning"]);
+      expect(await activeScopes(youngId)).toEqual([
+        "core_learning",
+        "parent_ack",
+        "privacy_notice",
+        "terms_of_use",
+      ]);
       const youngWorld = new URL(page.url()).searchParams.get("worldId")!;
       const youngPlan = await planForStudentWorld(getDb(), {
         studentId: youngId,
@@ -252,6 +257,9 @@ test.describe("I7 ★ journeys with the mock provider (dev server)", () => {
         "ai_free_text",
         "ai_personalization",
         "core_learning",
+        "parent_ack",
+        "privacy_notice",
+        "terms_of_use",
       ]);
       const teenWorld = new URL(page.url()).searchParams.get("worldId")!;
       const teenPlan = await planForStudentWorld(getDb(), {

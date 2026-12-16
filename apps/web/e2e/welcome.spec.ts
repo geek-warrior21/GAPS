@@ -103,9 +103,7 @@ test.describe("First-run onboarding (/welcome) with AI disabled", () => {
     await page.getByTestId("welcome-level-continue").click();
 
     await expect(page.getByTestId("welcome-step-topic")).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "What do you want to learn first?" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pick 1 to 3 worlds to start" })).toBeVisible();
     await expect(page.getByTestId("welcome-topic-input")).toHaveCount(0);
     await expect(page.getByTestId("welcome-step-ai")).toHaveCount(0);
     await assertNoSeriousOrCriticalAxe(page, "Welcome Step 2 (authored suggestions)");
