@@ -94,6 +94,7 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
 
       await expect(page.getByTestId("welcome-suggestion-MATH-FRACTIONS")).toBeVisible();
       await page.getByTestId("welcome-suggestion-MATH-FRACTIONS").click();
+      await page.getByTestId("welcome-start-learning").click();
 
       await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
       await expect(page).toHaveURL(/sessionId=ses_/);
@@ -698,7 +699,9 @@ test.describe("Student Learning Journey & Acceptance Scenarios", () => {
     await page.click("button[type='submit']");
     await expect(page).toHaveURL(/\/home/);
 
-    await expect(page.getByText("This week")).toBeVisible();
+    await expect(
+      page.getByTestId("week-rhythm-strip").getByText("This week", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByTestId("home-continue-card")).toBeVisible();
     await expect(page.getByTestId("home-continue-btn")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Today's quest" })).toBeVisible();

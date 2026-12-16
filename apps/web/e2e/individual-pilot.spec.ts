@@ -59,6 +59,10 @@ test.describe("Individual pilot (13+) invite-to-first-item journey", () => {
       await page.locator("#email").fill(email);
       await page.locator("#password").fill("PilotPass2026!");
       await page.locator('input[type="checkbox"]').first().check();
+      const parentAck = page.locator("#parentAck");
+      if (await parentAck.isVisible().catch(() => false)) {
+        await parentAck.check();
+      }
       await page.getByRole("button", { name: /create account/i }).click();
 
       // 4. First run (/welcome): pick Class 8
@@ -75,6 +79,7 @@ test.describe("Individual pilot (13+) invite-to-first-item journey", () => {
         .getByRole("button", { name: /fractions/i })
         .first()
         .click();
+      await page.getByTestId("welcome-start-learning").click();
 
       // 6. Straight into first item (/session)
       await page.waitForURL(/\/session/);

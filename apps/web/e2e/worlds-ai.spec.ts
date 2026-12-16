@@ -38,6 +38,7 @@ async function signupWithAi(page: Page, name: string): Promise<{ email: string; 
   await page.getByTestId("welcome-ai-yes").click();
   await expect(page.getByTestId("welcome-topic-input")).toBeVisible();
   await page.getByTestId("welcome-suggestion-MATH-FRACTIONS").click();
+  await page.getByTestId("welcome-start-learning").click();
   await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
 
   const db = getDb();

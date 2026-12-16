@@ -407,6 +407,7 @@ test.describe("Class join with a class code (mock Google, mock model)", () => {
       await page.getByTestId("welcome-open-ai-step").click();
       await page.getByTestId("welcome-ai-yes").click();
       await page.getByTestId("welcome-suggestion-MATH-FRACTIONS").click();
+      await page.getByTestId("welcome-start-learning").click();
       await expect(page).toHaveURL(/sessionId=ses_/, { timeout: 60_000 });
       await answerItem(page, new URL(page.url()).searchParams.get("sessionId")!);
 

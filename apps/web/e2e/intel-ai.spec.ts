@@ -166,6 +166,7 @@ test.describe("I7 ★ journeys with the mock provider (dev server)", () => {
       await page.getByTestId("welcome-ai-yes").click();
       await expect(page.getByTestId("welcome-topic-input")).toBeVisible();
       await page.getByTestId("welcome-suggestion-MATH-FRACTIONS").click();
+      await page.getByTestId("welcome-start-learning").click();
       await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
 
       await page.goto("/worlds/new");
@@ -221,6 +222,7 @@ test.describe("I7 ★ journeys with the mock provider (dev server)", () => {
       await expect(page.getByTestId("welcome-ai-planning-sentence")).toHaveCount(0);
       await expectNoSeriousAxe(page, "welcome without the AI step (12)");
       await page.getByTestId("welcome-suggestion-MATH-FRACTIONS").click();
+      await page.getByTestId("welcome-start-learning").click();
       await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
       expect(await activeScopes(youngId)).toEqual(["core_learning"]);
       const youngWorld = new URL(page.url()).searchParams.get("worldId")!;
@@ -244,6 +246,7 @@ test.describe("I7 ★ journeys with the mock provider (dev server)", () => {
       await expectNoSeriousAxe(page, "welcome AI step (15)");
       await page.getByTestId("welcome-ai-yes").click();
       await page.getByTestId("welcome-suggestion-MATH-FRACTIONS").click();
+      await page.getByTestId("welcome-start-learning").click();
       await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
       expect(await activeScopes(teenId)).toEqual([
         "ai_free_text",

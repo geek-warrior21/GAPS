@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { todayInKolkata } from "@gaps/contracts";
+import {
+  DEFAULT_PRIVACY_VERSION,
+  DEFAULT_TERMS_VERSION,
+  formatParentAckConsentRef,
+  formatPrivacyConsentRef,
+  formatTermsConsentRef,
+  todayInKolkata,
+} from "@gaps/contracts";
 import { consentRecords, eq, featureFlags, getDb, inArray, studentState, users } from "@gaps/db";
 import { createAuthSession } from "../server/auth/session";
 
@@ -52,6 +59,35 @@ async function seedTeen(viewport: string): Promise<string> {
       grantedAt: new Date(),
     });
   }
+  await db.insert(consentRecords).values([
+    {
+      id: `con_e2e_solve_${stamp}_priv`.slice(0, 48),
+      studentId: id,
+      scope: "privacy_notice",
+      method: "self_online",
+      evidenceRef: formatPrivacyConsentRef(DEFAULT_PRIVACY_VERSION),
+      recordedBy: id,
+      grantedAt: new Date(),
+    },
+    {
+      id: `con_e2e_solve_${stamp}_term`.slice(0, 48),
+      studentId: id,
+      scope: "terms_of_use",
+      method: "self_online",
+      evidenceRef: formatTermsConsentRef(DEFAULT_TERMS_VERSION),
+      recordedBy: id,
+      grantedAt: new Date(),
+    },
+    {
+      id: `con_e2e_solve_${stamp}_pack`.slice(0, 48),
+      studentId: id,
+      scope: "parent_ack",
+      method: "self_online",
+      evidenceRef: formatParentAckConsentRef(DEFAULT_PRIVACY_VERSION),
+      recordedBy: id,
+      grantedAt: new Date(),
+    },
+  ]);
   return id;
 }
 

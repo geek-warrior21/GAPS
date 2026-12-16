@@ -91,6 +91,7 @@ test.describe("Worlds Core Student Journeys (AI-off production build)", () => {
     await page.getByTestId("welcome-level-option-7").click();
     await page.getByTestId("welcome-level-continue").click();
     await page.getByTestId("welcome-suggestion-MATH-FRACTIONS").click();
+    await page.getByTestId("welcome-start-learning").click();
     await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
     await expect(page.getByRole("button", { name: "Check", exact: true })).toBeVisible();
     expect(Date.now() - startMs).toBeLessThan(60_000);

@@ -111,6 +111,7 @@ test.describe("First-run onboarding (/welcome) with AI disabled", () => {
     await assertNoSeriousOrCriticalAxe(page, "Welcome Step 2 (authored suggestions)");
 
     await page.getByTestId("welcome-suggestion-SCI-ELECTRICITY").click();
+    await page.getByTestId("welcome-start-learning").click();
     await expect(page).toHaveURL(/\/session\?worldId=.*mode=learn/);
     await expect(page).toHaveURL(/sessionId=ses_/);
 
