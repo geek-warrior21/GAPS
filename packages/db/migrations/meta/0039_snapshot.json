@@ -244,12 +244,8 @@
           "name": "attempts_session_id_learning_sessions_id_fk",
           "tableFrom": "attempts",
           "tableTo": "learning_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -257,12 +253,8 @@
           "name": "attempts_student_id_users_id_fk",
           "tableFrom": "attempts",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -270,12 +262,8 @@
           "name": "attempts_world_id_worlds_id_fk",
           "tableFrom": "attempts",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -283,12 +271,8 @@
           "name": "attempts_item_instance_id_item_instances_id_fk",
           "tableFrom": "attempts",
           "tableTo": "item_instances",
-          "columnsFrom": [
-            "item_instance_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_instance_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -296,12 +280,8 @@
           "name": "attempts_concept_id_concepts_id_fk",
           "tableFrom": "attempts",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -434,12 +414,8 @@
           "name": "auth_sessions_user_id_users_id_fk",
           "tableFrom": "auth_sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -519,12 +495,8 @@
           "name": "boss_battles_student_id_users_id_fk",
           "tableFrom": "boss_battles",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -532,12 +504,8 @@
           "name": "boss_battles_unit_id_chapters_id_fk",
           "tableFrom": "boss_battles",
           "tableTo": "chapters",
-          "columnsFrom": [
-            "unit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["unit_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -545,12 +513,8 @@
           "name": "boss_battles_world_id_worlds_id_fk",
           "tableFrom": "boss_battles",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -558,12 +522,8 @@
           "name": "boss_battles_session_id_learning_sessions_id_fk",
           "tableFrom": "boss_battles",
           "tableTo": "learning_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -719,12 +679,8 @@
           "name": "catalog_topics_course_id_courses_id_fk",
           "tableFrom": "catalog_topics",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -858,12 +814,8 @@
           "name": "chapters_course_id_courses_id_fk",
           "tableFrom": "chapters",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -926,12 +878,8 @@
           "name": "class_item_approvals_cohort_id_cohorts_id_fk",
           "tableFrom": "class_item_approvals",
           "tableTo": "cohorts",
-          "columnsFrom": [
-            "cohort_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cohort_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -939,12 +887,8 @@
           "name": "class_item_approvals_pack_item_id_pack_items_id_fk",
           "tableFrom": "class_item_approvals",
           "tableTo": "pack_items",
-          "columnsFrom": [
-            "pack_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["pack_item_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -952,12 +896,8 @@
           "name": "class_item_approvals_approved_by_users_id_fk",
           "tableFrom": "class_item_approvals",
           "tableTo": "users",
-          "columnsFrom": [
-            "approved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["approved_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -965,10 +905,7 @@
       "compositePrimaryKeys": {
         "class_item_approvals_cohort_id_pack_item_id_pk": {
           "name": "class_item_approvals_cohort_id_pack_item_id_pk",
-          "columns": [
-            "cohort_id",
-            "pack_item_id"
-          ]
+          "columns": ["cohort_id", "pack_item_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1081,12 +1018,8 @@
           "name": "class_memberships_student_id_users_id_fk",
           "tableFrom": "class_memberships",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1094,12 +1027,8 @@
           "name": "class_memberships_cohort_id_cohorts_id_fk",
           "tableFrom": "class_memberships",
           "tableTo": "cohorts",
-          "columnsFrom": [
-            "cohort_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cohort_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1107,12 +1036,8 @@
           "name": "class_memberships_ended_by_users_id_fk",
           "tableFrom": "class_memberships",
           "tableTo": "users",
-          "columnsFrom": [
-            "ended_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["ended_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1219,12 +1144,8 @@
           "name": "class_world_assignments_cohort_id_cohorts_id_fk",
           "tableFrom": "class_world_assignments",
           "tableTo": "cohorts",
-          "columnsFrom": [
-            "cohort_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cohort_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1232,12 +1153,8 @@
           "name": "class_world_assignments_course_id_courses_id_fk",
           "tableFrom": "class_world_assignments",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1245,12 +1162,8 @@
           "name": "class_world_assignments_focus_concept_id_concepts_id_fk",
           "tableFrom": "class_world_assignments",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "focus_concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["focus_concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1312,12 +1225,8 @@
           "name": "cohort_priors_concept_id_concepts_id_fk",
           "tableFrom": "cohort_priors",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1325,10 +1234,7 @@
       "compositePrimaryKeys": {
         "cohort_priors_concept_id_move_family_pk": {
           "name": "cohort_priors_concept_id_move_family_pk",
-          "columns": [
-            "concept_id",
-            "move_family"
-          ]
+          "columns": ["concept_id", "move_family"]
         }
       },
       "uniqueConstraints": {},
@@ -1475,12 +1381,8 @@
           "name": "cohorts_org_id_organizations_id_fk",
           "tableFrom": "cohorts",
           "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1490,9 +1392,7 @@
         "cohorts_join_code_unique": {
           "name": "cohorts_join_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "join_code"
-          ]
+          "columns": ["join_code"]
         }
       },
       "policies": {},
@@ -1602,12 +1502,8 @@
           "name": "comeback_cards_student_id_users_id_fk",
           "tableFrom": "comeback_cards",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1615,12 +1511,8 @@
           "name": "comeback_cards_concept_id_concepts_id_fk",
           "tableFrom": "comeback_cards",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1740,12 +1632,8 @@
           "name": "concept_beliefs_student_id_users_id_fk",
           "tableFrom": "concept_beliefs",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1753,12 +1641,8 @@
           "name": "concept_beliefs_concept_id_concepts_id_fk",
           "tableFrom": "concept_beliefs",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1766,10 +1650,7 @@
       "compositePrimaryKeys": {
         "concept_beliefs_student_id_concept_id_pk": {
           "name": "concept_beliefs_student_id_concept_id_pk",
-          "columns": [
-            "student_id",
-            "concept_id"
-          ]
+          "columns": ["student_id", "concept_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1807,12 +1688,8 @@
           "name": "concept_edges_prereq_id_concepts_id_fk",
           "tableFrom": "concept_edges",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "prereq_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["prereq_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1820,12 +1697,8 @@
           "name": "concept_edges_concept_id_concepts_id_fk",
           "tableFrom": "concept_edges",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1833,10 +1706,7 @@
       "compositePrimaryKeys": {
         "concept_edges_prereq_id_concept_id_pk": {
           "name": "concept_edges_prereq_id_concept_id_pk",
-          "columns": [
-            "prereq_id",
-            "concept_id"
-          ]
+          "columns": ["prereq_id", "concept_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1949,12 +1819,8 @@
           "name": "concepts_chapter_id_chapters_id_fk",
           "tableFrom": "concepts",
           "tableTo": "chapters",
-          "columnsFrom": [
-            "chapter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["chapter_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2060,12 +1926,8 @@
           "name": "consent_records_student_id_users_id_fk",
           "tableFrom": "consent_records",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2073,12 +1935,8 @@
           "name": "consent_records_recorded_by_users_id_fk",
           "tableFrom": "consent_records",
           "tableTo": "users",
-          "columnsFrom": [
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recorded_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2086,12 +1944,8 @@
           "name": "consent_records_revoked_by_users_id_fk",
           "tableFrom": "consent_records",
           "tableTo": "users",
-          "columnsFrom": [
-            "revoked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["revoked_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2255,12 +2109,8 @@
           "name": "content_packs_course_id_courses_id_fk",
           "tableFrom": "content_packs",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2268,12 +2118,8 @@
           "name": "content_packs_concept_id_concepts_id_fk",
           "tableFrom": "content_packs",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2281,12 +2127,8 @@
           "name": "content_packs_reviewed_by_users_id_fk",
           "tableFrom": "content_packs",
           "tableTo": "users",
-          "columnsFrom": [
-            "reviewed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reviewed_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2365,11 +2207,7 @@
       "compositePrimaryKeys": {
         "content_reviews_kind_content_id_content_hash_pk": {
           "name": "content_reviews_kind_content_id_content_hash_pk",
-          "columns": [
-            "kind",
-            "content_id",
-            "content_hash"
-          ]
+          "columns": ["kind", "content_id", "content_hash"]
         }
       },
       "uniqueConstraints": {},
@@ -2498,12 +2336,8 @@
           "name": "course_topics_course_id_courses_id_fk",
           "tableFrom": "course_topics",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2616,12 +2450,8 @@
           "name": "courses_category_id_categories_id_fk",
           "tableFrom": "courses",
           "tableTo": "categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2767,12 +2597,8 @@
           "name": "decision_traces_student_id_users_id_fk",
           "tableFrom": "decision_traces",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2780,12 +2606,8 @@
           "name": "decision_traces_session_id_learning_sessions_id_fk",
           "tableFrom": "decision_traces",
           "tableTo": "learning_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2952,12 +2774,8 @@
           "name": "disputes_pack_item_id_pack_items_id_fk",
           "tableFrom": "disputes",
           "tableTo": "pack_items",
-          "columnsFrom": [
-            "pack_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["pack_item_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2965,12 +2783,8 @@
           "name": "disputes_student_id_users_id_fk",
           "tableFrom": "disputes",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2978,12 +2792,8 @@
           "name": "disputes_item_instance_id_item_instances_id_fk",
           "tableFrom": "disputes",
           "tableTo": "item_instances",
-          "columnsFrom": [
-            "item_instance_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_instance_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3052,12 +2862,8 @@
           "name": "events_student_id_users_id_fk",
           "tableFrom": "events",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3065,12 +2871,8 @@
           "name": "events_session_id_learning_sessions_id_fk",
           "tableFrom": "events",
           "tableTo": "learning_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3240,12 +3042,8 @@
           "name": "flags_cohort_id_cohorts_id_fk",
           "tableFrom": "flags",
           "tableTo": "cohorts",
-          "columnsFrom": [
-            "cohort_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cohort_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3253,12 +3051,8 @@
           "name": "flags_student_id_users_id_fk",
           "tableFrom": "flags",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3266,12 +3060,8 @@
           "name": "flags_resolved_by_users_id_fk",
           "tableFrom": "flags",
           "tableTo": "users",
-          "columnsFrom": [
-            "resolved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["resolved_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3423,12 +3213,8 @@
           "name": "item_instances_concept_id_concepts_id_fk",
           "tableFrom": "item_instances",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3436,12 +3222,8 @@
           "name": "item_instances_pack_item_id_pack_items_id_fk",
           "tableFrom": "item_instances",
           "tableTo": "pack_items",
-          "columnsFrom": [
-            "pack_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["pack_item_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3671,12 +3453,8 @@
           "name": "learner_feedback_student_id_users_id_fk",
           "tableFrom": "learner_feedback",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3684,12 +3462,8 @@
           "name": "learner_feedback_session_id_learning_sessions_id_fk",
           "tableFrom": "learner_feedback",
           "tableTo": "learning_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3743,12 +3517,8 @@
           "name": "learner_prefs_student_id_users_id_fk",
           "tableFrom": "learner_prefs",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3887,12 +3657,8 @@
           "name": "learning_sessions_student_id_users_id_fk",
           "tableFrom": "learning_sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3900,12 +3666,8 @@
           "name": "learning_sessions_world_id_worlds_id_fk",
           "tableFrom": "learning_sessions",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3913,12 +3675,8 @@
           "name": "learning_sessions_focus_concept_id_concepts_id_fk",
           "tableFrom": "learning_sessions",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "focus_concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["focus_concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3926,12 +3684,8 @@
           "name": "learning_sessions_plan_id_lesson_plans_id_fk",
           "tableFrom": "learning_sessions",
           "tableTo": "lesson_plans",
-          "columnsFrom": [
-            "plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["plan_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4110,12 +3864,8 @@
           "name": "lesson_plans_student_id_users_id_fk",
           "tableFrom": "lesson_plans",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4123,12 +3873,8 @@
           "name": "lesson_plans_world_id_worlds_id_fk",
           "tableFrom": "lesson_plans",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4136,12 +3882,8 @@
           "name": "lesson_plans_concept_id_concepts_id_fk",
           "tableFrom": "lesson_plans",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4497,12 +4239,8 @@
           "name": "pack_explanations_pack_id_content_packs_id_fk",
           "tableFrom": "pack_explanations",
           "tableTo": "content_packs",
-          "columnsFrom": [
-            "pack_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["pack_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4510,12 +4248,8 @@
           "name": "pack_explanations_concept_id_concepts_id_fk",
           "tableFrom": "pack_explanations",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4615,12 +4349,8 @@
           "name": "pack_item_trust_events_pack_item_id_pack_items_id_fk",
           "tableFrom": "pack_item_trust_events",
           "tableTo": "pack_items",
-          "columnsFrom": [
-            "pack_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["pack_item_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4628,12 +4358,8 @@
           "name": "pack_item_trust_events_actor_id_users_id_fk",
           "tableFrom": "pack_item_trust_events",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4892,12 +4618,8 @@
           "name": "pack_items_pack_id_content_packs_id_fk",
           "tableFrom": "pack_items",
           "tableTo": "content_packs",
-          "columnsFrom": [
-            "pack_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["pack_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4905,12 +4627,8 @@
           "name": "pack_items_concept_id_concepts_id_fk",
           "tableFrom": "pack_items",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4918,12 +4636,8 @@
           "name": "pack_items_reviewed_by_users_id_fk",
           "tableFrom": "pack_items",
           "tableTo": "users",
-          "columnsFrom": [
-            "reviewed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reviewed_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5049,12 +4763,8 @@
           "name": "pack_misconceptions_pack_id_content_packs_id_fk",
           "tableFrom": "pack_misconceptions",
           "tableTo": "content_packs",
-          "columnsFrom": [
-            "pack_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["pack_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5062,12 +4772,8 @@
           "name": "pack_misconceptions_concept_id_concepts_id_fk",
           "tableFrom": "pack_misconceptions",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5135,12 +4841,8 @@
           "name": "pedagogy_stats_student_id_users_id_fk",
           "tableFrom": "pedagogy_stats",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5148,12 +4850,8 @@
           "name": "pedagogy_stats_unit_id_chapters_id_fk",
           "tableFrom": "pedagogy_stats",
           "tableTo": "chapters",
-          "columnsFrom": [
-            "unit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["unit_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5161,11 +4859,7 @@
       "compositePrimaryKeys": {
         "pedagogy_stats_student_id_unit_id_move_family_pk": {
           "name": "pedagogy_stats_student_id_unit_id_move_family_pk",
-          "columns": [
-            "student_id",
-            "unit_id",
-            "move_family"
-          ]
+          "columns": ["student_id", "unit_id", "move_family"]
         }
       },
       "uniqueConstraints": {},
@@ -5249,12 +4943,8 @@
           "name": "practice_status_student_id_users_id_fk",
           "tableFrom": "practice_status",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5262,12 +4952,8 @@
           "name": "practice_status_concept_id_concepts_id_fk",
           "tableFrom": "practice_status",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5275,10 +4961,7 @@
       "compositePrimaryKeys": {
         "practice_status_student_id_concept_id_pk": {
           "name": "practice_status_student_id_concept_id_pk",
-          "columns": [
-            "student_id",
-            "concept_id"
-          ]
+          "columns": ["student_id", "concept_id"]
         }
       },
       "uniqueConstraints": {},
@@ -5433,12 +5116,8 @@
           "name": "quests_student_id_users_id_fk",
           "tableFrom": "quests",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5446,12 +5125,8 @@
           "name": "quests_session_id_learning_sessions_id_fk",
           "tableFrom": "quests",
           "tableTo": "learning_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5498,12 +5173,8 @@
           "name": "restricted_alternatives_course_id_courses_id_fk",
           "tableFrom": "restricted_alternatives",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5598,12 +5269,8 @@
           "name": "review_schedule_student_id_users_id_fk",
           "tableFrom": "review_schedule",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5611,12 +5278,8 @@
           "name": "review_schedule_concept_id_concepts_id_fk",
           "tableFrom": "review_schedule",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5700,12 +5363,8 @@
           "name": "signup_invites_created_by_users_id_fk",
           "tableFrom": "signup_invites",
           "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -5715,9 +5374,7 @@
         "signup_invites_code_hash_unique": {
           "name": "signup_invites_code_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code_hash"
-          ]
+          "columns": ["code_hash"]
         }
       },
       "policies": {},
@@ -5781,12 +5438,8 @@
           "name": "solve_messages_thread_id_solve_threads_id_fk",
           "tableFrom": "solve_messages",
           "tableTo": "solve_threads",
-          "columnsFrom": [
-            "thread_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["thread_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5911,12 +5564,8 @@
           "name": "solve_threads_student_id_users_id_fk",
           "tableFrom": "solve_threads",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5924,12 +5573,8 @@
           "name": "solve_threads_concept_guess_concepts_id_fk",
           "tableFrom": "solve_threads",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_guess"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_guess"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6010,12 +5655,8 @@
           "name": "sparks_ledger_student_id_users_id_fk",
           "tableFrom": "sparks_ledger",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6135,12 +5776,8 @@
           "name": "student_state_student_id_users_id_fk",
           "tableFrom": "student_state",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6181,12 +5818,8 @@
           "name": "teacher_cohorts_teacher_id_users_id_fk",
           "tableFrom": "teacher_cohorts",
           "tableTo": "users",
-          "columnsFrom": [
-            "teacher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["teacher_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6194,12 +5827,8 @@
           "name": "teacher_cohorts_cohort_id_cohorts_id_fk",
           "tableFrom": "teacher_cohorts",
           "tableTo": "cohorts",
-          "columnsFrom": [
-            "cohort_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cohort_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6207,10 +5836,7 @@
       "compositePrimaryKeys": {
         "teacher_cohorts_teacher_id_cohort_id_pk": {
           "name": "teacher_cohorts_teacher_id_cohort_id_pk",
-          "columns": [
-            "teacher_id",
-            "cohort_id"
-          ]
+          "columns": ["teacher_id", "cohort_id"]
         }
       },
       "uniqueConstraints": {},
@@ -6290,12 +5916,8 @@
           "name": "templates_concept_id_concepts_id_fk",
           "tableFrom": "templates",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6303,10 +5925,7 @@
       "compositePrimaryKeys": {
         "templates_id_version_pk": {
           "name": "templates_id_version_pk",
-          "columns": [
-            "id",
-            "version"
-          ]
+          "columns": ["id", "version"]
         }
       },
       "uniqueConstraints": {},
@@ -6505,12 +6124,8 @@
           "name": "user_identities_user_id_users_id_fk",
           "tableFrom": "user_identities",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6711,12 +6326,8 @@
           "name": "users_org_id_organizations_id_fk",
           "tableFrom": "users",
           "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6724,12 +6335,8 @@
           "name": "users_cohort_id_cohorts_id_fk",
           "tableFrom": "users",
           "tableTo": "cohorts",
-          "columnsFrom": [
-            "cohort_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cohort_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6882,12 +6489,8 @@
           "name": "worlds_student_id_users_id_fk",
           "tableFrom": "worlds",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6895,12 +6498,8 @@
           "name": "worlds_course_id_courses_id_fk",
           "tableFrom": "worlds",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6908,12 +6507,8 @@
           "name": "worlds_assignment_id_class_world_assignments_id_fk",
           "tableFrom": "worlds",
           "tableTo": "class_world_assignments",
-          "columnsFrom": [
-            "assignment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["assignment_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -6921,12 +6516,8 @@
           "name": "worlds_assigned_focus_concept_id_concepts_id_fk",
           "tableFrom": "worlds",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "assigned_focus_concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["assigned_focus_concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6934,12 +6525,8 @@
           "name": "worlds_focus_concept_id_concepts_id_fk",
           "tableFrom": "worlds",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "focus_concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["focus_concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6947,12 +6534,8 @@
           "name": "worlds_start_concept_id_concepts_id_fk",
           "tableFrom": "worlds",
           "tableTo": "concepts",
-          "columnsFrom": [
-            "start_concept_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["start_concept_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
