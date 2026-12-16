@@ -4018,3 +4018,34 @@ Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). N
 
 - `pnpm typecheck`, `pnpm lint` (0 errors, 2 pre-existing warnings), `pnpm check:secrets` (`1,354` tracked files clean), `pnpm check:no-hardcoded-content` (`798` files), `pnpm copy:check` (`112` Worlds UI files), `pnpm check:no-mock-in-prod` (`668` shipped files), `pnpm content:check` (`42` templates × `500` seeds, `5` v1 + `4` v2 topics), `pnpm test:db:prepare`, and `pnpm vitest run` (**`170` files / `1,348` tests passed**) all green after code changes (`c83b942`).
 - Existing test expectations updated for legal/age/rate-limit behaviour: `learner-auth.routes.test.ts` (added legal/parentAck fields, feedback/RBAC test, distinct emails in IP rate-limit loop + account limit test), `staff-login.test.ts` (distinct non-existent emails in 20-try IP limit loop), `first-run-and-ai.routes.test.ts`, `google-auth.routes.test.ts`, `intel-i7.routes.test.ts`, `under-13-catalog.test.ts`, `signup-invite.routes.test.ts`, `invite-batches.test.ts` (`launch-2026-12` version strings + explicit `PILOT_MIN_AGE=13` / unset check), and 8 Playwright signup specs (`e2e/*`) for `#parentAck` tick when under 18.
+
+## 2026-12-16 — Open visitor-to-learner flow, learner dashboard, and shared-network launch runbook (Session 6)
+
+Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). No real model calls, nothing pushed, merged, or deployed; `.env.demo.local` untouched.
+
+### Built
+
+- **`568bdb7` `flow: open sign-up from landing to first item`:**
+  - Signed-out `/` landing (`apps/web/app/page.tsx`, `apps/web/messages/en.json` `landing` group): 2-line explanation, **Start learning** (`/signup`), **I have an account** (`/login`), `/privacy`, and `/terms`; signed-in students still redirect straight to `/home`.
+  - Fixed `/signup` client age check (`apps/web/app/signup/page.tsx`) so unset `PILOT_MIN_AGE` no longer blocks under-13 sign-ups on the client (defaults to `null` until policy loads). Under-18 learners still require the parent acknowledgment tick, and under-13s get reviewed catalog only with no AI opt-in.
+  - Password reset check: no email sender/SMTP library is configured in the repo, so `/login` email tab shows calm guidance using `privacyContactEmail` from `GET /api/v1/auth/signup/policy` (with a fallback when unset). Automated email password reset stays deferred as an open item.
+  - Updated `/welcome` (`apps/web/app/welcome/page.tsx`, `WelcomeTopicStep.tsx`, `CatalogSearchBox.tsx`): learners can search or pick 1–3 worlds, see a `"Picked N of 3"` bar, and launch directly into their first item on **Start learning**.
+- **`1a32828` `home: learner dashboard`:**
+  - Extended `packages/contracts/src/worlds.ts` (`WorldProgressSchema.inProgress`/`notStarted`, `WorldSummaryDtoSchema.lastStudiedAt`, `continue.resumePhase`, `WorldsHomeResponseSchema.dashboard`), `apps/web/server/worlds/service.ts` (`buildWorldSummaryDto`), and `apps/web/server/session/engine.ts` (`getWorldsHome`, strictly scoped to authenticated `principal.userId`).
+  - Updated `apps/web/components/worlds/WorldCard.tsx` and `apps/web/app/home/page.tsx` for mobile (390×844) and desktop: **This week and time** (`WeekRhythmStrip`, days learned / 7, best run, minutes this week, lessons finished), **What's next** (`Continue` with method `resumePhase` badge, **Reviews due today** with one-tap Start review or `"You're all caught up"`, **Today's quest**), **My worlds** (progress rings, mastered / in progress / to start counts, `lastStudiedAt`, identical styling for school & beyond-school worlds), and **Milestones** (Sparks, Comeback cards, Ideas revisited, fresh wins this week).
+  - Extended `apps/web/server/learner-auth.routes.test.ts` with signed-out 401 & cross-learner dashboard isolation, 14yo open sign-up → `/welcome` → first item → `/home` happy path, and 12yo under-13 no-AI / 403 typed-topic checks.
+- **`730a4b2` `docs: open sign-up in the launch runbook` & `5aad689` `test: stub RATE_LIMIT_SIGNIN_IP_MAX=60 in google /start rate-limit test`:**
+  - Raised shared-network IP rate-limit defaults to `RATE_LIMIT_SIGNUP_IP_MAX=200` (60 min) and `RATE_LIMIT_SIGNIN_IP_MAX=300` (15 min) in `apps/web/server/auth/rate-limit.ts`, `.env.example`, and `.env.production.example` to accommodate school Wi-Fi / mobile NAT while keeping per-account limits at `5` / `10` (`staffIp` capped at `20`).
+  - Added dev-only (`NODE_ENV !== "production"`) busy individual learner seed `"Devika"` (`stu_01J00000000000000000000009`, `dev.busy@gaps.local`) in `packages/db/src/seed.ts` with 2 worlds (`MATH-FRACTIONS`, `SCI-ELECTRICITY`), 4 completed sessions across 4 days, real `E1` attempts + replayed `concept_beliefs` via `replayBeliefs`/`toPublicBelief`, fixed misconception, due review, Sparks, and Comeback Card; added her to `scripts/pilot-prepare.ts` cleanup.
+  - Updated `docs/PILOT_LAUNCH.md` with shared-network rate limits, `pilot:prepare` coverage for `stu_01J0...09`, and the full landing → register → first item → `/home` dashboard phone smoke walkthrough.
+
+### Open / deferred
+
+- Automated email password reset remains deferred until an email sender (SMTP/transactional provider) is configured; `/login` directs learners to Google sign-in or `PRIVACY_CONTACT_EMAIL`.
+
+### Checks & results
+
+- `pnpm -r typecheck`, `pnpm lint` (0 errors, 2 pre-existing warnings), `pnpm check:secrets` (`1,355` tracked files clean), `pnpm check:no-hardcoded-content` (`799` files), `pnpm copy:check` (`112` Worlds UI source files), `pnpm check:no-mock-in-prod` (`668` shipped files, `5` switches off in production), `pnpm content:check` (`42` templates × `500` seeds, `143` catalog plan topics, `5` v1 + `4` v2 topics), `pnpm test:db:prepare`, and `pnpm vitest run` (**`170` files / `1,352` tests passed**) all green after `5aad689`.
+- Existing test expectations updated for behaviour specified in this task:
+  - `apps/web/server/learner-auth.routes.test.ts`: added `privacyContactEmail: null` to `signupPolicyHandler()` expectations and stubbed `RATE_LIMIT_SIGNUP_IP_MAX="30"` inside the IP rate-limit test.
+  - `apps/web/server/google-auth.routes.test.ts`: stubbed `RATE_LIMIT_SIGNIN_IP_MAX="60"` inside the `/start` per-IP rate-limit test.
