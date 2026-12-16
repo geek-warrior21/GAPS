@@ -2,7 +2,6 @@
 
 import { serverErrorText } from "@/components/common/server-error-text";
 import React, { Suspense, useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import type {
   LearningSessionDto,
@@ -20,13 +19,13 @@ import { Card } from "@/components/ui/Card";
 import { Mascot } from "@/components/ui/Mascot";
 import type { StatusType } from "@/components/ui/StatusIcon";
 
-const SessionPlayer = dynamic(
-  () => import("@/components/session/SessionPlayer").then((m) => m.SessionPlayer),
-  { ssr: false },
+const SessionPlayer = React.lazy(() =>
+  import("@/components/session/SessionPlayer").then((m) => ({ default: m.SessionPlayer })),
 );
-const ConsentPendingScreen = dynamic(
-  () => import("@/components/common/ConsentPendingScreen").then((m) => m.ConsentPendingScreen),
-  { ssr: false },
+const ConsentPendingScreen = React.lazy(() =>
+  import("@/components/common/ConsentPendingScreen").then((m) => ({
+    default: m.ConsentPendingScreen,
+  })),
 );
 
 function SessionContent() {
