@@ -1309,3 +1309,25 @@ export const contentReviews = pgTable(
     check("content_reviews_status_check", sql`${t.status} IN ('approved', 'needs_changes')`),
   ],
 );
+
+/** Pilot launch kit: in-app learner feedback (1-5 face rating + optional note, never sent to AI). */
+export const learnerFeedback = pgTable(
+  "learner_feedback",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    rating: integer("rating").notNull(),
+    note: text("note"),
+    route: text("route").notNull(),
+    sessionId: text("session_id").references(() => learningSessions.id, { onDelete: "set null" }),
+    appVersion: text("app_version").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("learner_feedback_created_idx").on(t.createdAt),
+    index("learner_feedback_rating_created_idx").on(t.rating, t.createdAt),
+    check("learner_feedback_rating_check", sql`${t.rating} >= 1 AND ${t.rating} <= 5`),
+  ],
+);

@@ -25,8 +25,11 @@ import { POST as learnerLoginHandler } from "@/app/api/v1/auth/login/route";
 import { GET as meHandler } from "@/app/api/v1/me/route";
 import { POST as legalAcceptHandler } from "@/app/api/v1/me/legal-accept/route";
 import { GET as homeHandler } from "@/app/api/v1/home/route";
+import { POST as feedbackHandler } from "@/app/api/v1/feedback/route";
+import { GET as adminFeedbackHandler } from "@/app/api/v1/admin/feedback/route";
 import { resetLearnerAgePolicyWarnings } from "./auth/age-policy";
 import { learnerLoginLimiter, signupLimiter } from "./auth/rate-limit";
+import { createAuthSession } from "./auth/session";
 
 const today = todayInKolkata();
 const uniqueEmail = (label: string) =>
@@ -467,5 +470,58 @@ describe("Learner sign-up and email login", () => {
       if (savedTermsVer === undefined) delete process.env.TERMS_VERSION;
       else process.env.TERMS_VERSION = savedTermsVer;
     }
+  });
+
+  it("lets a learner submit feedback, blocks learners from reading admin feedback, and serves staff + CSV safely", async () => {
+    const email = uniqueEmail("feedback");
+    const signupRes = await signupHandler(post("/api/v1/auth/signup", adultBody(email)));
+    expect(signupRes.status).toBe(201);
+    const learnerCookie = sessionCookie(signupRes);
+
+    const submitRes = await feedbackHandler(
+      post(
+        "/api/v1/feedback",
+        { rating: 4, note: '=SUM(1,2) "ok"', route: "/profile" },
+        { cookie: learnerCookie },
+      ),
+    );
+    expect(submitRes.status).toBe(201);
+    const submitJson = (await submitRes.json()) as { ok: boolean; id: string };
+    expect(submitJson.ok).toBe(true);
+    expect(submitJson.id.startsWith("fbk_")).toBe(true);
+
+    // Learner cannot read staff feedback
+    const forbiddenRes = await adminFeedbackHandler(
+      new Request("http://localhost/api/v1/admin/feedback", {
+        headers: { cookie: learnerCookie },
+      }),
+    );
+    expect(forbiddenRes.status).toBe(403);
+
+    // Staff can list and export CSV (with formula prefix escaped)
+    const staffToken = (await createAuthSession("usr_01J00000000000000000000002", "personal", db))
+      .token;
+    const staffCookie = `gaps_session=${staffToken}`;
+
+    const staffListRes = await adminFeedbackHandler(
+      new Request("http://localhost/api/v1/admin/feedback?rating=4", {
+        headers: { cookie: staffCookie },
+      }),
+    );
+    expect(staffListRes.status).toBe(200);
+    const staffListJson = (await staffListRes.json()) as {
+      items: Array<{ id: string; rating: number; note: string | null; route: string }>;
+    };
+    expect(staffListJson.items.some((i) => i.id === submitJson.id && i.rating === 4)).toBe(true);
+
+    const csvRes = await adminFeedbackHandler(
+      new Request("http://localhost/api/v1/admin/feedback?rating=4&format=csv", {
+        headers: { cookie: staffCookie },
+      }),
+    );
+    expect(csvRes.status).toBe(200);
+    expect(csvRes.headers.get("Content-Type")).toContain("text/csv");
+    const csvText = await csvRes.text();
+    expect(csvText).toContain('\'=SUM(1,2) ""ok""');
   });
 });

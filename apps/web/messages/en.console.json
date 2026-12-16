@@ -356,6 +356,21 @@
     "staffLastAdmin": "That is the last active staff admin, so it stays enabled.",
     "staffStatusError": "The change did not go through. Try again.",
     "staffYou": "You",
-    "staffNone": "No staff accounts yet."
+    "staffNone": "No staff accounts yet.",
+    "navFeedback": "Feedback",
+    "homeFeedback": "Feedback: learner ratings and notes",
+    "feedbackHeading": "Learner feedback",
+    "feedbackLead": "Newest ratings and optional notes sent from lessons and Profile. Export CSV escapes leading formula characters.",
+    "feedbackRating": "Rating",
+    "feedbackFrom": "From date",
+    "feedbackTo": "To date",
+    "feedbackExportCsv": "Export CSV",
+    "feedbackColCreated": "When",
+    "feedbackColRating": "Rating",
+    "feedbackColNote": "Note",
+    "feedbackColRoute": "Route",
+    "feedbackColSession": "Session",
+    "feedbackColVersion": "Version",
+    "feedbackNone": "No feedback matches these filters."
   }
 }

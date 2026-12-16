@@ -1,6 +1,7 @@
 "use client";
 
 import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
+import { FeedbackCard } from "@/components/common/FeedbackCard";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import type {
@@ -920,35 +921,40 @@ export function SessionPlayer({
           bossHits={bossHits}
           onExit={handleExit}
         />
-        <main className="flex-1 flex items-center justify-center px-4 py-6">
-          <Screen
-            className="w-full"
-            screen={{
-              mood: "calm",
-              components: [
-                {
-                  c: "summary.card",
-                  v: 1,
-                  props: { line: shortLine(summaryNote, "Nice work today!") },
-                  content: {
-                    itemsDone,
-                    changedSkills: summaryChanged.map((s) => ({
-                      conceptId: s.conceptId,
-                      status: s.status,
-                      title: getConceptStudentTitle(s.conceptId),
-                    })),
-                    sparksEarned,
-                    note: summaryNote ?? null,
-                    nextConceptTitle: nextConceptId ? getConceptStudentTitle(nextConceptId) : null,
-                    nextConceptStatus: recommendedNextConceptId
-                      ? (conceptStatuses[recommendedNextConceptId] ?? "not_assessed")
-                      : "not_assessed",
+        <main className="flex-1 flex flex-col items-center justify-center px-4 py-6">
+          <div className="w-full max-w-[600px] space-y-4">
+            <Screen
+              className="w-full"
+              screen={{
+                mood: "calm",
+                components: [
+                  {
+                    c: "summary.card",
+                    v: 1,
+                    props: { line: shortLine(summaryNote, "Nice work today!") },
+                    content: {
+                      itemsDone,
+                      changedSkills: summaryChanged.map((s) => ({
+                        conceptId: s.conceptId,
+                        status: s.status,
+                        title: getConceptStudentTitle(s.conceptId),
+                      })),
+                      sparksEarned,
+                      note: summaryNote ?? null,
+                      nextConceptTitle: nextConceptId
+                        ? getConceptStudentTitle(nextConceptId)
+                        : null,
+                      nextConceptStatus: recommendedNextConceptId
+                        ? (conceptStatuses[recommendedNextConceptId] ?? "not_assessed")
+                        : "not_assessed",
+                    },
                   },
-                },
-              ],
-            }}
-            callbacks={{ onBackHome: onSessionComplete ?? handleExit }}
-          />
+                ],
+              }}
+              callbacks={{ onBackHome: onSessionComplete ?? handleExit }}
+            />
+            <FeedbackCard route="/session" sessionId={session.id} />
+          </div>
         </main>
       </div>
     );

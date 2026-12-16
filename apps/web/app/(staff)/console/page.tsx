@@ -31,6 +31,7 @@ export default async function ConsoleHomePage() {
     ["/console/review", C.homeReview],
     ["/console/library", C.homeLibrary],
     ["/console/catalog", C.homeCatalog],
+    ["/console/feedback", C.homeFeedback],
     ["/console/staff", C.homeStaff],
   ] as const;
   return (
