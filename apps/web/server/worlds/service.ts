@@ -139,10 +139,25 @@ export function buildWorldSummaryDto(
   studentLevel: string,
   /** Practice-only concepts whose items the learner has met (item-supply.ts): never the next step. */
   metPracticeOnly: ReadonlySet<string> = new Set(),
+  lastStudiedAt: Date | null = null,
 ): WorldSummaryDto {
   const domainConcepts = toDomainConcepts(graph);
   const beliefMap = dbBeliefsToDomainMap(beliefRows);
-  const progress = computeWorldProgress(beliefMap, domainConcepts);
+  const baseProgress = computeWorldProgress(beliefMap, domainConcepts);
+  let inProgress = 0;
+  for (const c of graph.ownConcepts) {
+    const status = beliefMap[c.id as ConceptId]?.status ?? "not_assessed";
+    const isDone = status === "demonstrated" || status === "retained" || metPracticeOnly.has(c.id);
+    if (!isDone && (status === "developing" || status === "needs_support")) {
+      inProgress++;
+    }
+  }
+  const notStarted = Math.max(0, baseProgress.total - baseProgress.done - inProgress);
+  const progress = {
+    ...baseProgress,
+    inProgress,
+    notStarted,
+  };
 
   let next: WorldSummaryDto["next"] = null;
   if (row.course.status === "ready" && graph.ownConcepts.length > 0) {
@@ -199,6 +214,7 @@ export function buildWorldSummaryDto(
     reviewsDue,
     quickCheckDoneAt: row.world.quickCheckDoneAt ? row.world.quickCheckDoneAt.toISOString() : null,
     lastOpenedAt: row.world.lastOpenedAt ? row.world.lastOpenedAt.toISOString() : null,
+    lastStudiedAt: lastStudiedAt ? lastStudiedAt.toISOString() : null,
     assigned: row.world.assignmentId !== null,
   };
 }

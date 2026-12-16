@@ -4424,12 +4424,129 @@ function buildWeekRhythm(attemptDates: readonly Date[], now: Date = new Date()) 
   return days;
 }
 
+type MethodResumePhase = "preview" | "show" | "guide" | "solo" | "reflect" | "advance";
+
+const METHOD_RESUME_PHASES = new Set<string>([
+  "preview",
+  "show",
+  "guide",
+  "solo",
+  "reflect",
+  "advance",
+]);
+
+function parseMethodResumePhase(value: unknown): MethodResumePhase | null {
+  return typeof value === "string" && METHOD_RESUME_PHASES.has(value)
+    ? (value as MethodResumePhase)
+    : null;
+}
+
+function computeBestRunDays(istDates: readonly string[]): number {
+  if (istDates.length === 0) return 0;
+  const uniqueDays = Array.from(new Set(istDates))
+    .map((dateStr) => {
+      const [y, m, d] = dateStr.split("-").map((n) => Number.parseInt(n, 10));
+      return Math.floor(Date.UTC(y!, (m ?? 1) - 1, d ?? 1) / 86_400_000);
+    })
+    .sort((a, b) => a - b);
+  let best = 1;
+  let run = 1;
+  for (let i = 1; i < uniqueDays.length; i++) {
+    if (uniqueDays[i] === uniqueDays[i - 1]! + 1) {
+      run++;
+      if (run > best) best = run;
+    } else {
+      run = 1;
+    }
+  }
+  return best;
+}
+
+function computeMistakesFixedCount(
+  attemptRows: ReadonlyArray<{
+    readonly conceptId: string;
+    readonly outcome: string;
+    readonly misconceptionId: string | null;
+    readonly createdAt: Date;
+    readonly stepSeq: number;
+  }>,
+): number {
+  const byConcept = new Map<
+    string,
+    typeof attemptRows extends ReadonlyArray<infer T> ? T[] : never
+  >();
+  for (const a of attemptRows) {
+    const list = byConcept.get(a.conceptId) ?? [];
+    list.push(a);
+    byConcept.set(a.conceptId, list);
+  }
+  let fixed = 0;
+  for (const list of byConcept.values()) {
+    list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.stepSeq - b.stepSeq);
+    let openMisconception = false;
+    for (const a of list) {
+      if (a.misconceptionId !== null) {
+        openMisconception = true;
+      } else if (a.outcome === "correct" && openMisconception) {
+        fixed++;
+        openMisconception = false;
+      }
+    }
+  }
+  return fixed;
+}
+
+function estimateMinutesThisWeek(
+  sessionRows: ReadonlyArray<{
+    readonly id: string;
+    readonly status: string;
+    readonly startedAt: Date;
+    readonly endedAt: Date | null;
+  }>,
+  attemptRows: ReadonlyArray<{ readonly sessionId: string; readonly createdAt: Date }>,
+  weekIstDates: ReadonlySet<string>,
+): number {
+  const attemptsBySession = new Map<string, Date[]>();
+  for (const a of attemptRows) {
+    const dtStr = toIstDateString(a.createdAt.toISOString());
+    if (!weekIstDates.has(dtStr)) continue;
+    const list = attemptsBySession.get(a.sessionId) ?? [];
+    list.push(a.createdAt);
+    attemptsBySession.set(a.sessionId, list);
+  }
+
+  let totalMinutes = 0;
+  for (const s of sessionRows) {
+    const startIst = toIstDateString(s.startedAt.toISOString());
+    const endIst = s.endedAt ? toIstDateString(s.endedAt.toISOString()) : null;
+    const sessionAttempts = attemptsBySession.get(s.id) ?? [];
+    const inWeek =
+      weekIstDates.has(startIst) ||
+      (endIst !== null && weekIstDates.has(endIst)) ||
+      sessionAttempts.length > 0;
+    if (!inWeek) continue;
+
+    if (s.endedAt) {
+      const diffMins = Math.round((s.endedAt.getTime() - s.startedAt.getTime()) / 60_000);
+      totalMinutes += Math.max(1, Math.min(45, diffMins));
+    } else if (sessionAttempts.length > 0) {
+      const times = sessionAttempts.map((d) => d.getTime());
+      const minMs = Math.min(s.startedAt.getTime(), ...times);
+      const maxMs = Math.max(...times);
+      const diffMins = Math.round((maxMs - minMs) / 60_000);
+      totalMinutes += Math.max(1, Math.min(45, diffMins));
+    }
+  }
+  return totalMinutes;
+}
+
 /** Worlds-first Home payload for students (continue card, mixed quest, active worlds, suggestions if < 3 active). */
 export async function getWorldsHome(
   studentId: string,
   db: DbClient = getDb(),
   env: Record<string, string | undefined> = process.env,
 ): Promise<WorldsHomeResponse> {
+  const now = new Date();
   const studentRepo = createStudentRepo(studentId, db);
   const profile = await studentRepo.getProfile();
   if (!profile) {
@@ -4445,6 +4562,7 @@ export async function getWorldsHome(
     activeSessionRow,
     dailyQuest,
     allAttempts,
+    sessionRows,
     recentSparksRows,
     studentLevel,
     aiPermission,
@@ -4453,11 +4571,25 @@ export async function getWorldsHome(
   ] = await Promise.all([
     listStudentWorlds(db, studentId),
     studentRepo.getConceptBeliefs(),
-    studentRepo.getDueReviews(),
+    studentRepo.getDueReviews(now),
     studentRepo.getComebackCards(),
     studentRepo.getActiveSession(),
     getDailyQuest(studentId, db),
     studentRepo.getAllAttempts(),
+    db
+      .select({
+        id: learningSessions.id,
+        worldId: learningSessions.worldId,
+        mode: learningSessions.mode,
+        status: learningSessions.status,
+        focusConceptId: learningSessions.focusConceptId,
+        counters: learningSessions.counters,
+        startedAt: learningSessions.startedAt,
+        endedAt: learningSessions.endedAt,
+      })
+      .from(learningSessions)
+      .where(eq(learningSessions.studentId, studentId))
+      .orderBy(desc(learningSessions.startedAt)),
     db.select().from(sparksLedger).where(eq(sparksLedger.studentId, studentId)),
     deriveStudentLevel(db, studentId),
     checkStudentAiPermission(studentId, db, env),
@@ -4484,6 +4616,21 @@ export async function getWorldsHome(
     graphs.map(([, g]) => g),
   );
 
+  const lastStudiedByWorld = new Map<string, Date>();
+  const touchWorldActivity = (worldId: string | null, dt: Date | null | undefined) => {
+    if (!worldId || !dt) return;
+    const prev = lastStudiedByWorld.get(worldId);
+    if (!prev || dt.getTime() > prev.getTime()) {
+      lastStudiedByWorld.set(worldId, dt);
+    }
+  };
+  for (const s of sessionRows) {
+    touchWorldActivity(s.worldId, s.endedAt ?? s.startedAt);
+  }
+  for (const a of allAttempts) {
+    touchWorldActivity(a.worldId, a.createdAt);
+  }
+
   const worldSummaries = worldRows.map((row) =>
     buildWorldSummaryDto(
       row,
@@ -4492,6 +4639,7 @@ export async function getWorldsHome(
       dueConceptSet,
       studentLevel,
       metAll,
+      lastStudiedByWorld.get(row.world.id) ?? null,
     ),
   );
 
@@ -4508,15 +4656,91 @@ export async function getWorldsHome(
       }
     : null;
 
+  const profileSettings =
+    profile.settings && typeof profile.settings === "object"
+      ? (profile.settings as Record<string, unknown>)
+      : {};
+  const persistedMethodV1 =
+    profileSettings.methodV1 && typeof profileSettings.methodV1 === "object"
+      ? (profileSettings.methodV1 as Record<string, unknown>)
+      : {};
+  const resumeByConcept =
+    persistedMethodV1.resumePhaseByConcept &&
+    typeof persistedMethodV1.resumePhaseByConcept === "object"
+      ? (persistedMethodV1.resumePhaseByConcept as Record<string, unknown>)
+      : {};
+  const activeSessionMethodV1 =
+    activeSessionRow?.counters && typeof activeSessionRow.counters === "object"
+      ? ((activeSessionRow.counters as Record<string, unknown>).methodV1 as
+          Record<string, unknown> | undefined)
+      : undefined;
+  const continueResumePhase =
+    (activeSessionRow?.worldId === continueWorld?.id
+      ? parseMethodResumePhase(activeSessionMethodV1?.phase)
+      : null) ??
+    (continueWorld?.next
+      ? parseMethodResumePhase(resumeByConcept[continueWorld.next.conceptId])
+      : null);
+
   const suggestions =
     activeWorlds.length < 3
       ? (await getCatalogSuggestions(studentId, studentLevel, db, env)).suggestions
       : undefined;
 
-  const todayIst = toIstDateString(new Date().toISOString());
+  const todayIst = toIstDateString(now.toISOString());
   const recentAwarded = recentSparksRows
     .filter((s) => toIstDateString(s.createdAt.toISOString()) === todayIst)
     .reduce((acc, s) => acc + s.amount, 0);
+
+  const weekRhythm = buildWeekRhythm(
+    allAttempts.map((a) => a.createdAt),
+    now,
+  );
+  const weekIstDates = new Set(weekRhythm.map((d) => d.date));
+  const daysLearnedThisWeek = weekRhythm.filter((d) => d.active).length;
+  const allAttemptIstDates = allAttempts.map((a) => toIstDateString(a.createdAt.toISOString()));
+  const bestRunDays = computeBestRunDays(allAttemptIstDates);
+  const minutesThisWeek = estimateMinutesThisWeek(sessionRows, allAttempts, weekIstDates);
+  const lessonsFinished = sessionRows.filter((s) => s.status === "completed").length;
+
+  const sevenDaysAgoMs = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+  const conceptLookup = new Map<
+    string,
+    { studentTitle: string; worldId: string | null; worldTitle: string | null }
+  >();
+  for (const row of worldRows) {
+    const graph = graphByCourse.get(row.course.id);
+    if (!graph) continue;
+    for (const c of graph.ownConcepts) {
+      if (!conceptLookup.has(c.id)) {
+        conceptLookup.set(c.id, {
+          studentTitle: c.studentTitle,
+          worldId: row.world.id,
+          worldTitle: row.course.studentTitle,
+        });
+      }
+    }
+  }
+  const recentWins = beliefRows
+    .filter((b) => b.status === "demonstrated" || b.status === "retained")
+    .map((b) => {
+      const masteredAtDate = b.retainedAt ?? b.demonstratedAt ?? b.lastEvidenceAt;
+      if (!masteredAtDate || masteredAtDate.getTime() < sevenDaysAgoMs) return null;
+      const info = conceptLookup.get(b.conceptId);
+      const fallbackConcept = CONCEPTS_BY_ID[b.conceptId as ConceptId];
+      return {
+        conceptId: b.conceptId as ConceptId,
+        studentTitle: info?.studentTitle ?? fallbackConcept?.studentTitle ?? b.conceptId,
+        worldId: info?.worldId ?? null,
+        worldTitle: info?.worldTitle ?? null,
+        masteredAt: masteredAtDate.toISOString(),
+      };
+    })
+    .filter((w): w is NonNullable<typeof w> => w !== null)
+    .sort((a, b) => Date.parse(b.masteredAt) - Date.parse(a.masteredAt))
+    .slice(0, 6);
+
+  const mistakesFixedCount = computeMistakesFixedCount(allAttempts);
 
   return {
     student: {
@@ -4535,6 +4759,7 @@ export async function getWorldsHome(
           worldIcon: continueWorld.icon,
           worldColour: continueWorld.colour,
           next: continueWorld.next,
+          resumePhase: continueResumePhase,
           activeSession,
         }
       : null,
@@ -4557,7 +4782,22 @@ export async function getWorldsHome(
       total: state.sparksTotal,
       recentAwarded,
     },
-    weekRhythm: buildWeekRhythm(allAttempts.map((a) => a.createdAt)),
+    weekRhythm,
+    dashboard: {
+      reviewsDueToday: dueReviews.length,
+      streakAndTime: {
+        daysLearnedThisWeek,
+        bestRunDays,
+        minutesThisWeek,
+        lessonsFinished,
+      },
+      achievements: {
+        sparksTotal: state.sparksTotal,
+        comebackCardsCount: cards.length,
+        recentWins,
+        mistakesFixedCount,
+      },
+    },
   };
 }
 

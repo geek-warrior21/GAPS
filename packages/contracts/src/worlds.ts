@@ -99,6 +99,8 @@ export type CatalogSuggestionsResponse = z.infer<typeof CatalogSuggestionsRespon
 
 export const WorldProgressSchema = z.object({
   done: z.number(),
+  inProgress: z.number().optional(),
+  notStarted: z.number().optional(),
   total: z.number(),
 });
 
@@ -131,6 +133,7 @@ export const WorldSummaryDtoSchema = z.object({
   reviewsDue: z.number(),
   quickCheckDoneAt: z.string().nullable(),
   lastOpenedAt: z.string().nullable(),
+  lastStudiedAt: z.string().nullable().optional(),
   /** E5 (I6): the learner's class has this world assigned ("From your teacher"; can't be put away). */
   assigned: z.boolean().optional(),
 });
@@ -398,6 +401,39 @@ export const WeekRhythmDaySchema = z.object({
   active: z.boolean(),
 });
 
+export const MethodPhaseResumeSchema = z.enum([
+  "preview",
+  "show",
+  "guide",
+  "solo",
+  "reflect",
+  "advance",
+]);
+
+export const DashboardRecentWinSchema = z.object({
+  conceptId: ConceptIdSchema,
+  studentTitle: z.string(),
+  worldId: WorldIdSchema.nullable(),
+  worldTitle: z.string().nullable(),
+  masteredAt: z.string(),
+});
+
+export const DashboardSummarySchema = z.object({
+  reviewsDueToday: z.number(),
+  streakAndTime: z.object({
+    daysLearnedThisWeek: z.number(),
+    bestRunDays: z.number(),
+    minutesThisWeek: z.number(),
+    lessonsFinished: z.number(),
+  }),
+  achievements: z.object({
+    sparksTotal: z.number(),
+    comebackCardsCount: z.number(),
+    recentWins: z.array(DashboardRecentWinSchema),
+    mistakesFixedCount: z.number(),
+  }),
+});
+
 export const WorldsHomeResponseSchema = z.object({
   student: z.object({
     id: z.string(),
@@ -416,6 +452,7 @@ export const WorldsHomeResponseSchema = z.object({
       worldIcon: z.string(),
       worldColour: z.string(),
       next: WorldNextStepSchema.nullable(),
+      resumePhase: MethodPhaseResumeSchema.nullable().optional(),
       activeSession: z
         .object({
           id: z.string(),
@@ -440,6 +477,7 @@ export const WorldsHomeResponseSchema = z.object({
     recentAwarded: z.number(),
   }),
   weekRhythm: z.array(WeekRhythmDaySchema),
+  dashboard: DashboardSummarySchema.optional(),
 });
 export type WorldsHomeResponse = z.infer<typeof WorldsHomeResponseSchema>;
 

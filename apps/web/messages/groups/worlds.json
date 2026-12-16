@@ -32,5 +32,8 @@
   "putAwayConfirm": "Put away this world?",
   "putAwayStay": "You can bring it back anytime. Your progress stays.",
   "bringBack": "Bring back",
-  "budgetExceeded": "You've explored a lot today — come back tomorrow"
+  "budgetExceeded": "You've explored a lot today — come back tomorrow",
+  "progressBreakdown": "{done} mastered · {inProgress} in progress · {notStarted} to start",
+  "lastStudiedOn": "Last studied {date}",
+  "notStudiedYet": "Not started yet"
 }

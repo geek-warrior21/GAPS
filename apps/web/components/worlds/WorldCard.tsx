@@ -11,6 +11,14 @@ import { resolveCategoryTone } from "./world-tokens";
 // Only the message groups this file renders (student routes ship only these).
 const messages = { worlds: worldsMessages };
 
+function formatLastStudiedIst(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
 export interface WorldCardProps {
   world: WorldSummaryDto;
   actionLabel?: string;
@@ -116,9 +124,31 @@ export function WorldCard({ world, actionLabel, onAction, className = "" }: Worl
             You can bring it back anytime. Your progress stays.
           </p>
         ) : (
-          <p className="font-body text-[14px] text-muted truncate">
-            {world.next ? `Next: ${world.next.studentTitle}` : "All skills lit up in this world!"}
-          </p>
+          <div className="space-y-1">
+            <p className="font-body text-[14px] text-muted truncate">
+              {world.next ? `Next: ${world.next.studentTitle}` : "All skills lit up in this world!"}
+            </p>
+            {typeof world.progress.inProgress === "number" &&
+              typeof world.progress.notStarted === "number" && (
+                <p
+                  data-testid="world-progress-breakdown"
+                  className="font-body text-[12px] text-muted tabular-nums"
+                >
+                  {messages.worlds.progressBreakdown
+                    .replace("{done}", String(world.progress.done))
+                    .replace("{inProgress}", String(world.progress.inProgress))
+                    .replace("{notStarted}", String(world.progress.notStarted))}
+                </p>
+              )}
+            <p data-testid="world-last-studied" className="font-body text-[12px] text-muted">
+              {world.lastStudiedAt
+                ? messages.worlds.lastStudiedOn.replace(
+                    "{date}",
+                    formatLastStudiedIst(world.lastStudiedAt),
+                  )
+                : messages.worlds.notStudiedYet}
+            </p>
+          </div>
         )}
       </Link>
 

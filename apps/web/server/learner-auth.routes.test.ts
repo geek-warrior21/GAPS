@@ -25,6 +25,11 @@ import { POST as learnerLoginHandler } from "@/app/api/v1/auth/login/route";
 import { GET as meHandler } from "@/app/api/v1/me/route";
 import { POST as legalAcceptHandler } from "@/app/api/v1/me/legal-accept/route";
 import { GET as homeHandler } from "@/app/api/v1/home/route";
+import { GET as welcomeHandler } from "@/app/api/v1/welcome/route";
+import { POST as welcomeLevelHandler } from "@/app/api/v1/welcome/level/route";
+import { POST as welcomeCompleteHandler } from "@/app/api/v1/welcome/complete/route";
+import { POST as worldsPostHandler } from "@/app/api/v1/worlds/route";
+import { POST as startSessionHandler } from "@/app/api/v1/sessions/start/route";
 import { POST as feedbackHandler } from "@/app/api/v1/feedback/route";
 import { GET as adminFeedbackHandler } from "@/app/api/v1/admin/feedback/route";
 import { resetLearnerAgePolicyWarnings } from "./auth/age-policy";
@@ -561,5 +566,205 @@ describe("Learner sign-up and email login", () => {
     expect(csvRes.headers.get("Content-Type")).toContain("text/csv");
     const csvText = await csvRes.text();
     expect(csvText).toContain('\'=SUM(1,2) ""ok""');
+  });
+
+  it("scopes the /api/v1/home dashboard strictly to the signed-in learner and refuses signed-out callers", async () => {
+    const anonRes = await homeHandler(new Request("http://localhost/api/v1/home"));
+    expect(anonRes.status).toBe(401);
+
+    const signupA = await signupHandler(
+      post("/api/v1/auth/signup", adultBody(uniqueEmail("dash-a"), { birthYear: today.year - 14 })),
+    );
+    const signupB = await signupHandler(
+      post("/api/v1/auth/signup", adultBody(uniqueEmail("dash-b"), { birthYear: today.year - 14 })),
+    );
+    expect(signupA.status).toBe(201);
+    expect(signupB.status).toBe(201);
+    const cookieA = sessionCookie(signupA);
+    const cookieB = sessionCookie(signupB);
+    const idA = ((await signupA.json()) as { user: { id: string } }).user.id;
+    const idB = ((await signupB.json()) as { user: { id: string } }).user.id;
+
+    const welcomeA = (await (
+      await welcomeHandler(
+        new Request("http://localhost/api/v1/welcome", { headers: { cookie: cookieA } }),
+      )
+    ).json()) as { suggestions: Array<{ courseId: string }> };
+    const courseA = welcomeA.suggestions[0]!.courseId;
+    const courseB = welcomeA.suggestions[1]?.courseId ?? courseA;
+
+    const worldARes = await worldsPostHandler(
+      post("/api/v1/worlds", { courseId: courseA, origin: "browsed" }, { cookie: cookieA }),
+    );
+    const worldBRes = await worldsPostHandler(
+      post("/api/v1/worlds", { courseId: courseB, origin: "browsed" }, { cookie: cookieB }),
+    );
+    expect(worldARes.status).toBe(201);
+    expect(worldBRes.status).toBe(201);
+    const worldAId = ((await worldARes.json()) as { world: { id: string } }).world.id;
+    const worldBId = ((await worldBRes.json()) as { world: { id: string } }).world.id;
+
+    const homeARes = await homeHandler(
+      new Request("http://localhost/api/v1/home", { headers: { cookie: cookieA } }),
+    );
+    const homeBRes = await homeHandler(
+      new Request("http://localhost/api/v1/home", { headers: { cookie: cookieB } }),
+    );
+    expect(homeARes.status).toBe(200);
+    expect(homeBRes.status).toBe(200);
+
+    const homeA = (await homeARes.json()) as {
+      student: { id: string };
+      worlds: Array<{ id: string }>;
+      dashboard?: { reviewsDueToday: number; streakAndTime: { daysLearnedThisWeek: number } };
+    };
+    const homeB = (await homeBRes.json()) as {
+      student: { id: string };
+      worlds: Array<{ id: string }>;
+    };
+    expect(homeA.student.id).toBe(idA);
+    expect(homeA.worlds.map((w) => w.id)).toContain(worldAId);
+    expect(homeA.worlds.map((w) => w.id)).not.toContain(worldBId);
+    expect(homeA.dashboard?.reviewsDueToday).toBe(0);
+    expect(homeA.dashboard?.streakAndTime.daysLearnedThisWeek).toBe(0);
+
+    expect(homeB.student.id).toBe(idB);
+    expect(homeB.worlds.map((w) => w.id)).toContain(worldBId);
+    expect(homeB.worlds.map((w) => w.id)).not.toContain(worldAId);
+  });
+
+  it("walks a 14yo learner from open sign-up through /welcome to a first lesson item and dashboard", async () => {
+    const savedMinAge = process.env.PILOT_MIN_AGE;
+    const savedParentAck = process.env.PILOT_PARENT_ACK;
+    const savedSignupMode = process.env.SIGNUP_MODE;
+    delete process.env.PILOT_MIN_AGE;
+    process.env.PILOT_PARENT_ACK = "true";
+    process.env.SIGNUP_MODE = "open";
+
+    try {
+      const signupRes = await signupHandler(
+        post(
+          "/api/v1/auth/signup",
+          adultBody(uniqueEmail("teen14"), { birthYear: today.year - 14 }),
+        ),
+      );
+      expect(signupRes.status).toBe(201);
+      const cookie = sessionCookie(signupRes);
+
+      const levelRes = await welcomeLevelHandler(
+        post("/api/v1/welcome/level", { learnerLevel: "8" }, { cookie }),
+      );
+      expect(levelRes.status).toBe(200);
+
+      const welcomeRes = await welcomeHandler(
+        new Request("http://localhost/api/v1/welcome", { headers: { cookie } }),
+      );
+      expect(welcomeRes.status).toBe(200);
+      const welcomeJson = (await welcomeRes.json()) as {
+        suggestions: Array<{ courseId: string }>;
+      };
+      expect(welcomeJson.suggestions.length).toBeGreaterThan(0);
+
+      const worldCreateRes = await worldsPostHandler(
+        post(
+          "/api/v1/worlds",
+          { courseId: welcomeJson.suggestions[0]!.courseId, origin: "browsed" },
+          { cookie },
+        ),
+      );
+      expect(worldCreateRes.status).toBe(201);
+      const worldId = ((await worldCreateRes.json()) as { world: { id: string } }).world.id;
+
+      const completeRes = await welcomeCompleteHandler(
+        post("/api/v1/welcome/complete", { action: "world", worldId }, { cookie }),
+      );
+      expect(completeRes.status).toBe(200);
+
+      const startRes = await startSessionHandler(
+        post("/api/v1/sessions/start", { mode: "learn", worldId }, { cookie }),
+      );
+      expect(startRes.status).toBe(201);
+      const startJson = (await startRes.json()) as {
+        session: { id: string };
+        initialStep: { kind: string; stepSeq: number };
+      };
+      expect(startJson.session.id.startsWith("ses_")).toBe(true);
+      expect(startJson.initialStep).toBeTruthy();
+      expect(startJson.initialStep.stepSeq).toBe(1);
+
+      const homeRes = await homeHandler(
+        new Request("http://localhost/api/v1/home", { headers: { cookie } }),
+      );
+      expect(homeRes.status).toBe(200);
+      const homeJson = (await homeRes.json()) as {
+        worlds: Array<{ id: string; progress: { done: number; total: number } }>;
+        dashboard?: {
+          reviewsDueToday: number;
+          streakAndTime: { daysLearnedThisWeek: number; lessonsFinished: number };
+          achievements: { sparksTotal: number };
+        };
+      };
+      const pickedWorld = homeJson.worlds.find((w) => w.id === worldId);
+      expect(pickedWorld?.progress.done).toBe(0);
+      expect(homeJson.dashboard?.reviewsDueToday).toBe(0);
+      expect(homeJson.dashboard?.streakAndTime.daysLearnedThisWeek).toBe(0);
+      expect(homeJson.dashboard?.achievements.sparksTotal).toBe(0);
+    } finally {
+      if (savedMinAge === undefined) delete process.env.PILOT_MIN_AGE;
+      else process.env.PILOT_MIN_AGE = savedMinAge;
+      if (savedParentAck === undefined) delete process.env.PILOT_PARENT_ACK;
+      else process.env.PILOT_PARENT_ACK = savedParentAck;
+      if (savedSignupMode === undefined) delete process.env.SIGNUP_MODE;
+      else process.env.SIGNUP_MODE = savedSignupMode;
+    }
+  });
+
+  it("allows under-13 sign-up when PILOT_MIN_AGE is unset while withholding AI opt-in and refusing typed topics", async () => {
+    const savedMinAge = process.env.PILOT_MIN_AGE;
+    const savedParentAck = process.env.PILOT_PARENT_ACK;
+    delete process.env.PILOT_MIN_AGE;
+    process.env.PILOT_PARENT_ACK = "true";
+
+    try {
+      const signupRes = await signupHandler(
+        post(
+          "/api/v1/auth/signup",
+          adultBody(uniqueEmail("under13"), { birthYear: today.year - 12 }),
+        ),
+      );
+      expect(signupRes.status).toBe(201);
+      const cookie = sessionCookie(signupRes);
+
+      const welcomeJson = (await (
+        await welcomeHandler(
+          new Request("http://localhost/api/v1/welcome", { headers: { cookie } }),
+        )
+      ).json()) as {
+        aiAllowed: boolean;
+        student: { ai: { allowed: boolean; catalogSearchOnly?: boolean } };
+      };
+      expect(welcomeJson.aiAllowed).toBe(false);
+      expect(welcomeJson.student.ai.allowed).toBe(false);
+      expect(welcomeJson.student.ai.catalogSearchOnly).toBe(true);
+
+      const homeJson = (await (
+        await homeHandler(new Request("http://localhost/api/v1/home", { headers: { cookie } }))
+      ).json()) as {
+        aiAllowed: boolean;
+        catalogSearchOnly: boolean;
+      };
+      expect(homeJson.aiAllowed).toBe(false);
+      expect(homeJson.catalogSearchOnly).toBe(true);
+
+      const typedRes = await worldsPostHandler(
+        post("/api/v1/worlds", { topicText: "Solar eclipses", origin: "typed" }, { cookie }),
+      );
+      expect(typedRes.status).toBe(403);
+    } finally {
+      if (savedMinAge === undefined) delete process.env.PILOT_MIN_AGE;
+      else process.env.PILOT_MIN_AGE = savedMinAge;
+      if (savedParentAck === undefined) delete process.env.PILOT_PARENT_ACK;
+      else process.env.PILOT_PARENT_ACK = savedParentAck;
+    }
   });
 });

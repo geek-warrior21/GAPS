@@ -335,6 +335,30 @@ export default function HomePage() {
     : false;
   const showSuggestions =
     activeWorldsCount < 3 && Array.isArray(homeData.suggestions) && homeData.suggestions.length > 0;
+  const dash = homeData.dashboard;
+  const reviewsDueToday =
+    dash?.reviewsDueToday ??
+    homeData.worlds.reduce((sum, w) => sum + (w.status === "active" ? w.reviewsDue : 0), 0);
+  const reviewTargetWorld =
+    homeData.worlds.find((w) => w.status === "active" && w.reviewsDue > 0) ?? continueWorld;
+  const streakAndTime = dash?.streakAndTime ?? {
+    daysLearnedThisWeek: homeData.weekRhythm.filter((d) => d.active).length,
+    bestRunDays: 0,
+    minutesThisWeek: 0,
+    lessonsFinished: 0,
+  };
+  const achievements = dash?.achievements ?? {
+    sparksTotal: homeData.sparks.total,
+    comebackCardsCount: homeData.comebackCards.length,
+    recentWins: [],
+    mistakesFixedCount: 0,
+  };
+  const continuePhaseLabel = cont?.resumePhase
+    ? messages.home.phaseLabel.replace(
+        "{phase}",
+        messages.home.phaseNames[cont.resumePhase] ?? cont.resumePhase,
+      )
+    : null;
 
   return (
     <StudentShell
@@ -343,17 +367,65 @@ export default function HomePage() {
     >
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 pt-3 pb-6 md:px-6 md:py-7 space-y-6">
         <ClassRemovedNotice />
-        {/* Greeting + Week Rhythm */}
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <h1 className="sr-only md:not-sr-only font-display font-bold text-[36px] leading-[1.1] text-ink">
-            {homeData.student.audience === "adult"
-              ? messages.audience.adultHomeGreeting.replace("{name}", homeData.student.displayName)
-              : `Hi ${homeData.student.displayName}`}
-          </h1>
-          <WeekRhythmStrip days={homeData.weekRhythm} />
-        </div>
+        {/* Greeting + Week Rhythm + Streak & Time */}
+        <section aria-label={messages.home.streakTimeHeading} className="space-y-3">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <h1 className="font-display font-bold text-[28px] md:text-[36px] leading-[1.1] text-ink">
+              {homeData.student.audience === "adult"
+                ? messages.audience.adultHomeGreeting.replace(
+                    "{name}",
+                    homeData.student.displayName,
+                  )
+                : `Hi ${homeData.student.displayName}`}
+            </h1>
+            <WeekRhythmStrip days={homeData.weekRhythm} />
+          </div>
 
-        {/* Hero row: Continue / Empty shelf + Today's Quest */}
+          <div data-testid="home-streak-time" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="rounded-[var(--radius-md)] bg-surface border border-line px-3 py-2.5">
+              <span className="block font-body text-[12px] font-semibold text-muted">
+                {messages.home.daysLearnedLabel}
+              </span>
+              <span className="font-display font-bold text-[18px] text-ink tabular-nums">
+                {messages.home.daysOfSeven.replace(
+                  "{count}",
+                  String(streakAndTime.daysLearnedThisWeek),
+                )}
+              </span>
+            </div>
+            <div className="rounded-[var(--radius-md)] bg-surface border border-line px-3 py-2.5">
+              <span className="block font-body text-[12px] font-semibold text-muted">
+                {messages.home.bestRunLabel}
+              </span>
+              <span className="font-display font-bold text-[18px] text-ink tabular-nums">
+                {streakAndTime.bestRunDays === 1
+                  ? messages.home.dayUnitSingular
+                  : messages.home.daysUnit.replace("{count}", String(streakAndTime.bestRunDays))}
+              </span>
+            </div>
+            <div className="rounded-[var(--radius-md)] bg-surface border border-line px-3 py-2.5">
+              <span className="block font-body text-[12px] font-semibold text-muted">
+                {messages.home.minutesWeekLabel}
+              </span>
+              <span className="font-display font-bold text-[18px] text-ink tabular-nums">
+                {messages.home.minutesUnit.replace(
+                  "{count}",
+                  String(streakAndTime.minutesThisWeek),
+                )}
+              </span>
+            </div>
+            <div className="rounded-[var(--radius-md)] bg-surface border border-line px-3 py-2.5">
+              <span className="block font-body text-[12px] font-semibold text-muted">
+                {messages.home.lessonsFinishedLabel}
+              </span>
+              <span className="font-display font-bold text-[18px] text-ink tabular-nums">
+                {streakAndTime.lessonsFinished}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* Hero row: Continue / Empty shelf + Reviews due today & Today's Quest */}
         <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-stretch">
           {cont ? (
             <Card
@@ -370,7 +442,17 @@ export default function HomePage() {
                     icon={cont.worldIcon}
                     colour={cont.worldColour}
                   />
-                  {cont.next?.status && <StatusChip status={cont.next.status} size={18} />}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {continuePhaseLabel && (
+                      <span
+                        data-testid="home-continue-phase"
+                        className="inline-flex items-center rounded-[var(--radius-xs)] bg-surface/90 border border-sky-lip px-2.5 py-0.5 font-body text-[12px] font-bold text-primary-deep"
+                      >
+                        {continuePhaseLabel}
+                      </span>
+                    )}
+                    {cont.next?.status && <StatusChip status={cont.next.status} size={18} />}
+                  </div>
                 </div>
 
                 <div className="flex items-start justify-between gap-3">
@@ -520,67 +602,105 @@ export default function HomePage() {
             </Card>
           )}
 
-          {/* Today's Quest Card */}
-          <section
-            aria-labelledby="home-quest-heading"
-            className="rounded-[var(--radius-lg)] bg-surface border border-line p-4 md:p-5 md:bg-honey-soft md:border-honey-lip/80 md:shadow-[0_6px_0_var(--honey-lip)] flex flex-col justify-between gap-4"
-            data-testid="home-quest-card"
-          >
-            <div className="space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2
-                    id="home-quest-heading"
-                    className="font-display font-bold text-[20px] leading-[1.2] text-ink"
-                  >
-                    Today&apos;s quest
-                  </h2>
-                  <p className="mt-1 font-body tabular-nums text-[14px] text-muted">
-                    {quest && quest.slots.length > 0
-                      ? `${quest.slots.length} questions across your worlds. No rush.`
-                      : "Add an active world to unlock today's quest."}
-                  </p>
+          {/* Right column: Reviews due today + Today's Quest */}
+          <div className="flex flex-col gap-4">
+            <section
+              aria-labelledby="home-reviews-heading"
+              data-testid="home-reviews-due"
+              className="rounded-[var(--radius-lg)] bg-surface border border-line p-4 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <h2
+                  id="home-reviews-heading"
+                  className="font-display font-bold text-[18px] leading-[1.2] text-ink"
+                >
+                  {messages.home.reviewsHeading}
+                </h2>
+                <p className="mt-1 font-body text-[14px] text-muted tabular-nums">
+                  {reviewsDueToday > 0
+                    ? messages.home.reviewsDueCount.replace("{count}", String(reviewsDueToday))
+                    : `${messages.home.reviewsAllCaughtUp}. ${messages.home.reviewsAllCaughtUpBody}`}
+                </p>
+              </div>
+              {reviewsDueToday > 0 && reviewTargetWorld && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  className="shrink-0"
+                  onClick={() =>
+                    router.push(
+                      `/session?worldId=${encodeURIComponent(reviewTargetWorld.id)}&mode=review`,
+                    )
+                  }
+                  data-testid="home-reviews-start-btn"
+                >
+                  {messages.home.reviewsStartCta}
+                </Button>
+              )}
+            </section>
+
+            {/* Today's Quest Card */}
+            <section
+              aria-labelledby="home-quest-heading"
+              className="flex-1 rounded-[var(--radius-lg)] bg-surface border border-line p-4 md:p-5 md:bg-honey-soft md:border-honey-lip/80 md:shadow-[0_6px_0_var(--honey-lip)] flex flex-col justify-between gap-4"
+              data-testid="home-quest-card"
+            >
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2
+                      id="home-quest-heading"
+                      className="font-display font-bold text-[20px] leading-[1.2] text-ink"
+                    >
+                      Today&apos;s quest
+                    </h2>
+                    <p className="mt-1 font-body tabular-nums text-[14px] text-muted">
+                      {quest && quest.slots.length > 0
+                        ? `${quest.slots.length} questions across your worlds. No rush.`
+                        : "Add an active world to unlock today's quest."}
+                    </p>
+                  </div>
+
+                  <span className="shrink-0 rounded-[var(--radius-xs)] bg-honey-soft md:bg-surface px-2.5 py-1 font-body tabular-nums text-[13px] font-bold text-honey-ink">
+                    +20
+                  </span>
                 </div>
 
-                <span className="shrink-0 rounded-[var(--radius-xs)] bg-honey-soft md:bg-surface px-2.5 py-1 font-body tabular-nums text-[13px] font-bold text-honey-ink">
-                  +20
-                </span>
+                {quest && quest.slots.length > 0 && (
+                  <div className="space-y-2">
+                    {quest.slots.map((slot) => (
+                      <QuestSlotRow key={slot.slotId} slot={slot} />
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {quest && quest.slots.length > 0 && (
-                <div className="space-y-2">
-                  {quest.slots.map((slot) => (
-                    <QuestSlotRow key={slot.slotId} slot={slot} />
-                  ))}
-                </div>
+              {quest && quest.slots.length > 0 ? (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  className="w-full"
+                  disabled={questCompleted}
+                  onClick={() => router.push("/session?mode=quest")}
+                  data-testid="home-quest-btn"
+                >
+                  {questCompleted
+                    ? "Done for today"
+                    : questCompletedCount > 0
+                      ? "Keep going"
+                      : "Start quest"}
+                </Button>
+              ) : (
+                <Link
+                  href="/worlds/new"
+                  prefetch={false}
+                  className="ui-btn-secondary w-full inline-flex items-center justify-center min-h-[44px] rounded-[var(--radius-md)] font-body text-[14px] font-bold ui-focus-ring"
+                >
+                  Add a world
+                </Link>
               )}
-            </div>
-
-            {quest && quest.slots.length > 0 ? (
-              <Button
-                variant="secondary"
-                size="md"
-                className="w-full"
-                disabled={questCompleted}
-                onClick={() => router.push("/session?mode=quest")}
-                data-testid="home-quest-btn"
-              >
-                {questCompleted
-                  ? "Done for today"
-                  : questCompletedCount > 0
-                    ? "Keep going"
-                    : "Start quest"}
-              </Button>
-            ) : (
-              <Link
-                href="/worlds/new"
-                prefetch={false}
-                className="ui-btn-secondary w-full inline-flex items-center justify-center min-h-[44px] rounded-[var(--radius-md)] font-body text-[14px] font-bold ui-focus-ring"
-              >
-                Add a world
-              </Link>
-            )}
-          </section>
+            </section>
+          </div>
         </div>
 
         {homeData.aiNoticeUpgradePending ? (
@@ -673,6 +793,67 @@ export default function HomePage() {
               <WorldCard key={world.id} world={world} />
             ))}
             <NewWorldCard />
+          </div>
+        </section>
+
+        {/* Milestones / Achievements */}
+        <section
+          aria-labelledby="home-achievements-heading"
+          data-testid="home-achievements"
+          className="space-y-3.5"
+        >
+          <h2
+            id="home-achievements-heading"
+            className="font-display font-bold text-[20px] md:text-[22px] text-ink"
+          >
+            {messages.home.achievementsHeading}
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-[var(--radius-md)] bg-surface border border-line p-3.5">
+              <span className="block font-body text-[13px] font-semibold text-muted">
+                {messages.home.sparksLabel}
+              </span>
+              <span className="font-display font-bold text-[22px] text-ink tabular-nums">
+                {achievements.sparksTotal}
+              </span>
+            </div>
+            <div className="rounded-[var(--radius-md)] bg-surface border border-line p-3.5">
+              <span className="block font-body text-[13px] font-semibold text-muted">
+                {messages.home.comebackLabel}
+              </span>
+              <span className="font-display font-bold text-[22px] text-ink tabular-nums">
+                {achievements.comebackCardsCount}
+              </span>
+            </div>
+            <div className="rounded-[var(--radius-md)] bg-surface border border-line p-3.5">
+              <span className="block font-body text-[13px] font-semibold text-muted">
+                {messages.home.mistakesFixedLabel}
+              </span>
+              <span className="font-display font-bold text-[22px] text-ink tabular-nums">
+                {achievements.mistakesFixedCount}
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-[var(--radius-md)] bg-surface border border-line p-4 space-y-2.5">
+            <h3 className="font-body text-[14px] font-bold text-ink">
+              {messages.home.recentWinsHeading}
+            </h3>
+            {achievements.recentWins.length > 0 ? (
+              <ul className="flex flex-wrap gap-2">
+                {achievements.recentWins.map((win) => (
+                  <li
+                    key={win.conceptId}
+                    className="rounded-[var(--radius-sm)] bg-green-soft border border-line px-3 py-1.5 font-body text-[13px] font-semibold text-green-ink"
+                  >
+                    {win.studentTitle}
+                    {win.worldTitle ? ` — ${win.worldTitle}` : ""}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="font-body text-[14px] text-muted">{messages.home.noRecentWinsYet}</p>
+            )}
           </div>
         </section>
 

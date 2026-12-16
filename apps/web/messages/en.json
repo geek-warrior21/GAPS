@@ -32,7 +32,36 @@
     "aiNoticeV2Heading": "Let Gaps plan your lessons too?",
     "aiNoticeV2Body": "Gaps also uses how you answer, never your name, to plan your next lesson.",
     "aiNoticeV2Yes": "Yes, plan my lessons",
-    "aiNoticeV2Later": "Not now"
+    "aiNoticeV2Later": "Not now",
+    "phaseLabel": "At: {phase}",
+    "phaseNames": {
+      "preview": "Warm-up",
+      "show": "See how",
+      "guide": "Practise together",
+      "solo": "Your turn",
+      "reflect": "Check back",
+      "advance": "Wrap-up"
+    },
+    "reviewsHeading": "Reviews due today",
+    "reviewsDueCount": "{count} ready to refresh",
+    "reviewsStartCta": "Start review",
+    "reviewsAllCaughtUp": "You're all caught up",
+    "reviewsAllCaughtUpBody": "No review checks are due right now.",
+    "streakTimeHeading": "This week and time",
+    "daysLearnedLabel": "Days this week",
+    "daysOfSeven": "{count} / 7",
+    "bestRunLabel": "Best run",
+    "daysUnit": "{count} days",
+    "dayUnitSingular": "1 day",
+    "minutesWeekLabel": "Minutes this week",
+    "minutesUnit": "{count} min",
+    "lessonsFinishedLabel": "Lessons finished",
+    "achievementsHeading": "Milestones",
+    "sparksLabel": "Sparks",
+    "comebackLabel": "Comeback cards",
+    "mistakesFixedLabel": "Ideas revisited",
+    "recentWinsHeading": "Fresh wins this week",
+    "noRecentWinsYet": "Master an idea in any world and it lands here."
   },
   "account": {
     "delete": {
@@ -114,7 +143,10 @@
     "putAwayConfirm": "Put away this world?",
     "putAwayStay": "You can bring it back anytime. Your progress stays.",
     "bringBack": "Bring back",
-    "budgetExceeded": "You've explored a lot today — come back tomorrow"
+    "budgetExceeded": "You've explored a lot today — come back tomorrow",
+    "progressBreakdown": "{done} mastered · {inProgress} in progress · {notStarted} to start",
+    "lastStudiedOn": "Last studied {date}",
+    "notStudiedYet": "Not started yet"
   },
   "map": {
     "title": "My Map",
