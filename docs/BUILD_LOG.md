@@ -4049,3 +4049,23 @@ Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). N
 - Existing test expectations updated for behaviour specified in this task:
   - `apps/web/server/learner-auth.routes.test.ts`: added `privacyContactEmail: null` to `signupPolicyHandler()` expectations and stubbed `RATE_LIMIT_SIGNUP_IP_MAX="30"` inside the IP rate-limit test.
   - `apps/web/server/google-auth.routes.test.ts`: stubbed `RATE_LIMIT_SIGNIN_IP_MAX="60"` inside the `/start` per-IP rate-limit test.
+
+## QA-2: Live launch readiness checkpoint (2026-12-16)
+
+- **Scope & branch:** `gem/work` in `/Users/gyan/Desktop/GAPS-Gem-wt` (Node `22.23.5`, `LLM_PROVIDER=disabled` / `mock` only, no real model calls, no push/merge/deploy, `.env.demo.local` and Supabase untouched).
+- **Fixes & E2E additions committed during QA-2:**
+  - `b743f27` `style: format sw.js and migration metadata with prettier` (`apps/web/public/sw.js`, `packages/db/migrations/meta/*`).
+  - `b5bc417` `perf: code-split /session and /profile heavy cards under 200 KB` (dynamic-imported heavy profile & end-of-session cards so `/profile` and `/session` stay under the 200 KB gzipped budget).
+  - `3a6f15e` `fix: copy public assets into standalone build outputs` (`apps/web/package.json` copies `public/` into `.next/standalone/apps/web/public` and `.next-e2e/standalone/apps/web/public` so `/sw.js` and icons serve 200).
+  - `003e0aa` / `5cd4c44` `fix: keep SessionPlayer synchronous while code-splitting end-of-session cards` (`apps/web/app/session/page.tsx` keeps `SessionPlayer` static for paused-clock tests while splitting `ConsentPendingScreen`; `/session` 182.0 KB <= 200.0 KB).
+  - `3135859` `a11y: ensure privacy and terms links meet 44px touch target minimum` (`apps/web/app/{page,login,signup,profile}/page.tsx` footer legal links `min-h-[44px]`).
+  - `642b381` `fix: avoid forced page reload on initial service worker claim` (`apps/web/components/pwa/PwaManager.tsx` skips reload when `hadController` is false so first-visit SW claim never wipes open forms).
+  - `cde7948` `fix: drain response body in logPwaEvent fetch` (`apps/web/lib/pwa/install.ts` consumes response body so `networkidle` does not hang on `/profile`).
+  - `f7a55c1`, `1cc97fc` `test: update E2E flows and snapshots for open sign-up, multi-world welcome, and dashboard` (updated `solve-chat.spec.ts`, `individual-pilot.spec.ts`, `student-journey.spec.ts`, `welcome.spec.ts`, `welcome-ai.spec.ts`, `worlds.spec.ts`, `worlds-ai.spec.ts`, `intel-ai.spec.ts`, `class-join-ai.spec.ts` + 4 `qa-audit.spec.ts` snapshots).
+  - `1b732eb` `e2e: landing to dashboard` (`apps/web/e2e/landing-to-dashboard.spec.ts` at 390×844 for 14yo full front-door flow + 11yo no-AI flow; screenshots written to untracked `docs/screens/qa2/`).
+  - `4986974` `docs: add pre-deploy ops:migrate and content sync steps to PILOT_LAUNCH.md`.
+- **Checks & results:**
+  - Full `pnpm verify` (`exit 0`, 9m15s): `check:secrets` (1356 tracked files clean), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm content:check`, `pnpm check:no-hardcoded-content`, `pnpm copy:check`, `pnpm check:no-mock-in-prod`, `pnpm vitest` (`170` files / `1352` tests passed), `pnpm build:e2e`, `pnpm check:bundle` (`16` student routes <= 200.0 KB gzipped), Playwright E2E (`140` passed in 5.5m), `pnpm test:db:audit` (`167` learners in `gaps_gem_open_topic_test` match fresh replay), and `content:undemonstrable --test-db`.
+  - **Part C (Library content):** Skipped — no approved, exported Class 6 Maths v2 topic files exist in `content/catalog/topics/` yet (only the 5 draft v1 Class 7 demo files exist).
+  - **Part D (Deploy delta since `b4e43ca`):** Added migrations `0037_learner_feedback.sql`, `0038_pilot_metrics_cache.sql`, `0039_pwa_events.sql` (applied pre-deploy from laptop via `pnpm ops:migrate` against Supabase, never at app start; curated & catalog content also synced by `ops:migrate`). `docs/PILOT_LAUNCH.md` and `.env.production.example` now match on every production setting.
+  - **Part E (Production-config smoke against fresh `gaps_qa2_prod_smoke` on port `3215`):** `11/11 PASS` (`GET /` landing 200; `/privacy` & `/terms` 200 with `PRIVACY_CONTACT_EMAIL`; minor `parentAck` enforced + 14yo/11yo signup + 11yo AI blocked; `/teacher` & `/api/v1/teacher/cohorts` 404; `FIXTURE-*` refused even with `METHOD_V2_FIXTURE_WORLD=true`; 0 demo/Devika accounts; `POST /api/v1/feedback` saved; staff TOTP enrolment + `/console/pilot` + `/api/v1/admin/pilot-metrics` 200; `llm_calls` = 0; `/sw.js` 200 & skips `/api/`; 5 draft v1 demo topics hidden in prod, only `MATH-FRACTIONS` & `SCI-ELECTRICITY` served). Dropped `gaps_qa2_prod_smoke` after checks.
