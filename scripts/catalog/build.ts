@@ -271,9 +271,13 @@ export async function runCatalogBuild(
       stoppedBy = "limit";
       break;
     }
+    const planSlugs = [...bySlug.keys()];
     const [{ spent }] = (await db
       .select({ spent: sql<string>`coalesce(sum(${catalogTopics.buildCostMicroInr}), 0)::text` })
-      .from(catalogTopics)) as [{ spent: string }];
+      .from(catalogTopics)
+      .where(planSlugs.length > 0 ? inArray(catalogTopics.slug, planSlugs) : sql`false`)) as [
+      { spent: string },
+    ];
     const catalogSpent = Number(spent);
     const worst = await estimate(topic);
     if (catalogSpent + worst > catalogCapMicro) {
