@@ -17,11 +17,13 @@
 ## Ownership and transfer status
 
 - Updated: 2026-12-16, Asia/Kolkata.
-- **Status: AVAILABLE — Gem finished Session 4b (Key-day safety) & QA-1 checkpoint in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work`.**
-  - Key-day prep (`docs/KEY_DAY.md`): library generation uses `LIBRARY_GENERATION_ENABLED=true` without `PROVIDER_TERMS_ISOQUANT` (`9e844eb`), approved v2 topics export cleanly to git via `pnpm library:export` (`aabe5ce`), dry run reports expected + worst case including reasoning allowance & regenerate-once (`a6b293a`; Class 6 Maths: `16 chapters; expected 2,512 calls / 3,281,344 tokens / ₹46.63; worst case 5,008 calls / 14,222,784 tokens / ₹210.93`).
-  - QA-1 verified green: `pnpm verify` (`170` Vitest files / `1,340` tests, `136` Playwright E2E tests, `162`-learner replay audit, `check:bundle`, `content:undemonstrable`), `method-v2` live 6-phase E2E screenshots (`docs/screens/qa1/`), post-`9925d13` `FIXTURE-*` production world guard (`9925d13`) + B3 local production smoke on port `3210` (all 5 checks passed, `0` LLM calls).
+- **Status: AVAILABLE — Gem completed the Open-Access Launch Kit (all 6 parts) in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work` (HEAD after docs commit).**
+  - Landed commits (`3cf6a18`, `7db6431`, `22a644d`, `1a710ee`, `49739d2`, `5827c7f`, `2e33efd`, `7dbb22f`, `6ce0b2b`, `c83b942`): `/privacy` + `/terms` (`launch-2026-12`, all ages with under-13 reviewed catalog rule), `PILOT_PARENT_ACK=true` under-18 parent acknowledgment (`consent_records` — acknowledgment only, not DPDP verifiable consent), optional `PILOT_MIN_AGE` (unset = no minimum) + `SIGNUP_MODE=open` default, configurable per-IP & per-account rate limits (`RATE_LIMIT_*`) on sign-up/sign-in with uniform copy, in-app 1–5 feedback + `/console/feedback` CSV, `/console/pilot` metrics (`GATE_MIN_LESSONS=300`, daily sign-ups, under-13/13+ counts, M1–M6), installable PWA + SW shell cache + `/offline` + `pwa_events` (logo swap skipped — `design/brand/gaps-icons/` absent), `pnpm pilot:prepare` (`scripts/pilot-prepare.ts`), and `docs/PILOT_LAUNCH.md`.
+  - Migrations added: `0037_learner_feedback.sql`, `0038_pilot_metrics_cache.sql`, `0039_pwa_events.sql`.
+  - BASIC TEST MODE checks green: `pnpm typecheck`, `pnpm lint`, `pnpm check:secrets`, `pnpm check:no-hardcoded-content`, `pnpm copy:check`, `pnpm check:no-mock-in-prod`, `pnpm content:check`, `pnpm test:db:prepare`, and `pnpm vitest run` (`170` files / `1,348` tests passed).
   - Clau's checkout `/Users/gyan/Desktop/GAPS-Gem` (`feat/intel`) was not modified. Nothing pushed, merged or deployed; `.env.demo.local` untouched.
-  - Next: Founders' Wi-Fi phone check (B4), Key Day Class 6 Maths batch run per `docs/KEY_DAY.md`, or Session 5 pilot polish (privacy/terms, feedback, metrics, PWA, logo).
+  - Next: Founders add `PRIVACY_CONTACT_EMAIL`, follow `docs/PILOT_LAUNCH.md` for deployment + `pnpm pilot:prepare`, then run Session 6 (sign-up polish / learner dashboard) and QA-2 (`pnpm verify` + E2E + bundle + replay audit).
+- **Previous baseline (Session 4b & QA-1):** Gem finished Key-day prep (`docs/KEY_DAY.md`) and QA-1 (`pnpm verify` green at `7546284` + `9925d13`).
 - **Previous baseline (Clau):** Clau finished Session 16 (Session 15 answers + content standard v1)
   on 2026-12-07 in `/Users/gyan/Desktop/GAPS-Gem` on `feat/intel`. Session 17 (personal layer:
   voice variants, themes) remains queued after the 15 Dec school demo.
