@@ -2043,6 +2043,7 @@ async function startLearningSessionUnlocked(
       currentStep: serializeForDb(step) as Record<string, unknown>,
       counters: {
         itemSeed: currentSessionItemSeed() ?? undefined,
+        startedFromPwa: Boolean(options.startedFromPwa),
         worldId: targetWorld.world.id,
         courseId: targetWorld.course.id,
         diagnosticState: diag,
@@ -2174,6 +2175,7 @@ async function startLearningSessionUnlocked(
         budgetS: options.budgetS ?? 900,
         loadedV2,
         settings: methodSettings,
+        startedFromPwa: Boolean(options.startedFromPwa),
       });
     }
   }
@@ -2300,6 +2302,7 @@ async function startLearningSessionUnlocked(
       }) as Record<string, unknown>,
       counters: serializeForDb({
         itemSeed: currentSessionItemSeed() ?? undefined,
+        startedFromPwa: Boolean(options.startedFromPwa),
         worldId,
         courseId: worldRow.course.id,
         courseKind: worldRow.course.kind,
@@ -2398,6 +2401,7 @@ async function startLearningSessionUnlocked(
     currentStep: serializeForDb(step) as Record<string, unknown>,
     counters: {
       itemSeed: currentSessionItemSeed() ?? undefined,
+      startedFromPwa: Boolean(options.startedFromPwa),
       worldId,
       courseId: worldRow.course.id,
       courseKind: worldRow.course.kind,

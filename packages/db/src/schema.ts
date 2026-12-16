@@ -1338,3 +1338,22 @@ export const pilotMetricsSnapshots = pgTable("pilot_metrics_snapshots", {
   computedAt: timestamp("computed_at", { withTimezone: true }).defaultNow().notNull(),
   payload: jsonb("payload").notNull(),
 });
+
+/** Pilot launch kit: anonymous PWA install funnel counts (zero learner ID or PII). */
+export const pwaEvents = pgTable(
+  "pwa_events",
+  {
+    id: text("id").primaryKey(),
+    eventType: text("event_type").notNull(), // prompt_shown | prompt_accepted | prompt_dismissed | app_installed
+    platform: text("platform").notNull(), // chrome | ios | in_app | other
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("pwa_events_created_idx").on(t.createdAt),
+    check(
+      "pwa_events_event_type_check",
+      sql`${t.eventType} IN ('prompt_shown', 'prompt_accepted', 'prompt_dismissed', 'app_installed')`,
+    ),
+    check("pwa_events_platform_check", sql`${t.platform} IN ('chrome', 'ios', 'in_app', 'other')`),
+  ],
+);

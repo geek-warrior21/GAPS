@@ -14,6 +14,7 @@ import type { ConceptId } from "@gaps/domain";
 import { SessionEndedNotice } from "@/components/session/SessionEndedNotice";
 import { SessionPlayer } from "@/components/session/SessionPlayer";
 import { StudentShell } from "@/components/common/StudentShell";
+import { isStandaloneInstalled } from "@/lib/pwa/install";
 import { ConsentPendingScreen } from "@/components/common/ConsentPendingScreen";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -159,6 +160,7 @@ function SessionContent() {
             worldId: targetWorldId ?? undefined,
             conceptId: conceptId ?? undefined,
             budgetS: 900,
+            startedFromPwa: isStandaloneInstalled(),
           }),
         });
         if (cancelled) return;

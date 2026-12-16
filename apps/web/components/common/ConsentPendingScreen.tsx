@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Mascot } from "@/components/ui/Mascot";
 import { CONSENT_PENDING_COPY } from "./login-helpers";
+import { clearPwaUserCaches } from "@/components/pwa/PwaManager";
 
 export interface ConsentPendingScreenProps {
   /** Optional override for switching accounts; defaults to calling logout and navigating to /login. */
@@ -29,6 +30,7 @@ export function ConsentPendingScreen({ onSwitchStudent }: ConsentPendingScreenPr
       }
       try {
         await fetch("/api/v1/auth/logout", { method: "POST" });
+        await clearPwaUserCaches();
       } catch {
         // Ignore network errors while clearing local session state
       }

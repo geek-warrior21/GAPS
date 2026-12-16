@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import type { AccountDeletionStatusDto, WorldsHomeResponse } from "@gaps/contracts";
 import { StudentShell } from "@/components/common/StudentShell";
 import { FeedbackCard } from "@/components/common/FeedbackCard";
+import { InstallPromptCard } from "@/components/pwa/InstallPromptCard";
+import { clearPwaUserCaches } from "@/components/pwa/PwaManager";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -114,6 +116,7 @@ export default function ProfilePage() {
     const loginPath = user?.username ? "/login?tab=class" : "/login";
     try {
       await fetch("/api/v1/auth/logout", { method: "POST" });
+      await clearPwaUserCaches();
     } catch {
       // Ignore network errors while clearing session
     } finally {
@@ -378,6 +381,8 @@ export default function ProfilePage() {
             )}
 
             <FeedbackCard route="/profile" />
+
+            <InstallPromptCard variant="profile" />
 
             <Card tone="surface" className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-4 font-body text-[14px] font-bold text-primary">

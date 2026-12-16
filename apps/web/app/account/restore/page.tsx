@@ -6,6 +6,7 @@ import type { AccountDeletionStatusDto } from "@gaps/contracts";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import accountMessages from "@/messages/groups/account.json";
+import { clearPwaUserCaches } from "@/components/pwa/PwaManager";
 
 // Only the message groups this file renders (student routes ship only these).
 const messages = { account: accountMessages };
@@ -69,6 +70,7 @@ export default function AccountRestorePage() {
   async function handleSignOut() {
     setBusy(true);
     await fetch("/api/v1/auth/logout", { method: "POST" }).catch(() => null);
+    await clearPwaUserCaches();
     router.replace("/login");
   }
 

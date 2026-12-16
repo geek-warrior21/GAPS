@@ -16,6 +16,7 @@ import {
   isNotNull,
   learningSessions,
   pilotMetricsSnapshots,
+  pwaEvents,
   sql,
   users,
   type DbClient,
@@ -365,8 +366,18 @@ export async function computePilotMetrics(
     };
   });
 
-  // Zero-default funnel populated once pwa_events table is wired in Part 4.
+  const pwaEventRows = await db
+    .select({
+      eventType: pwaEvents.eventType,
+    })
+    .from(pwaEvents);
   const pwaInstallFunnel = { shown: 0, accepted: 0, dismissed: 0, installed: 0 };
+  for (const ev of pwaEventRows) {
+    if (ev.eventType === "prompt_shown") pwaInstallFunnel.shown += 1;
+    else if (ev.eventType === "prompt_accepted") pwaInstallFunnel.accepted += 1;
+    else if (ev.eventType === "prompt_dismissed") pwaInstallFunnel.dismissed += 1;
+    else if (ev.eventType === "app_installed") pwaInstallFunnel.installed += 1;
+  }
 
   return PilotMetricsResponseSchema.parse({
     computedAt: now.toISOString(),

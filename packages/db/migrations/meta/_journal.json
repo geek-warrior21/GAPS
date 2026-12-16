@@ -274,6 +274,13 @@
       "when": 1797422989681,
       "tag": "0038_pilot_metrics_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797423150253,
+      "tag": "0039_pwa_events",
+      "breakpoints": true
     }
   ]
 }

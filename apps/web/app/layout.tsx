@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import localFont from "next/font/local";
 import "./globals.css";
+import { PwaManager } from "@/components/pwa/PwaManager";
 import messages from "@/messages/en.json";
 
 const playfairDisplay = localFont({
@@ -39,6 +40,15 @@ const notoSerifDevanagari = localFont({
 export const metadata: Metadata = {
   title: `${messages.appName} — ${messages.appSubtitle}`,
   description: messages.tagline,
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: messages.appName,
+  },
+  icons: {
+    apple: "/icons/apple-touch-icon.png",
+  },
   // Session 10: the pilot is invite-only; no page should appear in search results.
   robots: { index: false, follow: false, nocache: true },
 };
@@ -57,6 +67,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     >
       <body className="antialiased font-body text-text bg-ground min-h-screen selection:bg-primary-soft selection:text-primary-deep">
         {children}
+        <PwaManager />
       </body>
     </html>
   );

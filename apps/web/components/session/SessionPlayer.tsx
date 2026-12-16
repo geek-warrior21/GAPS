@@ -2,6 +2,7 @@
 
 import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import { FeedbackCard } from "@/components/common/FeedbackCard";
+import { InstallPromptCard } from "@/components/pwa/InstallPromptCard";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import type {
@@ -954,6 +955,7 @@ export function SessionPlayer({
               callbacks={{ onBackHome: onSessionComplete ?? handleExit }}
             />
             <FeedbackCard route="/session" sessionId={session.id} />
+            <InstallPromptCard variant="session_end" />
           </div>
         </main>
       </div>

@@ -30,6 +30,7 @@ export const StartSessionRequestSchema = z.object({
   focusConceptId: ConceptIdSchema.optional(),
   conceptId: ConceptIdSchema.optional(),
   budgetS: z.number().int().min(60).max(3600).default(900),
+  startedFromPwa: z.boolean().optional(),
 });
 export type StartSessionRequest = z.infer<typeof StartSessionRequestSchema>;
 

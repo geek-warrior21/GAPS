@@ -395,6 +395,7 @@ export async function startMethodV1LiveSession(params: {
   readonly budgetS: number;
   readonly loadedV2: LoadedV2Concept;
   readonly settings?: MethodSettings;
+  readonly startedFromPwa?: boolean;
 }): Promise<StartSessionResponse> {
   const { db, studentId, worldId, focusConceptId, mode, budgetS, loadedV2 } = params;
   const settings = params.settings ?? readMethodSettings();
@@ -473,7 +474,7 @@ export async function startMethodV1LiveSession(params: {
     budgetS,
     stepSeq: 1,
     currentStep: initialStepDto,
-    counters: { methodV1: methodState },
+    counters: { methodV1: methodState, startedFromPwa: Boolean(params.startedFromPwa) },
     plan: { methodId: METHOD_V1_ID, leadRoute: r4.route },
   });
 

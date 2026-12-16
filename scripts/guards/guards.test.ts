@@ -10,6 +10,12 @@ import {
   STUDENT_ROUTES,
 } from "./bundle";
 import { checkSourceForHardcodedContent } from "./no-hardcoded-content";
+import {
+  isNeverCachePath,
+  shouldCacheResponse,
+  shouldRegisterServiceWorker,
+  SW_NEVER_CACHE_PREFIXES,
+} from "../../apps/web/lib/pwa/sw-policy";
 
 const VALID_NAMESPACES = {
   nav: {},
@@ -195,5 +201,71 @@ describe("check:no-mock-in-prod guard (class-join follow-up F1)", () => {
     expect(
       checkSourceForTestSwitches("packages/ai/src/factory.ts", "new MockProvider();\n"),
     ).toEqual([]);
+  });
+});
+
+describe("PWA service worker cache policy (pilot Part 4)", () => {
+  it("never caches /api or authenticated/staff/teacher routes or private/no-store/Set-Cookie responses", () => {
+    for (const p of [
+      "/api/v1/health",
+      "/api/v1/sessions/start",
+      "/api/v1/admin/pilot-metrics",
+      "/home",
+      "/session",
+      "/profile",
+      "/welcome",
+      "/login",
+      "/signup",
+      "/worlds",
+      "/console",
+      "/console/pilot",
+      "/teacher",
+      "/join/DEMO7A",
+      "/account/restore",
+    ]) {
+      expect(isNeverCachePath(p)).toBe(true);
+      expect(shouldCacheResponse(p, "public, max-age=3600", false)).toBe(false);
+    }
+    expect(shouldCacheResponse("/icons/icon-192.png", "private, max-age=60", false)).toBe(false);
+    expect(shouldCacheResponse("/icons/icon-192.png", "no-store", false)).toBe(false);
+    expect(shouldCacheResponse("/icons/icon-192.png", "public, max-age=3600", true)).toBe(false);
+    expect(shouldCacheResponse("/icons/icon-192.png", "public, max-age=3600", false)).toBe(true);
+    expect(shouldCacheResponse("/offline", "public, max-age=3600", false)).toBe(true);
+
+    const swSource = readFileSync("apps/web/public/sw.js", "utf8");
+    for (const prefix of SW_NEVER_CACHE_PREFIXES) {
+      expect(swSource).toContain(`"${prefix}"`);
+    }
+  });
+
+  it("registers SW only in production over HTTPS or localhost", () => {
+    expect(
+      shouldRegisterServiceWorker({
+        nodeEnv: "development",
+        protocol: "https:",
+        hostname: "app.gaps.in",
+      }),
+    ).toBe(false);
+    expect(
+      shouldRegisterServiceWorker({
+        nodeEnv: "production",
+        protocol: "http:",
+        hostname: "app.gaps.in",
+      }),
+    ).toBe(false);
+    expect(
+      shouldRegisterServiceWorker({
+        nodeEnv: "production",
+        protocol: "http:",
+        hostname: "localhost",
+      }),
+    ).toBe(true);
+    expect(
+      shouldRegisterServiceWorker({
+        nodeEnv: "production",
+        protocol: "https:",
+        hostname: "app.gaps.in",
+      }),
+    ).toBe(true);
   });
 });
