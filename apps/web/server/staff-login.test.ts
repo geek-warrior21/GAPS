@@ -227,13 +227,13 @@ describe("A4: teacher and staff sign-in", () => {
     expect(lockMs).toBeGreaterThanOrEqual(15 * 60 * 1000 - 1000);
     expect(lockMs).toBeLessThanOrEqual(15 * 60 * 1000 + 5000);
 
-    // 5 tries used from this address; 15 more are allowed, the 21st is refused for 15 minutes.
+    // 5 tries used from this address; 15 more across distinct accounts are allowed, the 21st is refused.
     const statuses: number[] = [];
     for (let i = 6; i <= 21; i++) {
       statuses.push(
         (
           await staffLoginHandler(
-            post({ email: "nobody-here@example.test", password: PASSWORD }, address),
+            post({ email: `nobody-here-${i}@example.test`, password: PASSWORD }, address),
           )
         ).status,
       );
@@ -244,11 +244,11 @@ describe("A4: teacher and staff sign-in", () => {
     expect(retry.allowed).toBe(false);
     expect(retry.retryAfterSeconds).toBeGreaterThan(14 * 60);
     expect(retry.retryAfterSeconds).toBeLessThanOrEqual(15 * 60);
-    // Another address is counted on its own.
+    // Another address and distinct account is counted on its own.
     expect(
       (
         await staffLoginHandler(
-          post({ email: "nobody-here@example.test", password: PASSWORD }, "198.51.100.78"),
+          post({ email: "nobody-other@example.test", password: PASSWORD }, "198.51.100.78"),
         )
       ).status,
     ).toBe(401);

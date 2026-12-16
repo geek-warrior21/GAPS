@@ -506,7 +506,7 @@
     "tooManyTriesWait15": "Too many tries. Please wait 15 minutes and try again.",
     "otherSiteRequest": "This request came from another site.",
     "classCodeRateLimited": "Let's take a short break from codes. Please try again in a little while.",
-    "networkRateLimited": "Too many tries from this network. Please wait a few minutes and try again.",
+    "networkRateLimited": "Please wait a few minutes and try again.",
     "invalidJoinCredentials": "Invalid join code or student credentials",
     "lockedTryLater": "Too many tries, so this account is locked for now. Please try again later or ask your teacher.",
     "lockedAskTeacher": "Too many tries, so this account is locked. Please ask your teacher to reset your PIN.",

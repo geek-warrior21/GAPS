@@ -4,7 +4,12 @@ import { errorResponse } from "@/server/api";
 import { AuthError } from "@/server/auth/service";
 import { loginLearner } from "@/server/auth/learner";
 import { assertSameOrigin } from "@/server/auth/origin";
-import { enforceRateLimit, learnerLoginLimiter } from "@/server/auth/rate-limit";
+import {
+  enforceAccountRateLimit,
+  enforceRateLimit,
+  learnerLoginAccountLimiter,
+  learnerLoginLimiter,
+} from "@/server/auth/rate-limit";
 
 export async function POST(req: Request) {
   try {
@@ -14,6 +19,7 @@ export async function POST(req: Request) {
       throw new AuthError("Request body must be JSON.", 400, "VALIDATION_ERROR");
     });
     const parsed = LearnerLoginRequestSchema.parse(body);
+    enforceAccountRateLimit(learnerLoginAccountLimiter, parsed.email);
     const result = await loginLearner(parsed);
 
     // The session token travels only in the httpOnly cookie, never in the body.

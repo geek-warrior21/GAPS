@@ -10,6 +10,45 @@ export interface RateLimitRule {
   readonly windowMs: number;
 }
 
+export interface AuthRateLimitSettings {
+  readonly signupIp: RateLimitRule;
+  readonly signupAccount: RateLimitRule;
+  readonly signinIp: RateLimitRule;
+  readonly signinAccount: RateLimitRule;
+  readonly staffIp: RateLimitRule;
+}
+
+function readPositiveInt(raw: string | undefined, fallback: number, max: number = 10_000): number {
+  const n = Number.parseInt(raw?.trim() ?? "", 10);
+  if (!Number.isFinite(n) || n < 1) return fallback;
+  return Math.min(n, max);
+}
+
+export function readAuthRateLimitSettings(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): AuthRateLimitSettings {
+  const MIN = 60 * 1000;
+  const signupIpLimit = readPositiveInt(env.RATE_LIMIT_SIGNUP_IP_MAX, 30);
+  const signupIpWindowMs = readPositiveInt(env.RATE_LIMIT_SIGNUP_IP_WINDOW_MINUTES, 60) * MIN;
+  const signupAccountLimit = readPositiveInt(env.RATE_LIMIT_SIGNUP_ACCOUNT_MAX, 5);
+  const signupAccountWindowMs =
+    readPositiveInt(env.RATE_LIMIT_SIGNUP_ACCOUNT_WINDOW_MINUTES, 60) * MIN;
+
+  const signinIpLimit = readPositiveInt(env.RATE_LIMIT_SIGNIN_IP_MAX, 60);
+  const signinIpWindowMs = readPositiveInt(env.RATE_LIMIT_SIGNIN_IP_WINDOW_MINUTES, 15) * MIN;
+  const signinAccountLimit = readPositiveInt(env.RATE_LIMIT_SIGNIN_ACCOUNT_MAX, 10);
+  const signinAccountWindowMs =
+    readPositiveInt(env.RATE_LIMIT_SIGNIN_ACCOUNT_WINDOW_MINUTES, 15) * MIN;
+
+  return {
+    signupIp: { limit: signupIpLimit, windowMs: signupIpWindowMs },
+    signupAccount: { limit: signupAccountLimit, windowMs: signupAccountWindowMs },
+    signinIp: { limit: signinIpLimit, windowMs: signinIpWindowMs },
+    signinAccount: { limit: signinAccountLimit, windowMs: signinAccountWindowMs },
+    staffIp: { limit: Math.min(20, signinIpLimit), windowMs: signinIpWindowMs },
+  };
+}
+
 export interface RateLimiter {
   /** Records one attempt for the key and reports whether it is within the limit. */
   hit(key: string): { readonly allowed: boolean; readonly retryAfterSeconds: number };
@@ -20,12 +59,16 @@ export interface RateLimiter {
 
 const MAX_TRACKED_KEYS = 10_000;
 
-export function createRateLimiter(rule: RateLimitRule, now: () => number = Date.now): RateLimiter {
+export function createRateLimiter(
+  ruleOrGetter: RateLimitRule | (() => RateLimitRule),
+  now: () => number = Date.now,
+): RateLimiter {
   const hits = new Map<string, number[]>();
+  const getRule = typeof ruleOrGetter === "function" ? ruleOrGetter : () => ruleOrGetter;
 
-  const prune = (time: number) => {
+  const prune = (time: number, windowMs: number) => {
     for (const [key, stamps] of hits) {
-      const live = stamps.filter((stamp) => time - stamp < rule.windowMs);
+      const live = stamps.filter((stamp) => time - stamp < windowMs);
       if (live.length === 0) hits.delete(key);
       else hits.set(key, live);
     }
@@ -34,7 +77,8 @@ export function createRateLimiter(rule: RateLimitRule, now: () => number = Date.
   return {
     hit(key) {
       const time = now();
-      if (hits.size >= MAX_TRACKED_KEYS) prune(time);
+      const rule = getRule();
+      if (hits.size >= MAX_TRACKED_KEYS) prune(time, rule.windowMs);
       const recent = (hits.get(key) ?? []).filter((stamp) => time - stamp < rule.windowMs);
       if (recent.length >= rule.limit) {
         hits.set(key, recent);
@@ -50,11 +94,23 @@ export function createRateLimiter(rule: RateLimitRule, now: () => number = Date.
     },
     isLimited(key) {
       const time = now();
+      const rule = getRule();
       const recent = (hits.get(key) ?? []).filter((stamp) => time - stamp < rule.windowMs);
       return recent.length >= rule.limit;
     },
     reset() {
       hits.clear();
+    },
+  };
+}
+
+function withPairedReset(primary: RateLimiter, secondary: RateLimiter): RateLimiter {
+  return {
+    hit: (key) => primary.hit(key),
+    isLimited: (key) => primary.isLimited(key),
+    reset: () => {
+      primary.reset();
+      secondary.reset();
     },
   };
 }
@@ -67,12 +123,31 @@ export function clientAddress(req: Request): string {
   return req.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
+export const signupAccountLimiter = createRateLimiter(
+  () => readAuthRateLimitSettings().signupAccount,
+);
+export const learnerLoginAccountLimiter = createRateLimiter(
+  () => readAuthRateLimitSettings().signinAccount,
+);
+export const staffLoginAccountLimiter = createRateLimiter(
+  () => readAuthRateLimitSettings().signinAccount,
+);
+
 // Generous per-address limits: a whole school can share one address.
-export const signupLimiter = createRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
-export const learnerLoginLimiter = createRateLimiter({ limit: 60, windowMs: 15 * 60 * 1000 });
-export const googleStartLimiter = createRateLimiter({ limit: 60, windowMs: 15 * 60 * 1000 });
+export const signupLimiter = withPairedReset(
+  createRateLimiter(() => readAuthRateLimitSettings().signupIp),
+  signupAccountLimiter,
+);
+export const learnerLoginLimiter = withPairedReset(
+  createRateLimiter(() => readAuthRateLimitSettings().signinIp),
+  learnerLoginAccountLimiter,
+);
+export const googleStartLimiter = createRateLimiter(() => readAuthRateLimitSettings().signinIp);
 // Teacher and staff sign-in: far fewer people share an address; per-account lockout applies too.
-export const staffLoginLimiter = createRateLimiter({ limit: 20, windowMs: 15 * 60 * 1000 });
+export const staffLoginLimiter = withPairedReset(
+  createRateLimiter(() => readAuthRateLimitSettings().staffIp),
+  staffLoginAccountLimiter,
+);
 
 // Class codes (lookup and join share these): only codes that find no class count, so a learner
 // who mistypes 10 times in an hour, or an address that does 30 times, waits.
@@ -99,6 +174,15 @@ export function recordFailedClassCode(studentId: string, req: Request): void {
 
 export function enforceRateLimit(limiter: RateLimiter, req: Request): void {
   const result = limiter.hit(clientAddress(req));
+  if (!result.allowed) {
+    throw new AuthError(SERVER_ERRORS.networkRateLimited, 429, "RATE_LIMITED");
+  }
+}
+
+export function enforceAccountRateLimit(limiter: RateLimiter, accountKey: string): void {
+  const normalized = accountKey.trim().toLowerCase();
+  if (!normalized) return;
+  const result = limiter.hit(normalized);
   if (!result.allowed) {
     throw new AuthError(SERVER_ERRORS.networkRateLimited, 429, "RATE_LIMITED");
   }

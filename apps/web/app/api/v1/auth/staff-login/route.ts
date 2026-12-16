@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { StaffLoginRequestSchema } from "@gaps/contracts";
 import { errorResponse } from "@/server/api";
-import { enforceRateLimit, staffLoginLimiter } from "@/server/auth/rate-limit";
+import {
+  enforceAccountRateLimit,
+  enforceRateLimit,
+  staffLoginAccountLimiter,
+  staffLoginLimiter,
+} from "@/server/auth/rate-limit";
 import { loginStaff, StaffTotpEnrolmentRequired } from "@/server/auth/service";
 
 /** Teacher and staff sign-in (SPEC §11): email + password, plus a TOTP code for staff admins. */
@@ -10,6 +15,7 @@ export async function POST(req: Request) {
     enforceRateLimit(staffLoginLimiter, req);
     const body: unknown = await req.json();
     const parsed = StaffLoginRequestSchema.parse(body);
+    enforceAccountRateLimit(staffLoginAccountLimiter, parsed.email);
     const result = await loginStaff(parsed);
 
     const response = NextResponse.json({

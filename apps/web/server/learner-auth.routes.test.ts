@@ -367,21 +367,56 @@ describe("Learner sign-up and email login", () => {
     expect(sameSite.status).toBe(201);
   });
 
-  it("limits sign-up attempts per network address", async () => {
+  it("limits sign-up attempts per network address and per account with the same generic copy", async () => {
     process.env.LEARNER_AGE_POLICY = "adult_only";
     const headers = { "x-forwarded-for": "198.51.100.23" };
-    const minor = adultBody(uniqueEmail("limit"), { birthYear: today.year - 12 });
     for (let i = 0; i < 30; i++) {
+      const minor = adultBody(uniqueEmail(`limit-${i}`), { birthYear: today.year - 12 });
       expect((await signupHandler(post("/api/v1/auth/signup", minor, headers))).status).toBe(403);
     }
-    const limited = await signupHandler(post("/api/v1/auth/signup", minor, headers));
-    expect(limited.status).toBe(429);
-    expect((await limited.json()).error.code).toBe("RATE_LIMITED");
+    const limitedIp = await signupHandler(
+      post(
+        "/api/v1/auth/signup",
+        adultBody(uniqueEmail("limit-ip"), { birthYear: today.year - 12 }),
+        headers,
+      ),
+    );
+    expect(limitedIp.status).toBe(429);
+    const limitedIpJson = (await limitedIp.json()) as {
+      error: { code: string; message: string };
+    };
+    expect(limitedIpJson.error.code).toBe("RATE_LIMITED");
 
     const otherAddress = await signupHandler(
-      post("/api/v1/auth/signup", minor, { "x-forwarded-for": "198.51.100.99" }),
+      post(
+        "/api/v1/auth/signup",
+        adultBody(uniqueEmail("limit-other"), { birthYear: today.year - 12 }),
+        { "x-forwarded-for": "198.51.100.99" },
+      ),
     );
     expect(otherAddress.status).toBe(403);
+
+    // Same email from varying IPs hits the per-account limit with identical message.
+    const repeatEmail = uniqueEmail("acct-limit");
+    for (let i = 0; i < 5; i++) {
+      const minor = adultBody(repeatEmail, { birthYear: today.year - 12 });
+      const res = await signupHandler(
+        post("/api/v1/auth/signup", minor, { "x-forwarded-for": `198.51.101.${10 + i}` }),
+      );
+      expect(res.status).toBe(403);
+    }
+    const limitedAcct = await signupHandler(
+      post("/api/v1/auth/signup", adultBody(repeatEmail, { birthYear: today.year - 12 }), {
+        "x-forwarded-for": "198.51.101.99",
+      }),
+    );
+    expect(limitedAcct.status).toBe(429);
+    const limitedAcctJson = (await limitedAcct.json()) as {
+      error: { code: string; message: string };
+    };
+    expect(limitedAcctJson.error.code).toBe("RATE_LIMITED");
+    expect(limitedAcctJson.error.message).toBe(limitedIpJson.error.message);
+    expect(limitedAcctJson.error.message).toBe("Please wait a few minutes and try again.");
   });
 
   it("requires current privacy/terms versions and under-18 parent acknowledgment, and supports version-bump re-accept", async () => {

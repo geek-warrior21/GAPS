@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { clientAddress, createRateLimiter } from "./rate-limit";
+import {
+  clientAddress,
+  createRateLimiter,
+  enforceAccountRateLimit,
+  enforceRateLimit,
+  readAuthRateLimitSettings,
+} from "./rate-limit";
 
 describe("auth rate limiter", () => {
   it("allows up to the limit inside the window, then refuses with a retry time", () => {
@@ -33,5 +39,58 @@ describe("auth rate limiter", () => {
     });
     expect(clientAddress(req)).toBe("203.0.113.7");
     expect(clientAddress(new Request("http://localhost/"))).toBe("unknown");
+  });
+
+  it("reads configurable env limits and enforces identical generic copy for IP and account limits before resetting", () => {
+    const cfg = readAuthRateLimitSettings({
+      RATE_LIMIT_SIGNUP_IP_MAX: "2",
+      RATE_LIMIT_SIGNUP_IP_WINDOW_MINUTES: "10",
+      RATE_LIMIT_SIGNUP_ACCOUNT_MAX: "2",
+      RATE_LIMIT_SIGNUP_ACCOUNT_WINDOW_MINUTES: "10",
+      RATE_LIMIT_SIGNIN_IP_MAX: "3",
+      RATE_LIMIT_SIGNIN_IP_WINDOW_MINUTES: "5",
+      RATE_LIMIT_SIGNIN_ACCOUNT_MAX: "2",
+      RATE_LIMIT_SIGNIN_ACCOUNT_WINDOW_MINUTES: "5",
+    });
+    expect(cfg.signupIp).toEqual({ limit: 2, windowMs: 10 * 60 * 1000 });
+    expect(cfg.signupAccount).toEqual({ limit: 2, windowMs: 10 * 60 * 1000 });
+    expect(cfg.signinIp).toEqual({ limit: 3, windowMs: 5 * 60 * 1000 });
+    expect(cfg.signinAccount).toEqual({ limit: 2, windowMs: 5 * 60 * 1000 });
+
+    let nowMs = 1_000_000;
+    const ipLim = createRateLimiter(
+      () => cfg.signupIp,
+      () => nowMs,
+    );
+    const acctLim = createRateLimiter(
+      () => cfg.signupAccount,
+      () => nowMs,
+    );
+    const req = new Request("http://localhost/", { headers: { "x-forwarded-for": "203.0.113.9" } });
+
+    enforceRateLimit(ipLim, req);
+    enforceRateLimit(ipLim, req);
+    let ipMsg = "";
+    try {
+      enforceRateLimit(ipLim, req);
+    } catch (e) {
+      ipMsg = (e as Error).message;
+    }
+
+    enforceAccountRateLimit(acctLim, "Learner@Example.com");
+    enforceAccountRateLimit(acctLim, "learner@example.com");
+    let acctMsg = "";
+    try {
+      enforceAccountRateLimit(acctLim, "learner@example.com");
+    } catch (e) {
+      acctMsg = (e as Error).message;
+    }
+
+    expect(ipMsg).toBe("Please wait a few minutes and try again.");
+    expect(acctMsg).toBe(ipMsg);
+
+    nowMs += 10 * 60 * 1000 + 1;
+    expect(() => enforceRateLimit(ipLim, req)).not.toThrow();
+    expect(() => enforceAccountRateLimit(acctLim, "learner@example.com")).not.toThrow();
   });
 });
