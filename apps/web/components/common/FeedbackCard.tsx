@@ -9,12 +9,44 @@ import feedbackMessages from "@/messages/groups/feedback.json";
 const F = feedbackMessages;
 
 const FACES = [
-  { rating: 1, emoji: "😟", label: F.rating1 },
-  { rating: 2, emoji: "😕", label: F.rating2 },
-  { rating: 3, emoji: "😐", label: F.rating3 },
-  { rating: 4, emoji: "🙂", label: F.rating4 },
-  { rating: 5, emoji: "😄", label: F.rating5 },
+  { rating: 1, label: F.rating1 },
+  { rating: 2, label: F.rating2 },
+  { rating: 3, label: F.rating3 },
+  { rating: 4, label: F.rating4 },
+  { rating: 5, label: F.rating5 },
 ] as const;
+
+function FaceIcon({ rating }: { rating: 1 | 2 | 3 | 4 | 5 }) {
+  const mouthPath =
+    rating === 1
+      ? "M8 17c1.2-1.8 2.6-2.5 4-2.5s2.8.7 4 2.5"
+      : rating === 2
+        ? "M8.5 16.2c1.2-.9 2.3-1.2 3.5-1.2s2.3.3 3.5 1.2"
+        : rating === 3
+          ? "M8.5 15.5h7"
+          : rating === 4
+            ? "M8.5 14.5c1.1 1.1 2.2 1.6 3.5 1.6s2.4-.5 3.5-1.6"
+            : "M7.5 13.8c1.1 2.2 2.6 3.2 4.5 3.2s3.4-1 4.5-3.2";
+
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9.5" />
+      <circle cx="9" cy="10" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="10" r="0.9" fill="currentColor" stroke="none" />
+      <path d={mouthPath} />
+    </svg>
+  );
+}
 
 export function FeedbackCard({ route, sessionId }: { route: string; sessionId?: string }) {
   const [rating, setRating] = useState<number | null>(null);
@@ -94,9 +126,7 @@ export function FeedbackCard({ route, sessionId }: { route: string; sessionId?: 
                       : "border-line bg-ground text-ink"
                   }`}
                 >
-                  <span aria-hidden="true" className="text-[20px] leading-none">
-                    {face.emoji}
-                  </span>
+                  <FaceIcon rating={face.rating} />
                   <span className="mt-1 font-body text-[11px] font-bold leading-tight">
                     {face.label}
                   </span>
