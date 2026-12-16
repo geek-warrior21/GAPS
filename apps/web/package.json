@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "pnpm --filter @gaps/content content:manifest && next build && cp -r .next/static .next/standalone/apps/web/.next/static",
-    "build:e2e": "pnpm --filter @gaps/content content:manifest && NEXT_DIST_DIR=.next-e2e next build && cp -r .next-e2e/static .next-e2e/standalone/apps/web/.next-e2e/static",
+    "build": "pnpm --filter @gaps/content content:manifest && next build && cp -r .next/static .next/standalone/apps/web/.next/static && cp -r public .next/standalone/apps/web/public",
+    "build:e2e": "pnpm --filter @gaps/content content:manifest && NEXT_DIST_DIR=.next-e2e next build && cp -r .next-e2e/static .next-e2e/standalone/apps/web/.next-e2e/static && cp -r public .next-e2e/standalone/apps/web/public",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
