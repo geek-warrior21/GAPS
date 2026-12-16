@@ -17,7 +17,6 @@ import {
   eq,
   itemInstances,
   learningSessions,
-  pedagogyStats,
   sql,
   users,
   type DbClient,
@@ -42,6 +41,10 @@ import {
   type RouteUseRecord,
 } from "@gaps/intelligence";
 import { cryptoRng } from "../auth/learner";
+import {
+  syncPracticeStatusOnAttemptTx,
+  syncSessionPedagogyOnAttemptTx,
+} from "../intel/pedagogy-sync";
 import { gradeMethodV2FixtureItem, stripMethodV2ItemForClient } from "./fixture-world";
 import { loadV2ConceptFromDb, type LoadedV2Concept } from "./sync-v2";
 
@@ -104,10 +107,25 @@ function getMethodState(session: { readonly counters?: unknown }): LiveMethodV1S
   return counters.methodV1 as LiveMethodV1SessionState;
 }
 
-function moveFamilyForRoute(route: LeadRoute): string {
+function moveFamilyForRoute(
+  route: LeadRoute,
+): "EXPLAIN_PICTURE" | "EXPLAIN_STEPS" | "EXPLAIN_EVERYDAY" {
   if (route === "picture") return "EXPLAIN_PICTURE";
   if (route === "steps") return "EXPLAIN_STEPS";
   return "EXPLAIN_EVERYDAY";
+}
+
+async function nextMonotonicSessionTimestamp(db: DbClient, sessionId: string): Promise<Date> {
+  const rows = await db.execute(sql`
+    SELECT GREATEST(
+      (SELECT MAX(created_at) FROM decision_traces WHERE session_id = ${sessionId}),
+      (SELECT MAX(created_at) FROM attempts WHERE session_id = ${sessionId}),
+      (SELECT MAX(created_at) FROM events WHERE session_id = ${sessionId})
+    ) AS max_ts
+  `);
+  const raw = (rows as unknown as Array<{ max_ts?: unknown }>)[0]?.max_ts;
+  const maxMs = raw instanceof Date ? raw.getTime() : typeof raw === "string" ? Date.parse(raw) : 0;
+  return new Date(Math.max(Date.now(), Number.isFinite(maxMs) ? maxMs + 1 : 0));
 }
 
 async function loadPersistedMethodState(
@@ -154,48 +172,25 @@ async function savePersistedMethodState(
     .where(eq(users.id, studentId));
 }
 
-async function recordPedagogyRouteUse(
-  db: DbClient,
-  studentId: string,
-  chapterId: string,
-  route: LeadRoute,
-  succeededDelta: 0 | 1,
-  triedDelta: 0 | 1,
-): Promise<void> {
-  const moveFamily = moveFamilyForRoute(route);
-  await db
-    .insert(pedagogyStats)
-    .values({
-      studentId,
-      unitId: chapterId,
-      moveFamily,
-      tried: triedDelta,
-      success: succeededDelta,
-      selfReportN: 0,
-      updatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: [pedagogyStats.studentId, pedagogyStats.unitId, pedagogyStats.moveFamily],
-      set: {
-        tried: sql`${pedagogyStats.tried} + ${triedDelta}`,
-        success: sql`${pedagogyStats.success} + ${succeededDelta}`,
-        updatedAt: new Date(),
-      },
-    });
-}
-
 async function writeMethodDecisionTrace(
   db: DbClient,
   params: {
     readonly studentId: string;
     readonly sessionId: string;
+    readonly conceptId: string;
+    readonly unitId: string;
+    readonly stepSeq: number;
+    readonly mode: string;
     readonly stepId: string;
     readonly phase: MethodPhase;
     readonly kind: string;
     readonly ruleFired: MethodRuleId | null;
     readonly route?: LeadRoute;
+    readonly action?: string;
+    readonly moveFamily?: string;
     readonly itemId?: string | null;
     readonly evidenceGrade?: EvidenceGrade;
+    readonly createdAt: Date;
   },
 ): Promise<void> {
   await db.insert(decisionTraces).values({
@@ -207,14 +202,22 @@ async function writeMethodDecisionTrace(
     beatId: params.stepId,
     moveId: params.ruleFired ?? params.kind,
     context: {
+      conceptId: params.conceptId,
+      unitId: params.unitId,
+      stepSeq: params.stepSeq,
+      mode: params.mode,
       phase: params.phase,
       kind: params.kind,
       ...(params.route ? { route: params.route } : {}),
+      ...(params.moveFamily ? { moveFamily: params.moveFamily } : {}),
     },
     result: {
+      conceptId: params.conceptId,
       phase: params.phase,
       ruleFired: params.ruleFired,
       kind: params.kind,
+      ...(params.action ? { action: params.action } : {}),
+      ...(params.moveFamily ? { moveFamily: params.moveFamily } : {}),
       ...(params.route ? { route: params.route } : {}),
       ...(params.itemId ? { itemId: params.itemId } : {}),
       ...(params.evidenceGrade ? { evidenceGrade: params.evidenceGrade } : {}),
@@ -223,6 +226,7 @@ async function writeMethodDecisionTrace(
     provider: "rules",
     fallbackUsed: false,
     latencyMs: 0,
+    createdAt: params.createdAt,
   });
 }
 
@@ -476,13 +480,24 @@ export async function startMethodV1LiveSession(params: {
   await writeMethodDecisionTrace(db, {
     studentId,
     sessionId,
+    conceptId: focusConceptId,
+    unitId: loadedV2.chapterId,
+    stepSeq: 1,
+    mode,
     stepId: firstStep.id,
     phase: firstStep.phase,
     kind: firstStep.kind,
     ruleFired: r4.ruleFired,
     route: r4.route,
+    ...(firstStep.kind === "lead_explanation"
+      ? {
+          action: "EXPLAIN",
+          moveFamily: moveFamilyForRoute(firstStep.route ?? r4.route),
+        }
+      : {}),
     itemId: firstItem?.id ?? null,
     evidenceGrade: firstStep.evidenceGrade,
+    createdAt: new Date(),
   });
 
   await savePersistedMethodState(db, studentId, {
@@ -552,10 +567,16 @@ export async function advanceMethodV1LiveStep(
         ...persisted,
         resumePhaseByConcept: remainingResume,
       });
+      const now = new Date();
       await db
         .update(learningSessions)
-        .set({ status: "completed", endedAt: new Date() })
+        .set({ status: "completed", endedAt: now })
         .where(eq(learningSessions.id, session.id));
+      await syncPracticeStatusOnAttemptTx(db, {
+        studentId,
+        conceptId: state.conceptId,
+        now,
+      });
       return {
         step: session.currentStep as StepDto,
         sessionCompleted: true,
@@ -580,10 +601,10 @@ export async function advanceMethodV1LiveStep(
   let showRouteLoggedAtAttempt = state.showRouteLoggedAtAttempt;
   let checkedAttemptsSinceShow = state.checkedAttemptsSinceShow;
   let showRouteOutcomeRecorded = state.showRouteOutcomeRecorded;
+  let explainRoute: LeadRoute | undefined;
 
   if (stepForTurn.kind === "lead_explanation") {
-    const route = stepForTurn.route ?? state.leadRoute;
-    await recordPedagogyRouteUse(db, studentId, state.chapterId, route, 0, 1);
+    explainRoute = stepForTurn.route ?? state.leadRoute;
     showRouteLoggedAtAttempt = nextSeq;
     checkedAttemptsSinceShow = 0;
     showRouteOutcomeRecorded = false;
@@ -617,16 +638,23 @@ export async function advanceMethodV1LiveStep(
     })
     .where(eq(learningSessions.id, session.id));
 
+  const stepTraceAt = await nextMonotonicSessionTimestamp(db, session.id);
   await writeMethodDecisionTrace(db, {
     studentId,
     sessionId: session.id,
+    conceptId: state.conceptId,
+    unitId: state.chapterId,
+    stepSeq: nextSeq,
+    mode: session.mode,
     stepId: stepForTurn.id,
     phase: stepForTurn.phase,
     kind: stepForTurn.kind,
     ruleFired,
-    route: stepForTurn.route,
+    route: explainRoute ?? stepForTurn.route,
+    ...(explainRoute ? { action: "EXPLAIN", moveFamily: moveFamilyForRoute(explainRoute) } : {}),
     itemId: nextItem?.id ?? null,
     evidenceGrade: stepForTurn.evidenceGrade,
+    createdAt: stepTraceAt,
   });
 
   const nextResume = { ...persisted.resumePhaseByConcept };
@@ -713,9 +741,6 @@ export async function processMethodV1LiveAttempt(
           -settings.routeWindow,
         ),
       };
-      if (succeeded) {
-        await recordPedagogyRouteUse(db, studentId, state.chapterId, state.leadRoute, 1, 0);
-      }
     }
   }
 
@@ -804,6 +829,8 @@ export async function processMethodV1LiveAttempt(
     spareCountByConcept,
   });
 
+  const attemptAt = await nextMonotonicSessionTimestamp(db, session.id);
+
   await db
     .update(learningSessions)
     .set({ counters: { methodV1: updatedStateBeforeAdvance } })
@@ -812,6 +839,10 @@ export async function processMethodV1LiveAttempt(
   await writeMethodDecisionTrace(db, {
     studentId,
     sessionId: session.id,
+    conceptId: state.conceptId,
+    unitId: state.chapterId,
+    stepSeq: session.stepSeq,
+    mode: session.mode,
     stepId: currentStep.id,
     phase: currentStep.phase,
     kind: currentStep.kind,
@@ -819,6 +850,36 @@ export async function processMethodV1LiveAttempt(
     route: state.leadRoute,
     itemId: item.id,
     evidenceGrade: graded.evidenceGrade,
+    createdAt: attemptAt,
+  });
+
+  await db.insert(attempts).values({
+    id: attemptId,
+    sessionId: session.id,
+    studentId,
+    worldId: session.worldId,
+    clientAttemptId: payload.clientAttemptId,
+    stepSeq: session.stepSeq,
+    itemInstanceId: state.activeItemInstanceId,
+    conceptId: state.conceptId,
+    rawAnswer: String(payload.rawAnswer ?? "").slice(0, 64),
+    parsed: {
+      ...graded.parsedMetadata,
+      phase: currentStep.phase,
+      ruleFired,
+    },
+    outcome: attemptOutcome,
+    misconceptionId: graded.misconceptionId,
+    assistanceLevel: assistance,
+    assistanceSource: assistance > 0 ? ["hint"] : [],
+    evidenceGrade: graded.evidenceGrade,
+    contentTier: "T3",
+    tryNo: payload.tryNo ?? 1,
+    isReview: currentStep.kind === "review_item",
+    mode: session.mode,
+    verifierVersion: graded.verifierVersion,
+    response: {},
+    createdAt: attemptAt,
   });
 
   const refreshedSession = {
@@ -851,33 +912,23 @@ export async function processMethodV1LiveAttempt(
       : {}),
   } as unknown as SubmitAttemptResponse;
 
-  await db.insert(attempts).values({
-    id: attemptId,
-    sessionId: session.id,
+  await db.update(attempts).set({ response: responsePayload }).where(eq(attempts.id, attemptId));
+
+  await syncSessionPedagogyOnAttemptTx(db, {
     studentId,
-    worldId: session.worldId,
-    clientAttemptId: payload.clientAttemptId,
-    stepSeq: session.stepSeq,
-    itemInstanceId: state.activeItemInstanceId,
+    sessionId: session.id,
     conceptId: state.conceptId,
-    rawAnswer: String(payload.rawAnswer ?? "").slice(0, 64),
-    parsed: {
-      ...graded.parsedMetadata,
-      phase: currentStep.phase,
-      ruleFired,
-    },
-    outcome: attemptOutcome,
-    misconceptionId: graded.misconceptionId,
-    assistanceLevel: assistance,
-    assistanceSource: assistance > 0 ? ["hint"] : [],
-    evidenceGrade: graded.evidenceGrade,
-    contentTier: "T3",
-    tryNo: payload.tryNo ?? 1,
-    isReview: currentStep.kind === "review_item",
     mode: session.mode,
-    verifierVersion: graded.verifierVersion,
-    response: responsePayload,
+    newAttemptId: attemptId,
+    now: attemptAt,
   });
+  if (graded.evidenceGrade === "E2") {
+    await syncPracticeStatusOnAttemptTx(db, {
+      studentId,
+      conceptId: state.conceptId,
+      now: attemptAt,
+    });
+  }
 
   return responsePayload;
 }
@@ -942,7 +993,6 @@ export async function requestMethodV1LiveHelp(
     const exp =
       loaded.concept.explanations.find((e) => e.route === route) ?? loaded.concept.explanations[0]!;
     nextAssistance = Math.max(nextAssistance, 1) as 0 | 1 | 2 | 3;
-    await recordPedagogyRouteUse(db, studentId, state.chapterId, route, 0, 1);
     helpContent = {
       kind: "explanation",
       route: exp.route,
@@ -963,19 +1013,30 @@ export async function requestMethodV1LiveHelp(
     .set({ counters: { methodV1: nextState } })
     .where(eq(learningSessions.id, session.id));
 
+  const helpRoute: LeadRoute =
+    req.route === "picture" || req.route === "everyday" || req.route === "steps"
+      ? req.route
+      : state.leadRoute;
+  const helpAt = await nextMonotonicSessionTimestamp(db, session.id);
+
   await writeMethodDecisionTrace(db, {
     studentId,
     sessionId: session.id,
+    conceptId: state.conceptId,
+    unitId: state.chapterId,
+    stepSeq: session.stepSeq,
+    mode: session.mode,
     stepId: currentStep.id,
     phase: currentStep.phase,
     kind: `help_${req.kind}`,
     ruleFired: null,
-    route:
-      req.route === "picture" || req.route === "everyday" || req.route === "steps"
-        ? req.route
-        : state.leadRoute,
+    route: helpRoute,
+    ...(req.kind === "explanation"
+      ? { action: "EXPLAIN", moveFamily: moveFamilyForRoute(helpRoute) }
+      : {}),
     itemId: item?.id ?? null,
     evidenceGrade: "E3",
+    createdAt: helpAt,
   });
 
   return {

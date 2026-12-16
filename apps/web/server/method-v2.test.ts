@@ -12,6 +12,7 @@ import {
   packItems,
   pedagogyStats,
   users,
+  verifyStudentReplay,
 } from "@gaps/db";
 import { replayBeliefs, VERIFIER_VERSION, type CheckedAttempt } from "@gaps/domain";
 import { checkStudentAiPermission } from "./ai/gateway";
@@ -367,7 +368,29 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
     }
     expect(phasesSeen).toEqual(["PREVIEW", "SHOW", "GUIDE"]);
 
-    // 6. Verify R4 route logged in pedagogy_stats and decision_traces carry phase + method-1.0
+    // Submit an unassisted correct answer in GUIDE so the EXPLAIN_STEPS move trace
+    // settles against an independent checked attempt per §A14 pedagogy projection.
+    const guideItem = (current as unknown as { item?: { id: string; prompt?: string } }).item!;
+    const guideAnswer = guideItem.prompt?.includes("x^2 - 7x")
+      ? "5"
+      : guideItem.prompt?.includes("x^2 - 9x")
+        ? "7"
+        : "6";
+    await processSessionAttempt(
+      studentId,
+      sessionId,
+      {
+        clientAttemptId: `ca_m1_guide_${Date.now()}`,
+        itemInstanceId: guideItem.id,
+        rawAnswer: guideAnswer,
+        assistanceLevel: 0,
+        tryNo: 1,
+        latencyMs: 1200,
+      },
+      db,
+    );
+
+    // 6. Verify R4 route logged in pedagogy_stats, replay matches 100%, and decision_traces carry phase + method-1.0
     const stats = await db
       .select()
       .from(pedagogyStats)
@@ -375,6 +398,10 @@ describe("Show–Guide–Solo v2 fixture world (safety, I9, E3, happy path)", ()
         and(eq(pedagogyStats.studentId, studentId), eq(pedagogyStats.unitId, proc!.chapterId)),
       );
     expect(stats.some((s) => s.moveFamily === "EXPLAIN_STEPS" && s.tried >= 1)).toBe(true);
+
+    const replay = await verifyStudentReplay(studentId, db);
+    expect(replay.mismatches).toEqual([]);
+    expect(replay.ok).toBe(true);
 
     const traces = await db
       .select()
