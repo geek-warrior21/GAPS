@@ -6,6 +6,8 @@ import {
   consentRecords,
   deletionRequests,
   eq,
+  errorEvents,
+  errorGroups,
   getDb,
   jobs,
   llmCalls,
@@ -295,6 +297,88 @@ describe("ops tick (Session 10)", () => {
         .select()
         .from(llmCalls)
         .where(eq(llmCalls.id, `llm_keep_${stamp}`)),
+    ).toHaveLength(1);
+
+    // Error tracking retention: prunes events > 30d and resolved groups > 30d; keeps open groups.
+    const oldResolvedGroup = `erg_old_res_${stamp}`;
+    const oldOpenGroup = `erg_old_open_${stamp}`;
+    await db.insert(errorGroups).values([
+      {
+        id: oldResolvedGroup,
+        fingerprint: `fp_old_res_${stamp}`,
+        source: "server",
+        name: "OldResolvedError",
+        message: "old resolved",
+        firstSeen: old,
+        lastSeen: old,
+        count: 1,
+        firstAppVersion: "0.1.0",
+        lastAppVersion: "0.1.0",
+        appVersions: ["0.1.0"],
+        topRoute: "/api/test",
+        status: "resolved",
+        resolvedAt: old,
+      },
+      {
+        id: oldOpenGroup,
+        fingerprint: `fp_old_open_${stamp}`,
+        source: "server",
+        name: "OldOpenError",
+        message: "old open",
+        firstSeen: old,
+        lastSeen: old,
+        count: 1,
+        firstAppVersion: "0.1.0",
+        lastAppVersion: "0.1.0",
+        appVersions: ["0.1.0"],
+        topRoute: "/api/test",
+        status: "open",
+      },
+    ]);
+    await db.insert(errorEvents).values([
+      {
+        id: `ere_old_${stamp}`,
+        groupId: oldOpenGroup,
+        occurredAt: old,
+        route: "/api/test",
+        appVersion: "0.1.0",
+        role: "signed_out",
+        browserFamily: "Server",
+        osFamily: "Server",
+        stack: "Error: old",
+      },
+      {
+        id: `ere_new_${stamp}`,
+        groupId: oldOpenGroup,
+        occurredAt: now,
+        route: "/api/test",
+        appVersion: "0.1.0",
+        role: "signed_out",
+        browserFamily: "Server",
+        osFamily: "Server",
+        stack: "Error: new",
+      },
+    ]);
+    const errPrune = await pruneByRetention(db, now, {});
+    expect(errPrune.errorEvents).toBeGreaterThanOrEqual(1);
+    expect(errPrune.errorGroups).toBeGreaterThanOrEqual(1);
+    expect(
+      await db.select().from(errorGroups).where(eq(errorGroups.id, oldResolvedGroup)),
+    ).toHaveLength(0);
+    expect(
+      await db.select().from(errorGroups).where(eq(errorGroups.id, oldOpenGroup)),
+    ).toHaveLength(1);
+    expect(
+      await db
+        .select()
+        .from(errorEvents)
+        .where(eq(errorEvents.id, `ere_old_${stamp}`)),
+    ).toHaveLength(0);
+    expect(
+      await db
+        .select()
+        .from(errorEvents)
+        .where(eq(errorEvents.id, `ere_new_${stamp}`)),
     ).toHaveLength(1);
   });
 

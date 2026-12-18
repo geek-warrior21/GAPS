@@ -1,6 +1,9 @@
 import {
   and,
   authSessions,
+  eq,
+  errorEvents,
+  errorGroups,
   inArray,
   jobs,
   llmCalls,
@@ -46,6 +49,8 @@ export interface RetentionResult {
   readonly jobs: number;
   readonly llmCalls: number;
   readonly stepTimings: number;
+  readonly errorEvents: number;
+  readonly errorGroups: number;
 }
 
 export async function pruneByRetention(
@@ -107,13 +112,54 @@ export async function pruneByRetention(
     .where(inArray(stepTimings.id, timingIds))
     .returning({ id: stepTimings.id });
 
+  const errorDays = readDays(env, "ERRORS_RETENTION_DAYS", 30, 1);
+  let prunedErrorEvents: Array<{ id: string }> = [];
+  let prunedErrorGroups: Array<{ id: string }> = [];
+  if (errorDays > 0) {
+    const errorCutoff = new Date(now.getTime() - errorDays * DAY);
+    const eventIds = db
+      .select({ id: errorEvents.id })
+      .from(errorEvents)
+      .where(lt(errorEvents.occurredAt, errorCutoff))
+      .limit(RETENTION_BATCH);
+    prunedErrorEvents = await db
+      .delete(errorEvents)
+      .where(inArray(errorEvents.id, eventIds))
+      .returning({ id: errorEvents.id });
+
+    const groupIds = db
+      .select({ id: errorGroups.id })
+      .from(errorGroups)
+      .where(
+        and(
+          eq(errorGroups.status, "resolved"),
+          sql`coalesce(${errorGroups.resolvedAt}, ${errorGroups.lastSeen}) < ${errorCutoff.toISOString()}::timestamptz`,
+        ),
+      )
+      .limit(RETENTION_BATCH);
+    prunedErrorGroups = await db
+      .delete(errorGroups)
+      .where(inArray(errorGroups.id, groupIds))
+      .returning({ id: errorGroups.id });
+  }
+
   const result = {
     stepTimings: prunedTimings.length,
     authSessions: prunedSessions.length,
     jobs: prunedJobs.length,
     llmCalls: prunedCalls.length,
+    errorEvents: prunedErrorEvents.length,
+    errorGroups: prunedErrorGroups.length,
   };
-  if (result.authSessions + result.jobs + result.llmCalls + result.stepTimings > 0)
+  if (
+    result.authSessions +
+      result.jobs +
+      result.llmCalls +
+      result.stepTimings +
+      result.errorEvents +
+      result.errorGroups >
+    0
+  )
     log.info("ops.retention", result);
   return result;
 }

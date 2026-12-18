@@ -281,6 +281,13 @@
       "when": 1797423150253,
       "tag": "0039_pwa_events",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797629999827,
+      "tag": "0040_error_tracking",
+      "breakpoints": true
     }
   ]
 }

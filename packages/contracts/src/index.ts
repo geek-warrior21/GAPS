@@ -246,3 +246,4 @@ export * from "./admin";
 export * from "./lesson";
 export * from "./feedback";
 export * from "./pilot-metrics";
+export * from "./errors";

@@ -1357,3 +1357,61 @@ export const pwaEvents = pgTable(
     check("pwa_events_platform_check", sql`${t.platform} IN ('chrome', 'ios', 'in_app', 'other')`),
   ],
 );
+
+/** In-house error tracking: deduplicated error groups (server & client, zero PII). */
+export const errorGroups = pgTable(
+  "error_groups",
+  {
+    id: text("id").primaryKey(),
+    fingerprint: text("fingerprint").notNull(),
+    source: text("source").notNull(), // server | client
+    name: text("name").notNull(),
+    message: text("message").notNull(),
+    firstSeen: timestamp("first_seen", { withTimezone: true }).defaultNow().notNull(),
+    lastSeen: timestamp("last_seen", { withTimezone: true }).defaultNow().notNull(),
+    count: integer("count").default(1).notNull(),
+    firstAppVersion: text("first_app_version").notNull(),
+    lastAppVersion: text("last_app_version").notNull(),
+    appVersions: jsonb("app_versions")
+      .$type<string[]>()
+      .default(sql`'[]'::jsonb`)
+      .notNull(),
+    topRoute: text("top_route").notNull(),
+    status: text("status").default("open").notNull(), // open | resolved | ignored
+    reopenedAt: timestamp("reopened_at", { withTimezone: true }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("error_groups_fingerprint_uidx").on(t.fingerprint),
+    index("error_groups_status_last_seen_idx").on(t.status, t.lastSeen),
+    index("error_groups_source_last_seen_idx").on(t.source, t.lastSeen),
+    index("error_groups_first_seen_idx").on(t.firstSeen),
+    check("error_groups_source_check", sql`${t.source} IN ('server', 'client')`),
+    check("error_groups_status_check", sql`${t.status} IN ('open', 'resolved', 'ignored')`),
+  ],
+);
+
+/** In-house error tracking: individual error occurrences (at most 50 per group, 30-day retention). */
+export const errorEvents = pgTable(
+  "error_events",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => errorGroups.id, { onDelete: "cascade" }),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+    route: text("route").notNull(),
+    method: text("method"),
+    statusCode: integer("status_code"),
+    appVersion: text("app_version").notNull(),
+    role: text("role").notNull(), // learner | staff | signed_out
+    browserFamily: text("browser_family").notNull(),
+    osFamily: text("os_family").notNull(),
+    stack: text("stack").notNull(),
+  },
+  (t) => [
+    index("error_events_group_occurred_idx").on(t.groupId, t.occurredAt),
+    index("error_events_occurred_idx").on(t.occurredAt),
+    check("error_events_role_check", sql`${t.role} IN ('learner', 'staff', 'signed_out')`),
+  ],
+);
