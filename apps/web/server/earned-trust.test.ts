@@ -89,7 +89,6 @@ import {
  * the mock provider only.
  */
 
-const STAFF_ID = "usr_01J00000000000000000000002";
 const tag = () => `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
 function makeReq(path: string, options: { method?: string; cookie?: string; body?: unknown }) {

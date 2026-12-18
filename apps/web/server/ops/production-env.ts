@@ -1,5 +1,6 @@
 import { reasoningEffortProblems } from "@gaps/ai";
 import { isLocalBrowserTestHarness, type SwitchEnv } from "@gaps/contracts/runtime-switches";
+import { log } from "../log";
 
 /**
  * Session 10: a production server refuses to start with a missing or placeholder secret
@@ -124,4 +125,15 @@ export function checkProductionEnv(env: SwitchEnv): ProductionEnvProblem[] {
 export function productionEnvRefusal(env: SwitchEnv): ProductionEnvProblem[] {
   if (env.NODE_ENV !== "production" || isLocalBrowserTestHarness(env)) return [];
   return checkProductionEnv(env);
+}
+
+/** Logs and exits non-zero when production startup env fails validation. */
+export function enforceProductionEnv(env: SwitchEnv): void {
+  const problems = productionEnvRefusal(env);
+  if (problems.length === 0) return;
+  log.error("runtime.production_env_refused", { problems });
+  process.stderr.write(
+    `Gaps will not start: ${problems.map((p) => `${p.key} ${p.reason}`).join(", ")}. See .env.production.example.\n`,
+  );
+  process.exit(1);
 }

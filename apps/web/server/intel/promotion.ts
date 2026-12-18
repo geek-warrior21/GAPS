@@ -253,8 +253,6 @@ export async function runRegradeForPack(
   readonly comebackCardsCreated: number;
 }> {
   return db.transaction(async (tx) => {
-    const txDb = tx as unknown as DbClient;
-
     const promotedItems = await tx
       .select({ id: packItems.id, conceptId: packItems.conceptId })
       .from(packItems)
