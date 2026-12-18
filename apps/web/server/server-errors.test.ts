@@ -1,12 +1,27 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { SignupRequestSchema } from "@gaps/contracts";
-import { closeSqlClients, eq, errorEvents, errorGroups, getDb } from "@gaps/db";
+import {
+  closeSqlClients,
+  eq,
+  errorEvents,
+  errorGroups,
+  getDb,
+  seedDatabase,
+  users,
+} from "@gaps/db";
+import { GET as adminErrorsListHandler } from "@/app/api/v1/admin/errors/route";
+import {
+  GET as adminErrorDetailHandler,
+  PATCH as adminErrorStatusHandler,
+} from "@/app/api/v1/admin/errors/[id]/route";
+import { POST as adminErrorTestHandler } from "@/app/api/v1/admin/errors/test/route";
 import {
   POST as clientErrorsHandler,
   clientErrorsIpLimiter,
 } from "@/app/api/v1/client-errors/route";
 import { serverErrorText } from "@/components/common/server-error-text";
 import { errorResponse } from "./api";
+import { createAuthSession } from "./auth/session";
 import { AuthError } from "./auth/service";
 import {
   flushPendingErrorRecords,
@@ -312,6 +327,104 @@ describe("error scrubber and recorder", () => {
     if (recorded) {
       await db.delete(errorEvents).where(eq(errorEvents.groupId, recorded.id));
       await db.delete(errorGroups).where(eq(errorGroups.id, recorded.id));
+    }
+  });
+
+  it("Console error endpoints refuse signed-out and learner users, and work for staff_admin", async () => {
+    const db = getDb();
+    await seedDatabase(db);
+    resetErrorRecorderForTests();
+
+    const studentToken = (await createAuthSession("stu_01J00000000000000000000001", "personal", db))
+      .token;
+    const [staffRow] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.role, "staff_admin"))
+      .limit(1);
+    const staffToken = (await createAuthSession(staffRow!.id, "personal", db)).token;
+
+    // Signed out -> 401
+    expect(
+      (await adminErrorsListHandler(new Request("http://localhost:3000/api/v1/admin/errors")))
+        .status,
+    ).toBe(401);
+    expect(
+      (
+        await adminErrorTestHandler(
+          new Request("http://localhost:3000/api/v1/admin/errors/test", { method: "POST" }),
+        )
+      ).status,
+    ).toBe(401);
+
+    // Learner -> 403
+    expect(
+      (
+        await adminErrorsListHandler(
+          new Request("http://localhost:3000/api/v1/admin/errors", {
+            headers: { cookie: `gaps_session=${studentToken}` },
+          }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await adminErrorDetailHandler(
+          new Request("http://localhost:3000/api/v1/admin/errors/erg_missing", {
+            headers: { cookie: `gaps_session=${studentToken}` },
+          }),
+          { params: Promise.resolve({ id: "erg_missing" }) },
+        )
+      ).status,
+    ).toBe(403);
+
+    // Staff -> 201 on test error, 200 on list, detail, and PATCH resolve
+    const testRes = await adminErrorTestHandler(
+      new Request("http://localhost:3000/api/v1/admin/errors/test", {
+        method: "POST",
+        headers: { cookie: `gaps_session=${staffToken}`, origin: "http://localhost:3000" },
+      }),
+    );
+    expect(testRes.status).toBe(201);
+    const testBody = (await testRes.json()) as { ok: true; groupId: string | null };
+    expect(testBody.ok).toBe(true);
+    expect(testBody.groupId).toBeTruthy();
+
+    const listRes = await adminErrorsListHandler(
+      new Request("http://localhost:3000/api/v1/admin/errors?status=open&source=server", {
+        headers: { cookie: `gaps_session=${staffToken}` },
+      }),
+    );
+    expect(listRes.status).toBe(200);
+    const listBody = (await listRes.json()) as { groups: Array<{ id: string }> };
+    expect(listBody.groups.some((g) => g.id === testBody.groupId)).toBe(true);
+
+    const detailRes = await adminErrorDetailHandler(
+      new Request(`http://localhost:3000/api/v1/admin/errors/${testBody.groupId}`, {
+        headers: { cookie: `gaps_session=${staffToken}` },
+      }),
+      { params: Promise.resolve({ id: testBody.groupId! }) },
+    );
+    expect(detailRes.status).toBe(200);
+
+    const patchRes = await adminErrorStatusHandler(
+      new Request(`http://localhost:3000/api/v1/admin/errors/${testBody.groupId}`, {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          cookie: `gaps_session=${staffToken}`,
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({ status: "resolved" }),
+      }),
+      { params: Promise.resolve({ id: testBody.groupId! }) },
+    );
+    expect(patchRes.status).toBe(200);
+    expect(((await patchRes.json()) as { status: string }).status).toBe("resolved");
+
+    if (testBody.groupId) {
+      await db.delete(errorEvents).where(eq(errorEvents.groupId, testBody.groupId));
+      await db.delete(errorGroups).where(eq(errorGroups.id, testBody.groupId));
     }
   });
 });

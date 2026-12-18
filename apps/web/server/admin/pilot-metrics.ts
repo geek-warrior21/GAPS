@@ -26,6 +26,7 @@ import {
   type DbClient,
 } from "@gaps/db";
 import { log } from "../log";
+import { countPilotErrorBasics } from "./errors";
 import { listInvites } from "./invites";
 
 const SNAPSHOT_ID = "current";
@@ -448,6 +449,8 @@ export async function computePilotMetrics(
       fromInvites: counts.fromInvites,
     }));
 
+  const errorBasics = await countPilotErrorBasics(db, now);
+
   return PilotMetricsResponseSchema.parse({
     computedAt: now.toISOString(),
     gateMinLessons,
@@ -465,6 +468,8 @@ export async function computePilotMetrics(
       totalSessions,
       installedAppSessionPct,
       pwaInstallFunnel,
+      errorsLast24Hours: errorBasics.errorsLast24Hours,
+      newErrorGroupsToday: errorBasics.newErrorGroupsToday,
     },
     methodByKnowledgeType,
   });

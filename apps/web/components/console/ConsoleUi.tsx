@@ -24,6 +24,7 @@ export function ConsoleFrame({
     ["/console/review", C.navReview],
     ["/console/catalog", C.navCatalog],
     ["/console/feedback", C.navFeedback],
+    ["/console/errors", C.navErrors],
     ["/console/pilot", C.navPilot],
     ["/console/staff", C.navStaff],
   ] as const;

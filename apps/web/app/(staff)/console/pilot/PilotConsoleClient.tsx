@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import type { MetricRateDto, PilotMetricsResponse, RouteMetricRateDto } from "@gaps/contracts";
 import { ConsoleFrame, DataTable, useApi } from "@/components/console/ConsoleUi";
 import { Button } from "@/components/ui/Button";
@@ -55,7 +56,7 @@ export function PilotConsoleClient() {
 
       {data && (
         <div className="space-y-6" data-testid="pilot-metrics-dashboard">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="rounded-[var(--radius-md)] border border-line bg-surface p-3">
               <p className="font-body text-[12px] font-semibold text-text">{C.pilotActiveWeek}</p>
               <p className="font-display text-[22px] font-bold text-ink">
@@ -106,6 +107,28 @@ export function PilotConsoleClient() {
                   : `${data.basics.installedAppSessionPct}%`}
               </p>
             </div>
+            <Link
+              href="/console/errors"
+              prefetch={false}
+              className="rounded-[var(--radius-md)] border border-line bg-surface p-3 hover:bg-surface-2 ui-focus-ring"
+            >
+              <p className="font-body text-[12px] font-semibold text-text">{C.pilotErrors24h}</p>
+              <p className="font-display text-[22px] font-bold text-ink">
+                {data.basics.errorsLast24Hours}
+              </p>
+            </Link>
+            <Link
+              href="/console/errors"
+              prefetch={false}
+              className="rounded-[var(--radius-md)] border border-line bg-surface p-3 hover:bg-surface-2 ui-focus-ring"
+            >
+              <p className="font-body text-[12px] font-semibold text-text">
+                {C.pilotNewErrorGroupsToday}
+              </p>
+              <p className="font-display text-[22px] font-bold text-ink">
+                {data.basics.newErrorGroupsToday}
+              </p>
+            </Link>
           </div>
 
           <section className="rounded-[var(--radius-md)] border border-line bg-surface p-4">

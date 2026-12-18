@@ -67,4 +67,19 @@ describe("GET /api/v1/health snapshot", () => {
     ).toBe("confirmed");
     expect((await snapshot({ LLM_PROVIDER: "mock" })).body).not.toHaveProperty("aiProviderTerms");
   });
+
+  it("reports status: degraded with HTTP 200 when server errors exceed ERRORS_DEGRADED_PER_HOUR", async () => {
+    const result = await getHealthSnapshot({
+      checkDb: async () => ({ ok: true, latencyMs: 2 }),
+      checkLlm: () => "disabled",
+      countPractice: async () => ({ concepts: 2, total: 16 }),
+      countServerErrorsLastHour: async () => 51,
+      env: { ERRORS_DEGRADED_PER_HOUR: "50" },
+      version: "0.1.0",
+    });
+
+    expect(result.httpStatus).toBe(200);
+    expect(result.body.status).toBe("degraded");
+    expect(result.body.db).toBe("ok");
+  });
 });

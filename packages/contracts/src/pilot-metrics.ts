@@ -74,6 +74,8 @@ export const PilotMetricsResponseSchema = z.object({
     totalSessions: z.number().int().min(0),
     installedAppSessionPct: z.number().min(0).max(100).nullable(),
     pwaInstallFunnel: PwaInstallFunnelSchema,
+    errorsLast24Hours: z.number().int().min(0).default(0),
+    newErrorGroupsToday: z.number().int().min(0).default(0),
   }),
   methodByKnowledgeType: z.array(MethodKnowledgeTypeMetricsSchema),
 });

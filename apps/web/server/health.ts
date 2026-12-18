@@ -3,6 +3,8 @@ import { HealthResponseSchema, type HealthResponse } from "@gaps/contracts";
 import { checkDatabaseHealth, loadRootEnv, type DatabaseHealthResult } from "@gaps/db";
 import { APP_VERSION } from "./env";
 import { staffTotpHealth } from "./auth/totp-key";
+import { countServerErrorsLastHour } from "./admin/errors";
+import { readErrorsDegradedPerHour } from "./errors/recorder";
 import { log } from "./log";
 import { ensureContentApprovals } from "./content-review/approvals";
 import { ALL_CURATED_CONCEPTS } from "./content-review/catalog";
@@ -20,6 +22,7 @@ async function countCuratedPractice(): Promise<{ concepts: number; total: number
 export interface HealthDependencies {
   readonly checkDb?: () => Promise<DatabaseHealthResult>;
   readonly countPractice?: () => Promise<{ concepts: number; total: number }>;
+  readonly countServerErrorsLastHour?: () => Promise<number>;
   readonly checkLlm?: () => LlmHealthStatus;
   readonly env?: Record<string, string | undefined>;
   readonly version?: string;
@@ -56,21 +59,35 @@ export async function getHealthSnapshot(
     }
   }
 
+  const env = deps.env ?? process.env;
+  let serverErrorsLastHour = 0;
+  if (dbResult.ok) {
+    try {
+      serverErrorsLastHour = await (deps.countServerErrorsLastHour ?? countServerErrorsLastHour)();
+    } catch {
+      serverErrorsLastHour = 0;
+    }
+  }
+  const errorThreshold = readErrorsDegradedPerHour(env);
+  const degradedByErrors = dbResult.ok && serverErrorsLastHour > errorThreshold;
+
   const body = HealthResponseSchema.parse({
-    status: dbResult.ok ? "ok" : "degraded",
+    status: dbResult.ok && !degradedByErrors ? "ok" : "degraded",
     db: dbResult.ok ? "ok" : "error",
     llm,
     version,
     staffTotp: staffTotpHealth(),
-    ...providerTermsField(deps.env ?? process.env),
+    ...providerTermsField(env),
     ...(practice ? { practice } : {}),
   });
 
-  if (!dbResult.ok) {
+  if (!dbResult.ok || degradedByErrors) {
     log.warn("health.check_degraded", {
       db: body.db,
       llm: body.llm,
       latencyMs: dbResult.latencyMs,
+      serverErrorsLastHour,
+      errorThreshold,
     });
   }
 
