@@ -16,12 +16,12 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-12-18, Asia/Kolkata.
-- **Status: AVAILABLE — Gem completed In-House Error Tracking (`fbdff98`, `5c240a2`, `329e2c3`, `3b9f513`) in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work` (HEAD after docs commit).**
-  - **What landed:** `error_groups` & `error_events` tables (`0040_error_tracking.sql`), scrubber/fingerprinter/coarse UA parser (`apps/web/server/errors/scrub.ts`), non-throwing recorder (`ERRORS_MAX_PER_MINUTE=120`, 50 events/group, `ERRORS_RETENTION_DAYS=30`), server capture (`instrumentation.ts` `onRequestError`, `api.ts` 5xx, ops tick/worker), client capture (`POST /api/v1/client-errors`, `ClientErrorReporter` + `app/error.tsx` + `app/global-error.tsx`), Console UI (`/console/errors`, `/console/errors/[id]`, `"Send a test error"`), `/console/pilot` 24h/today counts, `/api/v1/health` `ERRORS_DEGRADED_PER_HOUR=50` check, and privacy/runbook updates.
-  - **BASIC TEST MODE checks green:** `typecheck`, `lint`, `check:secrets`, `check:no-hardcoded-content`, `copy:check`, `check:no-mock-in-prod`, `content:check`, `vitest run` (`170` files / `1,370` tests), `build:e2e`, `check:bundle` (`16` student routes <= 200.0 KB gzipped).
-  - **Previous baseline (QA-2):** `pnpm verify` green at `d778186` (Vitest 170/1352, Playwright E2E 140/140, replay audit 167 learners, Part E prod smoke 11/11).
-  - **Next:** Run `pnpm ops:migrate` against Supabase before deploying (applies `0040_error_tracking`), deploy, and press **Send a test error** on `/console/errors` (`docs/PILOT_LAUNCH.md`). Clau's `/Users/gyan/Desktop/GAPS-Gem` (`feat/intel`) and `.env.demo.local` were untouched.
+- Updated: 2026-12-19, Asia/Kolkata.
+- **Status: AVAILABLE — Gem completed Brand Logo Swap (`brand: new Gaps logo across favicon, PWA and app`) in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work`.**
+  - **What landed:** Pre-built brand icons in `design/brand/gaps-icons/` (`logo-1024.png` source-only) wired verbatim into `apps/web/app/favicon.ico` + `apps/web/public/icons/`, `apps/web/app/layout.tsx` (`metadata.icons`), `apps/web/app/manifest.ts`, `apps/web/public/sw.js` (`gaps-shell-v2-...`), and `apps/web/components/brand/BrandLogo.tsx` across `Header.tsx`, `app/page.tsx`, `app/login/page.tsx`, `app/signup/page.tsx`, `app/welcome/page.tsx`, `app/offline/page.tsx`, and `app/join/[code]/JoinClassClient.tsx`.
+  - **Checks:** `typecheck`, `lint`, static guards, `manifest.test.ts` + `StudentShell.test.ts` + `login.test.ts` (`9/9`), `check:bundle` (`16` student routes <= 200.0 KB), and standalone HTTP 200 verification on port `3216` passed; screenshots saved to untracked `docs/screens/logo-swap/`.
+  - **Manual founder check pending:** Reinstall PWA on Android (verify maskable safe-zone strokes) and Add to Home Screen on iPhone (verify `apple-touch-icon.png` corners are opaque, not black).
+  - **Previous baseline:** In-house error tracking (`918029e`, `0040_error_tracking.sql`) and QA-2 (`d778186`). Clau's `/Users/gyan/Desktop/GAPS-Gem` (`feat/intel`) and `.env.demo.local` were untouched.
 - **Previous baseline (Launch Kit):** Gem completed the Open-Access Launch Kit (`3cf6a18`–`3625e4b`: `/privacy`, `/terms`, parent acknowledgment, rate limits, feedback, pilot metrics, PWA + `/offline`, `pnpm pilot:prepare`, `docs/PILOT_LAUNCH.md`).
 - **Previous baseline (Session 4b & QA-1):** Gem finished Key-day prep (`docs/KEY_DAY.md`) and QA-1 (`pnpm verify` green at `7546284` + `9925d13`).
 - **Previous baseline (Clau):** Clau finished Session 16 (Session 15 answers + content standard v1)

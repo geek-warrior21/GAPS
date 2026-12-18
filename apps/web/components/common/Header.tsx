@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Avatar } from "@/components/ui/Avatar";
-import { Mascot } from "@/components/ui/Mascot";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { SparksStar } from "@/components/ui/SparksStar";
 
 export interface HeaderProps {
@@ -102,7 +102,7 @@ export function Header({ displayName, sparksTotal = 0 }: HeaderProps) {
               href="/home"
               className="min-w-[44px] min-h-[44px] px-1 inline-flex items-center gap-2 rounded-[var(--radius-md)] ui-focus-ring shrink-0"
             >
-              <Mascot mood="happy" size={32} />
+              <BrandLogo size={32} alt="" />
               <span className="font-display font-extrabold text-[24px] leading-none text-primary">
                 gaps
               </span>
@@ -125,7 +125,7 @@ export function Header({ displayName, sparksTotal = 0 }: HeaderProps) {
             href="/home"
             className="min-w-[44px] min-h-[44px] px-1 inline-flex items-center gap-2 rounded-[var(--radius-md)] ui-focus-ring shrink-0"
           >
-            <Mascot mood="happy" size={36} />
+            <BrandLogo size={36} alt="" />
             <span className="font-display font-extrabold text-[26px] leading-none text-primary">
               gaps
             </span>

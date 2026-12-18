@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
-import { Mascot } from "@/components/ui/Mascot";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ClassCodeEntryLazy } from "@/components/classes/ClassCodeEntryLazy";
 import legalMessages from "@/messages/groups/legal.json";
 import {
@@ -58,7 +58,7 @@ export function JoinClassClient({ rawCode }: { readonly rawCode: string }) {
     <div className="min-h-screen bg-ground flex flex-col">
       <main className="flex-1 w-full max-w-xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <div className="flex items-center gap-3">
-          <Mascot size={48} />
+          <BrandLogo size={48} alt="Gaps" />
           <h1 className="font-display font-bold text-[28px] sm:text-[34px] leading-[1.12] text-ink">
             {CLASS_JOIN_COPY.joinPage.heading}
           </h1>

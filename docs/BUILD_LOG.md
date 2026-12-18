@@ -4082,3 +4082,20 @@ Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). N
 - **Assumptions:**
   - Used `"Something hit a snag."` in `errorBoundary.heading` (`en.json`) instead of `"wrong"` to comply with `copy:check` (`FORBIDDEN_NEGATIVE_WORDS`).
   - Extended `RetentionResult` in `apps/web/server/ops/retention.ts` with `errorEvents` and `errorGroups`, and `PilotMetricsResponseSchema.basics` with `errorsLast24Hours` and `newErrorGroupsToday` (default `0`).
+
+## Brand logo swap: favicon, PWA icons, iOS home-screen, and in-app logo (2026-12-19)
+
+- **Step 1 audit (previous logo/icon references):**
+  - `apps/web/public/icons/`: `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-192-maskable.png`, `icon-512-maskable.png` (old placeholder PNGs; no `app/favicon.ico`, `app/icon.*`, `app/apple-icon.*`, or OG image).
+  - `apps/web/app/layout.tsx`: `metadata.icons.apple = "/icons/apple-touch-icon.png"`, `manifest = "/manifest.webmanifest"`.
+  - `apps/web/app/manifest.ts`: 4 icon entries (`any` and `maskable` referencing `/icons/icon-192-maskable.png`, `/icons/icon-512-maskable.png`).
+  - `apps/web/public/sw.js`: `SHELL_CACHE = "gaps-shell-v1"` precaching `/offline`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`.
+  - Brand-mark `<Mascot>` placements in `Header.tsx`, `app/page.tsx`, `app/login/page.tsx`, `app/signup/page.tsx`, `app/welcome/page.tsx`, `app/offline/page.tsx`, `app/join/[code]/JoinClassClient.tsx`.
+- **Wired:**
+  - Copied all 10 source assets verbatim to `design/brand/gaps-icons/` (`logo-1024.png` kept as source-only, never served).
+  - Copied servable icons verbatim to `apps/web/public/icons/` (`logo-256.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-192.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon-16.png`, `favicon-32.png`) and `apps/web/app/favicon.ico`; deleted obsolete `icon-192-maskable.png` and `icon-512-maskable.png`.
+  - Updated `apps/web/app/layout.tsx` (`metadata.icons` only, no `app/icon.*` or `app/apple-icon.*`), `apps/web/app/manifest.ts` (4 separate `any` / `maskable` entries, name/colours/`start_url` unchanged), and `apps/web/public/sw.js` (bumped cache name to `gaps-shell-v2-...` and precached all new icons).
+  - Created `apps/web/components/brand/BrandLogo.tsx` (`next/image` with `/icons/logo-256.png`, `unoptimized`, `alt=""` when adjacent to `"Gaps"`/`"gaps"`) and replaced the brand-mark `<Mascot>` placements in `Header.tsx`, `app/page.tsx`, `app/login/page.tsx`, `app/signup/page.tsx`, `app/welcome/page.tsx`, `app/offline/page.tsx`, and `app/join/[code]/JoinClassClient.tsx`.
+- **Checks & results:**
+  - `pnpm typecheck`, `pnpm lint`, `pnpm check:secrets` (1,387 files), `pnpm check:no-hardcoded-content` (819 files), `pnpm copy:check`, `pnpm check:no-mock-in-prod`, `pnpm vitest run apps/web/app/manifest.test.ts apps/web/components/common/StudentShell.test.ts apps/web/components/common/login.test.ts` (`3` files / `9` tests passed), `pnpm build:e2e`, `pnpm check:bundle` (`16` student routes within `200.0 KB` gzipped; max `/home` `196.6 KB`).
+  - Standalone production build on port `3216`: `200` on `/manifest.webmanifest`, `/favicon.ico`, `/icons/apple-touch-icon.png`, `/icons/icon-maskable-512.png`, `/icons/icon-maskable-192.png`, `/icons/icon-192.png`, `/icons/icon-512.png`, `/icons/logo-256.png`; zero duplicate icon `<link>` tags; screenshots saved to untracked `docs/screens/logo-swap/`.

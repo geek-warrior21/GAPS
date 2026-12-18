@@ -20,7 +20,7 @@ import {
 import legalMessages from "@/messages/groups/legal.json";
 import signupInviteMessages from "@/messages/groups/signupInvite.json";
 import { Button } from "@/components/ui/Button";
-import { Mascot } from "@/components/ui/Mascot";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { GoogleSignInButton } from "@/components/common/GoogleSignInButton";
 
 import {
@@ -297,11 +297,8 @@ export default function SignupPage() {
     <main className="min-h-screen bg-ground paper flex flex-col items-center justify-center px-4 py-8">
       <div className="w-full max-w-[420px]">
         <header className="mb-6 flex flex-col items-center text-center">
-          <div
-            className="mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-tangerine-soft shadow-[0_0_0_8px_var(--tangerine-halo)]"
-            aria-hidden="true"
-          >
-            <Mascot mood={step === "under_18" ? "thinking" : "happy"} size={76} />
+          <div className="mb-4">
+            <BrandLogo size={76} alt="" priority />
           </div>
           <p className="font-display font-extrabold text-[30px] leading-none tracking-[-0.02em] text-primary">
             {SIGNUP_COPY.wordmark}

@@ -17,7 +17,7 @@ import { LEARNER_LEVEL_OPTIONS } from "@gaps/contracts/age";
 import audienceMessages from "@/messages/groups/audience.json";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Mascot } from "@/components/ui/Mascot";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ClassCodeEntryLazy } from "@/components/classes/ClassCodeEntryLazy";
 import {
   CLASS_JOIN_COPY,
@@ -495,7 +495,7 @@ export default function WelcomePage() {
     <div className="min-h-screen bg-ground paper flex flex-col">
       <header className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-5 pb-2 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Mascot size={48} />
+          <BrandLogo size={48} alt="" />
           <div>
             <span className="font-body text-xs font-bold uppercase tracking-wide text-primary">
               {WELCOME_COPY.eyebrow}

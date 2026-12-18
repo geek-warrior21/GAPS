@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Card } from "@/components/ui/Card";
-import { Mascot } from "@/components/ui/Mascot";
 import { Sprinkles } from "@/components/ui/Sprinkles";
 import messages from "@/messages/en.json";
 import { verifySessionToken } from "@/server/auth/session";
@@ -38,7 +38,7 @@ export default async function LandingPage() {
               </h1>
             </div>
             <div className="shrink-0">
-              <Mascot mood="happy" size={68} />
+              <BrandLogo size={68} alt="" priority />
             </div>
           </div>
 

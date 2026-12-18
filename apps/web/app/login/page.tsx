@@ -6,6 +6,7 @@ import legalMessages from "@/messages/groups/legal.json";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Mascot } from "@/components/ui/Mascot";
 import { GoogleSignInButton } from "@/components/common/GoogleSignInButton";
 import {
@@ -326,7 +327,6 @@ export default function StudentLoginPage() {
     }
   };
 
-  const isLocked = feedback?.kind === "locked";
   // Feedback / Locked / Offline banner, shared by both sign-in tabs.
   const feedbackBanner = feedback ? (
     <div
@@ -348,11 +348,8 @@ export default function StudentLoginPage() {
       <div className="w-full max-w-[420px]">
         {/* Welcome Block */}
         <header className="mb-6 flex flex-col items-center text-center">
-          <div
-            className="mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-tangerine-soft shadow-[0_0_0_8px_var(--tangerine-halo)]"
-            aria-hidden="true"
-          >
-            <Mascot mood={isLocked ? "thinking" : "happy"} size={76} />
+          <div className="mb-4">
+            <BrandLogo size={76} alt="" priority />
           </div>
 
           <p className="font-display font-extrabold text-[30px] leading-none tracking-[-0.02em] text-primary">

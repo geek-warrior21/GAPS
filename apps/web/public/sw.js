@@ -1,13 +1,16 @@
 /* Hand-written service worker: app shell only (/offline, static assets, icons, fonts). */
 const params = new URL(self.location.href).searchParams;
-const SHELL_VERSION = params.get("v") || "v1";
-const SHELL_CACHE = `gaps-shell-${SHELL_VERSION}`;
+const SHELL_VERSION = params.get("v") || "v2";
+const SHELL_CACHE = `gaps-shell-v2-${SHELL_VERSION}`;
 
 const PRECACHE_URLS = [
   "/offline",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/icon-maskable-192.png",
+  "/icons/icon-maskable-512.png",
   "/icons/apple-touch-icon.png",
+  "/icons/logo-256.png",
 ];
 
 const NEVER_CACHE_PREFIXES = [
