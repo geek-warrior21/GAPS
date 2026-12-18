@@ -4099,3 +4099,14 @@ Branch `gem/work` in `~/Desktop/GAPS-Gem-wt` (straight line; BASIC TEST MODE). N
 - **Checks & results:**
   - `pnpm typecheck`, `pnpm lint`, `pnpm check:secrets` (1,387 files), `pnpm check:no-hardcoded-content` (819 files), `pnpm copy:check`, `pnpm check:no-mock-in-prod`, `pnpm vitest run apps/web/app/manifest.test.ts apps/web/components/common/StudentShell.test.ts apps/web/components/common/login.test.ts` (`3` files / `9` tests passed), `pnpm build:e2e`, `pnpm check:bundle` (`16` student routes within `200.0 KB` gzipped; max `/home` `196.6 KB`).
   - Standalone production build on port `3216`: `200` on `/manifest.webmanifest`, `/favicon.ico`, `/icons/apple-touch-icon.png`, `/icons/icon-maskable-512.png`, `/icons/icon-maskable-192.png`, `/icons/icon-192.png`, `/icons/icon-512.png`, `/icons/logo-256.png`; zero duplicate icon `<link>` tags; screenshots saved to untracked `docs/screens/logo-swap/`.
+
+## Codebase check & design refinements (2026-12-19)
+
+- **Visual & design token refinements (`1d417e5` `polish: landing CTAs, mobile home greeting, design tokens, and 44px touch targets`):**
+  - `apps/web/app/page.tsx`: added explicit `bg-primary text-surface` on the primary `"Start learning"` CTA and styled `"I have an account"` with `bg-surface border-2 border-primary text-primary hover:bg-primary-soft` (replacing non-existent `ui-btn-secondary`).
+  - `apps/web/app/home/page.tsx`: hid the duplicate mobile `"Hi {Name}"` `<h1>` (`sr-only md:not-sr-only`) since the mobile `Header` already renders `"Hi {Name}"`; replaced the `@/components/worlds` barrel import with leaf imports and dynamically imported `ConsentPendingScreen`, reducing `/home` first-load JS from `196.6 KB` to **`172.0 KB`** (`-24.6 KB` gzipped).
+  - Replaced non-token Tailwind colours (`bg-amber-100`, `text-red-700`, `text-emerald-800`, `bg-emerald-700`) with design tokens (`orange-soft`/`orange-ink`/`feedback-line`, `green-ink`, `surface`) and upgraded `< 44px` interactive buttons/chips to `min-h-[44px]` in `ErrorsConsoleClient.tsx`, `LibraryConsoleClient.tsx`, `ReviewQueueClient.tsx`, and `WelcomeTopicStep.tsx`.
+- **Warning cleanup (`47b74c4` `chore: eliminate lint warnings and Edge runtime instrumentation warnings`):**
+  - Removed unused `STAFF_ID` (`earned-trust.test.ts`) and `txDb` (`intel/promotion.ts`) — `pnpm lint` now passes with **0 errors, 0 warnings**.
+  - Moved `process.stderr` / `process.exit` startup refusal into `enforceProductionEnv` inside `apps/web/server/ops/production-env.ts` — Turbopack builds now emit **0 Edge Runtime warnings**.
+- **Checks:** `format:check`, `check:secrets` (1,391 files), `check:no-hardcoded-content` (819 files), `copy:check`, `check:no-mock-in-prod`, `typecheck`, `lint` (0 warnings), `vitest run` (`production-env.test.ts`, `earned-trust.test.ts`: `35/35`), `build:e2e`, and `check:bundle` (`16/16` student routes <= `200.0 KB`, `/home` `172.0 KB`) all passed.
