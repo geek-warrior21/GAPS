@@ -6,9 +6,9 @@
   ],
   "lowPriorityFiles": [],
   "rootMainFiles": [
-    "static/chunks/05gelrz7u7rq7.js",
-    "static/chunks/2ijv62yibwjra.js",
-    "static/chunks/2x_51fepd2hqz.js",
+    "static/chunks/3ullfttxvm6em.js",
+    "static/chunks/0p6vdw2ncn6kh.js",
+    "static/chunks/0khaj2cr-xscs.js",
     "static/chunks/2cpxu2a7p3jii.js",
     "static/chunks/turbopack-2u1d16houkiyo.js"
   ],
@@ -16,7 +16,7 @@
   "ampFirstPages": [],
   "rootMainFilesTree": {},
   "pagesChunkGroupBootstrapParams": {
-    "/teacher/cohorts/[id]/students/[studentId]/page": {"otherChunks":["static/chunks/05gelrz7u7rq7.js","static/chunks/2ijv62yibwjra.js","static/chunks/2x_51fepd2hqz.js","static/chunks/2cpxu2a7p3jii.js"],"runtimeModuleIds":[94553]}
+    "/teacher/cohorts/[id]/students/[studentId]/page": {"otherChunks":["static/chunks/3ullfttxvm6em.js","static/chunks/0p6vdw2ncn6kh.js","static/chunks/0khaj2cr-xscs.js","static/chunks/2cpxu2a7p3jii.js"],"runtimeModuleIds":[94553]}
   },
   "chunkLoadingGlobal": "TURBOPACK"
 }

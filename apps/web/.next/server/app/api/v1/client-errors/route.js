@@ -1,0 +1,13 @@
+var R=require("../../../../chunks/[turbopack]_runtime.js")("server/app/api/v1/client-errors/route.js")
+R.c("server/chunks/apps_web_server_auth_rate-limit_ts_0yf03kde5og67._.js")
+R.c("server/chunks/apps_web_server_classes_school_ts_1pqi6505sprca._.js")
+R.c("server/chunks/_04kzsf-21l62h._.js")
+R.c("server/chunks/apps_web_server_auth_guard_ts_16g9az_8bu0_p._.js")
+R.c("server/chunks/apps_web_server_errors_recorder_ts_06h_6i-jl5n21._.js")
+R.c("server/chunks/apps_web_server_0as8q05qt88hs._.js")
+R.c("server/chunks/_0zpsevbx50l90._.js")
+R.c("server/chunks/[root-of-the-server]__1v1-l-83czzsr._.js")
+R.c("server/chunks/[root-of-the-server]__1oe78_-kpcjtr._.js")
+R.c("server/chunks/044u_web__next-internal_server_app_api_v1_client-errors_route_actions_1i7bqg0_5ob3v.js")
+R.m(20093)
+module.exports=R.m(20093).exports

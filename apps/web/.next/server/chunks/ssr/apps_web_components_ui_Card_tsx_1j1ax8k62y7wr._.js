@@ -1,0 +1,3 @@
+module.exports=[31475,a=>{"use strict";var b=a.i(87924);let c={surface:"bg-surface border border-line rounded-[var(--radius-lg)]",hero:"hero-card paper border border-sky-lip/70 overflow-hidden relative",honey:"honey-card border border-honey-lip/80 relative",feedback:"bg-feedback-bg border-2 border-feedback-line rounded-[var(--radius-lg)]",green:"bg-surface border-2 border-green-line rounded-[var(--radius-lg)]"},d={none:"",md:"p-5 sm:p-6",lg:"p-6 sm:p-8"};a.s(["f",0,function({tone:a="surface",padding:e="md",className:f="",children:g,...h}){return(0,b.jsx)("div",{className:`${c[a]} ${d[e]} ${f}`,...h,children:g})}])}];
+
+//# sourceMappingURL=apps_web_components_ui_Card_tsx_1j1ax8k62y7wr._.js.map

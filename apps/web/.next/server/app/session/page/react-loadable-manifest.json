@@ -10,5 +10,26 @@
     "files": [
       "static/chunks/2-mto6dp389yl.js"
     ]
+  },
+  "67869": {
+    "id": 67869,
+    "files": [
+      "static/chunks/1n3pp64s70--m.js",
+      "static/chunks/3pjcs28l1x25v.js",
+      "static/chunks/2f4i-i6be1mbx.js",
+      "static/chunks/3mu5ik5bxz1-9.js"
+    ]
+  },
+  "48273": {
+    "id": 48273,
+    "files": [
+      "static/chunks/43lz9t7_fjt84.js"
+    ]
+  },
+  "37340": {
+    "id": 37340,
+    "files": [
+      "static/chunks/42felueu9_j0_.js"
+    ]
   }
 }

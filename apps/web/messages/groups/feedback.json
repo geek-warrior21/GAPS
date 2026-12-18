@@ -1,0 +1,17 @@
+{
+  "heading": "Tell us how this felt",
+  "lead": "Tap a face to rate this lesson or page. Your note helps us make Gaps clearer.",
+  "facesLabel": "How did it go?",
+  "rating1": "Tough",
+  "rating2": "A bit tricky",
+  "rating3": "Okay",
+  "rating4": "Good",
+  "rating5": "Really helpful",
+  "noteLabel": "Note (optional)",
+  "notePlaceholder": "What worked well or felt confusing?",
+  "submit": "Send feedback",
+  "sending": "Sending…",
+  "thanks": "Thanks for telling us!",
+  "sendAnother": "Send another note",
+  "error": "Could not send feedback right now. Please try again."
+}

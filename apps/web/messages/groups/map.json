@@ -1,0 +1,13 @@
+{
+  "title": "My Map",
+  "subtitle": "Each world is an island. Tap an island to open its map and next step.",
+  "empty": "Your map is waiting. Add a world to put the first island on it.",
+  "aiChecked": "AI-checked",
+  "refreshThis": "Let's refresh this",
+  "whyPracticeClass": "Checked by AI, not yet by a teacher.",
+  "whyPracticeNoClass": "Checked by AI, not yet by a person.",
+  "practiceExplored": "Explored",
+  "practicePractising": "Practising",
+  "practiceConfident": "Confident",
+  "whyThisStatus": "Why this status?"
+}

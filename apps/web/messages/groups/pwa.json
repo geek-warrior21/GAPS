@@ -1,0 +1,21 @@
+{
+  "offlineTitle": "You're offline",
+  "offlineBody": "You're offline. Gaps needs the internet to check your answers.",
+  "offlineRetry": "Try again",
+  "updateReady": "New version ready",
+  "updateButton": "Update",
+  "installTitle": "Add Gaps to your home screen",
+  "installBody": "Open Gaps like an app for faster practice.",
+  "installButton": "Install app",
+  "installDismiss": "Not now",
+  "installedDone": "App installed",
+  "iosTitle": "Install Gaps on iPhone or iPad",
+  "iosStep1": "1. Tap the Share button at the bottom of Safari.",
+  "iosStep2": "2. Scroll down and tap Add to Home Screen.",
+  "iosStep3": "3. Tap Add in the top corner.",
+  "iosClose": "Close",
+  "inAppTitle": "Open in Chrome to install",
+  "inAppBody": "In-app browsers cannot install apps directly. Copy this link and open it in Chrome.",
+  "copyLink": "Copy link",
+  "linkCopied": "Link copied"
+}

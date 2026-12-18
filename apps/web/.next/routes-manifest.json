@@ -65,6 +65,14 @@
       "namedRegex": "^/api/v1/admin/content\\-review/(?<nxtPkind>[^/]+?)/(?<nxtPid>[^/]+?)(?:/)?$"
     },
     {
+      "page": "/api/v1/admin/errors/[id]",
+      "regex": "^/api/v1/admin/errors/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/v1/admin/errors/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
       "page": "/api/v1/admin/invites/[id]/revoke",
       "regex": "^/api/v1/admin/invites/([^/]+?)/revoke(?:/)?$",
       "routeKeys": {
@@ -365,6 +373,14 @@
       "namedRegex": "^/api/v1/worlds/(?<nxtPid>[^/]+?)/quick\\-check(?:/)?$"
     },
     {
+      "page": "/console/errors/[id]",
+      "regex": "^/console/errors/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/console/errors/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
       "page": "/console/packs/[id]",
       "regex": "^/console/packs/([^/]+?)(?:/)?$",
       "routeKeys": {
@@ -505,6 +521,24 @@
       "namedRegex": "^/api/v1/admin/content\\-review(?:/)?$"
     },
     {
+      "page": "/api/v1/admin/errors",
+      "regex": "^/api/v1/admin/errors(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/errors(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/errors/test",
+      "regex": "^/api/v1/admin/errors/test(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/errors/test(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/feedback",
+      "regex": "^/api/v1/admin/feedback(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/feedback(?:/)?$"
+    },
+    {
       "page": "/api/v1/admin/intel/budget",
       "regex": "^/api/v1/admin/intel/budget(?:/)?$",
       "routeKeys": {},
@@ -547,10 +581,34 @@
       "namedRegex": "^/api/v1/admin/invites(?:/)?$"
     },
     {
+      "page": "/api/v1/admin/invites/batch",
+      "regex": "^/api/v1/admin/invites/batch(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/invites/batch(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/invites/batch/revoke",
+      "regex": "^/api/v1/admin/invites/batch/revoke(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/invites/batch/revoke(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/library",
+      "regex": "^/api/v1/admin/library(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/library(?:/)?$"
+    },
+    {
       "page": "/api/v1/admin/packs",
       "regex": "^/api/v1/admin/packs(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/api/v1/admin/packs(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/pilot-metrics",
+      "regex": "^/api/v1/admin/pilot\\-metrics(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/pilot\\-metrics(?:/)?$"
     },
     {
       "page": "/api/v1/admin/plans",
@@ -563,6 +621,12 @@
       "regex": "^/api/v1/admin/plans/sample(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/api/v1/admin/plans/sample(?:/)?$"
+    },
+    {
+      "page": "/api/v1/admin/review/v2-topics",
+      "regex": "^/api/v1/admin/review/v2\\-topics(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/admin/review/v2\\-topics(?:/)?$"
     },
     {
       "page": "/api/v1/admin/staff",
@@ -691,6 +755,18 @@
       "namedRegex": "^/api/v1/classes/notice/seen(?:/)?$"
     },
     {
+      "page": "/api/v1/client-errors",
+      "regex": "^/api/v1/client\\-errors(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/client\\-errors(?:/)?$"
+    },
+    {
+      "page": "/api/v1/feedback",
+      "regex": "^/api/v1/feedback(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/feedback(?:/)?$"
+    },
+    {
       "page": "/api/v1/health",
       "regex": "^/api/v1/health(?:/)?$",
       "routeKeys": {},
@@ -715,10 +791,22 @@
       "namedRegex": "^/api/v1/me(?:/)?$"
     },
     {
+      "page": "/api/v1/me/legal-accept",
+      "regex": "^/api/v1/me/legal\\-accept(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/me/legal\\-accept(?:/)?$"
+    },
+    {
       "page": "/api/v1/profile/learning",
       "regex": "^/api/v1/profile/learning(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/api/v1/profile/learning(?:/)?$"
+    },
+    {
+      "page": "/api/v1/pwa/events",
+      "regex": "^/api/v1/pwa/events(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/pwa/events(?:/)?$"
     },
     {
       "page": "/api/v1/quests/today",
@@ -811,6 +899,18 @@
       "namedRegex": "^/console/components(?:/)?$"
     },
     {
+      "page": "/console/errors",
+      "regex": "^/console/errors(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/errors(?:/)?$"
+    },
+    {
+      "page": "/console/feedback",
+      "regex": "^/console/feedback(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/feedback(?:/)?$"
+    },
+    {
       "page": "/console/intel",
       "regex": "^/console/intel(?:/)?$",
       "routeKeys": {},
@@ -823,10 +923,22 @@
       "namedRegex": "^/console/invites(?:/)?$"
     },
     {
+      "page": "/console/library",
+      "regex": "^/console/library(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/library(?:/)?$"
+    },
+    {
       "page": "/console/packs",
       "regex": "^/console/packs(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/console/packs(?:/)?$"
+    },
+    {
+      "page": "/console/pilot",
+      "regex": "^/console/pilot(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/console/pilot(?:/)?$"
     },
     {
       "page": "/console/plans",
@@ -853,6 +965,12 @@
       "namedRegex": "^/dev/ui(?:/)?$"
     },
     {
+      "page": "/favicon.ico",
+      "regex": "^/favicon\\.ico(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/favicon\\.ico(?:/)?$"
+    },
+    {
       "page": "/gapmap",
       "regex": "^/gapmap(?:/)?$",
       "routeKeys": {},
@@ -877,16 +995,34 @@
       "namedRegex": "^/login(?:/)?$"
     },
     {
+      "page": "/manifest.webmanifest",
+      "regex": "^/manifest\\.webmanifest(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/manifest\\.webmanifest(?:/)?$"
+    },
+    {
       "page": "/map",
       "regex": "^/map(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/map(?:/)?$"
     },
     {
+      "page": "/offline",
+      "regex": "^/offline(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/offline(?:/)?$"
+    },
+    {
       "page": "/play",
       "regex": "^/play(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/play(?:/)?$"
+    },
+    {
+      "page": "/privacy",
+      "regex": "^/privacy(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/privacy(?:/)?$"
     },
     {
       "page": "/profile",
@@ -929,6 +1065,12 @@
       "regex": "^/teacher(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/teacher(?:/)?$"
+    },
+    {
+      "page": "/terms",
+      "regex": "^/terms(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/terms(?:/)?$"
     },
     {
       "page": "/welcome",

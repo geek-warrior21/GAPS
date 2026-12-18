@@ -12,11 +12,27 @@
       "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
       "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
     ],
+    "[project]/apps/web/app/(staff)/console/errors/[id]/page": [
+      "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
+      "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
+    ],
+    "[project]/apps/web/app/(staff)/console/errors/page": [
+      "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
+      "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
+    ],
+    "[project]/apps/web/app/(staff)/console/feedback/page": [
+      "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
+      "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
+    ],
     "[project]/apps/web/app/(staff)/console/intel/page": [
       "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
       "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
     ],
     "[project]/apps/web/app/(staff)/console/invites/page": [
+      "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
+      "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
+    ],
+    "[project]/apps/web/app/(staff)/console/library/page": [
       "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
       "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
     ],
@@ -29,6 +45,10 @@
       "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
     ],
     "[project]/apps/web/app/(staff)/console/page": [
+      "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
+      "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
+    ],
+    "[project]/apps/web/app/(staff)/console/pilot/page": [
       "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
       "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
     ],
@@ -92,11 +112,19 @@
       "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
       "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
     ],
+    "[project]/apps/web/app/offline/page": [
+      "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
+      "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
+    ],
     "[project]/apps/web/app/page": [
       "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
       "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
     ],
     "[project]/apps/web/app/play/page": [
+      "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
+      "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
+    ],
+    "[project]/apps/web/app/privacy/page": [
       "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
       "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
     ],
@@ -129,6 +157,10 @@
       "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
     ],
     "[project]/apps/web/app/teacher/page": [
+      "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
+      "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
+    ],
+    "[project]/apps/web/app/terms/page": [
       "static/media/playfair_display_latin-s.p.3u4lli0-axodc.woff2",
       "static/media/noto_sans_latin-s.p.3mjzw95c0-_52.woff2"
     ],
