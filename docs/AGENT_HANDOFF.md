@@ -16,13 +16,12 @@
 
 ## Ownership and transfer status
 
-- Updated: 2026-12-16, Asia/Kolkata.
-- **Status: AVAILABLE — Gem completed QA-2 (live launch readiness checkpoint) in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work` (HEAD after docs commit).**
-  - **QA-2 verified green (`pnpm verify` exit 0):** `vitest` (`170` files / `1,352` tests), `check:bundle` (`16` student routes <= 200.0 KB), Playwright E2E (`140` passed, including new `apps/web/e2e/landing-to-dashboard.spec.ts`), `test:db:audit` (`167` learners replay-clean), `content:undemonstrable`, and all static guards (`check:secrets`, `check:no-hardcoded-content`, `copy:check`, `check:no-mock-in-prod`).
-  - **Production-config smoke (`11/11 PASS`):** Verified against fresh `gaps_qa2_prod_smoke` DB and `.next/standalone/apps/web/server.js` with `.env.production.example` settings (`SIGNUP_MODE=open`, `SCHOOL_FEATURES_ENABLED=false`, `CONTENT_SERVE_DRAFTS=false`, `SEED_DEMO=false`, `LLM_PROVIDER=disabled`, `METHOD_V2_FIXTURE_WORLD=true` ignored).
-  - **Product bugs fixed during QA-2:** `apps/web/components/pwa/PwaManager.tsx` (avoid forced reload on initial SW `controllerchange`), `apps/web/lib/pwa/install.ts` (drain `logPwaEvent` fetch body), `apps/web/package.json` (copy `public/` into standalone outputs), `apps/web/app/{session,profile}/page.tsx` (code-split heavy cards under 200 KB), and 44px footer legal touch targets.
-  - **Part C note:** Skipped — no approved, exported Class 6 Maths v2 topic files exist in `content/catalog/topics/` yet (pending key day).
-  - **Next:** Founders run the Part F Wi-Fi phone check, run `pnpm ops:db-check` → `pnpm ops:migrate` → `pnpm ops:db-check` against Supabase before Hostinger deploy (per `docs/PILOT_LAUNCH.md`), and push/deploy when ready. Clau's `/Users/gyan/Desktop/GAPS-Gem` (`feat/intel`) and `.env.demo.local` were untouched.
+- Updated: 2026-12-18, Asia/Kolkata.
+- **Status: AVAILABLE — Gem completed In-House Error Tracking (`fbdff98`, `5c240a2`, `329e2c3`, `3b9f513`) in `/Users/gyan/Desktop/GAPS-Gem-wt` on branch `gem/work` (HEAD after docs commit).**
+  - **What landed:** `error_groups` & `error_events` tables (`0040_error_tracking.sql`), scrubber/fingerprinter/coarse UA parser (`apps/web/server/errors/scrub.ts`), non-throwing recorder (`ERRORS_MAX_PER_MINUTE=120`, 50 events/group, `ERRORS_RETENTION_DAYS=30`), server capture (`instrumentation.ts` `onRequestError`, `api.ts` 5xx, ops tick/worker), client capture (`POST /api/v1/client-errors`, `ClientErrorReporter` + `app/error.tsx` + `app/global-error.tsx`), Console UI (`/console/errors`, `/console/errors/[id]`, `"Send a test error"`), `/console/pilot` 24h/today counts, `/api/v1/health` `ERRORS_DEGRADED_PER_HOUR=50` check, and privacy/runbook updates.
+  - **BASIC TEST MODE checks green:** `typecheck`, `lint`, `check:secrets`, `check:no-hardcoded-content`, `copy:check`, `check:no-mock-in-prod`, `content:check`, `vitest run` (`170` files / `1,370` tests), `build:e2e`, `check:bundle` (`16` student routes <= 200.0 KB gzipped).
+  - **Previous baseline (QA-2):** `pnpm verify` green at `d778186` (Vitest 170/1352, Playwright E2E 140/140, replay audit 167 learners, Part E prod smoke 11/11).
+  - **Next:** Run `pnpm ops:migrate` against Supabase before deploying (applies `0040_error_tracking`), deploy, and press **Send a test error** on `/console/errors` (`docs/PILOT_LAUNCH.md`). Clau's `/Users/gyan/Desktop/GAPS-Gem` (`feat/intel`) and `.env.demo.local` were untouched.
 - **Previous baseline (Launch Kit):** Gem completed the Open-Access Launch Kit (`3cf6a18`–`3625e4b`: `/privacy`, `/terms`, parent acknowledgment, rate limits, feedback, pilot metrics, PWA + `/offline`, `pnpm pilot:prepare`, `docs/PILOT_LAUNCH.md`).
 - **Previous baseline (Session 4b & QA-1):** Gem finished Key-day prep (`docs/KEY_DAY.md`) and QA-1 (`pnpm verify` green at `7546284` + `9925d13`).
 - **Previous baseline (Clau):** Clau finished Session 16 (Session 15 answers + content standard v1)
