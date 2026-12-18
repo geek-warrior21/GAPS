@@ -50,14 +50,14 @@ export default async function LandingPage() {
           <div className="relative z-10 flex flex-col sm:flex-row gap-3 pt-1">
             <Link
               href="/signup"
-              className="ui-btn-primary ui-focus-ring inline-flex min-h-[52px] items-center justify-center rounded-[var(--radius-md)] px-6 py-3 font-body text-[17px] font-bold"
+              className="bg-primary text-surface ui-btn-primary ui-focus-ring inline-flex min-h-[52px] items-center justify-center rounded-[var(--radius-md)] px-6 py-3 font-body text-[17px] font-bold"
               data-testid="landing-start-btn"
             >
               {messages.landing.startCta}
             </Link>
             <Link
               href="/login"
-              className="ui-btn-secondary ui-focus-ring inline-flex min-h-[52px] items-center justify-center rounded-[var(--radius-md)] px-6 py-3 font-body text-[16px] font-bold"
+              className="bg-surface border-2 border-primary text-primary hover:bg-primary-soft ui-focus-ring inline-flex min-h-[52px] items-center justify-center rounded-[var(--radius-md)] px-6 py-3 font-body text-[16px] font-bold transition-colors"
               data-testid="landing-signin-btn"
             >
               {messages.landing.signInCta}

@@ -177,12 +177,12 @@ export function LibraryConsoleClient() {
       </label>
 
       {errorMsg ? (
-        <p role="alert" className="font-body text-[14px] font-semibold text-red-700">
+        <p role="alert" className="font-body text-[14px] font-semibold text-orange-ink">
           {errorMsg}
         </p>
       ) : null}
       {statusMsg ? (
-        <p role="status" className="font-body text-[14px] font-semibold text-emerald-800">
+        <p role="status" className="font-body text-[14px] font-semibold text-green-ink">
           {statusMsg}
         </p>
       ) : null}

@@ -4,6 +4,7 @@ import openTopicMessages from "@/messages/groups/openTopic.json";
 import { messageText } from "@/components/common/message-text";
 import { serverErrorText, type ApiErrorBody } from "@/components/common/server-error-text";
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type {
@@ -14,7 +15,6 @@ import type {
 } from "@gaps/contracts";
 import { ClassRemovedNotice } from "@/components/classes/ClassRemovedNotice";
 import { joinPathFor, takePendingClassCode } from "@/components/classes/class-join-helpers";
-import { ConsentPendingScreen } from "@/components/common/ConsentPendingScreen";
 import { StudentShell } from "@/components/common/StudentShell";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -23,17 +23,20 @@ import homeMessages from "@/messages/groups/home.json";
 import { Mascot } from "@/components/ui/Mascot";
 import { Sprinkles } from "@/components/ui/Sprinkles";
 import { StatusChip } from "@/components/ui/StatusIcon";
-import {
-  fetchReadyNowOffers,
-  NewWorldCard,
-  QuestSlotRow,
-  ReadyNowOffers,
-  SuggestionRow,
-  WeekRhythmStrip,
-  WorldCard,
-  WorldChip,
-  resolveWorldFocusSubtitle,
-} from "@/components/worlds";
+import { NewWorldCard } from "@/components/worlds/NewWorldCard";
+import { QuestSlotRow } from "@/components/worlds/QuestSlotRow";
+import { ReadyNowOffers } from "@/components/worlds/ReadyNowOffers";
+import { SuggestionRow } from "@/components/worlds/SuggestionRow";
+import { WeekRhythmStrip } from "@/components/worlds/WeekRhythmStrip";
+import { WorldCard } from "@/components/worlds/WorldCard";
+import { WorldChip } from "@/components/worlds/WorldChip";
+import { fetchReadyNowOffers } from "@/components/worlds/ready-now";
+import { resolveWorldFocusSubtitle } from "@/components/worlds/world-tokens";
+
+const ConsentPendingScreen = dynamic(
+  () => import("@/components/common/ConsentPendingScreen").then((m) => m.ConsentPendingScreen),
+  { ssr: false },
+);
 
 // Only the message groups this file renders (student routes ship only these).
 const messages = { audience: audienceMessages, home: homeMessages, openTopic: openTopicMessages };
@@ -370,7 +373,7 @@ export default function HomePage() {
         {/* Greeting + Week Rhythm + Streak & Time */}
         <section aria-label={messages.home.streakTimeHeading} className="space-y-3">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <h1 className="font-display font-bold text-[28px] md:text-[36px] leading-[1.1] text-ink">
+            <h1 className="sr-only md:not-sr-only font-display font-bold md:text-[36px] leading-[1.1] text-ink">
               {homeData.student.audience === "adult"
                 ? messages.audience.adultHomeGreeting.replace(
                     "{name}",

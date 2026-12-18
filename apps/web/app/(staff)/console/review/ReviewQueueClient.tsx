@@ -188,14 +188,14 @@ function V2TopicsSkimAndApprove() {
               <button
                 type="button"
                 onClick={() => void decide(t.courseId, "approve")}
-                className="min-h-[40px] rounded bg-emerald-700 px-3 py-1.5 font-body text-[14px] font-semibold text-white"
+                className="min-h-[44px] rounded bg-green-ink px-3 py-1.5 font-body text-[14px] font-semibold text-surface"
               >
                 Approve for production
               </button>
               <button
                 type="button"
                 onClick={() => void decide(t.courseId, "reject")}
-                className="min-h-[40px] rounded border border-line px-3 py-1.5 font-body text-[14px] font-semibold text-ink"
+                className="min-h-[44px] rounded border border-line px-3 py-1.5 font-body text-[14px] font-semibold text-ink"
               >
                 Reject
               </button>

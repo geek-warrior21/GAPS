@@ -245,7 +245,7 @@ export default function WelcomeTopicStep(props: WelcomeTopicStepProps) {
                     type="button"
                     disabled={isBusy}
                     onClick={() => props.onToggleWorld(w)}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-primary bg-primary-soft px-3 py-1 font-body text-xs font-bold text-primary-deep"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-primary bg-primary-soft px-3 py-1 font-body text-xs font-bold text-primary-deep"
                   >
                     <span>{w.title}</span>
                     <span aria-hidden="true">×</span>

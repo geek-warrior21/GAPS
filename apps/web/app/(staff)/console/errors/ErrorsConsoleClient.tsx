@@ -186,7 +186,7 @@ export function ErrorsConsoleClient({ defaultVersion }: { readonly defaultVersio
                   {g.name}
                 </Link>
                 {g.reopenedAt && (
-                  <span className="ml-2 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900">
+                  <span className="ml-2 inline-block rounded border border-feedback-line bg-orange-soft px-1.5 py-0.5 text-[11px] font-bold text-orange-ink">
                     {C.errorsCameBack}
                   </span>
                 )}
@@ -212,7 +212,7 @@ export function ErrorsConsoleClient({ defaultVersion }: { readonly defaultVersio
                       type="button"
                       disabled={busyGroupId === g.id}
                       onClick={() => void updateStatus(g.id, "resolved")}
-                      className="min-h-[36px] rounded border border-line bg-surface px-2.5 text-[12px] font-bold text-ink hover:bg-surface-2 cursor-pointer ui-focus-ring"
+                      className="min-h-[44px] rounded border border-line bg-surface px-2.5 text-[12px] font-bold text-ink hover:bg-surface-2 cursor-pointer ui-focus-ring"
                     >
                       {C.errorsActionResolve}
                     </button>
@@ -222,7 +222,7 @@ export function ErrorsConsoleClient({ defaultVersion }: { readonly defaultVersio
                       type="button"
                       disabled={busyGroupId === g.id}
                       onClick={() => void updateStatus(g.id, "ignored")}
-                      className="min-h-[36px] rounded border border-line bg-surface px-2.5 text-[12px] font-bold text-text hover:bg-surface-2 cursor-pointer ui-focus-ring"
+                      className="min-h-[44px] rounded border border-line bg-surface px-2.5 text-[12px] font-bold text-text hover:bg-surface-2 cursor-pointer ui-focus-ring"
                     >
                       {C.errorsActionIgnore}
                     </button>
@@ -232,7 +232,7 @@ export function ErrorsConsoleClient({ defaultVersion }: { readonly defaultVersio
                       type="button"
                       disabled={busyGroupId === g.id}
                       onClick={() => void updateStatus(g.id, "open")}
-                      className="min-h-[36px] rounded border border-line bg-surface px-2.5 text-[12px] font-bold text-ink hover:bg-surface-2 cursor-pointer ui-focus-ring"
+                      className="min-h-[44px] rounded border border-line bg-surface px-2.5 text-[12px] font-bold text-ink hover:bg-surface-2 cursor-pointer ui-focus-ring"
                     >
                       {C.errorsActionReopen}
                     </button>
