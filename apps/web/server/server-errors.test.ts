@@ -1,9 +1,18 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { SignupRequestSchema } from "@gaps/contracts";
 import { closeSqlClients, eq, errorEvents, errorGroups, getDb } from "@gaps/db";
+import {
+  POST as clientErrorsHandler,
+  clientErrorsIpLimiter,
+} from "@/app/api/v1/client-errors/route";
 import { serverErrorText } from "@/components/common/server-error-text";
 import { errorResponse } from "./api";
-import { recordError, resetErrorRecorderForTests } from "./errors/recorder";
+import { AuthError } from "./auth/service";
+import {
+  flushPendingErrorRecords,
+  recordError,
+  resetErrorRecorderForTests,
+} from "./errors/recorder";
 import {
   computeErrorFingerprint,
   parseCoarseUserAgent,
@@ -170,5 +179,139 @@ describe("error scrubber and recorder", () => {
 
     await db.delete(errorEvents).where(eq(errorEvents.groupId, groupId));
     await db.delete(errorGroups).where(eq(errorGroups.id, groupId));
+  });
+
+  it("captures unhandled server errors through errorResponse and skips expected 4xx outcomes", async () => {
+    const db = getDb();
+    resetErrorRecorderForTests();
+    const marker = `unhandled_${
+      Math.random()
+        .toString(36)
+        .replace(/[^a-z]/g, "") || "alpha"
+    }`;
+    const boom = new Error(`Crash ${marker}`);
+    boom.name = "RouteCrashError";
+    boom.stack = `RouteCrashError: Crash ${marker}\n  at route (/app/test_${marker}.ts:1:1)`;
+
+    const r1 = errorResponse(boom, { route: "/api/v1/test-crash", method: "GET", role: "learner" });
+    expect(r1.status).toBe(500);
+    const r2 = errorResponse(boom, { route: "/api/v1/test-crash", method: "GET", role: "learner" });
+    expect(r2.status).toBe(500);
+
+    // Expected 4xx outcomes must never record error groups.
+    const expectedMarker = `expected_${Date.now()}`;
+    const authErr = new AuthError(`Unauthorized ${expectedMarker}`, 401, "UNAUTHORIZED");
+    expect(errorResponse(authErr, { route: "/api/v1/test-401", method: "GET" }).status).toBe(401);
+
+    await flushPendingErrorRecords();
+
+    const matched = await db
+      .select()
+      .from(errorGroups)
+      .where(eq(errorGroups.name, "RouteCrashError"));
+    const crashGroup = matched.find((g) => g.message.includes(marker));
+    expect(crashGroup).toBeDefined();
+    expect(crashGroup?.count).toBe(2);
+
+    const authGroups = await db.select().from(errorGroups).where(eq(errorGroups.name, "AuthError"));
+    expect(authGroups.some((g) => g.message.includes(expectedMarker))).toBe(false);
+
+    if (crashGroup) {
+      await db.delete(errorEvents).where(eq(errorEvents.groupId, crashGroup.id));
+      await db.delete(errorGroups).where(eq(errorGroups.id, crashGroup.id));
+    }
+  });
+
+  it("POST /api/v1/client-errors accepts signed-out reports, filters extensions, enforces 16 KB cap, and rate-limits", async () => {
+    const db = getDb();
+    resetErrorRecorderForTests();
+    clientErrorsIpLimiter.reset();
+    const ip = `10.77.${Math.floor(Math.random() * 200) + 1}.5`;
+
+    const extRes = await clientErrorsHandler(
+      new Request("http://localhost:3000/api/v1/client-errors", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": ip },
+        body: JSON.stringify({
+          name: "TypeError",
+          message: "Extension noise",
+          filename: "chrome-extension://abcdef/content.js",
+        }),
+      }),
+    );
+    expect(extRes.status).toBe(202);
+    expect((await extRes.json()) as { ignored?: boolean }).toMatchObject({
+      ok: true,
+      ignored: true,
+    });
+
+    const bigBody = JSON.stringify({ name: "BigError", message: "x".repeat(17_000) });
+    const bigRes = await clientErrorsHandler(
+      new Request("http://localhost:3000/api/v1/client-errors", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": ip },
+        body: bigBody,
+      }),
+    );
+    expect(bigRes.status).toBe(413);
+
+    const clientMarker = `client_boom_${
+      Math.random()
+        .toString(36)
+        .replace(/[^a-z]/g, "") || "beta"
+    }`;
+    const okRes = await clientErrorsHandler(
+      new Request("http://localhost:3000/api/v1/client-errors", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": ip,
+          "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari/605.1",
+        },
+        body: JSON.stringify({
+          name: "ClientCrashError",
+          message: `Render ${clientMarker} for student@test.in`,
+          stack: `ClientCrashError: ${clientMarker}\n  at Component (http://localhost:3000/_next/static/chunk.js:12:3)`,
+          route: "/home",
+          filename: "http://localhost:3000/_next/static/chunk.js",
+        }),
+      }),
+    );
+    expect(okRes.status).toBe(202);
+    await flushPendingErrorRecords();
+
+    const groups = await db
+      .select()
+      .from(errorGroups)
+      .where(eq(errorGroups.name, "ClientCrashError"));
+    const recorded = groups.find((g) => g.message.includes(clientMarker));
+    expect(recorded).toBeDefined();
+    expect(recorded?.source).toBe("client");
+    expect(recorded?.message).not.toContain("student@test.in");
+
+    // Exhaust the remaining 30/min IP quota (already hit 3 times above: ext, big, ok).
+    let lastStatus = 202;
+    for (let i = 0; i < 30; i += 1) {
+      const r = await clientErrorsHandler(
+        new Request("http://localhost:3000/api/v1/client-errors", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": ip },
+          body: JSON.stringify({
+            name: "Error",
+            message: "burst",
+            filename: "chrome-extension://x/y.js",
+          }),
+        }),
+      );
+      lastStatus = r.status;
+      if (lastStatus === 429) break;
+    }
+    expect(lastStatus).toBe(429);
+    clientErrorsIpLimiter.reset();
+
+    if (recorded) {
+      await db.delete(errorEvents).where(eq(errorEvents.groupId, recorded.id));
+      await db.delete(errorGroups).where(eq(errorGroups.id, recorded.id));
+    }
   });
 });

@@ -1,9 +1,18 @@
+import type { ErrorRole } from "@gaps/contracts";
 import { messageKeyFor, textForKey } from "./server-errors";
 import { NextResponse } from "next/server";
 import { acquiringStackFrames, dbTimeoutKind, isPoolAcquireTimeout } from "@gaps/db";
 import { ZodError } from "zod";
 import { AuthError } from "./auth/service";
+import { recordErrorBackground } from "./errors/recorder";
 import { log } from "./log";
+
+export interface ErrorResponseContext {
+  readonly route?: string;
+  readonly method?: string;
+  readonly role?: ErrorRole;
+  readonly userAgent?: string | null;
+}
 
 interface HttpServiceError extends Error {
   readonly statusCode: number;
@@ -94,7 +103,7 @@ function errorBody(
   return messageKey ? { code, message, messageKey } : { code, message };
 }
 
-export function errorResponse(err: unknown): NextResponse {
+export function errorResponse(err: unknown, ctx?: ErrorResponseContext): NextResponse {
   if (err instanceof AuthError) {
     return NextResponse.json(
       { error: errorBody(err.code, err.message) },
@@ -108,6 +117,15 @@ export function errorResponse(err: unknown): NextResponse {
         ...sanitizeErrorForLog(err),
         statusCode: err.statusCode,
         serviceCode: err.code,
+      });
+      recordErrorBackground({
+        source: "server",
+        error: err,
+        route: ctx?.route,
+        method: ctx?.method,
+        statusCode: err.statusCode,
+        role: ctx?.role,
+        userAgent: ctx?.userAgent,
       });
       return NextResponse.json(
         { error: { code: "INTERNAL_ERROR", message: "Internal server error" } },
@@ -149,6 +167,15 @@ export function errorResponse(err: unknown): NextResponse {
       ...sanitizeErrorForLog(err),
       acquiringStack: acquiringStackFrames(err),
     });
+    recordErrorBackground({
+      source: "server",
+      error: err,
+      route: ctx?.route,
+      method: ctx?.method,
+      statusCode: 503,
+      role: ctx?.role,
+      userAgent: ctx?.userAgent,
+    });
     return NextResponse.json(
       { error: { code: "DB_POOL_TIMEOUT", message: "The server is busy. Please try again." } },
       { status: 503, headers: { "Retry-After": "1" } },
@@ -162,6 +189,15 @@ export function errorResponse(err: unknown): NextResponse {
     log.error(timeout === "lock_timeout" ? "db.lock_timeout" : "db.statement_timeout", {
       ...sanitizeErrorForLog(err),
     });
+    recordErrorBackground({
+      source: "server",
+      error: err,
+      route: ctx?.route,
+      method: ctx?.method,
+      statusCode: 503,
+      role: ctx?.role,
+      userAgent: ctx?.userAgent,
+    });
     return NextResponse.json(
       {
         error: {
@@ -174,6 +210,15 @@ export function errorResponse(err: unknown): NextResponse {
   }
 
   log.error("api.unhandled_error", sanitizeErrorForLog(err));
+  recordErrorBackground({
+    source: "server",
+    error: err,
+    route: ctx?.route,
+    method: ctx?.method,
+    statusCode: 500,
+    role: ctx?.role,
+    userAgent: ctx?.userAgent,
+  });
   return NextResponse.json(
     { error: { code: "INTERNAL_ERROR", message: "Internal server error" } },
     { status: 500 },

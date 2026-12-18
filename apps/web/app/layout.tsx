@@ -2,8 +2,10 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import localFont from "next/font/local";
 import "./globals.css";
+import { ClientErrorReporter } from "@/components/errors/ClientErrorReporter";
 import { PwaManager } from "@/components/pwa/PwaManager";
 import messages from "@/messages/en.json";
+import { APP_VERSION } from "@/server/env";
 
 const playfairDisplay = localFont({
   src: "./fonts/playfair-display-latin.woff2",
@@ -67,6 +69,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     >
       <body className="antialiased font-body text-text bg-ground min-h-screen selection:bg-primary-soft selection:text-primary-deep">
         {children}
+        <ClientErrorReporter appVersion={APP_VERSION} />
         <PwaManager />
       </body>
     </html>

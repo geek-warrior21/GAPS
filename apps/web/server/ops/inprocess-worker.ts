@@ -1,3 +1,4 @@
+import { recordErrorBackground } from "../errors/recorder";
 import { log } from "../log";
 import { runTick } from "./tick";
 
@@ -35,6 +36,14 @@ export function startInProcessWorker(
       .catch((err: unknown) => {
         log.error("ops.worker.pass_failed", {
           error: err instanceof Error ? err.message : String(err),
+        });
+        recordErrorBackground({
+          source: "server",
+          error: err,
+          route: "/ops/inprocess-worker",
+          method: "TICK",
+          statusCode: 500,
+          role: "staff",
         });
       })
       .finally(() => {

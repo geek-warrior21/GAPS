@@ -1,3 +1,5 @@
+import type { Instrumentation } from "next";
+
 /** Runs once when the server starts (Next.js instrumentation hook). */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -73,3 +75,58 @@ export async function register(): Promise<void> {
   const { startInProcessWorker } = await import("./server/ops/inprocess-worker");
   startInProcessWorker(process.env);
 }
+
+function isNextControlFlowError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const digest = (err as { digest?: unknown }).digest;
+  return (
+    typeof digest === "string" &&
+    (digest.startsWith("NEXT_REDIRECT") ||
+      digest.startsWith("NEXT_NOT_FOUND") ||
+      digest.startsWith("NEXT_HTTP_ERROR_FALLBACK"))
+  );
+}
+
+function extractSessionToken(cookieHeader: string | string[] | undefined): string | null {
+  const raw = Array.isArray(cookieHeader) ? cookieHeader.join("; ") : cookieHeader;
+  if (!raw) return null;
+  for (const part of raw.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith("gaps_session=")) {
+      return trimmed.slice("gaps_session=".length).trim() || null;
+    }
+  }
+  return null;
+}
+
+/** Next.js server request error hook: captures unhandled errors in RSC, routes, and middleware. */
+export const onRequestError: Instrumentation.onRequestError = async (err, request) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (isNextControlFlowError(err)) return;
+
+  let role: "learner" | "staff" | "signed_out" = "signed_out";
+  try {
+    const token = extractSessionToken(request.headers.cookie);
+    if (token) {
+      const { verifySessionToken } = await import("./server/auth/session");
+      const principal = await verifySessionToken(token);
+      if (principal?.role === "student") role = "learner";
+      else if (principal?.role === "staff_admin" || principal?.role === "teacher") role = "staff";
+    }
+  } catch {
+    role = "signed_out";
+  }
+
+  const uaRaw = request.headers["user-agent"];
+  const userAgent = Array.isArray(uaRaw) ? uaRaw[0] : uaRaw;
+  const { recordErrorBackground } = await import("./server/errors/recorder");
+  recordErrorBackground({
+    source: "server",
+    error: err,
+    route: request.path,
+    method: request.method,
+    statusCode: 500,
+    role,
+    userAgent: userAgent ?? null,
+  });
+};

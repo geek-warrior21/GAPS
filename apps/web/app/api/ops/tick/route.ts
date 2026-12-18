@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { clientAddress } from "@/server/auth/rate-limit";
+import { recordErrorBackground } from "@/server/errors/recorder";
 import { log } from "@/server/log";
 import { runTick } from "@/server/ops/tick";
 import { isTickAuthorized, pingHealthcheck, tickLimiter } from "@/server/ops/tick-auth";
@@ -29,6 +30,14 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json(result);
   } catch (err) {
     log.error("ops.tick.failed", { error: err instanceof Error ? err.message : String(err) });
+    recordErrorBackground({
+      source: "server",
+      error: err,
+      route: "/api/ops/tick",
+      method: "POST",
+      statusCode: 500,
+      role: "staff",
+    });
     return NextResponse.json(
       { error: { code: "TICK_FAILED", message: "Tick failed" } },
       { status: 500 },
