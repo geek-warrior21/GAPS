@@ -653,7 +653,7 @@
     "privacyAiHeading": "How AI is used",
     "privacyAiBody": "Right now, none of your answers, notes, or personal details are sent to any AI model. Some study topics in the library were drafted using AI from chapter titles alone, with zero learner data.",
     "privacyKeepHeading": "How long we keep it",
-    "privacyKeepBody": "Old sign-in sessions are removed after 7 days, completed background job logs after 30 days, and timing metrics after 30 days. Your learning worlds, answers, and consent records stay while your account is active so your progress works.",
+    "privacyKeepBody": "Old sign-in sessions are removed after 7 days, completed background job logs after 30 days, and timing metrics after 30 days. Gaps also keeps technical error reports (which page, device type, and app version) without answers or personal details, for 30 days, to fix problems. Your learning worlds, answers, and consent records stay while your account is active so your progress works.",
     "privacyDeleteHeading": "Deleting your account",
     "privacyDeleteBody": "You can delete your account yourself anytime in Profile. That locks your account immediately and permanently erases your data after a 72-hour cool-down in case you change your mind.",
     "privacyContactHeading": "Questions or help",

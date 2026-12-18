@@ -24,6 +24,10 @@ In Hostinger hPanel → Node.js Web App → Environment Variables, set these exa
 - `PRIVACY_VERSION=launch-2026-12`
 - `TERMS_VERSION=launch-2026-12`
 - `GATE_MIN_LESSONS=300`
+- Error tracking defaults (optional):
+  - `ERRORS_MAX_PER_MINUTE=120`
+  - `ERRORS_RETENTION_DAYS=30`
+  - `ERRORS_DEGRADED_PER_HOUR=50`
 - Auth rate limits (per IP limits accommodate school Wi-Fi and shared mobile NAT; per-account limits stay tight):
   - `RATE_LIMIT_SIGNUP_IP_MAX=200`
   - `RATE_LIMIT_SIGNUP_IP_WINDOW_MINUTES=60`
@@ -44,7 +48,7 @@ In Hostinger hPanel → Node.js Web App → Environment Variables, set these exa
 
 ## 3. Pre-deploy database migration and content sync (run BEFORE Deploy)
 
-Migrations (`0037_learner_feedback`, `0038_pilot_metrics_cache`, `0039_pwa_events`) and catalog content sync do **not** run automatically at app start. Run them from your laptop **before** clicking Deploy in hPanel, passing `DATABASE_URL` only for these commands:
+Migrations (`0037_learner_feedback`, `0038_pilot_metrics_cache`, `0039_pwa_events`, `0040_error_tracking`) and catalog content sync do **not** run automatically at app start. Run them from your laptop **before** clicking Deploy in hPanel, passing `DATABASE_URL` only for these commands:
 
 ```sh
 # 1. Read-only health/status check (confirms TLS, role timeouts, pending migrations):
@@ -92,6 +96,7 @@ Open the live `APP_BASE_URL` on a phone and walk through:
 4. Also sign up as a 12-year-old learner (confirming parent acknowledgment checkbox is required, sign-up succeeds with `PILOT_MIN_AGE` unset, and **no** AI options appear anywhere in `/welcome`, `/profile`, or `/worlds`).
 5. Submit a 1–5 feedback rating on `/profile` or session end and confirm it appears in `/console/feedback`.
 6. Confirm the PWA install card appears after the finished session (or via `/profile`) and `/offline` renders when offline.
+7. Sign in as staff, open `/console/errors`, press **Send a test error**, and confirm both the server and client test errors appear.
 
 ## 7. Optional: invite batches in `/console/invites`
 
